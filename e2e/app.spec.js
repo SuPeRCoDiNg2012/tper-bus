@@ -104,24 +104,25 @@ test('gli orari di una fermata mostrano le corse, senza etichette ripetute', asy
   await expect(vista).not.toContainText('Direzione non disponibile');
 });
 
-test('la fermata ha un elenco accessibile e le destinazioni dirette', async ({ page }) => {
+test('la fermata filtra per linea e mostra le destinazioni dirette', async ({ page }) => {
   await senzaRete(page, { hellobus: true });
   await page.goto('/?fermata=2');
   await expect(page.locator('#vista-orari')).toBeVisible();
   // Senza la libreria della mappa resta un avviso esplicito, non un riquadro muto.
   await expect(page.locator('#mappa-avviso')).toContainText(/Mappa non disponibile/i);
 
-  const elenco = page.locator('.mappa-lista');
-  await expect(elenco).toBeVisible();
-  await elenco.locator('summary').click();
-  await expect(elenco.locator('.mappa-lista-riga').first()).toBeVisible();
+  // La scheda non crea più corsie, etichette o elenchi paralleli alla mappa.
+  await expect(page.locator('.mappa-lista, .mappa-selezione, .mappa-etichetta, #fermate-etichette')).toHaveCount(0);
 
-  // Il chip isola la linea e un secondo tocco la ripristina.
+  // Il chip isola la linea nell'elenco e un secondo tocco la ripristina.
   const chip = page.locator('.chips-linea .chip-filtro[data-linea]:not([data-linea=""])').first();
+  const base = await chip.getAttribute('data-linea');
   await chip.click();
-  await expect(page.locator('.mappa-selezione')).toContainText('Mostra tutte');
-  await chip.click();
-  await expect(page.locator('.mappa-selezione')).toHaveCount(0);
+  const filtro = page.locator('.chips-linea .chip-filtro[data-linea="' + base + '"]');
+  await expect(filtro).toHaveClass(/attivo/);
+  await expect(page.locator('.lista-arrivi .badge-linea').first()).toHaveText(base);
+  await filtro.click();
+  await expect(filtro).not.toHaveClass(/attivo/);
 
   await page.locator('[data-azione="orari-destinazioni"]').first().click();
   const daQui = page.locator('.da-fermata');

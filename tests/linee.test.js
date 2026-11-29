@@ -133,29 +133,3 @@ test('le forme lunghe si semplificano senza spostare i capi', () => {
   assert.equal(Linee.semplifica(curva, 10).length, 3);
   assert.deepEqual(Linee.semplifica(curva, 0), curva);
 });
-
-test('latoCorsia tiene andata, ritorno e ramo dalla stessa parte', () => {
-  // Andata a est, ritorno a ovest e un ramo che, dopo il tronco, scende a sud:
-  // gli estremi del ramo sono più verticali che orizzontali, quindi il vecchio
-  // segno preso dagli estremi lo avrebbe messo dalla parte opposta. Con la
-  // fermata come ancora il lato si decide sul tronco, dove passano tutti.
-  const andataPunti = [[11.34, 44.49], [11.35, 44.49], [11.36, 44.49]];
-  const ritornoPunti = andataPunti.slice().reverse();
-  const ramoPunti = andataPunti.concat([[11.36, 44.46]]);
-  const ancora = [11.35, 44.49];
-
-  const segnoAndata = Linee.latoCorsia(andataPunti, ancora);
-  const segnoRitorno = Linee.latoCorsia(ritornoPunti, ancora);
-  const segnoRamo = Linee.latoCorsia(ramoPunti, ancora);
-  assert.equal(segnoAndata, 1);
-  assert.equal(segnoRitorno, -1);
-  assert.equal(segnoRamo, segnoAndata);
-
-  // Senza ancora resta il ripiego sugli estremi della forma.
-  assert.equal(Linee.latoCorsia(andataPunti), 1);
-  assert.equal(Linee.latoCorsia(ritornoPunti), -1);
-
-  // Una forma degenere non deve inventare un errore: resta una corsia sola.
-  assert.equal(Linee.latoCorsia(null), 1);
-  assert.equal(Linee.latoCorsia([[11.34, 44.49]]), 1);
-});

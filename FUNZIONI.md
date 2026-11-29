@@ -229,7 +229,7 @@ Solo HTML: riceve un esito e restituisce stringhe, nessun accesso al DOM.
 | `recenti()` | Fermate cercate di recente. |
 | `aggiungiRecente(f)` | Aggiunge una fermata ai recenti. |
 
-## Mappa — 24
+## Mappa — 21
 
 | Funzione | Cosa fa |
 | --- | --- |
@@ -241,9 +241,6 @@ Solo HTML: riceve un esito e restituisce stringhe, nessun accesso al DOM.
 | `aggiungiLivelliPercorso()` | Aggiunge i livelli del percorso alla mappa. |
 | `aggiornaVisibilitaFermate()` | Mostra o nasconde le fermate in base allo stato. |
 | `aggiornaFermateMappa()` | Simboli delle 9.600 fermate, nome solo ad alta zoom. |
-| `caricaFormeLinee()` | Carica i tracciati delle linee quando servono. |
-| `decodificaPolilinea(testo)` | Polilinea `[lat, lon]` come vuole GeoJSON. |
-| `mostraLineeTutte(attivo)` | Mostra tutte le linee sulla mappa. |
 | `datiZone()` | Aree delle zone: disco 500, corona delle neutre a spicchi e cerchi extraurbani. |
 | `evidenziaZona(zona)` | Riempie la sorgente con le aree della zona scelta. |
 | `spegniZonaScelta()` | Toglie l'evidenziazione e la scheda della zona. |

@@ -112,7 +112,6 @@
     'Esporta i miei dati': 'Export my data',
     'Importa un backup': 'Import a backup',
     'Zone tariffarie': 'Fare zones',
-    'Mostra tutte le linee': 'Show all lines',
     'Abbonamento urbano': 'Urban pass',
     'Notifiche ad app chiusa': 'Notifications with the app closed',
     'Percorso attuale': 'Current route',
