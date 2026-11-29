@@ -92,7 +92,7 @@
   <p>I dati locali durano finché non aggiorni l'app o non li cancelli. Gli orari e le geometrie restano in cache finché il service worker non li rinnova. Non conserviamo nulla che ti riguardi su un server.</p>
 
   <h2>Notifiche</h2>
-  <p>Le notifiche sono locali e partono solo dopo che tocchi «Notifiche» o la campanella di un preferito e concedi il permesso del browser. Servono ad avvisarti del prossimo bus, della corsa scelta o della fermata di discesa. Non c'è un server push: nessun messaggio promozionale e nessun avviso quando l'app è completamente chiusa. Il permesso si può revocare dalle impostazioni del sito.</p>
+  <p>Le notifiche partono solo dopo che tocchi «Notifiche» o la campanella di un preferito e concedi il permesso del browser. Servono ad avvisarti del prossimo bus, della corsa scelta, della fermata di discesa e, se attivi il push, del ritardo della corsa salvata. Con il push attivo un Worker Cloudflare conserva la sottoscrizione e i promemoria (fermata, linea, orario) e otto minuti prima della corsa chiede a HelloBus se è in ritardo: avvisa solo sopra i 2 minuti, al massimo tre volte al giorno. Nessun messaggio promozionale. Permesso e avvisi si spengono dalle impostazioni del sito o dal menu dell'app.</p>
 
   <h2>I tuoi diritti</h2>
   <p>Puoi chiedere accesso, rettifica, cancellazione, limitazione e portabilità dei dati, oppure opporti al trattamento (artt. 15–22 GDPR). Poiché l'app non ha account, la maggior parte dei dati è già solo sul tuo telefono e la cancellazione è immediata dal menu. Per il resto scrivi al titolare tramite il repository indicato sopra.</p>
@@ -173,7 +173,7 @@
   <p>Local data lasts until you update the app or delete it. Times and geometries stay in cache until the service worker renews them. We keep nothing about you on a server.</p>
 
   <h2>Notifications</h2>
-  <p>Notifications are local and start only after you tap "Notifications" or a favourite's bell and grant the browser permission. They alert you to the next bus, the chosen trip or the alight stop. There is no push server: no promotional messages and no alerts when the app is completely closed. Permission can be revoked from the site settings.</p>
+  <p>Notifications start only after you tap "Notifications" or a favourite's bell and grant the browser permission. They alert you to the next bus, the chosen trip, the alight stop and, with push enabled, a delay on the saved trip. With push enabled a Cloudflare Worker stores the subscription and the reminders (stop, line, time) and eight minutes before the trip asks HelloBus whether it is late: it alerts only above 2 minutes, at most three times a day. No promotional messages. Permission and alerts can be turned off from the site settings or the app menu.</p>
 
   <h2>Your rights</h2>
   <p>You can request access, rectification, erasure, restriction and portability of data, or object to processing (art. 15–22 GDPR). Since the app has no accounts, most data is already only on your phone and deletion is immediate from the menu. For the rest, write to the controller via the repository indicated above.</p>

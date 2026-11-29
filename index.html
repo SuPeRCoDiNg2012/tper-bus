@@ -342,6 +342,14 @@
      non ancora verificati da OSRM. Testo, non badge: la riga è già stretta. */
   .opzione-riga .margine-poco{color:var(--rosso-testo);font-weight:600;}
   .opzione-riga .piedi-stimati{color:var(--testo);font-weight:600;}
+  /* Perché la proposta scelta batte la prima alternativa: una riga sola,
+     solo differenze già calcolate. */
+  .opzione-riga .perche{font-size:11px;line-height:1.3;color:var(--rosso-testo);white-space:normal;}
+  /* Diagnostica di campo: compare solo con ?debug=1 e non prende tocchi. */
+  #debug-panel{position:fixed;left:8px;right:8px;bottom:8px;z-index:9999;margin:0;
+    padding:8px 10px;border-radius:8px;background:rgba(26,26,26,.92);color:#fff;
+    font:11px/1.45 ui-monospace,SFMono-Regular,Menlo,monospace;white-space:pre-wrap;
+    pointer-events:none;overflow:hidden;}
 
   /* ---------- Dettaglio viaggio (FULL) ---------- */
   .sez{font-size:13px;font-weight:600;color:var(--testo);margin:8px 0 0;}
@@ -939,6 +947,12 @@
       <span class="interruttore"><input type="checkbox" id="menu-push"><span class="binario"></span></span>
     </label>
     <p class="menu-nota-notifiche" id="menu-push-nota" hidden>Promemoria dei preferiti con gli avvisi accesi, ultima corsa e promemoria feriale: li spedisce un Worker, non il telefono.</p>
+    <label class="voce-menu" for="menu-push-ritardi" hidden>
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 8v4"/><path d="M12 16h.01"/></svg>
+      <span class="spazio">Avvisi di ritardo</span>
+      <span class="interruttore"><input type="checkbox" id="menu-push-ritardi"><span class="binario"></span></span>
+    </label>
+    <p class="menu-nota-notifiche" id="menu-push-ritardi-nota" hidden>Otto minuti prima della corsa salvata il Worker chiede a HelloBus se è in ritardo: un avviso solo sopra i 2 minuti, al massimo tre al giorno, solo per oggi.</p>
     <div class="menu-sezione">Promemoria feriale</div>
     <label class="voce-menu" for="menu-feriale">
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>

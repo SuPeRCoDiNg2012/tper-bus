@@ -41,6 +41,10 @@
   // Quanto pesa un metro a piedi. L'app lo alza quando piove o tira vento: il
   // motore non sa niente di meteo, riceve solo un moltiplicatore.
   let pesoCammino = 1;
+  // Motore dell'intelligenza (intelligenza.js). Si inietta con
+  // `impostaIntelligenza`; senza, il punteggio resta quello storico e il
+  // criterio "combinato" vale come "ottimizzato".
+  let intelligenza = null;
   const CAMBIO_CORTO = 120;       // secondi sotto i quali un cambio è a rischio
   const ATTESA_LUNGA = 45 * 60;   // secondi oltre i quali l'attesa è "lunga"
 
@@ -661,6 +665,45 @@
       costoVeloce: Math.round(tempoTotale),
       costoOttimizzato: Math.round(costoOttimizzato)
     };
+    // Ritardo che si propaga all'arrivo finale: se una tappa ha un ritardo
+    // live, chi scende dopo paga quel tempo. Zero quando il dato non c'è.
+    const motore = motoreIntelligenza();
+    const ritardoCascata = motore && typeof motore.ritardoCascata === 'function'
+      ? Math.max(0, Number(motore.ritardoCascata(tappe)) || 0) : 0;
+    // L'ora pesa solo sui cambi nelle fasce di punta e sulle attese notturne:
+    // il giorno non serve, basta l'ora della corsa.
+    let aggiustamentoOra = 0;
+    if (motore && typeof motore.aggiustamentoOra === 'function') {
+      const ora = new Date(2000, 0, 1, Math.floor(((inizio + 86400) % 86400) / 3600), 0, 0);
+      aggiustamentoOra = Number(motore.aggiustamentoOra(ora, numeroCambi, tempoAttesa)) || 0;
+    }
+    let costoCombinato = costoOttimizzato;
+    if (motore && typeof motore.punteggioCombinato === 'function') {
+      // Il criterio combinato somma i termini nuovi (ritardo, ora,
+      // affidabilità) al costo storico, senza perdere le penalità già tarate:
+      // fermate, linee diverse, cambi corti, attese lunghe e pioggia. Il
+      // termine personale è tutto ciò che il costo storico aggiunge oltre a
+      // tempo, cambi, cammino e attesa; il moltiplicatore del cammino non è
+      // nei pesi dell'intelligenza e si passa a parte.
+      const extraRouting = costoOttimizzato -
+        (tempoTotale + numeroCambi * p.PESO_CAMBIO +
+          metriCammino * p.PESO_CAMMINO * pesoCammino + tempoAttesa * p.PESO_ATTESA);
+      costoCombinato = motore.punteggioCombinato({
+        tempoTotale: tempoTotale,
+        cambi: numeroCambi,
+        metriCammino: metriCammino,
+        tempoAttesa: tempoAttesa,
+        ritardoLive: ritardoCascata,
+        affidabilita: esito.affidabilita,
+        aggiustamentoOra: aggiustamentoOra,
+        aggiustamentoPersonale: extraRouting +
+          metriCammino * p.PESO_CAMMINO * (pesoCammino - 1)
+      });
+    }
+    misure.ritardoCascata = Math.round(ritardoCascata);
+    misure.aggiustamentoOra = Math.round(aggiustamentoOra);
+    misure.arrivoStimato = Math.round(esito.arrivo + camminoFinale + ritardoCascata);
+    misure.costoCombinato = Math.round(costoCombinato);
     esito.punteggio = misure;
     return misure;
   }
@@ -680,8 +723,30 @@
   }
 
   const perTempo = (a, b) => a.punteggio.tempoTotale - b.punteggio.tempoTotale;
-  const perCosto = (a, b) => a.punteggio.costoOttimizzato - b.punteggio.costoOttimizzato ||
-    a.punteggio.tempoTotale - b.punteggio.tempoTotale;
+
+  function motoreIntelligenza() {
+    if (intelligenza) return intelligenza;
+    const modulo = globale && globale.Intelligenza;
+    return modulo && typeof modulo.punteggioCombinato === 'function' ? modulo : null;
+  }
+
+  /**
+   * Costo su cui ordina il criterio scelto. "combinato" usa i pesi di
+   * intelligenza.js (cambi, cammino, attesa, ritardo a cascata, ora); senza il
+   * modulo resta il costo storico, così il motore non si rompe da solo.
+   */
+  function costoDi(esito, criterio) {
+    const misure = esito.punteggio || {};
+    if (criterio === 'combinato' && Number.isFinite(Number(misure.costoCombinato))) {
+      return Number(misure.costoCombinato);
+    }
+    return Number(misure.costoOttimizzato);
+  }
+
+  function perCosto(criterio) {
+    return (a, b) => costoDi(a, criterio) - costoDi(b, criterio) ||
+      a.punteggio.tempoTotale - b.punteggio.tempoTotale;
+  }
 
   /**
    * La soluzione migliore di un pool già calcolato, senza altre ricerche.
@@ -690,20 +755,20 @@
    * si resta sulla più veloce. È una regola sola, quindi la scheda mostra un
    * percorso e non un confronto.
    */
-  function migliore(pool) {
+  function migliore(pool, opzioni) {
     const elenco = poolPulito(pool);
     if (!elenco.length) return null;
     const veloce = elenco.slice().sort(perTempo)[0];
     const limite = veloce.punteggio.tempoTotale * (1 + PESI_MIGLIORE.MAX_RITARDO);
     const ammesse = elenco.filter((esito) => esito.punteggio.tempoTotale <= limite);
-    return ammesse.slice().sort(perCosto)[0] || veloce;
+    return ammesse.slice().sort(perCosto(opzioni && opzioni.criterio))[0] || veloce;
   }
 
   /** Pool ordinato: prima la migliore, poi le altre per arrivo. */
-  function graduatoria(pool) {
+  function graduatoria(pool, opzioni) {
     const elenco = poolPulito(pool);
     if (!elenco.length) return [];
-    const scelto = migliore(elenco);
+    const scelto = migliore(elenco, opzioni);
     const resto = elenco.filter((esito) => esito !== scelto).sort(perTempo);
     return scelto ? [scelto].concat(resto) : resto;
   }
@@ -906,6 +971,10 @@
     migliore: migliore,
     graduatoria: graduatoria,
     PESI_MIGLIORE: PESI_MIGLIORE,
+    /** Inietta intelligenza.js: da quel momento il criterio "combinato" ha i pesi. */
+    impostaIntelligenza: function (modulo) {
+      intelligenza = modulo && typeof modulo.punteggioCombinato === 'function' ? modulo : null;
+    },
     /** Moltiplicatore del peso del cammino (1 = tempo asciutto, 2 = pioggia). */
     impostaPesoCammino: function (valore) {
       const numero = Number(valore);

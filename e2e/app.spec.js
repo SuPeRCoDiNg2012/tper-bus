@@ -473,3 +473,27 @@ test('i tuoi dati elenca le chiavi locali e le FAQ si cercano', async ({ page })
   await page.locator('#faq-cerca').fill('offline');
   await expect(page.locator('#faq-elenco details:not([hidden])')).toHaveCount(1);
 });
+
+test('?debug=1 apre la diagnostica di campo senza cambiare la scheda', async ({ page }) => {
+  await senzaRete(page);
+  await page.goto('/?debug=1');
+  await chiudiOnboarding(page);
+  const pannello = page.locator('#debug-panel');
+  await expect(pannello).toBeVisible();
+  await expect(pannello).toContainText('relay:');
+  await expect(pannello).toContainText('corse lette:');
+  await expect(pannello).toContainText('storico:');
+});
+
+test('la proposta scelta dice perché, con le differenze già calcolate', async ({ page }) => {
+  await percorsoFisso(page);
+  await senzaRete(page);
+  await page.goto('/?da=10002&a=4305&g=2026-11-28&o=09:00');
+  await page.locator('[data-azione="dettagli"]').click();
+  // Le alternative stanno chiuse sotto il riepilogo: si aprono come farebbe
+  // una persona, non forzando l'attributo `hidden`.
+  await page.locator('[data-azione="altre"]').click();
+  const perche = page.locator('.opzione-riga[aria-current="true"] .perche');
+  await expect(perche).toBeVisible({ timeout: 20000 });
+  await expect(perche).toContainText('Perché questa:');
+});

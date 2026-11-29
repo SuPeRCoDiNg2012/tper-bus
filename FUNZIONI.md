@@ -99,8 +99,9 @@ Il motore: orari GTFS, rete, cambi, scelta del percorso migliore, tracciati dell
 | `perTempo(a, b)` | Comparatore: prima chi arriva prima. |
 | `perCosto(a, b)` | Comparatore: prima chi costa meno. |
 | `poolPulito(pool)` | Pool senza duplicati e con il punteggio calcolato. |
-| `migliore(pool)` | Il percorso scelto: minor costo entro il 15% del tempo minimo. |
-| `graduatoria(pool)` | Pool ordinato: in testa il migliore, poi le alternative. |
+| `migliore(pool, opzioni)` | Il percorso scelto: minor costo entro il 15% del tempo minimo; `{ criterio: 'combinato' }` usa i pesi dell'intelligenza. |
+| `graduatoria(pool, opzioni)` | Pool ordinato: in testa il migliore, poi le alternative. |
+| `impostaIntelligenza(modulo)` | Inietta `intelligenza.js` per il criterio `combinato`; senza modulo resta il costo storico. |
 | `alternative(daId, aId, quando, opzioni)` | Pool calcolato dal motore per la scelta migliore. |
 | `pianificaQuando(data, ora, origini, destinazioni, maxCambi, vietate, camminoMax)` | Pianifica su una data/ora esplicita. |
 | `soluzioni(data, origini, destinazioni, maxCambi, camminoMax, vietateBase)` | Tutte le soluzioni di una ricerca, già filtrate. |

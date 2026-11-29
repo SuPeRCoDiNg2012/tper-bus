@@ -7,6 +7,13 @@
   // Le logiche pure vivono in moduli separati, così sono testabili a parte.
   const Tariffe = window.Tariffe;
   const Piedi = window.Piedi;
+  // Criterio unico della scelta: «combinato» usa i pesi di intelligenza.js
+  // (cambi, cammino, attesa, ora, ritardo a cascata) dentro la stessa soglia
+  // del 15% sul tempo minimo. Senza il modulo resta il costo storico.
+  const CRITERIO_PERCORSO = 'combinato';
+  if (typeof TPERRouting !== 'undefined' && TPERRouting.impostaIntelligenza && window.Intelligenza) {
+    TPERRouting.impostaIntelligenza(window.Intelligenza);
+  }
 
   /* ------------------------------------------------------------------ *
    * Configurazione
@@ -44,6 +51,7 @@
   const K_TEMA = 'tperzc_tema_v1';
   const K_APERTE = 'tperzc_fermate_aperte_v1';
   const K_PUSH_PROPOSTO = 'tperzc_push_proposto_v1';
+  const K_PUSH_RITARDI = 'tperzc_push_ritardi_v1';
   const K_TESTO = 'tperzc_testo_v1';
   const K_CONTRASTO = 'tperzc_alto_contrasto_v1';
   const K_FONT_LEGGIBILE = 'tperzc_dislessia_v1';
@@ -239,7 +247,9 @@
   // Linea aperta nella vista dedicata e provenienza della vista orari.
   const lineaVista = { nome: null, capolinea: null };
   let vistaRitorno = null;
-  const diagnostica = { caricamentoMs: null };
+  // Diagnostica di campo: il caricamento dati alimenta il log errori, relay,
+  // latenza e storico alimentano il pannello ?debug=1.
+  const diagnostica = { caricamentoMs: null, relay: null, ms: null, corse: 0, conRitardo: 0, tappe: 0, storico: null, ts: null };
   // Durante il ripristino da un tasto indietro non si aggiungono altre voci.
   let ripristinandoStoria = false;
   let lineeInCaricamento = false;
@@ -4035,6 +4045,12 @@
     return pioggiaPrevista.ore[isoDi(d) + 'T' + due(d.getHours())] || 0;
   }
 
+  // Gli avvisi di ritardo si spengono da soli: chi non li vuole non deve
+  // rinunciare a tutti i promemoria. Default acceso.
+  function avvisiRitardoAttivi() {
+    return leggi(K_PUSH_RITARDI) !== '0';
+  }
+
   function promemoriaProssimiBus() {
     const elenco = [];
     if (!window.Push || typeof Push.pianificaPartenze !== 'function') return elenco;
@@ -4068,12 +4084,13 @@
         });
       }
       const tag = 'avviso-' + voce.slot;
-      Push.pianificaPartenze(partenze, Date.now(), {
+      const prossime = Push.pianificaPartenze(partenze, Date.now(), {
         sogliaMinuti: soglia,
         quanti: PUSH_BUS_QUANTI,
         finestraOre: PUSH_BUS_FINESTRA_ORE,
         distanzaMinima: PUSH_BUS_DISTANZA_MIN
-      }).forEach((corsa) => {
+      });
+      prossime.forEach((corsa) => {
         // Se all'ora della partenza è previsto bagnato si esce prima.
         const extra = Push.minutiPioggia(probabilitaPioggia(corsa.partenza));
         const quando = corsa.quando - extra * 60000;
@@ -4090,6 +4107,20 @@
           tag: tag
         });
       });
+      // Un solo controllo di ritardo per il primo bus di oggi: otto minuti
+      // prima della partenza il Worker chiede a HelloBus se quel bus è in
+      // ritardo. Fuori da oggi non si programma niente.
+      if (avvisiRitardoAttivi() && prossime.length && typeof Push.pianificaControlloRitardo === 'function') {
+        const controllo = Push.pianificaControlloRitardo(prossime[0], Date.now(), {
+          anticipoMinuti: 8,
+          soloGiorno: oggiISO(),
+          slot: voce.slot,
+          fermata: fermata.id,
+          luogo: nomeBreve(fermata.nome),
+          tag: 'ritardo-' + voce.slot
+        });
+        if (controllo) elenco.push(controllo);
+      }
     });
     return elenco;
   }
@@ -4533,6 +4564,15 @@
       riga.checked = !!(pronto && Push.attivo());
       const etichetta = riga.closest('.voce-menu');
       if (etichetta) etichetta.hidden = !pronto;
+    }
+    const rigaRitardi = $('menu-push-ritardi');
+    const notaRitardi = $('menu-push-ritardi-nota');
+    const mostraRitardi = !!(pronto && pushAttivo);
+    if (rigaRitardi) {
+      rigaRitardi.checked = mostraRitardi && avvisiRitardoAttivi();
+      const etichetta = rigaRitardi.closest('.voce-menu');
+      if (etichetta) etichetta.hidden = !mostraRitardi;
+      if (notaRitardi) notaRitardi.hidden = !mostraRitardi;
     }
     if (notaPush) {
       notaPush.hidden = !(pronto && pushAttivo);
@@ -5505,6 +5545,29 @@
       senzaGeometria(t.camminoPrima.da, t.da));
   }
 
+  // Perché la proposta scelta batte le altre: solo differenze già calcolate
+  // (cambi, metri a piedi, arrivo). Se non c'è niente da dire, non si dice.
+  function sintesiPerConfronto(e) {
+    const misure = e.punteggio || {};
+    return {
+      cambi: Number(e.cambi || 0),
+      metriCammino: Number(misure.metriCammino) || 0,
+      arrivo: Number(e.arrivo || 0) + Number(e.camminoFinale || 0)
+    };
+  }
+
+  function percheScelta(scelto, opzioni) {
+    if (!scelto || typeof Intelligenza === 'undefined' || !Intelligenza.spiegaConfronto) return '';
+    const base = sintesiPerConfronto(scelto);
+    for (let i = 0; i < opzioni.length; i += 1) {
+      const altra = opzioni[i];
+      if (!altra || altra === scelto) continue;
+      const testo = Intelligenza.spiegaConfronto(base, sintesiPerConfronto(altra));
+      if (testo) return testo;
+    }
+    return '';
+  }
+
   function htmlAlternative() {
     const opzioni = routing.opzioni || [];
     if (opzioni.length < 2 && !routing.opzionePiedi) return '';
@@ -5526,9 +5589,12 @@
             (e.margine < MARGINE_POCO ? ' <span class="margine-poco">poco margine</span>' : '')
           : '') +
         (piediStimati(e) ? ' · <span class="piedi-stimati">tempi a piedi stimati</span>' : '');
+      const perche = indice === scelto ? percheScelta(e, opzioni) : '';
       return '<button type="button" class="opzione-riga" data-opzione="' + indice + '" aria-current="' + (indice === scelto ? 'true' : 'false') + '">' +
         '<span class="testo"><span class="orari">' + hhmm(uscita) + ' → ' + hhmm(arrivo) + '</span>' +
-        '<span class="meta">' + esc(meta) + note + '</span></span>' +
+        '<span class="meta">' + esc(meta) + note + '</span>' +
+        (perche ? '<span class="perche">Perché questa: ' + esc(perche) + '</span>' : '') +
+        '</span>' +
         '<span class="linee">' + lineeBadge(e) + '</span></button>';
     }).join('');
     const aperte = alternativeAperte || statoSheet === 'piena';
@@ -6989,10 +7055,11 @@
       } else {
         routing.stato = 'ok';
         // Un solo elenco, già ordinato dal motore: in testa il percorso
-        // migliore, sotto le alternative. Nessun criterio da scegliere.
+        // migliore, sotto le alternative. Il criterio è una costante del
+        // codice (CRITERIO_PERCORSO), non una scelta da fare in scheda.
         risultato.esiti.forEach((esito) => coloraTappe(esito));
         routing.opzioni = typeof TPERRouting.graduatoria === 'function'
-          ? TPERRouting.graduatoria(risultato.esiti)
+          ? TPERRouting.graduatoria(risultato.esiti, { criterio: CRITERIO_PERCORSO })
           : risultato.esiti;
         routing.esito = routing.opzioni[0] || null;
         segnaUltimaCorsa(routing.esito);
@@ -7312,6 +7379,7 @@
       ritardo: scarto
     });
     try { scrivi(K_STORICO, JSON.stringify(elenco)); } catch (errore) { /* pieno */ }
+    diagnostica.storico = { linea: linea, scarto: Math.round(scarto), ts: Date.now() };
   }
 
   // Quando HelloBus non risponde, il ritardo tipico della linea alla stessa
@@ -7460,6 +7528,10 @@
       return Math.round(trovato.scarto);
     });
     liveTappe.valori = valori;
+    diagnostica.corse = richieste.size;
+    diagnostica.tappe = tappe.length;
+    diagnostica.conRitardo = valori.filter((valore) => valore != null).length;
+    diagnostica.ts = Date.now();
     liveTappe.esito = esito;
     liveTappe.ts = Date.now();
     liveTappe.caricamento = false;
@@ -7495,6 +7567,15 @@
     const copertura = Intelligenza.coperturaRealtime(conRitardo);
     esito.coperturaLive = copertura;
     esito.affidabilita = copertura.completa ? Intelligenza.affidabilitaRealtime(conRitardo) : null;
+    // Il ritardo noto entra anche nel punteggio dell'esito scelto: da qui in
+    // poi `arrivoStimato` e `costoCombinato` tengono conto della cascata e
+    // dell'affidabilità, non solo il testo della scheda.
+    tappe.forEach((tappa, indice) => {
+      if (valori[indice] != null) tappa.ritardoLive = valori[indice];
+      else delete tappa.ritardoLive;
+    });
+    esito.punteggio = null;
+    if (typeof TPERRouting.punteggio === 'function') TPERRouting.punteggio(esito);
     if (scartaCorsaInRitardo()) return;
     // Il dettaglio è stato disegnato prima che i ritardi arrivassero: senza un
     // ridisegno la riga arancione del cambio resterebbe calcolata ma invisibile.
@@ -7572,9 +7653,13 @@
     for (const relay of relays) {
       if (segnale && segnale.aborted) throw new Error('annullato');
       try {
+        const inizio = Date.now();
         const testo = await fetchTesto(relay.build(target), 9000, segnale);
         if (/TperHellobus:|HellobusHelp:/i.test(testo)) {
           if (relay.id !== 'diretta') scrivi(K_RELAY, relay.id);
+          diagnostica.relay = relay.id;
+          diagnostica.ms = Date.now() - inizio;
+          diagnostica.ts = Date.now();
           return testo;
         }
         ultimoErrore = new Error('Risposta non riconosciuta');
@@ -9489,6 +9574,16 @@
         renderNotificheMenu();
       });
     }
+    const pushRitardi = $('menu-push-ritardi');
+    if (pushRitardi) {
+      pushRitardi.addEventListener('change', (evento) => {
+        scrivi(K_PUSH_RITARDI, evento.target.checked ? '1' : '0');
+        sincronizzaPush();
+        mostraToast(evento.target.checked
+          ? 'Avvisi di ritardo attivi'
+          : 'Avvisi di ritardo spenti');
+      });
+    }
     // Un tasto, due mestieri: torna indietro oppure apre il menu.
     $('btn-menu').addEventListener('click', () => {
       const barra = $('barra');
@@ -10196,6 +10291,37 @@
   /* ------------------------------------------------------------------ *
    * Avvio
    * ------------------------------------------------------------------ */
+  // ?debug=1: pannello di campo, fuori dalla UI normale. Serve a verificare
+  // da telefono relay, latenza, corse lette e ultima scrittura dello storico
+  // senza aprire DevTools.
+  function debugAttivo() {
+    try { return new URLSearchParams(location.search).get('debug') === '1'; } catch (errore) { return false; }
+  }
+
+  function avviaDiagnostica() {
+    if (!debugAttivo() || !document.body) return;
+    const box = document.createElement('pre');
+    box.id = 'debug-panel';
+    document.body.appendChild(box);
+    const ora = (ms) => new Date(ms).toLocaleTimeString('it-IT');
+    const aggiorna = () => {
+      const storico = diagnostica.storico;
+      box.textContent = [
+        'relay: ' + (diagnostica.relay || leggi(K_RELAY) || '—') +
+          (diagnostica.ms != null ? ' · ' + diagnostica.ms + ' ms' : ''),
+        'corse lette: ' + diagnostica.conRitardo + '/' + diagnostica.tappe +
+          (diagnostica.corse ? ' · ' + diagnostica.corse + ' richieste' : ''),
+        'ultimo dato: ' + (diagnostica.ts ? ora(diagnostica.ts) : '—'),
+        'storico: ' + (storico
+          ? 'linea ' + storico.linea + ' ' + (storico.scarto >= 0 ? '+' : '') + storico.scarto +
+            ' s · ' + ora(storico.ts)
+          : 'nessuna scrittura')
+      ].join('\n');
+    };
+    aggiorna();
+    setInterval(aggiorna, 1000);
+  }
+
   async function avvia() {
     // Tema prima della mappa: così all'apertura non si vede un lampo bianco.
     applicaTema(temaPreferito(), false);
@@ -10210,6 +10336,7 @@
     collegaErrori();
     initMappa();
     collegaEventi();
+    avviaDiagnostica();
     avviaOrologio();
     gestisciInstallazione();
     registraServiceWorker();

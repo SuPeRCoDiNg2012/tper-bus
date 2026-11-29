@@ -21,8 +21,15 @@
  */
 
 import { inviaPush } from './crypto.mjs';
+import { ritardoDellaCorsa, orarioDaSecondi } from './ritardi.mjs';
 
-const LIMITE_PROMEMORIA = 40;
+const LIMITE_PROMEMORIA = 48;
+// Un avviso di ritardo parte solo se il bus è almeno due minuti indietro:
+// sotto è rumore, e due notifiche per lo stesso bus fanno spegnere il push.
+const RITARDO_MINIMO = 120;
+// Tetto giornaliero per telefono: oltre, l'avviso non è più un servizio.
+const RITARDI_MAX_GIORNO = 3;
+const HELLOBUS = 'https://hellobuswsweb.tper.it/web-services/hellobus.asmx/QueryHellobus';
 const GIORNO = 24 * 3600 * 1000;
 const INDICE = 'indice';
 // Silenzio notturno: un avviso alle 3 fa disattivare tutto. L'ultima corsa è
@@ -133,7 +140,14 @@ function normalizzaPromemoria(elenco) {
       fermata: String(voce.fermata || '').slice(0, 24),
       // Stesso tag della notifica locale: se arrivano tutte e due, la seconda
       // sostituisce la prima invece di lasciare due avvisi uguali.
-      tag: String(voce.tag || '').slice(0, 48)
+      tag: String(voce.tag || '').slice(0, 48),
+      // Solo i controlli di ritardo hanno un tipo: gli altri promemoria
+      // restano com'erano e il Worker li spedisce alla data indicata.
+      tipo: voce.tipo === 'ritardo' ? 'ritardo' : '',
+      linea: String(voce.linea || '').slice(0, 8),
+      partenza: Number.isFinite(Number(voce.partenza)) ? Number(voce.partenza) : null,
+      giorno: /^\d{4}-\d{2}-\d{2}$/.test(String(voce.giorno || '')) ? String(voce.giorno) : '',
+      luogo: String(voce.luogo || '').slice(0, 60)
     }))
     .sort((a, b) => a.quando - b.quando);
 }
@@ -184,6 +198,90 @@ function prossimaScadenza(record) {
   return minore;
 }
 
+// Giorno locale di Bologna: un controllo rimasto in coda non deve parlare di
+// un bus di ieri solo perché il cron è passato dopo mezzanotte.
+function giornoLocale(ms) {
+  try {
+    return new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'Europe/Rome',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit'
+    }).format(new Date(ms));
+  } catch (errore) {
+    const data = new Date(ms);
+    return data.getUTCFullYear() + '-' +
+      String(data.getUTCMonth() + 1).padStart(2, '0') + '-' +
+      String(data.getUTCDate()).padStart(2, '0');
+  }
+}
+
+async function testoHellobus(voce) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 8000);
+  try {
+    const url = HELLOBUS + '?fermata=' + encodeURIComponent(voce.fermata) +
+      '&linea=' + encodeURIComponent(voce.linea) +
+      '&oraHHMM=' + encodeURIComponent(orarioDaSecondi(voce.partenza));
+    const risposta = await fetch(url, { signal: controller.signal });
+    if (!risposta.ok) return null;
+    return await risposta.text();
+  } catch (errore) {
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/**
+ * Controlla una corsa salvata e avvisa se è in ritardo. Non lancia mai: un
+ * HelloBus muto deve consumare il controllo, non bloccare gli altri.
+ */
+async function controllaRitardo(env, id, record, voce, vapid, adesso) {
+  const esito = { inviato: false, scaduta: false };
+  if (!voce.fermata || !voce.linea || voce.partenza == null) return esito;
+  if (voce.giorno && voce.giorno !== giornoLocale(adesso)) return esito;
+  if (inSilenzio(adesso, voce.tag)) return esito;
+  const giorno = giornoLocale(adesso);
+  const stato = record.ritardi && record.ritardi.giorno === giorno
+    ? record.ritardi : { giorno: giorno, n: 0 };
+  if (stato.n >= RITARDI_MAX_GIORNO) return esito;
+  const testo = await testoHellobus(voce);
+  const scarto = ritardoDellaCorsa(testo, voce.linea, voce.partenza);
+  if (scarto == null || scarto < RITARDO_MINIMO) return esito;
+  const minuti = Math.round(scarto / 60);
+  const risposta = await inviaPush({
+    sottoscrizione: record.sottoscrizione,
+    payload: JSON.stringify({
+      titolo: 'Linea ' + voce.linea + ' in ritardo di ' + minuti + ' min',
+      corpo: (voce.luogo ? 'Da ' + voce.luogo + ' · ' : '') +
+        'corsa delle ' + orarioDaSecondi(voce.partenza) +
+        ' prevista alle ' + orarioDaSecondi(voce.partenza + scarto),
+      fermata: voce.fermata,
+      tag: voce.tag
+    }),
+    vapid
+  });
+  if (risposta.status === 404 || risposta.status === 410) {
+    // Sottoscrizione revocata: si toglie tutto, come fa il giro normale.
+    await env.PUSH_KV.delete('sub:' + id);
+    const indice = await leggiIndice(env);
+    if (id in indice) {
+      delete indice[id];
+      await scriviIndice(env, indice);
+    }
+    esito.scaduta = true;
+    return esito;
+  }
+  if (!risposta.ok) return esito;
+  record.ritardi = { giorno: giorno, n: stato.n + 1 };
+  record.consegne = (Number(record.consegne) || 0) + 1;
+  record.ultimoInvio = adesso;
+  record.ultimoErrore = null;
+  esito.inviato = true;
+  return esito;
+}
+
 async function consegna(env) {
   const vapid = vapidDi(env);
   if (!vapid) return { inviati: 0, scartati: 0, motivo: 'vapid-non-configurato' };
@@ -215,6 +313,13 @@ async function consegna(env) {
       // arriverebbe alle 6 un «Bus 13 tra 5 min» di tre ore prima.
       if (inSilenzio(adesso, voce.tag)) {
         scartati += 1;
+        continue;
+      }
+      if (voce.tipo === 'ritardo') {
+        const controllo = await controllaRitardo(env, id, record, voce, vapid, adesso);
+        if (controllo.inviato) inviati += 1;
+        else scartati += 1;
+        if (controllo.scaduta) spenta = true;
         continue;
       }
       try {
@@ -306,7 +411,11 @@ export default {
         creato: precedente ? precedente.creato : Date.now(),
         consegne: precedente ? Number(precedente.consegne) || 0 : 0,
         ultimoInvio: precedente ? precedente.ultimoInvio || null : null,
-        ultimoErrore: precedente ? precedente.ultimoErrore || null : null
+        ultimoErrore: precedente ? precedente.ultimoErrore || null : null,
+        // Il tetto giornaliero vive qui: se la sincronizzazione lo azzerasse,
+        // l'app aperta ogni minuto lo rimetterebbe a zero e il limite non
+        // esisterebbe più.
+        ritardi: precedente ? precedente.ritardi || null : null
       };
       await scrivi(env, id, record);
       const indice = await leggiIndice(env);

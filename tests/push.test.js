@@ -186,3 +186,30 @@ test('la partenza resta in chiaro accanto al momento della notifica', () => {
   assert.equal(scelta.partenza, adesso + 30 * 60000);
   assert.equal(scelta.quando, adesso + 25 * 60000);
 });
+
+test('il controllo di ritardo si programma otto minuti prima, solo per oggi', () => {
+  const adesso = new Date(2026, 10, 29, 8, 0, 0).getTime();
+  const corsa = { linea: '25', partenza: new Date(2026, 10, 29, 9, 5, 0).getTime() };
+  const voce = push.pianificaControlloRitardo(corsa, adesso, {
+    anticipoMinuti: 8,
+    soloGiorno: '2026-11-29',
+    slot: 'casa',
+    fermata: '10002',
+    luogo: 'Piazza Maggiore',
+    tag: 'ritardo-casa'
+  });
+  assert.ok(voce);
+  assert.equal(voce.quando, adesso + 57 * 60000);
+  assert.equal(voce.partenza, 9 * 3600 + 5 * 60);
+  assert.equal(voce.tipo, 'ritardo');
+  assert.equal(voce.giorno, '2026-11-29');
+  assert.equal(voce.id, 'ritardo-casa-' + Math.round(corsa.partenza / 1000));
+  // La corsa di domani non entra nel controllo di oggi, e una già partita
+  // nemmeno: il Worker non deve ricevere avvisi impossibili.
+  const domani = new Date(2026, 10, 30, 9, 5, 0).getTime();
+  assert.equal(push.pianificaControlloRitardo({ linea: '25', partenza: domani }, adesso, {
+    soloGiorno: '2026-11-29'
+  }), null);
+  assert.equal(push.pianificaControlloRitardo({ linea: '25', partenza: adesso + 60000 }, adesso, {}), null);
+  assert.equal(push.pianificaControlloRitardo(null, adesso, {}), null);
+});

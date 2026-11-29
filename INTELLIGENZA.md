@@ -23,6 +23,19 @@ quello del livello 0. L'intelligenza non blocca mai il calcolo.
 Tutti in `PESI` in cima al file. Cambiarli lì cambia il comportamento ovunque,
 e i test dicono subito se il risultato non è più quello atteso.
 
+## Criterio del percorso
+
+`routing.js` ordina un pool già calcolato. Senza opzioni usa il costo storico
+(`costoOttimizzato`); con `{ criterio: 'combinato' }` usa `costoCombinato`,
+cioè il costo storico più i termini di questo modulo: ritardo a cascata,
+aggiustamento dell'ora, affidabilità. La soglia resta quella sola del 15% sul
+tempo minimo: fuori, vince comunque il più veloce.
+
+Il confronto prima/dopo su percorsi reali è `node scripts/confronto-pesi.js`:
+Bologna–Imola (bus e treno), S. Lazzaro e Porretta. Serve a vedere se attivare
+i pesi cambia la proposta prima di cambiare i numeri, non a produrre una verità
+sui singoli viaggi.
+
 ## Soglie
 
 | Soglia | Valore | Uso |
@@ -81,11 +94,14 @@ compare più: il limite è per tipo, non globale, così un utente che ignora
   nei conti di copertura, affidabilità o cambi a rischio: quelli restano solo
   sui dati live.
   `intelligenza.js` è nel precache del service worker.
-- **Non ancora collegato**: `punteggio` di `routing.js` non usa
-  `punteggioCombinato`, quindi i pesi non cambiano ancora *quale* percorso
-  viene scelto, solo come viene raccontato. Restano fuori anche
-  `ritardoCascata` sull'arrivo finale, la riga del suggerimento e la cache
-  dei risultati.
+- **Collegato al routing**: `punteggio` di `routing.js` espone
+  `costoCombinato`, `ritardoCascata` e `arrivoStimato`; `migliore` e
+  `graduatoria` accettano `{ criterio: 'combinato' }`, che `app.js` passa con
+  la costante esplicita `CRITERIO_PERCORSO`. Il criterio somma i termini nuovi
+  al costo storico, quindi non perde fermate, linee diverse, cambi corti,
+  attese lunghe e pioggia. `ritardoCascata` entra anche dopo i dati live, sui
+  ritardi appena letti per l'esito scelto. Restano fuori la riga del
+  suggerimento in cima, la cache dei risultati e gli eventi.
 - **Verifica**: il ritardo live e la stima sono coperti da test end-to-end con
   HelloBus simulato e percorso fissato; non sono stati visti con HelloBus reale,
   che in prova non produce ritardi controllabili.

@@ -14,6 +14,9 @@
   // Base del Worker, senza slash finale. Vuota = funzione spenta.
   const ENDPOINT = 'https://muovi-bologna-push.zeno-astolfi12.workers.dev';
   const K_ATTIVO = 'tperzc_push_v1';
+  // Tetto dell'elenco consegnato al Worker. Con i controlli di ritardo ogni
+  // preferito aggiunge una voce: 40 lasciava fuori il promemoria feriale.
+  const LIMITE_PROMEMORIA = 48;
 
   let chiaveCache = null;
   let promemoriaInCoda = [];
@@ -125,7 +128,15 @@
    * corsa di stasera) arriva anche se poi l'app viene chiusa.
    */
   async function sincronizza(elenco) {
-    promemoriaInCoda = Array.isArray(elenco) ? elenco.slice(0, 40) : [];
+    // Si tengono i promemoria più vicini, non i primi arrivati: con i controlli
+    // di ritardo in coda, un taglio per ordine di inserimento poteva lasciare
+    // fuori proprio quelli di oggi.
+    promemoriaInCoda = Array.isArray(elenco)
+      ? elenco
+        .filter((voce) => voce && Number.isFinite(Number(voce.quando)))
+        .sort((a, b) => Number(a.quando) - Number(b.quando))
+        .slice(0, LIMITE_PROMEMORIA)
+      : [];
     if (!attivo()) return { esito: 'spento' };
     const sotto = await sottoscrizione();
     if (!sotto) return { esito: 'senza-sottoscrizione' };
@@ -182,6 +193,43 @@
     return tenute;
   }
 
+  /**
+   * Un controllo di ritardo per la prossima corsa di oggi. Il Worker lo
+   * esegue `anticipoMinuti` prima della partenza: chiede a HelloBus se quella
+   * corsa è in ritardo e avvisa solo sopra i due minuti. Fuori dal giorno
+   * indicato non si programma niente.
+   */
+  function pianificaControlloRitardo(corsa, adessoMs, opzioni) {
+    const scelte = opzioni || {};
+    if (!corsa || !corsa.linea) return null;
+    const partenza = Number(corsa.partenza);
+    if (!Number.isFinite(partenza)) return null;
+    const adesso = Number(adessoMs) || Date.now();
+    const anticipo = Math.max(0, Number(scelte.anticipoMinuti) || 8) * 60000;
+    const quando = partenza - anticipo;
+    if (quando <= adesso) return null;
+    const data = new Date(partenza);
+    const giorno = data.getFullYear() + '-' +
+      String(data.getMonth() + 1).padStart(2, '0') + '-' +
+      String(data.getDate()).padStart(2, '0');
+    if (scelte.soloGiorno && giorno !== scelte.soloGiorno) return null;
+    return {
+      id: 'ritardo-' + String(scelte.slot || '') + '-' + Math.round(partenza / 1000),
+      quando: quando,
+      // Il testo vero lo compone il Worker col ritardo letto: qui resta un
+      // segnaposto, così la voce è valida anche prima di sapere il numero.
+      titolo: 'Ritardo linea ' + String(corsa.linea),
+      corpo: '',
+      fermata: String(scelte.fermata || ''),
+      tag: String(scelte.tag || ('ritardo-' + String(corsa.linea))),
+      tipo: 'ritardo',
+      linea: String(corsa.linea),
+      partenza: data.getHours() * 3600 + data.getMinutes() * 60,
+      giorno: giorno,
+      luogo: String(scelte.luogo || '')
+    };
+  }
+
   // Silenzio notturno: fra le 23 e le 6 non parte niente, perché un avviso
   // alle tre sveglia e basta. L'ultima corsa e il promemoria feriale sono
   // l'eccezione: sono a un'ora scelta (o a mezzanotte) e servono proprio lì.
@@ -227,6 +275,7 @@
     spegni: spegni,
     sincronizza: sincronizza,
     pianificaPartenze: pianificaPartenze,
+    pianificaControlloRitardo: pianificaControlloRitardo,
     inSilenzio: inSilenzio,
     minutiPioggia: minutiPioggia,
     stato: stato,

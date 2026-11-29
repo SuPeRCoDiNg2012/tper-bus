@@ -446,3 +446,65 @@ test('il peso del cammino cambia solo il costo ottimizzato', async () => {
   routing.impostaPesoCammino('boh');
   assert.ok(routing.calcola('A', destinazioni, GIORNO, { maxCambi: 3 }).punteggio);
 });
+
+test('il criterio combinato usa ritardo, ora e pesi dell’intelligenza', async () => {
+  const routing = await caricaRouting(dati([]));
+  const intelligenza = require('../intelligenza');
+  routing.impostaIntelligenza(intelligenza);
+
+  const puntuale = esitoFinto([
+    tappaFinta('20', 600, 1100, 4, 300),
+    tappaFinta('27', 1200, 2000, 4, 600)
+  ]);
+  const inRitardo = esitoFinto([
+    tappaFinta('20', 600, 1100, 4, 300),
+    tappaFinta('27', 1200, 1990, 4, 600)
+  ]);
+  // Il secondo arriva 10 secondi prima, ma la corsa che lo porta è mezz'ora
+  // indietro: il criterio storico lo sceglie, quello combinato no.
+  inRitardo.tappe[1].ritardoLive = 1800;
+
+  routing.punteggio(inRitardo);
+  routing.punteggio(puntuale);
+  assert.equal(inRitardo.punteggio.ritardoCascata, 1800);
+  assert.equal(inRitardo.punteggio.arrivoStimato, inRitardo.arrivo + 1800);
+  assert.ok(inRitardo.punteggio.costoCombinato > puntuale.punteggio.costoCombinato);
+
+  assert.equal(routing.migliore([inRitardo, puntuale]), inRitardo);
+  assert.equal(routing.migliore([inRitardo, puntuale], { criterio: 'combinato' }), puntuale);
+  assert.equal(routing.graduatoria([inRitardo, puntuale], { criterio: 'combinato' })[0], puntuale);
+});
+
+test('la fascia di punta pesa solo nel criterio combinato', async () => {
+  const routing = await caricaRouting(dati([]));
+  routing.impostaIntelligenza(require('../intelligenza'));
+
+  // Stesso viaggio, stesso tempo: alle 08:00 i due cambi costano 60 secondi
+  // in più nel criterio combinato. Il costo storico non si muove.
+  const tappe = (base) => [
+    tappaFinta('20', base, base + 300, 4, 300),
+    tappaFinta('25', base + 600, base + 900, 4, 300),
+    tappaFinta('27', base + 1200, base + 1500, 4, 300)
+  ];
+  const punta = sincePunteggio(routing, tappe(28800), 28800);
+  const tranquilla = sincePunteggio(routing, tappe(43200), 43200);
+
+  assert.equal(punta.costoOttimizzato, tranquilla.costoOttimizzato);
+  assert.equal(punta.aggiustamentoOra - tranquilla.aggiustamentoOra, 60);
+  assert.equal(punta.costoCombinato - tranquilla.costoCombinato, 60);
+});
+
+function sincePunteggio(routing, tappe, richiesta) {
+  return routing.punteggio(esitoFinto(tappe, { richiesta: richiesta }));
+}
+
+test('senza il modulo dell’intelligenza il criterio combinato non inventa pesi', async () => {
+  const routing = await caricaRouting(dati([]));
+  routing.impostaIntelligenza(null);
+  const uno = esitoFinto([tappaFinta('20', 600, 1100, 4, 300), tappaFinta('27', 1200, 2000, 4, 600)]);
+  const due = esitoFinto([tappaFinta('20', 600, 1100, 4, 300), tappaFinta('27', 1200, 1990, 4, 600)]);
+  const misure = routing.punteggio(due);
+  assert.equal(misure.costoCombinato, misure.costoOttimizzato);
+  assert.equal(misure.ritardoCascata, 0);
+  assert.equal(routing.migliore([uno, due], { criterio: 'combinato' }), due);
+});
