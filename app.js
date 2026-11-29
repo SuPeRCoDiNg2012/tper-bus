@@ -377,6 +377,16 @@
     return lineaBase(nome);
   }
 
+  // Il nome interno resta S1A per orari, ricerca e filtri; quello che si legge
+  // è la categoria del treno: REG, RV o MEX.
+  function etichettaLinea(nome, tipo) {
+    if ((tipo === 1 || tipo === 2) && typeof TPERRouting !== 'undefined' &&
+        typeof TPERRouting.etichettaTreno === 'function') {
+      return TPERRouting.etichettaTreno(nome);
+    }
+    return nome;
+  }
+
   function lineeDellaFermata(fermata) {
     const viste = new Set();
     const elenco = [];
@@ -431,6 +441,7 @@
       .filter((voce) => voce.base === base)
       .sort((a, b) => (b.corse || 0) - (a.corse || 0));
     if (!voci.length) return null;
+    const tipo = voci[0].tipo;
     const capolinea = [];
     const visti = new Set();
     voci.forEach((voce) => {
@@ -490,6 +501,7 @@
     });
     return {
       base: base,
+      tipo: tipo,
       nome: voci[0].nome,
       colore: coloreLinea(voci[0].nome),
       capolinea: capolinea,
@@ -3100,7 +3112,7 @@
       html += '<div class="gruppo-titolo">Linee</div>' + suggerimenti.linee.map((linea) =>
         '<button type="button" class="voce" role="option" data-linea="' + esc(linea.nome) + '">' +
         '<span class="voce-ico">' + (linea.tipo === 1 || linea.tipo === 2 ? ICONA_TRENO : ICONA_BUS) + '</span>' +
-        '<span class="voce-testo"><span class="voce-nome">Linea ' + esc(linea.nome) + '</span>' +
+        '<span class="voce-testo"><span class="voce-nome">Linea ' + esc(etichettaLinea(linea.nome, linea.tipo)) + '</span>' +
         '<span class="voce-motivo">' + esc(linea.capolinea.slice(0, 3).join(' · ') +
           (linea.capolinea.length > 3 ? ' · +' + (linea.capolinea.length - 3) : '') || 'Nessuna direzione') +
         '</span></span>' + ICONA_PIU + '</button>'
@@ -8025,7 +8037,7 @@
       ? '<div class="chips-linea" role="group" aria-label="Filtra per linea">' +
         chipFiltroLinea('', 'Tutte') + linee.map((base) => {
           const info = perBase.get(base);
-          return chipFiltroLinea(base, base, {
+          return chipFiltroLinea(base, etichettaLinea(base, info && info.tipo), {
             colore: info && info.colore ? info.colore[0] : null,
             attiva: info ? info.attiva : true,
             quando: info && info.prossima ? hhmm(info.prossima.orario) : ''
@@ -8662,7 +8674,7 @@
     const treno = linea.tipo === 1 || linea.tipo === 2;
     const peopleMover = String(linea.nome).toUpperCase() === 'MEX';
     let html = '<div class="linea-testa"><div>' +
-      '<h2 class="linea-nome">Linea ' + esc(linea.nome) + '</h2>' +
+      '<h2 class="linea-nome">Linea ' + esc(etichettaLinea(linea.nome, linea.tipo)) + '</h2>' +
       '<p class="linea-pos">' + (peopleMover ? 'People mover' : treno ? 'Treno' : 'Bus') + ' · ' +
       (ultima ? 'ultima corsa ' + esc(hhmm(ultima.secondi)) : 'orari non disponibili per oggi') +
       '</p>' + (ritardoTipico(linea.nome) != null

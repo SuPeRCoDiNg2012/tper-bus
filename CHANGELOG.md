@@ -12,6 +12,8 @@ Tutte le modifiche importanti dell'app. Formato basato su [Keep a Changelog](htt
 
 - **Una fermata alla volta**: aprendo la scheda di una fermata spariscono dalla mappa tutte le altre fermate e i raggruppamenti; resta solo il pin di quella scelta, insieme ai bus in arrivo. Tornando alla mappa normale ricompaiono tutte.
 
+- **Treni chiamati per categoria**: le sigle SFM (`S1A`, `S2A`, `S4B`, `S5`…) non compaiono più nei badge. I treni regionali si leggono `REG`, i regionali veloci `RV`; il people mover resta `MEX`. I nomi interni restano invariati per orari, ricerca e filtri.
+
 - **Elenco della fermata allineato alla mappa**: l'elenco parte dalle linee che hanno davvero corse negli orari per quella fermata, tiene l'ordine del dataset ufficiale e aggiunge quelle presenti solo negli orari (alla Stazione Centrale compare così N5). 77 e FBV restano nel dataset regionale ma non hanno route, corse né tracciati nel GTFS attuale, quindi non vengono disegnati né inventati; se una fermata non ha corse nel GTFS resta l'elenco ufficiale. La regola è `Linee.allineaLinee`, con test sui dati reali della fermata 2.
 
 - **Bus in tempo reale visibili, con l'icona**: l'inquadratura della fermata non scavalca più quella dei bus e il fit parte dopo il caricamento della mappa, così i mezzi non finiscono fuori schermo. Ogni bus è un pallino con il colore della linea e l'icona dell'autobus, con sopra il numero in bianco; la stima dall'orario resta tratteggiata.
