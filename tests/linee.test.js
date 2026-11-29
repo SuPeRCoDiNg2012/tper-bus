@@ -150,3 +150,25 @@ test('andata e ritorno della stessa linea restano sulla stessa corsia', () => {
     assert.ok(Math.abs(punto[1] - ritorno[indice][1]) < 1e-9);
   });
 });
+
+test('un ramo che piega in basso resta sulla stessa corsia del tronco', () => {
+  // Andata a est, ritorno a ovest e un ramo che, dopo il tronco, scende a sud:
+  // gli estremi del ramo sono più verticali che orizzontali, quindi il vecchio
+  // segno preso dagli estremi lo avrebbe messo dalla parte opposta. Con la
+  // fermata come ancora il lato si decide sul tronco, dove passano tutti.
+  const andataPunti = [[11.34, 44.49], [11.35, 44.49], [11.36, 44.49]];
+  const ritornoPunti = andataPunti.slice().reverse();
+  const ramoPunti = andataPunti.concat([[11.36, 44.46]]);
+  const ancora = [11.35, 44.49];
+
+  const andata = Linee.scostaCorsia(andataPunti, 20, ancora);
+  const ritorno = Linee.scostaCorsia(ritornoPunti, 20, ancora).reverse();
+  const ramo = Linee.scostaCorsia(ramoPunti, 20, ancora);
+
+  // Il tratto condiviso sta a nord della via originale per tutte e tre le forme.
+  [andata[1], ritorno[1], ramo[1]].forEach((punto) => {
+    assert.ok(punto[1] > 44.49, 'corsia finita dal lato opposto: ' + punto[1]);
+  });
+  assert.ok(Math.abs(ramo[1][1] - andata[1][1]) < 1e-9);
+  assert.ok(ramoPunti[ramoPunti.length - 1][1] < 44.49, 'il ramo deve piegare a sud');
+});

@@ -233,20 +233,64 @@
   }
 
   /**
+   * Verso del segmento più vicino a un punto di riferimento, in coordinate
+   * geografiche. Restituisce 1 per est/nord, -1 per ovest/sud e 0 se il punto
+   * non è utilizzabile.
+   */
+  function versoAllAncora(punti, ancora) {
+    const coseno = Math.cos((ancora[1] * Math.PI) / 180);
+    let migliore = null;
+    let minima = Infinity;
+    for (let i = 1; i < punti.length; i += 1) {
+      const a = punti[i - 1];
+      const b = punti[i];
+      const ax = (a[0] - ancora[0]) * coseno;
+      const ay = a[1] - ancora[1];
+      const bx = (b[0] - ancora[0]) * coseno;
+      const by = b[1] - ancora[1];
+      const dx = bx - ax;
+      const dy = by - ay;
+      const lunghezza = dx * dx + dy * dy;
+      let t = lunghezza ? -(ax * dx + ay * dy) / lunghezza : 0;
+      if (t < 0) t = 0;
+      else if (t > 1) t = 1;
+      const px = ax + t * dx;
+      const py = ay + t * dy;
+      const distanza = px * px + py * py;
+      if (distanza < minima) {
+        minima = distanza;
+        migliore = { dx: (b[0] - a[0]) * coseno, dy: b[1] - a[1] };
+      }
+    }
+    if (!migliore) return 0;
+    return Math.abs(migliore.dx) >= Math.abs(migliore.dy)
+      ? (migliore.dx < 0 ? -1 : 1)
+      : (migliore.dy < 0 ? -1 : 1);
+  }
+
+  /**
    * Scostamento di una forma lungo la corsia di una linea. Il lato viene
    * normalizzato rispetto al verso di percorrenza: andata e ritorno della
    * stessa linea finiscono così sulla stessa corsia, non su due righe opposte.
+   * Se si passa la fermata come `ancora`, il verso si legge dal segmento più
+   * vicino a quel punto: un ramo che piega altrove non ribalta più la corsia.
    */
-  function scostaCorsia(punti, metri) {
+  function scostaCorsia(punti, metri, ancora) {
     if (!Array.isArray(punti) || punti.length < 2) return scosta(punti, metri);
-    const primo = punti[0];
-    const ultimo = punti[punti.length - 1];
-    const dx = ultimo[0] - primo[0];
-    const dy = ultimo[1] - primo[1];
-    // Ovest→est o sud→nord è il verso positivo; il contrario cambia segno.
-    const segno = Math.abs(dx) >= Math.abs(dy)
-      ? (dx < 0 ? -1 : 1)
-      : (dy < 0 ? -1 : 1);
+    let segno = 0;
+    if (Array.isArray(ancora) && Number.isFinite(ancora[0]) && Number.isFinite(ancora[1])) {
+      segno = versoAllAncora(punti, ancora);
+    }
+    if (!segno) {
+      const primo = punti[0];
+      const ultimo = punti[punti.length - 1];
+      const dx = ultimo[0] - primo[0];
+      const dy = ultimo[1] - primo[1];
+      // Ovest→est o sud→nord è il verso positivo; il contrario cambia segno.
+      segno = Math.abs(dx) >= Math.abs(dy)
+        ? (dx < 0 ? -1 : 1)
+        : (dy < 0 ? -1 : 1);
+    }
     return scosta(punti, metri * segno);
   }
 

@@ -8743,12 +8743,17 @@
         if (!corsie.has(chiave)) corsie.set(chiave, corsie.size);
       });
       const centro = (corsie.size - 1) / 2;
+      // La fermata è il punto in cui tutte le forme si incontrano: il lato
+      // della corsia si decide lì, non sugli estremi della singola forma.
+      const ancora = fermata.lon != null && fermata.lat != null
+        ? [fermata.lon, fermata.lat]
+        : null;
       const features = scelte.map((scelta) => {
         const chiave = scelta.voce.base || scelta.voce.nome;
         const corsia = (corsie.get(chiave) - centro) * LARGHEZZA_CORSIA;
         let punti = scelta.punti;
         if (typeof Linee.scostaCorsia === 'function') {
-          punti = Linee.scostaCorsia(punti, corsia);
+          punti = Linee.scostaCorsia(punti, corsia, ancora);
         } else if (typeof Linee.scosta === 'function') {
           punti = Linee.scosta(punti, corsia);
         }
