@@ -258,8 +258,6 @@
   // Puntini dei bus sulla mappa mentre si guarda una fermata: posizione
   // stimata dall'orario o dal tempo reale, mai un GPS che non abbiamo.
   const busMappa = { marker: [], token: 0, fermata: null, ultimi: [], inquadrata: null, ts: 0 };
-  // La vista «Da questa fermata» si apre e si chiude senza cambiare schermata.
-  let destinazioniAperte = false;
 
   const $ = (id) => document.getElementById(id);
   // Set unico di icone: Lucide inline, nessuna CDN e nessun font esterno.
@@ -401,46 +399,25 @@
     return ora.getHours() * 3600 + ora.getMinutes() * 60 + ora.getSeconds();
   }
 
-  // La mappa della fermata ha un orologio proprio: "adesso" oppure un'ora
-  // scelta. Non è il giorno del pianificatore, così cambiare l'uno non sposta
-  // l'altro. `null` significa adesso.
-  let mappaQuando = null;
-
+  // La fermata mostra sempre il giorno e l'ora reali: niente macchina del tempo.
   function mappaAdesso() {
-    return !mappaQuando || mappaQuando.adesso;
+    return true;
   }
 
   function giornoMappa() {
-    return mappaQuando && mappaQuando.giorno ? mappaQuando.giorno : oggiISO();
+    return oggiISO();
   }
 
   function oraMappa() {
-    return mappaQuando && mappaQuando.orario ? mappaQuando.orario : oraAdesso();
+    return oraAdesso();
   }
 
   function secondiMappa() {
-    if (mappaAdesso()) return secondiAdesso();
-    const parti = String(oraMappa()).split(':');
-    return (parseInt(parti[0], 10) || 0) * 3600 + (parseInt(parti[1], 10) || 0) * 60;
+    return secondiAdesso();
   }
 
   function dataMappa() {
     return dataDaGiornoEOra(giornoMappa(), oraMappa());
-  }
-
-  function resetMappaQuando() {
-    mappaQuando = null;
-  }
-
-  function impostaMappaQuando(giorno, orario, adesso) {
-    const g = giorno || oggiISO();
-    const o = orario || oraAdesso();
-    mappaQuando = adesso ? null : { giorno: g, orario: o, adesso: false };
-    orariGiorno.chiave = null;
-    live.aperto = -1;
-    if (mappaAdesso()) caricaLive(true);
-    else pulisciBusMappa();
-    renderLive();
   }
 
   /**
@@ -6035,7 +6012,6 @@
     live.aperto = -1;
     live.avvisa = null;
     pulisciBusMappa();
-    resetMappaQuando();
     // Gli orari programmati arrivano dal GTFS: se non sono ancora in memoria
     // si caricano adesso e la vista si ridisegna da sola.
     if (typeof TPERRouting !== 'undefined' && TPERRouting.carica &&
@@ -7940,22 +7916,6 @@
         });
       });
     }
-    // Con la macchina del tempo non esistono arrivi "live": si leggono gli
-    // orari del giorno scelto e si contano i minuti da quell'ora, non da adesso.
-    if (!mappaAdesso() || giornoMappa() !== oggiISO()) {
-      const secondi = secondiMappa();
-      return programmati
-        .filter((arrivo) => arrivo.orario != null && arrivo.orario >= secondi - 60)
-        .sort((a, b) => a.orario - b.orario || a.linea.localeCompare(b.linea, 'it'))
-        .map((arrivo) => ({
-          linea: arrivo.linea,
-          ora: arrivo.ora,
-          minuti: Math.max(0, Math.round((arrivo.orario - secondi) / 60)),
-          destinazione: arrivo.destinazione,
-          capolineaId: arrivo.capolineaId,
-          tipo: 'programmato'
-        }));
-    }
     const adesso = new Date();
     const adessoMinuti = adesso.getHours() * 60 + adesso.getMinutes();
     if (typeof VistaPercorso.arriviUniti === 'function') {
@@ -8168,77 +8128,6 @@
     renderLive();
   }
 
-  function mappaQuandoHTML() {
-    const adesso = mappaAdesso();
-    const oggi = giornoMappa() === oggiISO();
-    const etichettaGiorno = adesso ? 'Adesso' : (oggi ? 'Oggi' : 'Domani') + ' · ' + oraMappa();
-    // Un pannello chiuso per impostazione predefinita: la macchina del tempo
-    // serve, ma non deve occupare una riga intera della scheda ogni volta.
-    return '<details class="mappa-quando"' + (adesso ? '' : ' open') + '>' +
-      '<summary aria-live="polite">Ora della mappa · <b>' + esc(etichettaGiorno) + '</b></summary>' +
-      '<div class="mappa-quando-corpo" role="group" aria-label="Scegli l\'ora della mappa">' +
-      '<button type="button" class="mappa-quando-btn' + (adesso ? ' attivo' : '') +
-      '" data-azione="mappa-adesso" aria-pressed="' + (adesso ? 'true' : 'false') + '">Adesso</button>' +
-      '<label class="mappa-quando-ora">' +
-      '<input type="time" id="mappa-ora" value="' + esc(oraMappa()) + '" step="300"' +
-      ' aria-label="Ora da mostrare sulla mappa"></label>' +
-      '<button type="button" class="mappa-quando-btn' + (!adesso && !oggi ? ' attivo' : '') +
-      '" data-azione="mappa-giorno" aria-pressed="' + (!adesso && !oggi ? 'true' : 'false') + '">' +
-      (!adesso && !oggi ? 'Oggi' : 'Domani') + '</button>' +
-      '</div></details>';
-  }
-
-  /**
-   * «Da questa fermata»: destinazioni dirette con la prossima corsa e, sotto,
-   * quelle raggiungibili con un solo cambio. È una lettura dei gruppi GTFS,
-   * non una seconda pianificazione: le destinazioni con un cambio sono indicate
-   * con la fermata di scambio, senza inventare un orario per il secondo bus.
-   */
-  function destinazioniHTML(fermata) {
-    if (!destinazioniAperte) return '';
-    const indice = lineeIndice();
-    if (!indice) return '<div class="box">Orari non ancora disponibili.</div>';
-    const dirette = [];
-    const visti = new Set();
-    lineeDellaFermata(fermata).forEach((voce) => {
-      const info = infoLineaFermata(fermata, voce.base);
-      if (!info || !info.prossima) return;
-      // Destinazione = capolinea della corsa, non ogni fermata attraversata:
-      // altrimenti «senza cambi» diventerebbe l'elenco delle fermate.
-      (info.partenze || []).forEach((partenza) => {
-        if (partenza.capolineaId == null) return;
-        const chiave = String(partenza.capolineaId);
-        const gia = dirette.findIndex((voce) => String(voce.id) === chiave);
-        if (gia >= 0) {
-          if (partenza.orario < dirette[gia].orario) dirette[gia].orario = partenza.orario;
-          return;
-        }
-        if (visti.has(chiave) || chiave === String(fermata.id)) return;
-        visti.add(chiave);
-        dirette.push({
-          id: partenza.capolineaId,
-          nome: nomeCapolinea(partenza.capolineaId) || partenza.capolinea || '',
-          linea: info.base,
-          orario: partenza.orario
-        });
-      });
-    });
-    dirette.sort((a, b) => a.orario - b.orario || a.nome.localeCompare(b.nome, 'it'));
-    const diretteVisibili = dirette.slice(0, 12);
-    const rigaDiretta = (voce) => '<li><button type="button" class="da-riga" data-a-fermata="' +
-      esc(voce.id) + '" aria-label="Pianifica verso ' + esc(voce.nome) + ' con la linea ' +
-      esc(voce.linea) + '">' +
-      '<span class="da-punto"></span><span class="da-nome">' + esc(voce.nome) + '</span>' +
-      '<span class="da-linea">' + esc(voce.linea) + '</span></button></li>';
-    let html = '<section class="da-fermata" aria-label="Destinazioni da questa fermata">' +
-      '<div class="da-testa"><h3>Da questa fermata</h3>' +
-      '<button type="button" class="link-mini" data-azione="orari-destinazioni">Chiudi</button></div>';
-    html += diretteVisibili.length
-      ? '<ul class="da-lista">' + diretteVisibili.map(rigaDiretta).join('') + '</ul>'
-      : '<p class="box">Nessuna destinazione diretta con orari oggi.</p>';
-    return html + '</section>';
-  }
-
   // Vista orari: arrivi della fermata scelta, aggiornati ogni 30 secondi.
   /* --- Palina: schermo sempre acceso -------------------------------- */
   // In fermata il telefono sta in mano con gli arrivi aperti: la Wake Lock API
@@ -8321,14 +8210,12 @@
     }
     if (fermata && live.stopId !== fermata.id) {
       live.stopId = fermata.id;
-      resetMappaQuando();
       live.items = [];
       live.ts = 0;
       live.stato = 'idle';
       live.avviso = '';
       live.aperto = -1;
       live.avvisa = null;
-      destinazioniAperte = false;
       orariGiorno.linea = null;
       diagnostica.salute = null;
     }
@@ -8345,14 +8232,7 @@
       html += '<div class="orari-azioni">' +
         '<button type="button" class="btn btn-tenue" data-azione="orari-partenza">Parti da qui</button>' +
         '<button type="button" class="btn btn-tenue" data-azione="orari-destinazione">Vai qui</button>' +
-        '</div>' +
-        '<button type="button" class="link-mini orari-da-qui' + (destinazioniAperte ? ' attivo' : '') +
-        '" data-azione="orari-destinazioni" aria-expanded="' + (destinazioniAperte ? 'true' : 'false') + '">' +
-        'Dove posso andare da qui</button>';
-      html += mappaQuandoHTML();
-    }
-    if (fermata && !eIndirizzo(fermata)) {
-      html += destinazioniHTML(fermata);
+        '</div>';
     }
     if (!fermata) {
       html += '<div class="box">Tocca una fermata sulla mappa.</div>';
@@ -10159,12 +10039,6 @@
     });
 
     // ---- Pannello ----
-    $('sheet-corpo').addEventListener('change', (evento) => {
-      if (!evento.target || evento.target.id !== 'mappa-ora') return;
-      const ora = evento.target.value;
-      if (!orarioValido(ora)) return;
-      impostaMappaQuando(giornoMappa(), ora, false);
-    });
     $('grab').addEventListener('click', cicloSheet);
     $('grab').addEventListener('keydown', (evento) => {
       if (evento.key === 'Enter' || evento.key === ' ') { evento.preventDefault(); cicloSheet(); }
@@ -10312,27 +10186,6 @@
         if (azione === 'orari-destinazione') {
           const f = fermataLive();
           if (f) selezionaFermata('destinazione', f);
-          return;
-        }
-        if (azione === 'orari-destinazioni') {
-          destinazioniAperte = !destinazioniAperte;
-          renderLive();
-          if (destinazioniAperte) {
-            setTimeout(() => {
-              const riquadro = document.querySelector('.da-fermata');
-              if (riquadro && riquadro.scrollIntoView) riquadro.scrollIntoView({ block: 'start', behavior: durataMovimento(220) ? 'smooth' : 'auto' });
-            }, 80);
-          }
-          return;
-        }
-        if (azione === 'mappa-adesso') {
-          impostaMappaQuando(oggiISO(), oraAdesso(), true);
-          return;
-        }
-        if (azione === 'mappa-giorno') {
-          const oggi = oggiISO();
-          const g = giornoMappa() === oggi ? isoDi(new Date(Date.now() + 86400000)) : oggi;
-          impostaMappaQuando(g, oraMappa(), false);
           return;
         }
         if (azione === 'avvia-navigazione') avviaNavigazione();

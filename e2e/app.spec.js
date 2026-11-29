@@ -104,7 +104,7 @@ test('gli orari di una fermata mostrano le corse, senza etichette ripetute', asy
   await expect(vista).not.toContainText('Direzione non disponibile');
 });
 
-test('la fermata filtra per linea e mostra le destinazioni dirette', async ({ page }) => {
+test('la fermata filtra per linea e non mostra pannelli superflui', async ({ page }) => {
   await senzaRete(page, { hellobus: true });
   await page.goto('/?fermata=2');
   await expect(page.locator('#vista-orari')).toBeVisible();
@@ -124,13 +124,10 @@ test('la fermata filtra per linea e mostra le destinazioni dirette', async ({ pa
   await filtro.click();
   await expect(filtro).not.toHaveClass(/attivo/);
 
-  await page.locator('[data-azione="orari-destinazioni"]').first().click();
-  const daQui = page.locator('.da-fermata');
-  await expect(daQui).toBeVisible();
-  await expect(daQui.locator('.da-riga').first()).toBeVisible();
-  // I cambi sono stati tolti: proponevano anche il ritorno alla stessa
-  // stazione e non avevano un orario affidabile.
-  await expect(daQui).not.toContainText(/con un cambio/i);
+  // Via anche i pannelli che duplicavano arrivi e orari.
+  await expect(page.locator('[data-azione="orari-destinazioni"], .da-fermata, .mappa-quando, [data-azione="mappa-adesso"], [data-azione="mappa-giorno"]')).toHaveCount(0);
+  await expect(page.locator('#vista-orari')).not.toContainText('Ora della mappa');
+  await expect(page.locator('#vista-orari')).not.toContainText('Dove posso andare da qui');
 });
 
 test('la segnalazione si fa dalle impostazioni, con la fermata già dentro', async ({ page }) => {
