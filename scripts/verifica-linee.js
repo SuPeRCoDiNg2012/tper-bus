@@ -93,6 +93,7 @@ function stampaElenco(titolo, elenco, vuoto) {
 function main() {
   const argomenti = process.argv.slice(2);
   const strict = argomenti.indexOf('--strict') >= 0;
+  const json = argomenti.indexOf('--json') >= 0;
   const posizioneGrezze = argomenti.indexOf('--grezze');
   const percorsoGrezze = posizioneGrezze >= 0 && argomenti[posizioneGrezze + 1]
     ? path.resolve(argomenti[posizioneGrezze + 1])
@@ -134,6 +135,23 @@ function main() {
       console.log('  ' + voce.id + ': mancanti [' + voce.mancanti.join(', ') +
         '] · aggiunte [' + voce.aggiunte.join(', ') + ']');
     });
+  }
+
+  if (json) {
+    // Riassunto piccolo per il pannello ?debug=1: non l'elenco completo (che
+    // sarebbe un altro dataset da mantenere), ma i numeri e i primi casi.
+    const report = {
+      generato: new Date().toISOString().slice(0, 10),
+      fermateUfficiali: ufficiali.size,
+      fermateGtfs: gtfs.size,
+      differenze: controGtfs.fermateDiverse.length,
+      lineeSenzaCorse: controGtfs.soloUfficiali.slice(0, 8),
+      lineeGtfsAssenti: controGtfs.soloReali.slice(0, 8),
+      esempi: controGtfs.fermateDiverse.slice(0, 10)
+    };
+    const destinazione = path.join(RADICE, 'data', 'salute-dati.json');
+    fs.writeFileSync(destinazione, JSON.stringify(report, null, 2) + '\n');
+    console.log('\nReport per il pannello debug: ' + path.relative(RADICE, destinazione));
   }
 
   if (strict && controGtfs.fermateDiverse.length) {
