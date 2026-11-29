@@ -89,3 +89,22 @@ test('i tragitti di una fermata sono uno per linea e per capolinea', () => {
   assert.deepEqual(Linee.tragittiAllaFermata(indice, 'Z'), []);
   assert.deepEqual(Linee.tragittiAllaFermata(indice, 'B', 1).length, 1);
 });
+
+test('le linee affiancate si scostano senza cambiare forma', () => {
+  // Una linea retta verso est: la corsia positiva finisce a nord, quella
+  // negativa a sud, con la stessa longitudine e gli stessi vertici.
+  const punti = [[11.34, 44.49], [11.35, 44.49], [11.36, 44.49]];
+  const sopra = Linee.scosta(punti, 20);
+  const sotto = Linee.scosta(punti, -20);
+  assert.equal(sopra.length, punti.length);
+  assert.equal(sotto.length, punti.length);
+  assert.deepEqual(sopra.map((p) => p[0]), punti.map((p) => p[0]));
+  assert.ok(sopra[1][1] > punti[1][1]);
+  assert.ok(sotto[1][1] < punti[1][1]);
+  // Lo scostamento è simmetrico: la via di mezzo resta quella originale.
+  assert.ok(Math.abs((sopra[1][1] + sotto[1][1]) / 2 - punti[1][1]) < 1e-9);
+  // Senza offset, o con una linea degenere, non si inventa niente.
+  assert.deepEqual(Linee.scosta(punti, 0), punti);
+  assert.deepEqual(Linee.scosta([[11.34, 44.49]], 20), [[11.34, 44.49]]);
+  assert.deepEqual(Linee.scosta(null, 20), []);
+});

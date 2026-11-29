@@ -95,6 +95,8 @@ test('gli orari di una fermata mostrano le corse, senza etichette ripetute', asy
   await page.goto('/?fermata=100');
   const vista = page.locator('#vista-orari');
   await expect(vista).toBeVisible();
+  // Il pannello si apre a metà schermo: la mappa con le linee resta scoperta.
+  await expect(page.locator('#sheet')).toHaveAttribute('data-stato', 'meta');
   await expect(vista).toContainText('Palina 100');
   await expect(vista.locator('.arrivo-item').first()).toBeVisible();
   // Il test che conta: le righe non ripetono più «Orario programmato».

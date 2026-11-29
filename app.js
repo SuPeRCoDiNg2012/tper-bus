@@ -249,7 +249,7 @@
   let vistaRitorno = null;
   // Diagnostica di campo: il caricamento dati alimenta il log errori, relay,
   // latenza e storico alimentano il pannello ?debug=1.
-  const diagnostica = { caricamentoMs: null, relay: null, ms: null, corse: 0, conRitardo: 0, tappe: 0, storico: null, ts: null };
+  const diagnostica = { caricamentoMs: null, relay: null, ms: null, corse: 0, conRitardo: 0, tappe: 0, fermateLinee: null, fermateColori: null, storico: null, ts: null };
   // Durante il ripristino da un tasto indietro non si aggiungono altre voci.
   let ripristinandoStoria = false;
   let lineeInCaricamento = false;
@@ -6001,11 +6001,24 @@
     if (typeof TPERRouting !== 'undefined' && TPERRouting.carica &&
         !(typeof TPERRouting.disponibile === 'function' && TPERRouting.disponibile())) {
       TPERRouting.carica(URL_ORARI_GZ, URL_ORARI).then(() => {
-        if (vistaAttiva === 'orari' && fermataLive() === f) renderLive();
+        if (vistaAttiva === 'orari' && fermataLive() === f) {
+          renderLive();
+          disegnaFermataMappa();
+        }
       }).catch(() => { /* resta il tempo reale */ });
     }
     mostraVista('orari');
-    impostaSheet('piena');
+    // A metà schermo, non a tutto schermo: le linee della fermata stanno
+    // sulla mappa e con il pannello alto resterebbero coperte, soprattutto
+    // sul telefono. Chi vuole l'elenco completo trascina il pannello su.
+    impostaSheet('meta');
+    if (mappa && f.lat != null && f.lon != null && !eIndirizzo(f)) {
+      mappa.easeTo({
+        center: [f.lon, f.lat],
+        zoom: Math.max(mappa.getZoom(), 14),
+        duration: durataMovimento(500)
+      });
+    }
     if (!opzioni || opzioni.storia !== false) aggiornaUrl('push');
     caricaLive(true);
   }
@@ -8413,6 +8426,12 @@
         segnaUltimaCorsa(routing.esito);
         if (vistaAttiva === 'percorso') disegnaPercorso();
       }
+      // Gli orari sono arrivati dopo l'apertura della fermata: senza questo
+      // il telefono restava senza tracciati finché non si riapriva la fermata.
+      if (vistaAttiva === 'orari') {
+        fermataMappa.chiave = null;
+        disegnaFermataMappa();
+      }
     }).catch(() => { /* la ricerca delle fermate funziona lo stesso */ })
       .finally(() => { lineeInCaricamento = false; });
   }
@@ -8589,10 +8608,15 @@
    * Linee della fermata sulla mappa
    * ------------------------------------------------------------------ */
   // Una fermata è servita da più linee: si disegnano tutte, una forma per
-  // linea e per verso, con il colore ufficiale. Le sovrapposizioni non sono un
-  // problema: la linea disegnata dopo copre quella prima.
+  // linea e per verso, con il colore ufficiale. Le linee che condividono la
+  // stessa strada si affiancano, così nessuna copre l'altra.
+  // Corsia laterale (metri) tra due linee che passano dalla stessa fermata:
+  // è lo stile delle mappe metro, applicato alla geometria vera. Lo spessore
+  // del tratto non cambia: si sposta solo la forma.
+  const LARGHEZZA_CORSIA = 22;
+
   function assicuraLivelliFermata() {
-    if (mappa.getSource('fermate-linee')) return;
+    if (!mappa || mappa.getSource('fermate-linee')) return;
     mappa.addSource('fermate-linee', {
       type: 'geojson',
       data: { type: 'FeatureCollection', features: [] }
@@ -8637,7 +8661,7 @@
       const corrente = fermataLive();
       if (!corrente || corrente.id !== fermata.id) return;
       assicuraLivelliFermata();
-      const features = [];
+      const scelte = [];
       const visti = new Set();
       Linee.tragittiAllaFermata(indice, fermata.id).forEach((voce) => {
         const punti = TPERRouting.formaCorsa(voce.corsa);
@@ -8649,13 +8673,28 @@
           .map((numero) => Math.round(numero * 1e4)).join(',');
         if (visti.has(firma)) return;
         visti.add(firma);
-        features.push({
-          type: 'Feature',
-          properties: { colore: coloreTracciato(voce.nome) || '#C1121F' },
-          geometry: { type: 'LineString', coordinates: punti }
-        });
+        scelte.push({ voce: voce, punti: punti });
       });
-      mappa.getSource('fermate-linee').setData({ type: 'FeatureCollection', features: features });
+      // Le linee si affiancano come in una mappa metro: la prima a sinistra,
+      // l'ultima a destra, quella centrale sulla geometria originale. Colori
+      // ufficiali (scuriti solo se troppo chiari per il fondo) e spessore
+      // invariato; se non c'è il modulo di scostamento si disegna come prima.
+      const centro = (scelte.length - 1) / 2;
+      const features = scelte.map((scelta, indiceLinea) => ({
+        type: 'Feature',
+        properties: { colore: coloreTracciato(scelta.voce.nome) || '#C1121F' },
+        geometry: {
+          type: 'LineString',
+          coordinates: typeof Linee.scosta === 'function'
+            ? Linee.scosta(scelta.punti, (indiceLinea - centro) * LARGHEZZA_CORSIA)
+            : scelta.punti
+        }
+      }));
+      const sorgente = mappa.getSource('fermate-linee');
+      if (!sorgente) return;
+      sorgente.setData({ type: 'FeatureCollection', features: features });
+      diagnostica.fermateLinee = features.length;
+      diagnostica.fermateColori = features.filter((feature) => feature.properties.colore !== '#C1121F').length;
       fermataMappa.chiave = fermata.id;
       fermataMappa.ts = Date.now();
     }).catch(() => { /* senza tracciato restano gli arrivi */ });
@@ -10311,6 +10350,8 @@
           (diagnostica.ms != null ? ' · ' + diagnostica.ms + ' ms' : ''),
         'corse lette: ' + diagnostica.conRitardo + '/' + diagnostica.tappe +
           (diagnostica.corse ? ' · ' + diagnostica.corse + ' richieste' : ''),
+        'linee fermata: ' + (diagnostica.fermateLinee == null ? '—' : diagnostica.fermateLinee) +
+          (diagnostica.fermateColori == null ? '' : ' · colori ufficiali ' + diagnostica.fermateColori),
         'ultimo dato: ' + (diagnostica.ts ? ora(diagnostica.ts) : '—'),
         'storico: ' + (storico
           ? 'linea ' + storico.linea + ' ' + (storico.scarto >= 0 ? '+' : '') + storico.scarto +
