@@ -208,7 +208,7 @@
     if (sel.partenza && sel.destinazione) calcolaPercorso();
   }
   let mappa = null;
-  const marker = { partenza: null, destinazione: null };
+  const marker = { partenza: null, destinazione: null, fermata: null };
   let statoSheet = 'meta';
   let vistaAttiva = 'percorso';
   let campoAttivo = null;
@@ -857,11 +857,14 @@
    * ------------------------------------------------------------------ */
   function creaPin(ruolo) {
     const elemento = document.createElement('div');
-    elemento.className = 'pin-mappa';
-    elemento.setAttribute('role', 'button');
-    elemento.setAttribute('aria-label', ruolo === 'partenza' ? 'Fermata di partenza' : 'Fermata di destinazione');
+    const scelta = ruolo === 'fermata';
+    elemento.className = 'pin-mappa' + (scelta ? ' scelta' : '');
+    elemento.setAttribute('role', scelta ? 'img' : 'button');
+    elemento.setAttribute('aria-label', scelta
+      ? 'Fermata selezionata'
+      : (ruolo === 'partenza' ? 'Fermata di partenza' : 'Fermata di destinazione'));
     elemento.innerHTML = Icone.svg('map-pin-pieno', 34, '', {
-      fill: ruolo === 'partenza' ? '#C1121F' : '#1A1A1A',
+      fill: ruolo === 'destinazione' ? '#1A1A1A' : '#C1121F',
       stroke: '#fff',
       strokeWidth: 1.3
     });
@@ -1092,9 +1095,25 @@
 
   // Le fermate sulla mappa servono a cercare: quando un percorso è scelto o la
   // navigazione è in corso coprirebbero solo il viaggio appena disegnato.
+  function aggiornaPinFermataScelta() {
+    if (!mappa) return;
+    const f = vistaAttiva === 'orari' && !navigazione.attiva ? fermataLive() : null;
+    if (!f || eIndirizzo(f) || f.lat == null || f.lon == null) {
+      if (marker.fermata) { marker.fermata.remove(); marker.fermata = null; }
+      return;
+    }
+    if (!marker.fermata) {
+      marker.fermata = new maplibregl.Marker({ element: creaPin('fermata'), anchor: 'bottom' });
+    }
+    marker.fermata.setLngLat([f.lon, f.lat]).addTo(mappa);
+  }
+
   function aggiornaVisibilitaFermate() {
     if (!mappa) return;
-    const visibili = !navigazione.attiva && !(sel.partenza && sel.destinazione);
+    // Sulla scheda di una fermata le altre fermate sono rumore: resta solo il
+    // pin di quella scelta, oltre ai bus in arrivo.
+    const sola = vistaAttiva === 'orari' && !navigazione.attiva;
+    const visibili = !navigazione.attiva && !(sel.partenza && sel.destinazione) && !sola;
     const valore = visibili ? 'visible' : 'none';
     ['fermate-punti', 'fermate-nomi'].forEach((id) => {
       if (mappa.getLayer(id)) mappa.setLayoutProperty(id, 'visibility', valore);
@@ -1107,6 +1126,7 @@
     ['fermate-cluster', 'fermate-cluster-numero'].forEach((id) => {
       if (mappa.getLayer(id)) mappa.setLayoutProperty(id, 'visibility', cluster);
     });
+    aggiornaPinFermataScelta();
   }
 
   // Tutte le fermate del dataset su un solo GeoJSON: punti piccoli da vicino,

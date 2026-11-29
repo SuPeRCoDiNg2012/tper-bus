@@ -238,6 +238,7 @@ Solo HTML: riceve un esito e restituisce stringhe, nessun accesso al DOM.
 | `aggiornaMarker()` | Aggiorna i pin di partenza e arrivo. |
 | `inquadra(animato)` | Inquadra i punti di interesse sulla mappa. |
 | `aggiornaBusMappa(fermata)` | Posizione stimata dei bus in arrivo, inquadrata sopra il pannello. |
+| `aggiornaPinFermataScelta()` | Unico pin visibile quando è aperta la scheda di una fermata. |
 | `nascondiPoiTransito()` | Nasconde i punti di interesse durante il viaggio. |
 | `aggiungiLivelliPercorso()` | Aggiunge i livelli del percorso alla mappa. |
 | `aggiornaVisibilitaFermate()` | Mostra o nasconde le fermate in base allo stato. |
