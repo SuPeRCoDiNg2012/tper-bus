@@ -446,12 +446,65 @@
   /* Bus sulla mappa: un pallino con l'icona e, sopra, il numero della linea
      in bianco sul colore ufficiale. Pieno per il tempo reale, tratteggiato per
      la stima dall'orario. */
-  .bus-mappa{position:relative;width:30px;height:30px;color:var(--bus-colore,#C1121F);}
+  .bus-mappa{position:relative;width:30px;height:30px;color:var(--bus-colore,#C1121F);cursor:pointer;}
+  .bus-mappa:focus-visible{outline:2px solid #fff;outline-offset:2px;border-radius:50%;box-shadow:0 0 0 4px var(--bus-colore,#C1121F);}
   .bus-mappa-punto{display:flex;align-items:center;justify-content:center;width:30px;height:30px;border-radius:50%;background:var(--bus-colore,#C1121F);color:#fff;border:2px solid #fff;box-shadow:0 2px 8px rgba(0,0,0,.28);}
   .bus-mappa-punto svg{display:block;width:18px;height:18px;}
-  .bus-mappa-tag{position:absolute;left:50%;bottom:calc(100% + 3px);transform:translateX(-50%);min-width:22px;padding:2px 5px;border-radius:5px;background:var(--bus-colore,#C1121F);color:#fff;font-size:11px;font-weight:800;line-height:1.15;text-align:center;white-space:nowrap;box-shadow:0 1px 4px rgba(0,0,0,.28);}
+  .bus-mappa-tag{position:absolute;left:50%;bottom:calc(100% + 3px);transform:translateX(-50%);min-width:22px;padding:3px 5px;border-radius:5px;background:var(--bus-colore,#C1121F);color:#fff;font-size:10px;font-weight:800;line-height:1.15;text-align:center;white-space:nowrap;box-shadow:0 1px 4px rgba(0,0,0,.28);}
+  .bus-mappa-dest{display:block;font-size:8.5px;font-weight:600;opacity:.92;}
   .bus-mappa.stimato .bus-mappa-punto{background:#fff;color:var(--bus-colore,#C1121F);border:2px dashed var(--bus-colore,#C1121F);box-shadow:0 2px 8px rgba(0,0,0,.18);}
   .bus-mappa-nota{margin:10px 2px 0;font-size:12.5px;color:var(--testo-2);}
+  /* Etichette delle corsie: capolinea e linea sottile verso la fermata. */
+  .fermate-etichette{position:fixed;inset:0;z-index:880;pointer-events:none;}
+  .fermate-etichette[hidden]{display:none;}
+  .etichette-fili{position:absolute;inset:0;width:100%;height:100%;overflow:visible;}
+  .mappa-etichetta{position:absolute;display:flex;align-items:center;gap:6px;min-width:0;padding:3px 8px;border:1px solid rgba(26,26,26,.14);border-radius:9px;background:rgba(255,255,255,.95);box-shadow:0 2px 8px rgba(0,0,0,.16);font:inherit;color:var(--testo);text-align:left;pointer-events:auto;cursor:pointer;}
+  .mappa-etichetta.attiva{border-color:var(--rosso-testo);box-shadow:0 3px 12px rgba(193,18,31,.24);z-index:2;}
+  .mappa-etichetta.inattiva{opacity:.64;}
+  .mappa-etichetta:focus-visible,.mappa-lista-riga:focus-visible,.tappa-corsia:focus-visible{outline:2px solid var(--rosso-testo);outline-offset:2px;}
+  .mappa-etichetta-testo{display:flex;flex-direction:column;min-width:0;line-height:1.12;}
+  .mappa-etichetta-testo b{font-size:11px;font-weight:800;}
+  .mappa-etichetta-testo small{font-size:9.5px;color:var(--testo-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .chip-pallino{width:8px;height:8px;border-radius:50%;flex:0 0 auto;}
+  .chip-filtro{display:inline-flex;align-items:center;gap:5px;}
+  .chip-filtro.inattiva{opacity:.62;}
+  .chip-quando{font-size:9.5px;font-weight:600;opacity:.8;}
+  .linee-speciali{margin:2px 0 8px;font-size:11.5px;line-height:1.4;color:var(--testo-2);}
+  /* Elenco testuale equivalente alla mappa: accessibile da tastiera. */
+  .mappa-lista{margin:8px 0 4px;border:1px solid var(--bordo);border-radius:10px;background:var(--campo);}
+  .mappa-lista summary{display:flex;align-items:center;min-height:38px;padding:0 10px;font-size:12px;font-weight:700;cursor:pointer;}
+  .mappa-lista ul{list-style:none;margin:0;padding:0 6px 6px;}
+  .mappa-lista-riga{display:flex;align-items:center;gap:7px;width:100%;min-height:42px;padding:4px 6px;border:0;border-radius:7px;background:transparent;text-align:left;font:inherit;color:var(--testo);cursor:pointer;}
+  .mappa-lista-riga.attiva{background:var(--sup);box-shadow:inset 0 0 0 1px var(--rosso-testo);}
+  .mappa-lista-riga.inattiva{opacity:.62;}
+  .mappa-lista-riga span:last-child{display:flex;flex-direction:column;min-width:0;}
+  .mappa-lista-riga b{font-size:12px;}
+  .mappa-lista-riga small{font-size:10.5px;color:var(--testo-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .mappa-selezione{margin:6px 0 8px;padding:9px 10px;border-radius:11px;background:var(--sup);border:1px solid var(--bordo);}
+  .mappa-selezione-testa{display:flex;align-items:center;gap:6px;font-size:12px;}
+  .mappa-selezione-testa .link-mini{margin-left:auto;}
+  .mappa-selezione-ora{margin:3px 0 0;font-size:12px;color:var(--testo-2);}
+  .tappe-corsia{display:flex;gap:5px;overflow-x:auto;margin-top:7px;padding-bottom:2px;scrollbar-width:none;}
+  .tappe-corsia::-webkit-scrollbar{display:none;}
+  .tappa-corsia{flex:0 0 auto;display:flex;flex-direction:column;align-items:flex-start;max-width:150px;padding:5px 8px;border:1px solid var(--bordo);border-radius:8px;background:var(--sup);font:inherit;font-size:11px;color:var(--testo);cursor:pointer;}
+  .tappa-corsia small{font-size:9.5px;color:var(--testo-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:140px;}
+  .orari-da-qui{display:block;margin:2px 0 6px;padding:4px 0;min-height:32px;}
+  .orari-da-qui.attivo{text-decoration:underline;}
+  .da-fermata{margin:8px 0 10px;padding:10px;border:1px solid var(--bordo);border-radius:11px;background:var(--campo);}
+  .da-testa{display:flex;align-items:center;gap:8px;}
+  .da-testa h3{flex:1;margin:0;font-size:14px;}
+  .da-titolo{margin:9px 0 4px;font-size:11px;font-weight:700;color:var(--testo-2);text-transform:uppercase;letter-spacing:.04em;}
+  .da-lista{list-style:none;margin:0;padding:0;}
+  .da-lista li{display:flex;align-items:center;gap:7px;min-height:30px;border-top:1px solid var(--bordo);font-size:12px;}
+  .da-lista li:first-child{border-top:0;}
+  .da-punto{width:6px;height:6px;border-radius:50%;background:var(--rosso-testo);flex:0 0 auto;}
+  .da-nome{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+  .da-linea{font-size:10px;font-weight:700;color:var(--testo-2);}
+  .da-ora{font-size:11px;font-weight:700;font-variant-numeric:tabular-nums;}
+  .da-via{font-size:10px;color:var(--testo-2);max-width:38%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+  .da-nota{margin:8px 0 0;font-size:10.5px;color:var(--testo-2);}
+  .mappa-avviso{position:fixed;top:calc(var(--barra) + env(safe-area-inset-top,0px) + 10px);left:12px;right:12px;z-index:960;margin:0 auto;max-width:440px;padding:8px 12px;border-radius:10px;background:rgba(26,26,26,.9);color:#fff;font-size:12px;line-height:1.35;text-align:center;box-shadow:var(--ombra);pointer-events:none;}
+  .mappa-avviso[hidden]{display:none;}
   .lista-arrivi{list-style:none;margin:0;padding:0;}
   .arrivo{display:grid;grid-template-columns:52px 44px minmax(0,1fr) auto;align-items:center;gap:8px;width:100%;min-height:46px;padding:6px 0;}
   .arrivo + .arrivo{border-top:1px solid var(--bordo);}
@@ -789,6 +842,8 @@
 </div>
 
 <div id="mappa" role="region" aria-label="Mappa delle fermate"></div>
+<div class="mappa-avviso" id="mappa-avviso" role="status" aria-live="polite" hidden></div>
+<div class="fermate-etichette" id="fermate-etichette" role="group" aria-label="Capolinea delle linee sulla mappa" hidden></div>
 <div class="mappa-attesa" id="mappa-attesa" aria-hidden="true">
   <img src="./icons/icon-192.svg" alt="" width="48" height="48">
   <span>Preparo la mappa…</span>

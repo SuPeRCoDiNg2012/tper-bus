@@ -190,7 +190,9 @@
           base: base,
           tipo: linea.tipo,
           capolinea: gruppo.capolinea,
-          corsa: gruppo.corsa
+          corsa: gruppo.corsa,
+          fermate: gruppo.fermate.slice(),
+          corse: gruppo.corse.length
         });
       });
     });
@@ -319,6 +321,53 @@
   }
 
   /**
+   * Semplifica una polilinea con Douglas–Peucker, in metri locali. Serve alle
+   * forme molto lunghe: la mappa non deve decodificare e disegnare migliaia di
+   * vertici per una fermata. I capi restano sempre.
+   */
+  function semplifica(punti, tolleranza) {
+    if (!Array.isArray(punti) || punti.length < 3) {
+      return Array.isArray(punti) ? punti.map((punto) => [punto[0], punto[1]]) : [];
+    }
+    const metri = Number(tolleranza);
+    if (!Number.isFinite(metri) || metri <= 0) return punti.map((punto) => [punto[0], punto[1]]);
+    const lat0 = punti[Math.floor(punti.length / 2)][1] * Math.PI / 180;
+    const coseno = Math.cos(lat0);
+    // Coordinate locali in metri: la tolleranza è in metri, non in gradi.
+    const px = punti.map((punto) => punto[0] * coseno * 111320);
+    const py = punti.map((punto) => punto[1] * 110540);
+    const tenere = new Uint8Array(punti.length);
+    tenere[0] = 1;
+    tenere[punti.length - 1] = 1;
+    const pila = [[0, punti.length - 1]];
+    while (pila.length) {
+      const [inizio, fine] = pila.pop();
+      if (fine <= inizio + 1) continue;
+      const dx = px[fine] - px[inizio];
+      const dy = py[fine] - py[inizio];
+      const lunghezza = dx * dx + dy * dy;
+      let massima = -1;
+      let indice = -1;
+      for (let i = inizio + 1; i < fine; i += 1) {
+        const vx = px[i] - px[inizio];
+        const vy = py[i] - py[inizio];
+        let t = lunghezza ? (vx * dx + vy * dy) / lunghezza : 0;
+        if (t < 0) t = 0;
+        else if (t > 1) t = 1;
+        const qx = vx - t * dx;
+        const qy = vy - t * dy;
+        const distanza = Math.sqrt(qx * qx + qy * qy);
+        if (distanza > massima) { massima = distanza; indice = i; }
+      }
+      if (massima > metri) {
+        tenere[indice] = 1;
+        pila.push([inizio, indice], [indice, fine]);
+      }
+    }
+    return punti.filter((punto, indice) => tenere[indice]).map((punto) => [punto[0], punto[1]]);
+  }
+
+  /**
    * Linee che rispondono a un testo: nome esatto, poi prefisso, poi contenuto.
    * «linea 20» e «20» danno lo stesso risultato.
    */
@@ -349,6 +398,7 @@
 
   const API = {
     indice: indice,
+    base: lineaBase,
     lineaDi: lineaDi,
     versi: versi,
     gruppoPrincipale: gruppoPrincipale,
@@ -360,6 +410,7 @@
     scosta: scosta,
     latoCorsia: latoCorsia,
     scostaCorsia: scostaCorsia,
+    semplifica: semplifica,
     ultima: ultima,
     ultimaAllaFermata: ultimaAllaFermata,
     cerca: cerca

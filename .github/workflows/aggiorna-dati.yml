@@ -97,6 +97,11 @@ jobs:
       - name: Test dei dati
         run: npm test
 
+      # Non blocca l'aggiornamento: rende visibile nei log la deriva tra
+      # elenco ufficiale, GTFS e dati grezzi prima che diventi un errore.
+      - name: Verifica coerenza delle linee
+        run: npm run verifica-linee
+
       - name: Ci sono modifiche da pubblicare?
         id: modifiche
         run: |

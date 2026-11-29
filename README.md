@@ -67,6 +67,7 @@ tper-zone-calc/
 │   ├── aggiungi-s1.js              # Aggiunge le corse S1 Bologna–Porretta dai PDF TPER, con validazione
 │   ├── aggiungi-mex.js             # Aggiunge il people mover Marconi Express dal GTFS TPER gtfsmex
 │   ├── ricostruisci-tracciati.js   # Riproietta le fermate sulle forme e ricostruisce i binari da OSM
+│   ├── verifica-linee.js           # Confronta elenco ufficiale, GTFS e dati grezzi: segnala la deriva
 │   └── preprocess-gtfs.js          # (opzionale) elabora il GTFS completo, utile solo per dati extra
 ├── tests/
 │   ├── dati.test.js                # Invarianti dei JSON (fermate, corse, forme, treni)
@@ -115,6 +116,7 @@ Per lanciarlo in locale servono Node.js 18+, Python 3, PyMuPDF, `unzip` e `pdfto
 
 ```bash
 npm run dati          # oppure: node scripts/aggiorna-dati.js
+npm run verifica-linee # report: linee ufficiali senza corse, linee GTFS fuori elenco
 npm test && npm run bump
 ```
 
@@ -310,7 +312,7 @@ Una volta pubblicata su GitHub Pages/Netlify/Vercel/Cloudflare Pages (vedi sopra
 
 ## Test automatici
 
-La logica critica è coperta da test Node.js senza dipendenze esterne (127 test): dati e invarianti dei JSON, RAPTOR (diretto, cambi, cammini, calendari, dopo mezzanotte), tariffe MEX comprese, coordinate e risposta OSRM pedonale, icone Lucide, scheda percorso e percorsi reali Bologna C.le–Imola e Bologna C.le–Aeroporto con le loro geometrie.
+La logica critica è coperta da oltre 200 test Node.js senza dipendenze esterne: dati e invarianti dei JSON, RAPTOR (diretto, cambi, cammini, calendari, dopo mezzanotte), tariffe MEX comprese, coordinate e risposta OSRM pedonale, icone Lucide, scheda percorso e percorsi reali Bologna C.le–Imola e Bologna C.le–Aeroporto con le loro geometrie.
 
 ```bash
 node --test tests

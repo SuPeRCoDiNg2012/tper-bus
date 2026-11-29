@@ -9,6 +9,7 @@
     "changelog": "node scripts/genera-changelog.js",
     "minifica": "node scripts/minifica.js",
     "test": "node --test tests",
+    "verifica-linee": "node scripts/verifica-linee.js",
     "e2e": "playwright test",
     "e2e:install": "playwright install chromium"
   },

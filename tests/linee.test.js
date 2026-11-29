@@ -84,7 +84,14 @@ test('i tragitti di una fermata tengono tutti i versi e le varianti', () => {
   assert.equal(tragitti.length, 2);
   assert.deepEqual(tragitti.map((t) => t.capolinea).sort(), ['A', 'C']);
   assert.deepEqual(tragitti.map((t) => t.base), ['20', '20']);
-  tragitti.forEach((t) => assert.equal(typeof t.corsa, 'number'));
+  tragitti.forEach((t) => {
+    assert.equal(typeof t.corsa, 'number');
+    assert.ok(Array.isArray(t.fermate));
+    assert.ok(t.fermate.indexOf('B') >= 0);
+    assert.ok(t.corse > 0);
+  });
+  assert.equal(Linee.base('S1A'), 'S1');
+  assert.equal(Linee.base('N5'), 'N5');
   // Una fermata che non esiste non inventa linee.
   assert.deepEqual(Linee.tragittiAllaFermata(indice, 'Z'), []);
   assert.deepEqual(Linee.tragittiAllaFermata(indice, 'B', 1).length, 1);
@@ -149,6 +156,14 @@ test('andata e ritorno della stessa linea restano sulla stessa corsia', () => {
     assert.ok(Math.abs(punto[0] - ritorno[indice][0]) < 1e-9);
     assert.ok(Math.abs(punto[1] - ritorno[indice][1]) < 1e-9);
   });
+});
+
+test('le forme lunghe si semplificano senza spostare i capi', () => {
+  const retta = [[11.34, 44.49], [11.35, 44.49], [11.36, 44.49]];
+  assert.deepEqual(Linee.semplifica(retta, 1), [retta[0], retta[2]]);
+  const curva = [[11.34, 44.49], [11.35, 44.4905], [11.36, 44.49]];
+  assert.equal(Linee.semplifica(curva, 10).length, 3);
+  assert.deepEqual(Linee.semplifica(curva, 0), curva);
 });
 
 test('un ramo che piega in basso resta sulla stessa corsia del tronco', () => {
