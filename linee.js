@@ -251,6 +251,22 @@
   }
 
   /**
+   * Elenco fermata coerente con gli orari: tiene l'ordine ufficiale, scarta le
+   * linee che non hanno corse nel GTFS e aggiunge quelle presenti solo negli
+   * orari (per esempio le notturne). Se il GTFS non ha nessuna linea per la
+   * fermata resta l'elenco ufficiale, per non svuotare fermate senza dati.
+   */
+  function allineaLinee(ufficiali, daOrari) {
+    const reali = new Set(daOrari || []);
+    if (!reali.size) return Array.isArray(ufficiali) ? ufficiali.slice() : [];
+    const elenco = (ufficiali || []).filter((nome) => reali.has(nome));
+    reali.forEach((nome) => {
+      if (elenco.indexOf(nome) < 0) elenco.push(nome);
+    });
+    return elenco;
+  }
+
+  /**
    * Linee che rispondono a un testo: nome esatto, poi prefisso, poi contenuto.
    * «linea 20» e «20» danno lo stesso risultato.
    */
@@ -288,6 +304,7 @@
     corsaVerso: corsaVerso,
     partenze: partenze,
     tragittiAllaFermata: tragittiAllaFermata,
+    allineaLinee: allineaLinee,
     scosta: scosta,
     scostaCorsia: scostaCorsia,
     ultima: ultima,

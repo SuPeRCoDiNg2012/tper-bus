@@ -125,6 +125,19 @@ test('le linee affiancate si scostano senza cambiare forma', () => {
   assert.deepEqual(Linee.scosta(null, 20), []);
 });
 
+test('l\'elenco della fermata segue le linee che hanno corse', () => {
+  // Il caso della Stazione Centrale: il dataset ufficiale ha 77 e FBV, gli
+  // orari hanno N5. L'elenco deve coincidere con quello che la mappa disegna.
+  assert.deepEqual(
+    Linee.allineaLinee(['21', '25', '30', '61', '62', '77', 'FBV'], ['N5', '21', '25', '30', '61', '62']),
+    ['21', '25', '30', '61', '62', 'N5']
+  );
+  // Senza linee negli orari non si svuota una fermata che il dato ufficiale
+  // conosce: si tiene l'elenco ufficiale.
+  assert.deepEqual(Linee.allineaLinee(['77', 'FBV'], []), ['77', 'FBV']);
+  assert.deepEqual(Linee.allineaLinee([], ['N5']), ['N5']);
+});
+
 test('andata e ritorno della stessa linea restano sulla stessa corsia', () => {
   // La stessa via percorsa nei due sensi: lo scostamento normalizzato deve
   // portare entrambe le forme dallo stesso lato, non su due righe opposte.

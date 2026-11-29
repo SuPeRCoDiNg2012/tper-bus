@@ -341,8 +341,35 @@
   function orarioCorto(data) {
     return new Date(data).toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' });
   }
+  // Le linee davvero presenti negli orari per fermata, calcolate una volta
+  // per indice: servono ad allineare la scheda fermata alla mappa.
+  let cacheLineeFermata = { indice: null, mappa: new Map() };
+  function lineeDaOrariAllaFermata(fermata) {
+    const indice = lineeIndice();
+    if (!indice || typeof Linee === 'undefined') return null;
+    if (cacheLineeFermata.indice !== indice) {
+      const perFermata = new Map();
+      indice.forEach((linea) => {
+        linea.gruppi.forEach((gruppo) => {
+          gruppo.fermate.forEach((id) => {
+            const chiave = String(id);
+            let set = perFermata.get(chiave);
+            if (!set) { set = new Set(); perFermata.set(chiave, set); }
+            set.add(linea.nome);
+          });
+        });
+      });
+      cacheLineeFermata = { indice: indice, mappa: perFermata };
+    }
+    const set = cacheLineeFermata.mappa.get(String(fermata.id));
+    return set ? Array.from(set) : [];
+  }
+
   function lineaDi(fermata) {
-    return (lineePerFermata[fermata.id] || []);
+    const ufficiali = lineePerFermata[fermata.id] || [];
+    const daOrari = lineeDaOrariAllaFermata(fermata);
+    if (!daOrari || !daOrari.length || typeof Linee.allineaLinee !== 'function') return ufficiali;
+    return Linee.allineaLinee(ufficiali, daOrari);
   }
 
   // Colore ufficiale della linea dal GTFS TPER (route_color): lo stesso sulla
@@ -10395,6 +10422,9 @@
         'linee fermata: ' + (diagnostica.fermateLinee == null ? '—' : diagnostica.fermateLinee) +
           (diagnostica.fermateTratti == null ? '' : ' · ' + diagnostica.fermateTratti + ' tratti') +
           (diagnostica.fermateColori == null ? '' : ' · colori ufficiali ' + diagnostica.fermateColori),
+        'linee elenco: ' + (vistaAttiva === 'orari' && fermataLive()
+          ? lineaDi(fermataLive()).join(' · ')
+          : '—'),
         'ultimo dato: ' + (diagnostica.ts ? ora(diagnostica.ts) : '—'),
         'storico: ' + (storico
           ? 'linea ' + storico.linea + ' ' + (storico.scarto >= 0 ? '+' : '') + storico.scarto +

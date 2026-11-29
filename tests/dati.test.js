@@ -12,6 +12,15 @@ const orari = leggi('orari.json');
 const tracciati = leggi('tracciati.json');
 const fermate = leggi('fermate.json');
 const lineePerFermata = leggi('linee-per-fermata.json');
+const Linee = require('../linee');
+
+test('fermata 2: elenco e mappa mostrano le stesse linee', () => {
+  const ufficiali = lineePerFermata.linee['2'] || [];
+  const indice = Linee.indice(orari);
+  const daOrari = [...new Set(Linee.tragittiAllaFermata(indice, '2').map((t) => t.nome))];
+  const allineate = Linee.allineaLinee(ufficiali, daOrari);
+  assert.deepEqual(allineate.slice().sort(), daOrari.slice().sort());
+});
 
 test('fermate: id unici, coordinate e tipi validi', () => {
   const ids = new Set();
