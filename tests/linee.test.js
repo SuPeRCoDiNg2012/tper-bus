@@ -171,4 +171,15 @@ test('un ramo che piega in basso resta sulla stessa corsia del tronco', () => {
   });
   assert.ok(Math.abs(ramo[1][1] - andata[1][1]) < 1e-9);
   assert.ok(ramoPunti[ramoPunti.length - 1][1] < 44.49, 'il ramo deve piegare a sud');
+
+  // La mappa usa lo stesso segno per lo scostamento in pixel: andata e ramo
+  // hanno lo stesso valore, il ritorno ha il segno opposto e finisce dallo
+  // stesso lato fisico.
+  const segnoAndata = Linee.latoCorsia(andataPunti, ancora);
+  const segnoRitorno = Linee.latoCorsia(ritornoPunti, ancora);
+  const segnoRamo = Linee.latoCorsia(ramoPunti, ancora);
+  assert.equal(segnoAndata, 1);
+  assert.equal(segnoRitorno, -1);
+  assert.equal(segnoRamo, segnoAndata);
+  assert.equal(20 * segnoRitorno, -20 * segnoAndata);
 });

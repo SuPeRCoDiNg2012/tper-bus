@@ -8666,10 +8666,11 @@
   // anche quando ha più versi o varianti SFM, con il colore ufficiale. Le
   // linee che condividono la stessa strada si affiancano, così nessuna copre
   // l'altra e ogni linea occupa una sola corsia.
-  // Corsia laterale (metri) tra due linee che passano dalla stessa fermata:
-  // è lo stile delle mappe metro, applicato alla geometria vera. Lo spessore
-  // del tratto non cambia: si sposta solo la forma.
-  const LARGHEZZA_CORSIA = 22;
+  // Corsia laterale in pixel tra due linee che passano dalla stessa fermata:
+  // quasi lo spessore del tracciato, così i colori si toccano invece di
+  // lasciare una striscia di mappa in mezzo. Essendo in pixel, la distanza
+  // resta la stessa a ogni zoom.
+  const LARGHEZZA_CORSIA = 3.4;
 
   function assicuraLivelliFermata() {
     if (!mappa || mappa.getSource('fermate-linee')) return;
@@ -8680,13 +8681,19 @@
     mappa.addLayer({
       id: 'fermate-linee-bordo', type: 'line', source: 'fermate-linee',
       layout: { 'line-join': 'round', 'line-cap': 'round' },
-      paint: { 'line-color': '#FFFFFF', 'line-width': 8, 'line-opacity': 0.85 }
+      paint: {
+        'line-color': '#FFFFFF', 'line-width': 8, 'line-opacity': 0.85,
+        'line-offset': ['get', 'corsia']
+      }
     });
     mappa.addLayer({
       id: 'fermate-linee', type: 'line', source: 'fermate-linee',
       layout: { 'line-join': 'round', 'line-cap': 'round' },
-      // Il colore è per linea, non per strato: ogni forma porta il suo.
-      paint: { 'line-color': ['get', 'colore'], 'line-width': 3.5 }
+      // Il colore e la corsia sono per forma: ogni linea porta i suoi.
+      paint: {
+        'line-color': ['get', 'colore'], 'line-width': 3.5,
+        'line-offset': ['get', 'corsia']
+      }
     });
   }
 
@@ -8734,9 +8741,9 @@
       // Le linee si affiancano come in una mappa metro: la prima a sinistra,
       // l'ultima a destra, quella centrale sulla geometria originale. Tutte le
       // forme della stessa linea (varianti e due sensi) stanno sulla stessa
-      // corsia. Colori ufficiali (scuriti solo se troppo chiari per il fondo)
-      // e spessore invariato; senza il modulo di scostamento si disegna come
-      // prima.
+      // corsia. L'affiancamento è in pixel di schermo, non in metri: le linee
+      // restano attaccate a ogni zoom. Colori ufficiali (scuriti solo se troppo
+      // chiari per il fondo) e spessore invariato.
       const corsie = new Map();
       scelte.forEach((scelta) => {
         const chiave = scelta.voce.base || scelta.voce.nome;
@@ -8751,16 +8758,18 @@
       const features = scelte.map((scelta) => {
         const chiave = scelta.voce.base || scelta.voce.nome;
         const corsia = (corsie.get(chiave) - centro) * LARGHEZZA_CORSIA;
-        let punti = scelta.punti;
-        if (typeof Linee.scostaCorsia === 'function') {
-          punti = Linee.scostaCorsia(punti, corsia, ancora);
-        } else if (typeof Linee.scosta === 'function') {
-          punti = Linee.scosta(punti, corsia);
-        }
+        // MapLibre sposta la linea in pixel rispetto al suo verso: il segno
+        // normalizzato tiene andata, ritorno e rami dalla stessa parte.
+        const segno = typeof Linee.latoCorsia === 'function'
+          ? Linee.latoCorsia(scelta.punti, ancora)
+          : 1;
         return {
           type: 'Feature',
-          properties: { colore: coloreTracciato(scelta.voce.nome) || '#C1121F' },
-          geometry: { type: 'LineString', coordinates: punti }
+          properties: {
+            colore: coloreTracciato(scelta.voce.nome) || '#C1121F',
+            corsia: corsia * segno
+          },
+          geometry: { type: 'LineString', coordinates: scelta.punti }
         };
       });
       const sorgente = mappa.getSource('fermate-linee');

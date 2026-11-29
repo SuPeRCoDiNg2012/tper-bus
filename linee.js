@@ -269,14 +269,13 @@
   }
 
   /**
-   * Scostamento di una forma lungo la corsia di una linea. Il lato viene
-   * normalizzato rispetto al verso di percorrenza: andata e ritorno della
-   * stessa linea finiscono così sulla stessa corsia, non su due righe opposte.
-   * Se si passa la fermata come `ancora`, il verso si legge dal segmento più
-   * vicino a quel punto: un ramo che piega altrove non ribalta più la corsia.
+   * Segno della corsia di una forma: +1 o -1. Si normalizza rispetto al verso
+   * di percorrenza, così andata e ritorno finiscono dallo stesso lato. Se si
+   * passa la fermata come `ancora`, il verso si legge dal segmento più vicino
+   * a quel punto: un ramo che piega altrove non ribalta più la corsia.
    */
-  function scostaCorsia(punti, metri, ancora) {
-    if (!Array.isArray(punti) || punti.length < 2) return scosta(punti, metri);
+  function latoCorsia(punti, ancora) {
+    if (!Array.isArray(punti) || punti.length < 2) return 1;
     let segno = 0;
     if (Array.isArray(ancora) && Number.isFinite(ancora[0]) && Number.isFinite(ancora[1])) {
       segno = versoAllAncora(punti, ancora);
@@ -291,7 +290,16 @@
         ? (dx < 0 ? -1 : 1)
         : (dy < 0 ? -1 : 1);
     }
-    return scosta(punti, metri * segno);
+    return segno;
+  }
+
+  /**
+   * Scostamento geometrico di una forma, in metri. Resta disponibile per chi
+   * ha bisogno di una polilinea spostata; la mappa della fermata usa invece
+   * `latoCorsia` con `line-offset` in pixel, per tenere le corsie attaccate.
+   */
+  function scostaCorsia(punti, metri, ancora) {
+    return scosta(punti, metri * latoCorsia(punti, ancora));
   }
 
   /**
@@ -350,6 +358,7 @@
     tragittiAllaFermata: tragittiAllaFermata,
     allineaLinee: allineaLinee,
     scosta: scosta,
+    latoCorsia: latoCorsia,
     scostaCorsia: scostaCorsia,
     ultima: ultima,
     ultimaAllaFermata: ultimaAllaFermata,
