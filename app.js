@@ -8496,22 +8496,48 @@
         .setLngLat([voce.punto.lon, voce.punto.lat]).addTo(mappa));
     });
     aggiornaNotaBus(trovati);
-    // La mappa resta sulla fermata: inquadrare anche i bus lontani la faceva
-    // allargare fino a mezza città e perdeva il punto che interessa. Chi la
-    // sposta dopo l'apertura non se la vede riportare indietro a ogni live.
-    if (busMappa.inquadrata !== fermata.id && fermata.lat != null && fermata.lon != null) {
-      busMappa.inquadrata = fermata.id;
+    // La mappa deve contenere la fermata e i bus che si vedono nell'elenco:
+    // centrarla a zoom 15 lasciava fuori schermo proprio i bus a 10-15 minuti.
+    // Il margine in basso tiene i marker sopra il pannello, non sotto. La firma
+    // cambia quando entrano o escono bus, così non si reinquadra a ogni tick.
+    const firma = fermata.id + '|' + trovati
+      .map((voce) => voce.arrivo.linea + ':' + voce.arrivo.ora)
+      .sort().join(';');
+    if (busMappa.inquadrata !== firma && fermata.lat != null && fermata.lon != null) {
+      busMappa.inquadrata = firma;
       const centra = () => {
         const corrente = fermataLive();
         if (vistaAttiva !== 'orari' || !corrente || corrente.id !== fermata.id) return;
-        mappa.easeTo({
-          center: [fermata.lon, fermata.lat],
-          zoom: 15,
-          duration: durataMovimento(500)
+        if (!trovati.length) {
+          mappa.easeTo({
+            center: [fermata.lon, fermata.lat],
+            zoom: 15,
+            duration: durataMovimento(500)
+          });
+          return;
+        }
+        const limiti = new maplibregl.LngLatBounds();
+        limiti.extend([fermata.lon, fermata.lat]);
+        trovati.forEach((voce) => limiti.extend([voce.punto.lon, voce.punto.lat]));
+        mappa.fitBounds(limiti, {
+          padding: {
+            top: 70,
+            bottom: Math.round(Math.min(window.innerHeight * 0.46, 430)),
+            // Le etichette «linea · minuti → direzione» sono larghe: con 44 px
+            // il bus sul bordo restava con il testo tagliato.
+            left: 92,
+            right: 92
+          },
+          maxZoom: 15,
+          duration: durataMovimento(600)
         });
       };
-      if (mappa.loaded()) requestAnimationFrame(centra);
-      else mappa.once('load', centra);
+      // Non si aspetta `load`: qui l'evento è già passato e il fit non
+      // partirebbe mai. Si lascia però finire il primo disegno e il layout;
+      // su rete lenta si ritenta una volta, perché la mappa ancora vuota
+      // ignora fitBounds.
+      setTimeout(centra, 400);
+      setTimeout(centra, 1600);
     }
   }
 
@@ -9420,18 +9446,19 @@
   }
 
   function partenzaDallaPosizione() {
-    if (posizioneAutomaticaInCorso || sel.partenza || !navigator.geolocation) return;
+    if (posizioneAutomaticaInCorso || sel.partenza || !navigator.geolocation ||
+        vistaAttiva !== 'percorso') return;
     // Con il permesso già negato il browser può non richiamare nessuno dei due
     // callback: si evita di chiedere e di lasciare la partenza bloccata.
     const richiedi = () => {
-      if (posizioneAutomaticaInCorso || sel.partenza) return;
+      if (posizioneAutomaticaInCorso || sel.partenza || vistaAttiva !== 'percorso') return;
       posizioneAutomaticaInCorso = true;
       const guardia = setTimeout(() => { posizioneAutomaticaInCorso = false; }, 9000);
       navigator.geolocation.getCurrentPosition((posizione) => {
         clearTimeout(guardia);
         posizioneAutomaticaInCorso = false;
         // Se nel frattempo l'utente ha scelto una partenza, la sua scelta vince.
-        if (sel.partenza) return;
+        if (sel.partenza || vistaAttiva !== 'percorso') return;
         posizioneInPartenza(posizione);
       }, () => {
         // Permesso negato o GPS spento: la home resta con le fermate, senza errori.
@@ -10500,7 +10527,11 @@
     // resize il canvas resta vuoto finché la finestra non cambia dimensione.
     if (mappa) mappa.resize();
     if (sel.partenza || sel.destinazione) inquadra(false);
-    else if (mappa) mappa.jumpTo({ center: [11.3426, 44.4949], zoom: 13 });
+    // Se l'URL apre già una fermata o una linea, non si torna alla home: il
+    // salto a Bologna annullava l'inquadratura di fermata e bus.
+    else if (mappa && vistaAttiva === 'percorso' && !parametri.get('fermata') && !parametri.get('linea')) {
+      mappa.jumpTo({ center: [11.3426, 44.4949], zoom: 13 });
+    }
     chiudiAvvio();
     mostraOnboarding();
     avviaAvvisi();
