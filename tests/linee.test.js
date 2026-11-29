@@ -32,6 +32,30 @@ test('la ricerca accetta il numero, «linea 20» e i prefissi', () => {
   assert.equal(Linee.cerca(indice, '').length, 0);
 });
 
+test('la ricerca REG e RV trova le ferrovie per categoria, non per sigla', () => {
+  const dati = {
+    fermate: ['A', 'B'],
+    linee: [['S1A', 2], ['S2A', 2], ['RV', 1], ['MEX', 1], ['20', 3]],
+    servizi: [[127, 20260101, 20261231]],
+    corse: [
+      [0, 0, 0, 36000, 1, 300],
+      [1, 0, 0, 36100, 1, 300],
+      [2, 0, 0, 36200, 1, 300],
+      [3, 0, 0, 36300, 1, 300],
+      [4, 0, 0, 36400, 1, 300]
+    ]
+  };
+  const indice = Linee.indice(dati);
+  assert.deepEqual(Linee.cerca(indice, 'REG').map((v) => v.nome), ['S1A', 'S2A']);
+  assert.deepEqual(Linee.cerca(indice, 'regionale').map((v) => v.nome), ['S1A', 'S2A']);
+  assert.deepEqual(Linee.cerca(indice, 'RV').map((v) => v.nome), ['RV']);
+  assert.deepEqual(Linee.cerca(indice, 'Regionale Veloce').map((v) => v.nome), ['RV']);
+  assert.deepEqual(Linee.cerca(indice, 'MEX').map((v) => v.nome), ['MEX']);
+  // La sigla interna continua a funzionare per URL e orari.
+  assert.deepEqual(Linee.cerca(indice, 'S2A').map((v) => v.nome), ['S2A']);
+  assert.equal(Linee.cerca(indice, '20').length, 1);
+});
+
 test('i versi sono i capolinea, con le fermate nel verso giusto', () => {
   const linea = Linee.lineaDi(Linee.indice(orari), '20');
   const versi = Linee.versi(linea).map((v) => v.capolinea).sort();

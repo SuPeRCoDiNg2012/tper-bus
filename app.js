@@ -3301,7 +3301,10 @@
     suggerimenti.caricamento = false;
     suggerimenti.linee = testo.length >= 1 ? lineeSuggerite(testo) : [];
     if (testo.length >= 1) preparaLinee();
-    if (testo.length >= 2) {
+    if (categoriaRicercaLinee(testo)) {
+      // Solo le linee ferroviarie: «REG» non deve pescare «Regina» o «Regione».
+      suggerimenti.gruppi = [];
+    } else if (testo.length >= 2) {
       suggerimenti.gruppi = gruppiFermate(testo, campo);
     } else {
       suggerimenti.gruppi = gruppiSuggerimenti(campo);
@@ -8610,6 +8613,13 @@
       }
     }).catch(() => { /* la ricerca delle fermate funziona lo stesso */ })
       .finally(() => { lineeInCaricamento = false; });
+  }
+
+  // «REG», «RV» e «MEX» sono ricerche di categoria: non ha senso riempire
+  // l'elenco con le fermate che contengono quelle lettere.
+  function categoriaRicercaLinee(testo) {
+    const q = String(testo == null ? '' : testo).trim().toLowerCase();
+    return /^(reg|regional[ei]|rv|regional[ei] veloc[ei]|veloc[ei]|mex)$/.test(q);
   }
 
   function lineeSuggerite(testo) {

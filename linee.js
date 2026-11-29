@@ -262,20 +262,37 @@
     return punti.filter((punto, indice) => tenere[indice]).map((punto) => [punto[0], punto[1]]);
   }
 
+  // Categoria mostrata per un treno: REG o RV. Serve alla ricerca «REG» e
+  // «RV», mentre il nome interno (S1A, S2A…) resta quello degli orari.
+  function categoriaTreno(nome, tipo) {
+    if (tipo !== 1 && tipo !== 2) return '';
+    const testo = String(nome == null ? '' : nome).trim();
+    if (/^mex$/i.test(testo)) return 'mex';
+    return /rv|veloce/i.test(testo) ? 'rv' : 'reg';
+  }
+
   /**
    * Linee che rispondono a un testo: nome esatto, poi prefisso, poi contenuto.
-   * «linea 20» e «20» danno lo stesso risultato.
+   * «linea 20» e «20» danno lo stesso risultato. «REG», «RV» e «MEX» cercano
+   * per categoria ferroviaria, non solo nel nome interno della linea.
    */
   function cerca(linee, testo) {
     const q = normalizza(testo);
     if (!linee || !q) return [];
+    const categoriaCercata = /^(reg|regional[ei])$/.test(q) ? 'reg'
+      : /^(rv|regional[ei] veloc[ei]|veloc[ei])$/.test(q) ? 'rv'
+        : q === 'mex' ? 'mex' : '';
     const trovate = [];
     linee.forEach((linea) => {
       const nome = normalizza(linea.nome);
       let peso = -1;
-      if (nome === q) peso = 0;
-      else if (nome.indexOf(q) === 0) peso = 1;
-      else if (nome.indexOf(q) > 0) peso = 2;
+      if (categoriaCercata) {
+        if (categoriaTreno(linea.nome, linea.tipo) === categoriaCercata) peso = 0;
+      } else {
+        if (nome === q) peso = 0;
+        else if (nome.indexOf(q) === 0) peso = 1;
+        else if (nome.indexOf(q) > 0) peso = 2;
+      }
       if (peso < 0) return;
       trovate.push({ linea: linea, peso: peso });
     });

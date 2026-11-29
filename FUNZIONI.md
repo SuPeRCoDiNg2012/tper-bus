@@ -47,7 +47,7 @@ Indice delle linee costruito dagli orari GTFS: ricerca «dove passa il 20», dir
 | `partenze(linea, capolinea, attive, indiceFermata)` | Partenze ordinate da una fermata della linea. |
 | `ultima(linea, capolinea, attive)` | Ultima partenza della giornata dal capolinea. |
 | `ultimaAllaFermata(linea, capolinea, idFermata, attive)` | Ultima corsa che passa davvero da una fermata. |
-| `cerca(linee, testo)` | Linee per nome esatto, prefisso o contenuto. |
+| `cerca(linee, testo)` | Linee per nome esatto, prefisso o contenuto; `REG`, `RV` e `MEX` cercano per categoria ferroviaria. |
 
 ## tariffe.js — 7 funzioni
 
