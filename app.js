@@ -261,7 +261,7 @@
   const busMappa = { marker: [], token: 0, fermata: null, ultimi: [], inquadrata: null, ts: 0 };
   // Linee disegnate quando si apre una fermata: una forma per linea e verso.
   const fermataMappa = {
-    chiave: null, ts: 0, selezionata: null, capolinea: null, variante: null,
+    chiave: null, ts: 0, selezionata: null,
     etichette: null, disegnoMs: 0, punti: 0, click: false
   };
   // La vista «Da questa fermata» si apre e si chiude senza cambiare schermata.
@@ -499,20 +499,6 @@
       }
       perDirezione.get(chiave).corse.push(partenza);
     });
-    const visteVarianti = new Set();
-    const varianti = [];
-    voci.forEach((voce) => {
-      const chiave = String(voce.corsa);
-      if (visteVarianti.has(chiave)) return;
-      visteVarianti.add(chiave);
-      varianti.push({
-        chiave: chiave,
-        capolineaId: voce.capolinea,
-        nome: nomeCapolinea(voce.capolinea),
-        corse: voce.corse || 0,
-        fermate: (voce.fermate || []).length
-      });
-    });
     const direzioni = Array.from(perDirezione.values()).map((direzione) => {
       const future = direzione.corse.filter((partenza) => partenza.orario >= adesso - 60);
       const ultima = direzione.corse.length ? direzione.corse[direzione.corse.length - 1] : null;
@@ -543,8 +529,6 @@
       prossime: prossime.map((id) => ({ id: id, nome: nomeCapolinea(id) })),
       prossima: prossima,
       direzioni: direzioni,
-      varianti: varianti,
-      percorsi: voci.length,
       partenze: partenze.map((partenza) => ({
         orario: partenza.orario,
         capolineaId: partenza.capolineaId,
@@ -8431,8 +8415,6 @@
     const nuovo = base && orariGiorno.linea !== base ? base : null;
     orariGiorno.linea = nuovo;
     fermataMappa.selezionata = nuovo;
-    fermataMappa.capolinea = null;
-    fermataMappa.variante = null;
     live.aperto = -1;
     renderLive();
   }
@@ -8440,17 +8422,7 @@
   function selezionaLineaMappa(base) {
     const nuovo = base && fermataMappa.selezionata !== base ? base : null;
     fermataMappa.selezionata = nuovo;
-    fermataMappa.capolinea = null;
-    fermataMappa.variante = null;
     orariGiorno.linea = nuovo;
-    live.aperto = -1;
-    renderLive();
-  }
-
-  function selezionaVarianteCorsia(id) {
-    const percorso = id == null || id === '' ? null : id;
-    fermataMappa.variante = percorso && String(fermataMappa.variante) !== String(percorso) ? percorso : null;
-    fermataMappa.capolinea = null;
     live.aperto = -1;
     renderLive();
   }
@@ -8474,18 +8446,21 @@
   function mappaQuandoHTML() {
     const adesso = mappaAdesso();
     const oggi = giornoMappa() === oggiISO();
-    const etichettaGiorno = adesso ? 'Adesso' : (oggi ? 'Oggi' : 'Domani');
-    return '<div class="mappa-quando" role="group" aria-label="Ora della mappa">' +
+    const etichettaGiorno = adesso ? 'Adesso' : (oggi ? 'Oggi' : 'Domani') + ' · ' + oraMappa();
+    // Un pannello chiuso per impostazione predefinita: la macchina del tempo
+    // serve, ma non deve occupare una riga intera della scheda ogni volta.
+    return '<details class="mappa-quando"' + (adesso ? '' : ' open') + '>' +
+      '<summary aria-live="polite">Ora della mappa · <b>' + esc(etichettaGiorno) + '</b></summary>' +
+      '<div class="mappa-quando-corpo" role="group" aria-label="Scegli l\'ora della mappa">' +
       '<button type="button" class="mappa-quando-btn' + (adesso ? ' attivo' : '') +
       '" data-azione="mappa-adesso" aria-pressed="' + (adesso ? 'true' : 'false') + '">Adesso</button>' +
       '<label class="mappa-quando-ora">' +
       '<input type="time" id="mappa-ora" value="' + esc(oraMappa()) + '" step="300"' +
       ' aria-label="Ora da mostrare sulla mappa"></label>' +
-      '<span class="mappa-quando-giorno" aria-live="polite">' + esc(etichettaGiorno) + '</span>' +
       '<button type="button" class="mappa-quando-btn' + (!adesso && !oggi ? ' attivo' : '') +
       '" data-azione="mappa-giorno" aria-pressed="' + (!adesso && !oggi ? 'true' : 'false') + '">' +
       (!adesso && !oggi ? 'Oggi' : 'Domani') + '</button>' +
-      '</div>';
+      '</div></details>';
   }
 
   function selezioneHTML(fermata) {
@@ -8506,17 +8481,6 @@
         '<b>' + esc(quandoDirezione(direzione)) + '</b>' +
         '<small>' + esc(ultima) + '</small></button>';
     }).join('');
-    const varianti = (info.varianti || []).length > 1
-      ? '<div class="varianti-corsia" role="group" aria-label="Rami della linea">' +
-        '<button type="button" class="variante-corsia' + (!fermataMappa.variante ? ' attiva' : '') +
-        '" data-variante-percorso="" aria-pressed="' + (!fermataMappa.variante ? 'true' : 'false') + '">Tutti</button>' +
-        info.varianti.map((variante) => '<button type="button" class="variante-corsia' +
-          (String(fermataMappa.variante) === String(variante.chiave) ? ' attiva' : '') +
-          '" data-variante-percorso="' + esc(variante.chiave) +
-          '" title="' + esc((variante.fermate || 0) + ' fermate · ' + (variante.corse || 0) + ' corse') +
-          '" aria-pressed="' + (String(fermataMappa.variante) === String(variante.chiave) ? 'true' : 'false') +
-          '">→ ' + esc(variante.nome || 'percorso') + '</button>').join('') + '</div>'
-      : '';
     const tappe = (info.prossime || []).map((tappa) => {
       const altre = (lineePerFermata[tappa.id] || [])
         .filter((nome) => baseLineaMappa(nome) !== base)
@@ -8531,11 +8495,9 @@
       '<div class="mappa-selezione-testa">' +
         '<span class="chip-pallino" style="background:' + esc(info.colore ? info.colore[0] : '#C1121F') + '"></span>' +
         '<b>' + esc(base) + '</b>' +
-        (info.percorsi > 2 ? '<span class="mappa-percorsi" title="Percorsi diversi della linea">' + info.percorsi + ' percorsi</span>' : '') +
         '<button type="button" class="link-mini" data-azione="mappa-tutte">Mostra tutte</button>' +
       '</div>' +
       (direzioniHTML ? '<div class="direzioni-corsia" aria-label="Prossime corse per direzione">' + direzioniHTML + '</div>' : '') +
-      varianti +
       (tappe ? '<div class="tappe-corsia" aria-label="Prossime fermate">' + tappe + '</div>' : '') +
       '</div>';
   }
@@ -8546,7 +8508,7 @@
     // omonime sono fermate diverse. Si mostrano entrambe, distanza alla mano.
     const vicine = fermateVicine(fermata.lat, fermata.lon, 8, fermata.id)
       .filter((f) => String(f.id) !== String(fermata.id))
-      .slice(0, 4);
+      .slice(0, 3);
     if (!vicine.length) return '';
     const righe = vicine.map((vicina) => {
       const distanza = distanzaMetri(fermata, vicina);
@@ -8568,7 +8530,7 @@
         (corsa ? '<small>bus ' + esc(corsa.linea) + ' tra ' + minutiBus + ' min</small>' : '') +
         '</button>';
     }).join('');
-    return '<details class="fermate-vicine" open><summary>Fermate vicine · ' + vicine.length +
+    return '<details class="fermate-vicine"><summary>Fermate vicine · ' + vicine.length +
       '</summary><div class="fermate-vicine-lista">' + righe + '</div>' +
       '<p class="da-nota">Distanze in linea d\'aria; il tempo a piedi è una stima.</p></details>';
   }
@@ -8582,8 +8544,8 @@
 
   function offlineHTML(f) {
     const salvata = fermataOffline(f);
-    if (!salvata) return '<button type="button" class="link-mini offline-salva" data-azione="salva-offline">Salva questa fermata offline</button>';
-    return '<p class="offline-stato">Offline pronto · scade il ' + esc(dataEstesa(String(salvata.scade || '').slice(0, 10))) +
+    if (!salvata) return '<button type="button" class="link-mini offline-salva" data-azione="salva-offline">Salva offline</button>';
+    return '<p class="offline-stato">Offline · fino al ' + esc(dataEstesa(String(salvata.scade || '').slice(0, 10))) +
       ' <button type="button" class="link-mini" data-azione="salva-offline">Aggiorna</button></p>';
   }
 
@@ -8840,8 +8802,6 @@
       destinazioniAperte = false;
       mappaListaAperta = false;
       fermataMappa.selezionata = null;
-      fermataMappa.capolinea = null;
-      fermataMappa.variante = null;
       orariGiorno.linea = null;
       diagnostica.salute = null;
     }
@@ -8863,13 +8823,10 @@
         '" data-azione="orari-destinazioni" aria-expanded="' + (destinazioniAperte ? 'true' : 'false') + '">' +
         'Dove posso andare da qui</button>';
       html += mappaQuandoHTML();
-      html += offlineHTML(fermata);
     }
     if (fermata && !eIndirizzo(fermata)) {
-      html += mappaListaHTML(fermata);
       html += selezioneHTML(fermata);
       html += destinazioniHTML(fermata);
-      html += fermateVicineHTML(fermata);
     }
     if (!fermata) {
       html += '<div class="box">Tocca una fermata sulla mappa.</div>';
@@ -8905,6 +8862,13 @@
         // Un solo elenco: prima le corse reali, poi quelle programmate.
         html += arriviHTML() || '<div class="box">Nessun passaggio.</div>';
       }
+    }
+    // Gli strumenti della mappa stanno dopo gli orari: la prima cosa che si
+    // legge deve essere la corsa, non un pannello di servizio.
+    if (fermata && !eIndirizzo(fermata)) {
+      html += mappaListaHTML(fermata);
+      html += fermateVicineHTML(fermata);
+      html += offlineHTML(fermata);
     }
     if (fermata) html += '<p class="bus-mappa-nota" id="bus-mappa-nota" hidden></p>';
     box.innerHTML = html;
@@ -9428,19 +9392,6 @@
         'line-offset': ['get', 'corsia']
       }
     });
-    // Secondo segno oltre al colore: metà delle linee porta un tratteggio
-    // bianco sottile. Chi non distingue rosso e verde riconosce comunque le
-    // corsie dal disegno, oltre che dal numero sull'etichetta.
-    mappa.addLayer({
-      id: 'fermate-tratteggio', type: 'line', source: 'fermate-linee',
-      layout: { 'line-join': 'round', 'line-cap': 'round' },
-      paint: {
-        'line-color': '#FFFFFF', 'line-width': 1.2,
-        'line-offset': ['get', 'corsia'],
-        'line-dasharray': [0.8, 2.6],
-        'line-opacity': ['case', ['==', ['get', 'tratteggio'], 1], 0.5, 0]
-      }
-    });
     // Frecce lungo ogni forma: dicono il verso di marcia anche quando andata e
     // ritorno condividono la stessa corsia.
     if (!mappa.hasImage('freccia-fermata')) {
@@ -9485,11 +9436,7 @@
   function aggiornaSelezioneMappa() {
     if (!mappa) return;
     const sel = fermataMappa.selezionata;
-    const scelta = sel && fermataMappa.variante
-      ? ['all', ['==', ['get', 'base'], sel], ['==', ['get', 'variante'], String(fermataMappa.variante)]]
-      : sel && fermataMappa.capolinea
-        ? ['all', ['==', ['get', 'base'], sel], ['==', ['get', 'capolineaId'], String(fermataMappa.capolinea)]]
-        : ['==', ['get', 'base'], sel];
+    const scelta = ['==', ['get', 'base'], sel];
     const alto = document.documentElement.getAttribute('data-contrasto') === 'alto';
     const larghezza = alto ? 4.8 : 3.5;
     const larghezzaBordo = alto ? 10 : 8;
@@ -9507,11 +9454,6 @@
           ? ['case', scelta, 0.9, 0.12]
           : 0.85);
         mappa.setPaintProperty('fermate-linee-bordo', 'line-width', larghezzaBordo);
-      }
-      if (mappa.getLayer('fermate-tratteggio')) {
-        mappa.setPaintProperty('fermate-tratteggio', 'line-opacity', sel
-          ? ['case', ['all', scelta, ['==', ['get', 'tratteggio'], 1]], 0.7, 0]
-          : ['case', ['==', ['get', 'tratteggio'], 1], 0.5, 0]);
       }
       if (mappa.getLayer('fermate-frecce')) {
         mappa.setPaintProperty('fermate-frecce', 'icon-opacity', sel
@@ -9559,11 +9501,9 @@
           : (indice === 0 ? 'sinistra' : 'destra');
         const quando = quandoDirezione(direzione, true) === 'nessuna corsa' ? '—' : quandoDirezione(direzione, true);
         etichette.push('<button type="button" class="mappa-etichetta' +
-          (fermataMappa.selezionata === info.base &&
-            (!fermataMappa.capolinea || String(fermataMappa.capolinea) === String(direzione.id)) ? ' attiva' : '') +
+          (fermataMappa.selezionata === info.base ? ' attiva' : '') +
           (direzione.attiva ? '' : ' inattiva') +
           '" data-etichetta-linea="' + esc(info.base) + '" data-lato="' + lato +
-          '" data-capolinea="' + (direzione.id == null ? '' : esc(direzione.id)) +
           '" data-attiva="' + (direzione.attiva ? 'true' : 'false') +
           '" aria-pressed="' + (fermataMappa.selezionata === info.base ? 'true' : 'false') +
           '" title="' + esc(info.base + ' → ' + direzione.nome) +
@@ -9604,7 +9544,6 @@
     // Comparsa progressiva: a zoom basso restano le linee attive (o solo
     // quella scelta); con lo zoom entrano anche le altre direzioni.
     let visibili = tutte.filter((etichetta) => {
-      if (fermataMappa.capolinea) return etichetta.dataset.capolinea === String(fermataMappa.capolinea);
       if (selezionata) return etichetta.classList.contains('attiva');
       // A zoom di quartiere restano le linee che passano davvero adesso; le
       // direzioni senza corse entrano solo avvicinandosi o scegliendo la linea.
@@ -9761,9 +9700,7 @@
             base: chiave,
             linea: scelta.voce.nome,
             capolinea: nomeCapolinea(scelta.voce.capolinea),
-            capolineaId: String(scelta.voce.capolinea == null ? '' : scelta.voce.capolinea),
-            variante: String(scelta.voce.corsa),
-            tratteggio: String(chiave).split('').reduce((somma, carattere) => somma + carattere.charCodeAt(0), 0) % 2
+            capolineaId: String(scelta.voce.capolinea == null ? '' : scelta.voce.capolinea)
           },
           geometry: { type: 'LineString', coordinates: scelta.punti }
         };
@@ -11151,11 +11088,6 @@
       const vicina = evento.target.closest('[data-fermata-vicina]');
       if (vicina) {
         fermataVicinaApri(vicina.getAttribute('data-fermata-vicina'));
-        return;
-      }
-      const variante = evento.target.closest('[data-variante-percorso]');
-      if (variante) {
-        selezionaVarianteCorsia(variante.getAttribute('data-variante-percorso'));
         return;
       }
       const apriFissa = evento.target.closest('[data-apri-fissa]');

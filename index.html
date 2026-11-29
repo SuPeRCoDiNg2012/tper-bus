@@ -463,7 +463,6 @@
   .mappa-etichetta{position:absolute;box-sizing:border-box;display:flex;align-items:center;gap:5px;min-width:0;min-height:31px;padding:2px 7px;border:1px solid var(--bordo);border-radius:9px;background:var(--sup);box-shadow:0 2px 8px rgba(0,0,0,.16);font:inherit;color:var(--testo);text-align:left;pointer-events:auto;cursor:pointer;overflow:hidden;}
   .mappa-etichetta em{flex:0 0 auto;font-style:normal;font-size:10px;font-weight:800;color:var(--rosso-testo);font-variant-numeric:tabular-nums;}
   @media (pointer: coarse){.mappa-etichetta{min-height:44px;}}
-  .mappa-percorsi{margin-left:auto;padding:1px 5px;border-radius:5px;background:var(--campo);font-size:9.5px;font-weight:700;color:var(--testo-2);}
   .mappa-etichetta.attiva{border-color:var(--rosso-testo);box-shadow:0 3px 12px rgba(193,18,31,.24);z-index:2;}
   .mappa-etichetta.inattiva{opacity:.64;}
   .mappa-etichetta:focus-visible,.mappa-lista-riga:focus-visible,.tappa-corsia:focus-visible{outline:2px solid var(--rosso-testo);outline-offset:2px;}
@@ -485,30 +484,28 @@
   .mappa-lista-riga span:last-child{display:flex;flex-direction:column;min-width:0;}
   .mappa-lista-riga b{font-size:12px;}
   .mappa-lista-riga small{font-size:10.5px;color:var(--testo-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
-  .mappa-selezione{margin:6px 0 8px;padding:9px 10px;border-radius:11px;background:var(--sup);border:1px solid var(--bordo);}
+  .mappa-selezione{margin:6px 0 8px;padding:7px 0;border-top:1px solid var(--bordo);}
   .mappa-selezione-testa{display:flex;align-items:center;gap:6px;font-size:12px;}
   .mappa-selezione-testa .link-mini{margin-left:auto;}
   .mappa-selezione-ora{margin:3px 0 0;font-size:12px;color:var(--testo-2);}
-  .direzioni-corsia{display:flex;gap:6px;margin-top:7px;overflow-x:auto;padding-bottom:2px;scrollbar-width:none;}
-  .direzioni-corsia::-webkit-scrollbar{display:none;}
-  .direzione-corsia{flex:0 0 auto;display:grid;grid-template-columns:auto 1fr;grid-template-rows:auto auto;align-items:center;column-gap:5px;min-height:44px;padding:5px 9px;border:1px solid var(--bordo);border-radius:9px;background:var(--sup);font:inherit;color:var(--testo);text-align:left;cursor:pointer;}
-  .direzione-corsia.attiva{border-color:var(--rosso-testo);}
-  .direzione-freccia{grid-row:1 / span 2;color:var(--rosso-testo);font-size:16px;font-weight:800;}
-  .direzione-nome{font-size:11px;font-weight:700;max-width:160px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
-  .direzione-corsia b{font-size:10.5px;color:var(--rosso-testo);font-variant-numeric:tabular-nums;}
-  .direzione-corsia small{font-size:9.5px;color:var(--testo-2);white-space:nowrap;}
-  .varianti-corsia{display:flex;gap:5px;margin-top:6px;overflow-x:auto;padding-bottom:2px;scrollbar-width:none;}
-  .varianti-corsia::-webkit-scrollbar{display:none;}
-  .variante-corsia{flex:0 0 auto;min-height:44px;padding:0 8px;border:1px solid var(--bordo);border-radius:7px;background:var(--campo);font:inherit;font-size:10px;font-weight:700;color:var(--testo-2);cursor:pointer;white-space:nowrap;}
-  .variante-corsia.attiva{border-color:var(--rosso-testo);background:var(--rosso);color:#fff;}
-  .mappa-quando{display:flex;align-items:center;gap:5px;margin:7px 0;padding:4px;border:1px solid var(--bordo);border-radius:10px;background:var(--campo);}
-  .mappa-quando-btn{min-height:44px;padding:0 9px;border:0;border-radius:7px;background:transparent;font:inherit;font-size:11px;font-weight:700;color:var(--testo-2);cursor:pointer;}
-  .mappa-quando-btn.attivo{background:var(--rosso);color:#fff;}
+  .direzioni-corsia{display:grid;margin-top:4px;}
+  .direzione-corsia{display:flex;align-items:baseline;gap:6px;width:100%;min-height:44px;padding:5px 0;border:0;border-top:1px solid var(--bordo);background:transparent;font:inherit;color:var(--testo);text-align:left;cursor:pointer;}
+  .direzione-corsia:first-child{border-top:0;}
+  .direzione-corsia.attiva .direzione-nome{color:var(--rosso-testo);}
+  .direzione-freccia{color:var(--rosso-testo);font-size:13px;font-weight:800;}
+  .direzione-nome{flex:1;min-width:0;font-size:11px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+  .direzione-corsia b{flex:0 0 auto;font-size:10.5px;color:var(--rosso-testo);font-variant-numeric:tabular-nums;}
+  .direzione-corsia small{flex:0 0 auto;font-size:9.5px;color:var(--testo-2);white-space:nowrap;}
+  .mappa-quando{margin:6px 0;border-top:1px solid var(--bordo);}
+  .mappa-quando summary{min-height:44px;padding:9px 0;font-size:11px;font-weight:700;color:var(--testo-2);cursor:pointer;}
+  .mappa-quando summary b{color:var(--testo);}
+  .mappa-quando-corpo{display:flex;align-items:center;gap:5px;padding:0 0 5px;}
+  .mappa-quando-btn{min-height:44px;padding:0 9px;border:1px solid var(--bordo);border-radius:7px;background:var(--sup);font:inherit;font-size:11px;font-weight:700;color:var(--testo-2);cursor:pointer;}
+  .mappa-quando-btn.attivo{border-color:var(--rosso-testo);background:var(--rosso);color:#fff;}
   .mappa-quando-ora{display:flex;align-items:center;}
-  .mappa-quando-ora input{width:92px;min-height:44px;padding:0 4px;border:1px solid var(--bordo);border-radius:7px;background:var(--sup);font:inherit;font-size:12px;color:var(--testo);}
-  .mappa-quando-giorno{flex:1;text-align:center;font-size:11px;font-weight:700;color:var(--testo-2);}
-  .offline-stato{margin:2px 0 7px;font-size:10.5px;color:var(--testo-2);}
-  .offline-salva{display:block;margin:2px 0 7px;padding:5px 0;min-height:44px;text-align:left;}
+  .mappa-quando-ora input{width:82px;min-height:44px;padding:0 4px;border:1px solid var(--bordo);border-radius:7px;background:var(--sup);font:inherit;font-size:12px;color:var(--testo);}
+  .offline-stato{margin:7px 0 2px;font-size:10.5px;color:var(--testo-2);}
+  .offline-salva{display:block;margin:7px 0 2px;padding:5px 0;min-height:44px;text-align:left;}
   .fermate-vicine{margin:8px 0;border:1px solid var(--bordo);border-radius:11px;background:var(--campo);}
   .fermate-vicine summary{min-height:44px;padding:8px 10px;font-size:12px;font-weight:700;cursor:pointer;}
   .fermate-vicine-lista{display:grid;gap:4px;padding:0 7px 6px;}
@@ -522,7 +519,7 @@
   .tappe-corsia::-webkit-scrollbar{display:none;}
   .tappa-corsia{flex:0 0 auto;display:flex;flex-direction:column;align-items:flex-start;justify-content:center;max-width:150px;min-height:44px;padding:5px 8px;border:1px solid var(--bordo);border-radius:8px;background:var(--sup);font:inherit;font-size:11px;color:var(--testo);cursor:pointer;}
   .tappa-corsia small{font-size:9.5px;color:var(--testo-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:140px;}
-  .orari-da-qui{display:block;margin:2px 0 6px;padding:4px 0;min-height:32px;}
+  .orari-da-qui{display:block;margin:2px 0 4px;padding:4px 0;min-height:40px;text-align:left;font-size:11px;}
   .orari-da-qui.attivo{text-decoration:underline;}
   .da-fermata{margin:8px 0 10px;padding:10px;border:1px solid var(--bordo);border-radius:11px;background:var(--campo);}
   .da-testa{display:flex;align-items:center;gap:8px;}
