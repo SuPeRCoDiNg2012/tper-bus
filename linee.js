@@ -17,6 +17,15 @@
       .trim();
   }
 
+  // «S1A» e «S1B» sono varianti della stessa S1: sulla mappa contano come una
+  // linea sola. Vale per le SFM, dove la lettera finale è il ramo e non il
+  // numero della linea.
+  function lineaBase(nome) {
+    const pulito = String(nome == null ? '' : nome).trim().toUpperCase();
+    const sfm = /^S(\d+)[A-Z]$/.exec(pulito);
+    return sfm ? 'S' + sfm[1] : pulito;
+  }
+
   // L'indice si costruisce una volta sola: gli orari non cambiano mentre l'app
   // è aperta. Se arrivano dati nuovi (ricaricamento) si ricostruisce.
   let cache = null;
@@ -165,29 +174,37 @@
   }
 
   /**
-   * Tragitti che passano da una fermata: uno per linea e per capolinea, preso
-   * dal gruppo con più corse. Serve alla mappa della fermata, dove si disegna
-   * una forma per verso invece di tutte le varianti della linea.
+   * Tragitto di ogni linea che passa da una fermata: uno solo per linea, anche
+   * se ha più versi o varianti (S1A/S1B → S1). Si prende il gruppo con più
+   * corse, non una variante rara. Serve alla mappa della fermata, dove ogni
+   * linea deve occupare una sola corsia.
    */
   function tragittiAllaFermata(linee, idFermata, massimo) {
-    const elenco = [];
-    if (!linee || idFermata == null) return elenco;
+    const perLinea = new Map();
+    if (!linee || idFermata == null) return [];
     linee.forEach((linea) => {
-      const perCapolinea = new Map();
+      const chiave = lineaBase(linea.nome);
+      let migliore = null;
       linea.gruppi.forEach((gruppo) => {
         if (gruppo.fermate.indexOf(idFermata) < 0) return;
-        const attuale = perCapolinea.get(gruppo.capolinea);
-        if (!attuale || gruppo.corse.length > attuale.corse.length) perCapolinea.set(gruppo.capolinea, gruppo);
+        if (!migliore || gruppo.corse.length > migliore.corse.length) migliore = gruppo;
       });
-      perCapolinea.forEach((gruppo, capolinea) => {
-        elenco.push({
-          nome: linea.nome,
-          tipo: linea.tipo,
-          capolinea: capolinea,
-          corsa: gruppo.corsa
+      if (!migliore) return;
+      const attuale = perLinea.get(chiave);
+      if (!attuale || migliore.corse.length > attuale.corse) {
+        perLinea.set(chiave, {
+          voce: {
+            nome: linea.nome,
+            tipo: linea.tipo,
+            capolinea: migliore.capolinea,
+            corsa: migliore.corsa
+          },
+          corse: migliore.corse.length
         });
-      });
+      }
     });
+    const elenco = [];
+    perLinea.forEach((scelta) => elenco.push(scelta.voce));
     return typeof massimo === 'number' ? elenco.slice(0, massimo) : elenco;
   }
 

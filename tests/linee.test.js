@@ -78,16 +78,34 @@ test('l\'indice regge orari vuoti o incompleti', () => {
   assert.equal(Linee.ultima(null, 'C', null), null);
 });
 
-test('i tragitti di una fermata sono uno per linea e per capolinea', () => {
+test('i tragitti di una fermata sono uno per linea, anche con più versi', () => {
   const indice = Linee.indice(orari);
   const tragitti = Linee.tragittiAllaFermata(indice, 'B');
-  assert.equal(tragitti.length, 2);
-  assert.deepEqual(tragitti.map((t) => t.capolinea).sort(), ['A', 'C']);
-  // Ogni verso porta la corsa del gruppo più frequente, non una variante.
-  tragitti.forEach((t) => assert.equal(typeof t.corsa, 'number'));
+  assert.equal(tragitti.length, 1);
+  assert.equal(tragitti[0].nome, '20');
+  // Il verso scelto è quello con più corse, non il primo capitato.
+  assert.equal(tragitti[0].capolinea, 'C');
+  assert.equal(typeof tragitti[0].corsa, 'number');
   // Una fermata che non esiste non inventa linee.
   assert.deepEqual(Linee.tragittiAllaFermata(indice, 'Z'), []);
   assert.deepEqual(Linee.tragittiAllaFermata(indice, 'B', 1).length, 1);
+});
+
+test('le varianti SFM della stessa linea occupano una riga sola', () => {
+  const dati = {
+    fermate: ['A', 'B', 'C', 'D'],
+    linee: [['S1A', 2], ['S1B', 2]],
+    servizi: [[127, 20260101, 20261231]],
+    corse: [
+      [0, 0, 0, 36000, 1, 300, 1, 300],  // S1A: A → B → C
+      [1, 0, 0, 36000, 1, 300, 2, 300]   // S1B: A → B → D
+    ]
+  };
+  const tragitti = Linee.tragittiAllaFermata(Linee.indice(dati), 'B');
+  assert.equal(tragitti.length, 1);
+  assert.equal(tragitti[0].nome, 'S1A');
+  // Il ramo scelto è comunque uno di quelli che passa da B.
+  assert.ok(['C', 'D'].includes(tragitti[0].capolinea));
 });
 
 test('le linee affiancate si scostano senza cambiare forma', () => {

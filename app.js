@@ -8607,9 +8607,10 @@
   /* ------------------------------------------------------------------ *
    * Linee della fermata sulla mappa
    * ------------------------------------------------------------------ */
-  // Una fermata è servita da più linee: si disegnano tutte, una forma per
-  // linea e per verso, con il colore ufficiale. Le linee che condividono la
-  // stessa strada si affiancano, così nessuna copre l'altra.
+  // Una fermata è servita da più linee: si disegna una forma sola per linea,
+  // anche quando ha più versi o varianti SFM, con il colore ufficiale. Le
+  // linee che condividono la stessa strada si affiancano, così nessuna copre
+  // l'altra e ogni linea occupa una sola corsia.
   // Corsia laterale (metri) tra due linee che passano dalla stessa fermata:
   // è lo stile delle mappe metro, applicato alla geometria vera. Lo spessore
   // del tratto non cambia: si sposta solo la forma.
@@ -8676,7 +8677,8 @@
         scelte.push({ voce: voce, punti: punti });
       });
       // Le linee si affiancano come in una mappa metro: la prima a sinistra,
-      // l'ultima a destra, quella centrale sulla geometria originale. Colori
+      // l'ultima a destra, quella centrale sulla geometria originale. Ogni
+      // linea ha una corsia sola. Colori
       // ufficiali (scuriti solo se troppo chiari per il fondo) e spessore
       // invariato; se non c'è il modulo di scostamento si disegna come prima.
       const centro = (scelte.length - 1) / 2;
