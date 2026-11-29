@@ -443,10 +443,14 @@
   .stato-live{display:flex;align-items:center;gap:7px;font-size:12px;color:var(--testo-2);}
   .punto{width:6px;height:6px;border-radius:50%;background:var(--rosso-testo);flex:0 0 auto;}
   .punto.off{background:var(--testo-2);}
-  /* Puntini dei bus sulla mappa: pieni per il tempo reale, tratteggiati per la
-     stima dall'orario. Il numero è quello della linea. */
-  .bus-mappa{display:flex;align-items:center;justify-content:center;min-width:30px;height:30px;padding:0 7px;border-radius:16px;background:#C1121F;color:#fff;font-size:13px;font-weight:700;line-height:1;border:2px solid #fff;box-shadow:0 2px 8px rgba(0,0,0,.28);}
-  .bus-mappa.stimato{background:#fff;color:#C1121F;border:2px dashed #C1121F;box-shadow:0 2px 8px rgba(0,0,0,.18);}
+  /* Bus sulla mappa: un pallino con l'icona e, sopra, il numero della linea
+     in bianco sul colore ufficiale. Pieno per il tempo reale, tratteggiato per
+     la stima dall'orario. */
+  .bus-mappa{position:relative;width:30px;height:30px;color:var(--bus-colore,#C1121F);}
+  .bus-mappa-punto{display:flex;align-items:center;justify-content:center;width:30px;height:30px;border-radius:50%;background:var(--bus-colore,#C1121F);color:#fff;border:2px solid #fff;box-shadow:0 2px 8px rgba(0,0,0,.28);}
+  .bus-mappa-punto svg{display:block;width:18px;height:18px;}
+  .bus-mappa-tag{position:absolute;left:50%;bottom:calc(100% + 3px);transform:translateX(-50%);min-width:22px;padding:2px 5px;border-radius:5px;background:var(--bus-colore,#C1121F);color:#fff;font-size:11px;font-weight:800;line-height:1.15;text-align:center;white-space:nowrap;box-shadow:0 1px 4px rgba(0,0,0,.28);}
+  .bus-mappa.stimato .bus-mappa-punto{background:#fff;color:var(--bus-colore,#C1121F);border:2px dashed var(--bus-colore,#C1121F);box-shadow:0 2px 8px rgba(0,0,0,.18);}
   .bus-mappa-nota{margin:10px 2px 0;font-size:12.5px;color:var(--testo-2);}
   .lista-arrivi{list-style:none;margin:0;padding:0;}
   .arrivo{display:grid;grid-template-columns:52px 44px minmax(0,1fr) auto;align-items:center;gap:8px;width:100%;min-height:46px;padding:6px 0;}

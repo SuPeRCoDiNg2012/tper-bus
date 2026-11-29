@@ -6012,13 +6012,6 @@
     // sulla mappa e con il pannello alto resterebbero coperte, soprattutto
     // sul telefono. Chi vuole l'elenco completo trascina il pannello su.
     impostaSheet('meta');
-    if (mappa && f.lat != null && f.lon != null && !eIndirizzo(f)) {
-      mappa.easeTo({
-        center: [f.lon, f.lat],
-        zoom: Math.max(mappa.getZoom(), 14),
-        duration: durataMovimento(500)
-      });
-    }
     if (!opzioni || opzioni.storia !== false) aggiornaUrl('push');
     caricaLive(true);
   }
@@ -8371,11 +8364,37 @@
       const elemento = document.createElement('div');
       elemento.className = 'bus-mappa' + (voce.live ? '' : ' stimato');
       elemento.setAttribute('aria-hidden', 'true');
-      elemento.textContent = voce.arrivo.linea;
+      elemento.style.setProperty('--bus-colore', coloreTracciato(voce.arrivo.linea) || '#C1121F');
+      const tag = document.createElement('span');
+      tag.className = 'bus-mappa-tag';
+      tag.textContent = voce.arrivo.linea;
+      const punto = document.createElement('span');
+      punto.className = 'bus-mappa-punto';
+      punto.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">' +
+        '<path fill="currentColor" d="M5 4.5A2.5 2.5 0 0 1 7.5 2h9A2.5 2.5 0 0 1 19 4.5V16a1 1 0 0 1-1 1h-1v1.5a1.5 1.5 0 0 1-3 0V17H10v1.5a1.5 1.5 0 0 1-3 0V17H6a1 1 0 0 1-1-1V4.5Zm2 .5v5h10V5H7Zm1.25 9.25a1.25 1.25 0 1 0 0-2.5 1.25 1.25 0 0 0 0 2.5Zm7.5 0a1.25 1.25 0 1 0 0-2.5 1.25 1.25 0 0 0 0 2.5Z"/>' +
+        '</svg>';
+      elemento.append(tag, punto);
       busMappa.marker.push(new maplibregl.Marker({ element: elemento, anchor: 'center' })
         .setLngLat([voce.punto.lon, voce.punto.lat]).addTo(mappa));
     });
     aggiornaNotaBus(trovati);
+    // Senza bus da mostrare non c'è un'inquadratura che comprenda anche la
+    // fermata: si centra sulla fermata, così le linee restano visibili.
+    if (!trovati.length && busMappa.inquadrata !== fermata.id &&
+        fermata.lat != null && fermata.lon != null) {
+      busMappa.inquadrata = fermata.id;
+      const centra = () => {
+        const corrente = fermataLive();
+        if (vistaAttiva !== 'orari' || !corrente || corrente.id !== fermata.id) return;
+        mappa.easeTo({
+          center: [fermata.lon, fermata.lat],
+          zoom: Math.max(mappa.getZoom(), 14),
+          duration: durataMovimento(500)
+        });
+      };
+      if (mappa.loaded()) requestAnimationFrame(centra);
+      else mappa.once('load', centra);
+    }
     // La prima volta per questa fermata la mappa si allarga sui bus; dopo, chi
     // l'ha spostata non se la vede riportare indietro a ogni aggiornamento.
     if (trovati.length && busMappa.inquadrata !== fermata.id) {
@@ -8383,11 +8402,20 @@
       const limiti = new maplibregl.LngLatBounds();
       trovati.forEach((voce) => limiti.extend([voce.punto.lon, voce.punto.lat]));
       if (fermata.lat != null && fermata.lon != null) limiti.extend([fermata.lon, fermata.lat]);
-      mappa.fitBounds(limiti, {
-        padding: { top: 90, left: 50, right: 50, bottom: Math.round(window.innerHeight * 0.5) },
-        maxZoom: 15,
-        duration: durataMovimento(600)
-      });
+      // Se il fit parte prima che lo stile sia pronto, la camera resta a metà e
+      // i bus finiscono fuori schermo: si aspetta il caricamento della mappa e
+      // il frame successivo, quando il contenitore ha già la sua misura.
+      const inquadra = () => {
+        const corrente = fermataLive();
+        if (vistaAttiva !== 'orari' || !corrente || corrente.id !== fermata.id) return;
+        mappa.fitBounds(limiti, {
+          padding: { top: 90, left: 50, right: 50, bottom: Math.round(window.innerHeight * 0.5) },
+          maxZoom: 15,
+          duration: 0
+        });
+      };
+      if (mappa.loaded()) requestAnimationFrame(inquadra);
+      else mappa.once('load', inquadra);
     }
   }
 
