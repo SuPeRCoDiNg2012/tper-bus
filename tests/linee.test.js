@@ -113,25 +113,6 @@ test('le varianti SFM restano tutte, ma sulla stessa chiave di linea', () => {
   assert.deepEqual(tragitti.map((t) => t.base), ['S1', 'S1']);
 });
 
-test('le linee affiancate si scostano senza cambiare forma', () => {
-  // Una linea retta verso est: la corsia positiva finisce a nord, quella
-  // negativa a sud, con la stessa longitudine e gli stessi vertici.
-  const punti = [[11.34, 44.49], [11.35, 44.49], [11.36, 44.49]];
-  const sopra = Linee.scosta(punti, 20);
-  const sotto = Linee.scosta(punti, -20);
-  assert.equal(sopra.length, punti.length);
-  assert.equal(sotto.length, punti.length);
-  assert.deepEqual(sopra.map((p) => p[0]), punti.map((p) => p[0]));
-  assert.ok(sopra[1][1] > punti[1][1]);
-  assert.ok(sotto[1][1] < punti[1][1]);
-  // Lo scostamento è simmetrico: la via di mezzo resta quella originale.
-  assert.ok(Math.abs((sopra[1][1] + sotto[1][1]) / 2 - punti[1][1]) < 1e-9);
-  // Senza offset, o con una linea degenere, non si inventa niente.
-  assert.deepEqual(Linee.scosta(punti, 0), punti);
-  assert.deepEqual(Linee.scosta([[11.34, 44.49]], 20), [[11.34, 44.49]]);
-  assert.deepEqual(Linee.scosta(null, 20), []);
-});
-
 test('l\'elenco della fermata segue le linee che hanno corse', () => {
   // Il caso della Stazione Centrale: il dataset ufficiale ha 77 e FBV, gli
   // orari hanno N5. L'elenco deve coincidere con quello che la mappa disegna.
@@ -145,19 +126,6 @@ test('l\'elenco della fermata segue le linee che hanno corse', () => {
   assert.deepEqual(Linee.allineaLinee([], ['N5']), ['N5']);
 });
 
-test('andata e ritorno della stessa linea restano sulla stessa corsia', () => {
-  // La stessa via percorsa nei due sensi: lo scostamento normalizzato deve
-  // portare entrambe le forme dallo stesso lato, non su due righe opposte.
-  const est = [[11.34, 44.49], [11.35, 44.49], [11.36, 44.49]];
-  const ovest = est.slice().reverse();
-  const andata = Linee.scostaCorsia(est, 20);
-  const ritorno = Linee.scostaCorsia(ovest, 20).reverse();
-  andata.forEach((punto, indice) => {
-    assert.ok(Math.abs(punto[0] - ritorno[indice][0]) < 1e-9);
-    assert.ok(Math.abs(punto[1] - ritorno[indice][1]) < 1e-9);
-  });
-});
-
 test('le forme lunghe si semplificano senza spostare i capi', () => {
   const retta = [[11.34, 44.49], [11.35, 44.49], [11.36, 44.49]];
   assert.deepEqual(Linee.semplifica(retta, 1), [retta[0], retta[2]]);
@@ -166,7 +134,7 @@ test('le forme lunghe si semplificano senza spostare i capi', () => {
   assert.deepEqual(Linee.semplifica(curva, 0), curva);
 });
 
-test('un ramo che piega in basso resta sulla stessa corsia del tronco', () => {
+test('latoCorsia tiene andata, ritorno e ramo dalla stessa parte', () => {
   // Andata a est, ritorno a ovest e un ramo che, dopo il tronco, scende a sud:
   // gli estremi del ramo sono più verticali che orizzontali, quindi il vecchio
   // segno preso dagli estremi lo avrebbe messo dalla parte opposta. Con la
@@ -176,25 +144,18 @@ test('un ramo che piega in basso resta sulla stessa corsia del tronco', () => {
   const ramoPunti = andataPunti.concat([[11.36, 44.46]]);
   const ancora = [11.35, 44.49];
 
-  const andata = Linee.scostaCorsia(andataPunti, 20, ancora);
-  const ritorno = Linee.scostaCorsia(ritornoPunti, 20, ancora).reverse();
-  const ramo = Linee.scostaCorsia(ramoPunti, 20, ancora);
-
-  // Il tratto condiviso sta a nord della via originale per tutte e tre le forme.
-  [andata[1], ritorno[1], ramo[1]].forEach((punto) => {
-    assert.ok(punto[1] > 44.49, 'corsia finita dal lato opposto: ' + punto[1]);
-  });
-  assert.ok(Math.abs(ramo[1][1] - andata[1][1]) < 1e-9);
-  assert.ok(ramoPunti[ramoPunti.length - 1][1] < 44.49, 'il ramo deve piegare a sud');
-
-  // La mappa usa lo stesso segno per lo scostamento in pixel: andata e ramo
-  // hanno lo stesso valore, il ritorno ha il segno opposto e finisce dallo
-  // stesso lato fisico.
   const segnoAndata = Linee.latoCorsia(andataPunti, ancora);
   const segnoRitorno = Linee.latoCorsia(ritornoPunti, ancora);
   const segnoRamo = Linee.latoCorsia(ramoPunti, ancora);
   assert.equal(segnoAndata, 1);
   assert.equal(segnoRitorno, -1);
   assert.equal(segnoRamo, segnoAndata);
-  assert.equal(20 * segnoRitorno, -20 * segnoAndata);
+
+  // Senza ancora resta il ripiego sugli estremi della forma.
+  assert.equal(Linee.latoCorsia(andataPunti), 1);
+  assert.equal(Linee.latoCorsia(ritornoPunti), -1);
+
+  // Una forma degenere non deve inventare un errore: resta una corsia sola.
+  assert.equal(Linee.latoCorsia(null), 1);
+  assert.equal(Linee.latoCorsia([[11.34, 44.49]]), 1);
 });

@@ -200,41 +200,6 @@
   }
 
   /**
-   * Polilinea scostata lateralmente di `metri` (positivo a sinistra del verso).
-   * Serve ad affiancare le linee di una fermata senza cambiare forma né
-   * spessore: ogni vertice si sposta lungo la normale media dei due segmenti.
-   * Restituisce punti nuovi, in coordinate [lon, lat]: l'originale non si tocca.
-   */
-  function scosta(punti, metri) {
-    if (!Array.isArray(punti) || punti.length < 2) {
-      return Array.isArray(punti) ? punti.map((punto) => [punto[0], punto[1]]) : [];
-    }
-    const scartoMetri = Number(metri);
-    if (!Number.isFinite(scartoMetri) || scartoMetri === 0) {
-      return punti.map((punto) => [punto[0], punto[1]]);
-    }
-    const lat0 = punti[Math.floor(punti.length / 2)][1] * Math.PI / 180;
-    const metriPerLon = 111320 * Math.cos(lat0);
-    const metriPerLat = 110540;
-    if (!metriPerLon) return punti.map((punto) => [punto[0], punto[1]]);
-    return punti.map((punto, indice) => {
-      const prima = punti[Math.max(0, indice - 1)];
-      const dopo = punti[Math.min(punti.length - 1, indice + 1)];
-      const dx = (dopo[0] - prima[0]) * metriPerLon;
-      const dy = (dopo[1] - prima[1]) * metriPerLat;
-      const lunghezza = Math.sqrt(dx * dx + dy * dy);
-      if (!lunghezza) return [punto[0], punto[1]];
-      // Normale sinistra del verso di marcia, in metri.
-      const nx = -dy / lunghezza;
-      const ny = dx / lunghezza;
-      return [
-        punto[0] + (nx * scartoMetri) / metriPerLon,
-        punto[1] + (ny * scartoMetri) / metriPerLat
-      ];
-    });
-  }
-
-  /**
    * Verso del segmento più vicino a un punto di riferimento, in coordinate
    * geografiche. Restituisce 1 per est/nord, -1 per ovest/sud e 0 se il punto
    * non è utilizzabile.
@@ -293,15 +258,6 @@
         : (dy < 0 ? -1 : 1);
     }
     return segno;
-  }
-
-  /**
-   * Scostamento geometrico di una forma, in metri. Resta disponibile per chi
-   * ha bisogno di una polilinea spostata; la mappa della fermata usa invece
-   * `latoCorsia` con `line-offset` in pixel, per tenere le corsie attaccate.
-   */
-  function scostaCorsia(punti, metri, ancora) {
-    return scosta(punti, metri * latoCorsia(punti, ancora));
   }
 
   /**
@@ -407,9 +363,7 @@
     partenze: partenze,
     tragittiAllaFermata: tragittiAllaFermata,
     allineaLinee: allineaLinee,
-    scosta: scosta,
     latoCorsia: latoCorsia,
-    scostaCorsia: scostaCorsia,
     semplifica: semplifica,
     ultima: ultima,
     ultimaAllaFermata: ultimaAllaFermata,
