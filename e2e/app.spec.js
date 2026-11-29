@@ -104,7 +104,7 @@ test('gli orari di una fermata mostrano le corse, senza etichette ripetute', asy
   await expect(vista).not.toContainText('Direzione non disponibile');
 });
 
-test('la fermata ha un elenco accessibile e le destinazioni senza cambi', async ({ page }) => {
+test('la fermata ha un elenco accessibile e le destinazioni dirette', async ({ page }) => {
   await senzaRete(page, { hellobus: true });
   await page.goto('/?fermata=2');
   await expect(page.locator('#vista-orari')).toBeVisible();
@@ -126,8 +126,10 @@ test('la fermata ha un elenco accessibile e le destinazioni senza cambi', async 
   await page.locator('[data-azione="orari-destinazioni"]').first().click();
   const daQui = page.locator('.da-fermata');
   await expect(daQui).toBeVisible();
-  await expect(daQui).toContainText(/senza cambi/i);
-  await expect(daQui).toContainText(/con un cambio/i);
+  await expect(daQui.locator('.da-riga').first()).toBeVisible();
+  // I cambi sono stati tolti: proponevano anche il ritorno alla stessa
+  // stazione e non avevano un orario affidabile.
+  await expect(daQui).not.toContainText(/con un cambio/i);
 });
 
 test('la segnalazione si fa dalle impostazioni, con la fermata già dentro', async ({ page }) => {

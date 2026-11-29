@@ -42,7 +42,6 @@
   const K_PREFERITI = 'tperzc_preferiti_v1';
   const K_AVVISI = 'tperzc_avvisi_v1';
   const K_INDIRIZZI = 'tperzc_indirizzi_v2';
-  const K_FERMATE_OFFLINE = 'tperzc_fermate_offline_v1';
   // Storico delle osservazioni live: linea, giorno, ora e ritardo. La v2
   // teneva solo una media per linea e resta nel telefono come dato vecchio.
   const K_STORICO = 'tperzc_storico_ritardi_v3';
@@ -3688,11 +3687,6 @@
     calcolaPercorso();
     const corpo = $('sheet-corpo');
     if (corpo) corpo.scrollTop = 0;
-  }
-
-  function fermataVicinaApri(id) {
-    const f = fermataPerId(id);
-    if (f) apriOrari(f);
   }
 
   // Le fermate si salvano per id, gli indirizzi per coordinate (l'id è finto).
@@ -8368,14 +8362,6 @@
     try {
       elenco = TPERRouting.partenzeFermata(f.id, dataDaGiornoEOra(giornoMappa(), '12:00')) || [];
     } catch (errore) { elenco = []; }
-    // Se il pacchetto offline è stato salvato per questo giorno, gli orari
-    // restano leggibili anche quando la rete non risponde.
-    if (!elenco.length) {
-      const salvata = fermataOffline(f);
-      if (salvata && salvata.giorno === giornoMappa() && Array.isArray(salvata.corse)) {
-        elenco = salvata.corse;
-      }
-    }
     if (!elenco.length) return elenco;
     orariGiorno.chiave = chiave;
     orariGiorno.elenco = elenco;
@@ -8427,22 +8413,6 @@
     renderLive();
   }
 
-  function prossimaCorsaLinea(fermata, base) {
-    const uniti = arriviUniti(fermata).filter((voce) => baseLineaMappa(voce.linea) === base);
-    return uniti.length ? uniti[0] : null;
-  }
-
-  function quandoDirezione(direzione, breve) {
-    if (!direzione) return 'nessuna corsa';
-    if (direzione.prossima) {
-      const minuti = direzione.attesa;
-      if (minuti != null && minuti <= 0) return 'ora';
-      if (minuti != null && minuti <= 90) return (breve ? '' : 'tra ') + Math.max(1, minuti) + ' min';
-      return 'alle ' + hhmm(direzione.prossima.orario);
-    }
-    return 'nessuna corsa';
-  }
-
   function mappaQuandoHTML() {
     const adesso = mappaAdesso();
     const oggi = giornoMappa() === oggiISO();
@@ -8472,13 +8442,14 @@
     const direzioniHTML = direzioni.map((direzione) => {
       const nome = direzione.nome || 'Capolinea';
       const ultima = direzione.ultima ? 'ultima ' + hhmm(direzione.ultima.orario) : 'nessuna corsa oggi';
+      // Niente "prossima corsa" qui: gli arrivi sotto sono l'unica fonte
+      // aggiornata, e due tempi diversi nella stessa schermata confondono.
       return '<button type="button" class="direzione-corsia' + (direzione.attiva ? ' attiva' : '') +
         '" data-a-fermata="' + (direzione.id == null ? '' : esc(direzione.id)) + '"' +
         (direzione.id == null ? ' disabled' : '') +
-        ' aria-label="Pianifica verso ' + esc(nome) + ', ' + esc(quandoDirezione(direzione)) + ', ' + esc(ultima) + '">' +
+        ' aria-label="Pianifica verso ' + esc(nome) + ', ' + esc(ultima) + '">' +
         '<span class="direzione-freccia" aria-hidden="true">→</span>' +
         '<span class="direzione-nome">' + esc(nome) + '</span>' +
-        '<b>' + esc(quandoDirezione(direzione)) + '</b>' +
         '<small>' + esc(ultima) + '</small></button>';
     }).join('');
     const tappe = (info.prossime || []).map((tappa) => {
@@ -8501,101 +8472,26 @@
       (tappe ? '<div class="tappe-corsia" aria-label="Prossime fermate">' + tappe + '</div>' : '') +
       '</div>';
   }
-
-  function fermateVicineHTML(fermata) {
-    if (!fermata || fermata.lat == null || fermata.lon == null) return '';
-    // Qui i doppioni di nome sono il punto: alla Stazione Centrale le paline
-    // omonime sono fermate diverse. Si mostrano entrambe, distanza alla mano.
-    const vicine = fermateVicine(fermata.lat, fermata.lon, 8, fermata.id)
-      .filter((f) => String(f.id) !== String(fermata.id))
-      .slice(0, 3);
-    if (!vicine.length) return '';
-    const righe = vicine.map((vicina) => {
-      const distanza = distanzaMetri(fermata, vicina);
-      const piedi = minutiCammino(fermata, vicina);
-      const linee = lineeDellaFermata(vicina).map((voce) => voce.base).slice(0, 4);
-      // Il confronto vale solo per oggi: un "tra 20 min" riferito a domani
-      // sarebbe un dato inventato. La stima a piedi è sempre dichiarata.
-      const corsa = giornoMappa() === oggiISO() && routing.giorno === oggiISO() &&
-        typeof prossimeAllaFermata === 'function'
-        ? prossimeAllaFermata(vicina.id, 1, secondiMappa())[0]
-        : null;
-      const minutiBus = corsa ? Math.max(0, Math.round((corsa.secondi - secondiMappa()) / 60)) : null;
-      return '<button type="button" class="fermata-vicina" data-fermata-vicina="' + esc(vicina.id) + '"' +
-        ' aria-label="Apri ' + esc(nomeLuogo(vicina)) + ', ' + Math.round(distanza) + ' metri, ' +
-        (piedi != null ? 'a piedi circa ' + piedi + ' minuti' : 'distanza stimata') + '">' +
-        '<span class="fermata-vicina-nome">' + esc(nomeLuogo(vicina)) + '</span>' +
-        '<span class="fermata-vicina-meta">' + Math.round(distanza) + ' m · a piedi ~' + (piedi == null ? '—' : piedi) + ' min</span>' +
-        (linee.length ? '<span class="fermata-vicina-linee">' + esc(linee.join(' · ')) + '</span>' : '') +
-        (corsa ? '<small>bus ' + esc(corsa.linea) + ' tra ' + minutiBus + ' min</small>' : '') +
-        '</button>';
+  /** Elenco testuale equivalente alla mappa, apribile da tastiera. */
+  function mappaListaHTML(fermata) {
+    const righe = lineeDellaFermata(fermata).map((voce) => infoLineaFermata(fermata, voce.base)).filter(Boolean);
+    if (!righe.length) return '';
+    const elenco = righe.map((info) => {
+      const direzioni = (info.direzioni || []).map((direzione) => {
+        const ultima = direzione.ultima ? ' · ultima ' + hhmm(direzione.ultima.orario) : '';
+        return '→ ' + direzione.nome + ultima;
+      }).slice(0, 3).join(' · ');
+      const stato = info.attiva ? 'attiva ora' : 'non attiva ora';
+      const tappa = info.attiva && (info.prossime || [])[0] ? ' · prossima ' + info.prossime[0].nome : '';
+      return '<li><button type="button" class="mappa-lista-riga' + (fermataMappa.selezionata === info.base ? ' attiva' : '') +
+        (info.attiva ? '' : ' inattiva') +
+        '" data-etichetta-linea="' + esc(info.base) + '" aria-pressed="' + (fermataMappa.selezionata === info.base ? 'true' : 'false') + '">' +
+        '<span class="chip-pallino" style="background:' + esc(info.colore ? info.colore[0] : '#C1121F') + '"></span>' +
+        '<span><b>' + esc(info.base) + '</b>' + (direzioni ? ' · ' + esc(direzioni) : '') +
+        '<small>' + esc(stato + tappa) + '</small></span></button></li>';
     }).join('');
-    return '<details class="fermate-vicine"><summary>Fermate vicine · ' + vicine.length +
-      '</summary><div class="fermate-vicine-lista">' + righe + '</div>' +
-      '<p class="da-nota">Distanze in linea d\'aria; il tempo a piedi è una stima.</p></details>';
-  }
-
-  function fermataOffline(f) {
-    if (!f) return null;
-    const elenco = leggiJSON(K_FERMATE_OFFLINE);
-    if (!Array.isArray(elenco)) return null;
-    return elenco.find((voce) => String(voce.id) === String(f.id)) || null;
-  }
-
-  function offlineHTML(f) {
-    const salvata = fermataOffline(f);
-    if (!salvata) return '<button type="button" class="link-mini offline-salva" data-azione="salva-offline">Salva offline</button>';
-    return '<p class="offline-stato">Offline · fino al ' + esc(dataEstesa(String(salvata.scade || '').slice(0, 10))) +
-      ' <button type="button" class="link-mini" data-azione="salva-offline">Aggiorna</button></p>';
-  }
-
-  function salvaOffline(f) {
-    if (!f || eIndirizzo(f)) return;
-    const corse = partenzeDelGiorno(f).slice(0, 120).map((partenza) => ({
-      linea: partenza.linea,
-      orario: partenza.orario,
-      capolineaId: partenza.capolineaId,
-      capolinea: partenza.capolinea,
-      tipo: partenza.tipo
-    }));
-    const vicine = fermateVicine(f.lat, f.lon, 5, f.id).map((vicina) => ({
-      id: vicina.id,
-      nome: vicina.nome,
-      indirizzo: vicina.indirizzo,
-      lat: vicina.lat,
-      lon: vicina.lon,
-      tipo: vicina.tipo,
-      distanza: distanzaMetri(f, vicina),
-      linee: lineePerFermata[vicina.id] || []
-    }));
-    const elenco = (leggiJSON(K_FERMATE_OFFLINE) || [])
-      .filter((voce) => String(voce.id) !== String(f.id));
-    const scade = new Date();
-    scade.setDate(scade.getDate() + 30);
-    elenco.unshift({
-      id: f.id,
-      nome: f.nome,
-      indirizzo: f.indirizzo || '',
-      lat: f.lat,
-      lon: f.lon,
-      tipo: f.tipo,
-      giorno: giornoMappa(),
-      salvata: new Date().toISOString(),
-      scade: scade.toISOString(),
-      linee: lineeDellaFermata(f).map((voce) => voce.base),
-      corse: corse,
-      vicine: vicine
-    });
-    scrivi(K_FERMATE_OFFLINE, JSON.stringify(elenco.slice(0, 8)));
-    // Orari e tracciati passano dalla cache del service worker: il gesto li
-    // tiene sul telefono insieme alla scheda, senza salvare l'intera mappa.
-    [URL_ORARI_GZ, URL_ORARI, URL_TRACC_GZ, URL_TRACC].forEach((url) => {
-      fetch(url, { cache: 'force-cache' }).catch(() => { /* resta ciò che c'è */ });
-    });
-    mostraToast(corse.length
-      ? 'Fermata salvata offline: orari e fermate vicine restano sul telefono'
-      : 'Fermata salvata offline: fermate vicine sul telefono, orari non ancora disponibili');
-    renderLive();
+    return '<details class="mappa-lista"' + (mappaListaAperta ? ' open' : '') + '><summary>Linee sulla mappa · ' + righe.length +
+      '</summary><ul>' + elenco + '</ul></details>';
   }
 
   /**
@@ -8635,79 +8531,18 @@
     });
     dirette.sort((a, b) => a.orario - b.orario || a.nome.localeCompare(b.nome, 'it'));
     const diretteVisibili = dirette.slice(0, 12);
-    const cambi = [];
-    const vistiCambi = new Set();
-    diretteVisibili.slice(0, 8).forEach((diretta) => {
-      const lineeCambio = (lineePerFermata[diretta.id] || [])
-        .filter((nome) => baseLineaMappa(nome) !== diretta.linea);
-      lineeCambio.forEach((nome) => {
-        const base = baseLineaMappa(nome);
-        const voci = Linee.tragittiAllaFermata(indice, diretta.id)
-          .filter((voce) => voce.base === base && voce.corse)
-          .sort((a, b) => b.corse - a.corse);
-        if (!voci.length) return;
-        voci.slice(0, 3).forEach((gruppo) => {
-          if (gruppo.capolinea == null) return;
-          const chiave = base + '|' + gruppo.capolinea;
-          if (vistiCambi.has(chiave) || String(gruppo.capolinea) === String(fermata.id)) return;
-          vistiCambi.add(chiave);
-          if (visti.has(String(gruppo.capolinea))) return;
-          cambi.push({
-            id: gruppo.capolinea,
-            nome: nomeCapolinea(gruppo.capolinea),
-            via: diretta.nome,
-            linea: base
-          });
-        });
-      });
-    });
     const rigaDiretta = (voce) => '<li><button type="button" class="da-riga" data-a-fermata="' +
       esc(voce.id) + '" aria-label="Pianifica verso ' + esc(voce.nome) + ' con la linea ' +
-      esc(voce.linea) + ' delle ' + esc(hhmm(voce.orario)) + '">' +
+      esc(voce.linea) + '">' +
       '<span class="da-punto"></span><span class="da-nome">' + esc(voce.nome) + '</span>' +
-      '<span class="da-linea">' + esc(voce.linea) + '</span>' +
-      '<span class="da-ora">' + esc(hhmm(voce.orario)) + '</span></button></li>';
-    const rigaCambio = (voce) => '<li><button type="button" class="da-riga" data-a-fermata="' +
-      esc(voce.id) + '" aria-label="Pianifica verso ' + esc(voce.nome) + ', con cambio a ' +
-      esc(voce.via) + '">' +
-      '<span class="da-punto"></span><span class="da-nome">' + esc(voce.nome) + '</span>' +
-      '<span class="da-via">via ' + esc(voce.via) + '</span>' +
       '<span class="da-linea">' + esc(voce.linea) + '</span></button></li>';
     let html = '<section class="da-fermata" aria-label="Destinazioni da questa fermata">' +
       '<div class="da-testa"><h3>Da questa fermata</h3>' +
       '<button type="button" class="link-mini" data-azione="orari-destinazioni">Chiudi</button></div>';
     html += diretteVisibili.length
-      ? '<p class="da-titolo">Senza cambi</p><ul class="da-lista">' + diretteVisibili.map(rigaDiretta).join('') + '</ul>'
+      ? '<ul class="da-lista">' + diretteVisibili.map(rigaDiretta).join('') + '</ul>'
       : '<p class="box">Nessuna destinazione diretta con orari oggi.</p>';
-    if (cambi.length) {
-      html += '<p class="da-titolo">Con un cambio</p><ul class="da-lista">' +
-        cambi.slice(0, 8).map(rigaCambio).join('') + '</ul>';
-    }
-    html += '<p class="da-nota">Orari di oggi; per il secondo bus usa il pianificatore.</p></section>';
-    return html;
-  }
-
-  /** Elenco testuale equivalente alla mappa, apribile da tastiera. */
-  function mappaListaHTML(fermata) {
-    const righe = lineeDellaFermata(fermata).map((voce) => infoLineaFermata(fermata, voce.base)).filter(Boolean);
-    if (!righe.length) return '';
-    const elenco = righe.map((info) => {
-      const direzioni = (info.direzioni || []).map((direzione) => {
-        const quando = quandoDirezione(direzione);
-        const ultima = direzione.ultima ? ', ultima ' + hhmm(direzione.ultima.orario) : '';
-        return '→ ' + direzione.nome + ' ' + quando + ultima;
-      }).slice(0, 3).join(' · ');
-      const stato = info.attiva ? 'attiva ora' : 'non attiva ora';
-      const tappa = info.attiva && (info.prossime || [])[0] ? ' · prossima ' + info.prossime[0].nome : '';
-      return '<li><button type="button" class="mappa-lista-riga' + (fermataMappa.selezionata === info.base ? ' attiva' : '') +
-        (info.attiva ? '' : ' inattiva') +
-        '" data-etichetta-linea="' + esc(info.base) + '" aria-pressed="' + (fermataMappa.selezionata === info.base ? 'true' : 'false') + '">' +
-        '<span class="chip-pallino" style="background:' + esc(info.colore ? info.colore[0] : '#C1121F') + '"></span>' +
-        '<span><b>' + esc(info.base) + '</b>' + (direzioni ? ' · ' + esc(direzioni) : '') +
-        '<small>' + esc(stato + tappa) + '</small></span></button></li>';
-    }).join('');
-    return '<details class="mappa-lista"' + (mappaListaAperta ? ' open' : '') + '><summary>Linee sulla mappa · ' + righe.length +
-      '</summary><ul>' + elenco + '</ul></details>';
+    return html + '</section>';
   }
 
   // Vista orari: arrivi della fermata scelta, aggiornati ogni 30 secondi.
@@ -8827,6 +8662,9 @@
     if (fermata && !eIndirizzo(fermata)) {
       html += selezioneHTML(fermata);
       html += destinazioniHTML(fermata);
+      // Un'unica riga chiusa: le linee restano raggiungibili da tastiera senza
+      // ricacciare gli arrivi sotto tre pannelli di servizio.
+      html += mappaListaHTML(fermata);
     }
     if (!fermata) {
       html += '<div class="box">Tocca una fermata sulla mappa.</div>';
@@ -8862,13 +8700,6 @@
         // Un solo elenco: prima le corse reali, poi quelle programmate.
         html += arriviHTML() || '<div class="box">Nessun passaggio.</div>';
       }
-    }
-    // Gli strumenti della mappa stanno dopo gli orari: la prima cosa che si
-    // legge deve essere la corsa, non un pannello di servizio.
-    if (fermata && !eIndirizzo(fermata)) {
-      html += mappaListaHTML(fermata);
-      html += fermateVicineHTML(fermata);
-      html += offlineHTML(fermata);
     }
     if (fermata) html += '<p class="bus-mappa-nota" id="bus-mappa-nota" hidden></p>';
     box.innerHTML = html;
@@ -9499,7 +9330,6 @@
         const lato = capo && fermata.lon != null && capo.lon != null
           ? (capo.lon < fermata.lon ? 'sinistra' : 'destra')
           : (indice === 0 ? 'sinistra' : 'destra');
-        const quando = quandoDirezione(direzione, true) === 'nessuna corsa' ? '—' : quandoDirezione(direzione, true);
         etichette.push('<button type="button" class="mappa-etichetta' +
           (fermataMappa.selezionata === info.base ? ' attiva' : '') +
           (direzione.attiva ? '' : ' inattiva') +
@@ -9509,8 +9339,7 @@
           '" title="' + esc(info.base + ' → ' + direzione.nome) +
           (direzione.ultima ? ' · ultima ' + hhmm(direzione.ultima.orario) : '') + '">' +
           '<span class="chip-pallino" style="background:' + esc(info.colore ? info.colore[0] : '#C1121F') + '"></span>' +
-          '<span class="mappa-etichetta-testo"><b>' + esc(info.base) + '</b><small>→ ' + esc(direzione.nome) + '</small></span>' +
-          '<em>' + esc(quando) + '</em></button>');
+          '<span class="mappa-etichetta-testo"><b>' + esc(info.base) + '</b><small>→ ' + esc(direzione.nome) + '</small></span></button>');
       });
     });
     if (!etichette.length) { nascondiEtichetteFermata(); return; }
@@ -9568,8 +9397,8 @@
     // colonna con più spazio. Su schermi larghi restano due ancore distinte.
     const dueColonne = window.innerWidth >= 560;
     const larghezza = dueColonne
-      ? Math.min(188, Math.max(122, window.innerWidth * 0.28))
-      : Math.min(176, Math.max(122, window.innerWidth - 28));
+      ? Math.min(176, Math.max(122, window.innerWidth * 0.28))
+      : Math.min(158, Math.max(122, window.innerWidth - 28));
     const svg = box.querySelector('.etichette-fili');
     if (svg) {
       svg.setAttribute('viewBox', '0 0 ' + window.innerWidth + ' ' + window.innerHeight);
@@ -11085,11 +10914,6 @@
         if (id) apriViaggioDaFermata(id);
         return;
       }
-      const vicina = evento.target.closest('[data-fermata-vicina]');
-      if (vicina) {
-        fermataVicinaApri(vicina.getAttribute('data-fermata-vicina'));
-        return;
-      }
       const apriFissa = evento.target.closest('[data-apri-fissa]');
       if (apriFissa) {
         const f = fermataPerId(apriFissa.getAttribute('data-apri-fissa'));
@@ -11245,11 +11069,6 @@
           const oggi = oggiISO();
           const g = giornoMappa() === oggi ? isoDi(new Date(Date.now() + 86400000)) : oggi;
           impostaMappaQuando(g, oraMappa(), false);
-          return;
-        }
-        if (azione === 'salva-offline') {
-          const f = fermataLive();
-          if (f) salvaOffline(f);
           return;
         }
         if (azione === 'avvia-navigazione') avviaNavigazione();
