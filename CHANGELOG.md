@@ -16,6 +16,8 @@ Tutte le modifiche importanti dell'app. Formato basato su [Keep a Changelog](htt
 
 - **Cerca «REG» o «RV»**: la ricerca delle linee ora accetta anche la categoria ferroviaria. «REG» (o «regionale») mostra le linee regionali, «RV» (o «regionale veloce») le regionali veloci, «MEX» il people mover; sigle interne come `S2A` continuano a funzionare per aprire la stessa linea.
 
+- **Tempo reale del MEX**: nella scheda della linea MEX e nel percorso compaiono i minuti reali del prossimo treno, letti dal sito ufficiale Marconi Express (PMConnect): dalla Stazione FS e dall'Aeroporto. Se il feed non risponde resta l'orario programmato.
+
 - **Elenco della fermata allineato alla mappa**: l'elenco parte dalle linee che hanno davvero corse negli orari per quella fermata, tiene l'ordine del dataset ufficiale e aggiunge quelle presenti solo negli orari (alla Stazione Centrale compare così N5). 77 e FBV restano nel dataset regionale ma non hanno route, corse né tracciati nel GTFS attuale, quindi non vengono disegnati né inventati; se una fermata non ha corse nel GTFS resta l'elenco ufficiale. La regola è `Linee.allineaLinee`, con test sui dati reali della fermata 2.
 
 - **Bus in tempo reale visibili, con l'icona**: l'inquadratura della fermata non scavalca più quella dei bus e il fit parte dopo il caricamento della mappa, così i mezzi non finiscono fuori schermo. Ogni bus è un pallino con il colore della linea e l'icona dell'autobus, con sopra il numero in bianco; la stima dall'orario resta tratteggiata.

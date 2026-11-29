@@ -2252,6 +2252,7 @@
     livePercorso.corsa = null;
     livePercorso.stato = 'idle';
     livePercorso.caricamento = false;
+    livePercorso.mex = null;
     if (livePercorsoAbort) {
       livePercorsoAbort.abort();
       livePercorsoAbort = null;
@@ -7215,11 +7216,12 @@
    * Tempo reale dentro la scheda percorso
    * Il primo bus dell'itinerario viene chiesto a HelloBus: così la scheda
    * mostra il passaggio reale invece del solo orario programmato. Per i treni
-   * non esiste un feed aperto e resta l'orario del dataset.
+   * resta l'orario del dataset; il people mover MEX ha il tempo reale del
+   * sito Marconi Express (PMConnect).
    * ------------------------------------------------------------------ */
   const livePercorso = {
     chiave: null, ts: 0, stato: 'idle', corsa: null, ritardo: 0,
-    caricamento: false, errore: null
+    caricamento: false, errore: null, mex: null
   };
   let livePercorsoAbort = null;
   let timerPercorso = null;
@@ -7290,8 +7292,19 @@
     const programmato = hhmmDaSecondi(tappa.partenza);
     let html;
     let tag = '<span class="tag-orario">ORARIO</span>';
-    if (treno) {
-      html = '<span>' + (peopleMover ? 'People mover' : 'Treno') + ' <b>' + linea + '</b> alle <b>' + programmato + '</b>.</span>';
+    if (peopleMover) {
+      if (livePercorso.caricamento) {
+        html = '<span class="punto off"></span><span>Controllo il tempo reale del people mover <b>' + linea + '</b>…</span>';
+      } else if (livePercorso.stato === 'mex' && livePercorso.mex != null) {
+        tag = '<span class="tag-live">LIVE</span>';
+        html = '<span>People mover <b>' + linea + '</b> alle <b>' + programmato + '</b> · prossimo treno <b>' + quandoMex(livePercorso.mex) + '</b>.</span>';
+      } else if (livePercorso.stato === 'errore') {
+        html = '<span>People mover <b>' + linea + '</b> alle <b>' + programmato + '</b> · tempo reale non raggiungibile.</span>';
+      } else {
+        html = '<span>People mover <b>' + linea + '</b> alle <b>' + programmato + '</b>.</span>';
+      }
+    } else if (treno) {
+      html = '<span>Treno <b>' + linea + '</b> alle <b>' + programmato + '</b>.</span>';
     } else if (livePercorso.caricamento) {
       html = '<span class="punto off"></span><span>Controllo se il bus <b>' + linea +
         '</b> è in orario…</span>';
@@ -7340,6 +7353,36 @@
       livePercorso.stato = 'idle';
       livePercorso.corsa = null;
       livePercorso.chiave = null;
+      livePercorso.mex = null;
+      disegnaLivePercorso();
+      return;
+    }
+    if (String(tappa.linea).toUpperCase() === 'MEX') {
+      if (livePercorsoAbort) livePercorsoAbort.abort();
+      const chiaveMex = [tappa.da, tappa.a, tappa.linea, tappa.partenza].join('|');
+      if (!forza && livePercorso.chiave === chiaveMex && livePercorso.stato === 'mex' &&
+        Date.now() - livePercorso.ts < 30000) {
+        disegnaLivePercorso();
+        return;
+      }
+      livePercorso.chiave = chiaveMex;
+      livePercorso.caricamento = true;
+      livePercorso.stato = 'caricamento';
+      livePercorso.corsa = null;
+      disegnaLivePercorso();
+      try {
+        const attese = await caricaTempoRealeMex();
+        const secondi = attesaMexAllaPartenza(tappa, attese);
+        livePercorso.mex = secondi;
+        livePercorso.stato = secondi == null ? 'nessuna-corsa' : 'mex';
+        livePercorso.errore = null;
+        livePercorso.ts = Date.now();
+      } catch (errore) {
+        livePercorso.stato = 'errore';
+        livePercorso.errore = errore;
+        livePercorso.mex = null;
+      }
+      livePercorso.caricamento = false;
       disegnaLivePercorso();
       return;
     }
@@ -7348,6 +7391,7 @@
       livePercorso.stato = 'treno';
       livePercorso.corsa = null;
       livePercorso.chiave = null;
+      livePercorso.mex = null;
       disegnaLivePercorso();
       return;
     }
@@ -8666,6 +8710,87 @@
       .catch(() => mostraToast('Linee non disponibili offline'));
   }
 
+  // Il Marconi Express pubblica il tempo reale sul proprio sito (PMConnect).
+  // Le sigle dell'API: FS = stazione centrale, BLQ = aeroporto.
+  const MEX_TEMPO_REALE = 'https://pmconnect.marconiexpress.it/api/v1/TrainsInformations';
+  const mexAttese = { ts: 0, valori: null, promessa: null };
+
+  function secondiDaDurataMex(valore) {
+    const parti = String(valore || '').split(':');
+    if (parti.length < 3) return null;
+    const secondi = Number(parti[0]) * 3600 + Number(parti[1]) * 60 + Number(parti[2]);
+    return Number.isFinite(secondi) ? secondi : null;
+  }
+
+  function atteseDalTempoRealeMex(dati) {
+    const attese = { FS: null, BLQ: null, LAZ: null, LAZ_ODD: null };
+    ((dati && dati.details) || []).forEach((treno) => {
+      if (!treno || treno.outOfService || treno.forcedOutOfService) return;
+      (treno.nextStopsInformations || []).forEach((fermata) => {
+        if (!(fermata.nextStop in attese)) return;
+        const secondi = secondiDaDurataMex(fermata.estimatedTimeForNextStop);
+        if (secondi == null) return;
+        if (attese[fermata.nextStop] == null || secondi < attese[fermata.nextStop]) {
+          attese[fermata.nextStop] = secondi;
+        }
+      });
+    });
+    return attese;
+  }
+
+  function caricaTempoRealeMex() {
+    if (mexAttese.valori && Date.now() - mexAttese.ts < 30000) {
+      return Promise.resolve(mexAttese.valori);
+    }
+    if (mexAttese.promessa) return mexAttese.promessa;
+    mexAttese.promessa = fetch(MEX_TEMPO_REALE, { cache: 'no-store', credentials: 'omit' })
+      .then((risposta) => {
+        if (!risposta.ok) throw new Error('MEX ' + risposta.status);
+        return risposta.json();
+      })
+      .then((dati) => {
+        mexAttese.valori = atteseDalTempoRealeMex(dati);
+        mexAttese.ts = Date.now();
+        return mexAttese.valori;
+      })
+      .finally(() => { mexAttese.promessa = null; });
+    return mexAttese.promessa;
+  }
+
+  function quandoMex(secondi) {
+    const minuti = Math.max(0, Math.floor(secondi / 60));
+    return minuti <= 0 ? 'in arrivo' : 'tra ' + minuti + ' min';
+  }
+
+  // Alla stazione il prossimo treno è quello che arriva; a Lazzaretto conta il
+  // binario del verso, LAZ_ODD verso l'aeroporto e LAZ verso la stazione.
+  function attesaMexAllaPartenza(tappa, attese) {
+    const da = String(tappa && tappa.da);
+    if (da === 'TRN001') return attese.FS;
+    if (da === 'TRN044') return attese.BLQ;
+    if (da === 'TRN043') return String(tappa.a) === 'TRN044' ? attese.LAZ_ODD : attese.LAZ;
+    return null;
+  }
+
+  function aggiornaTempoRealeMex() {
+    const nodo = $('mex-live');
+    if (!nodo) return;
+    const linea = lineaCorrente();
+    if (!linea || String(linea.nome).toUpperCase() !== 'MEX') return;
+    caricaTempoRealeMex().then((attese) => {
+      if (!document.body.contains(nodo) || vistaAttiva !== 'linea') return;
+      const pezzi = [];
+      if (attese.FS != null) pezzi.push('dalla Stazione FS <b>' + quandoMex(attese.FS) + '</b>');
+      if (attese.BLQ != null) pezzi.push("dall'Aeroporto <b>" + quandoMex(attese.BLQ) + '</b>');
+      nodo.innerHTML = pezzi.length
+        ? '<span class="tag-live">LIVE</span><span>Treno MEX ' + pezzi.join(' · ') + '</span>'
+        : '<span>Tempo reale MEX non disponibile.</span>';
+    }).catch(() => {
+      if (!document.body.contains(nodo) || vistaAttiva !== 'linea') return;
+      nodo.innerHTML = '<span>Tempo reale MEX non raggiungibile.</span>';
+    });
+  }
+
   function renderLinea() {
     const box = $('vista-linea');
     if (!box) return;
@@ -8692,6 +8817,9 @@
           Math.abs(ritardoTipico(linea.nome)) + ' min, dai tuoi viaggi</p>'
         : '') +
       '</div></div>';
+    if (peopleMover) {
+      html += '<div class="linea-live" id="mex-live" aria-live="polite">Tempo reale MEX…</div>';
+    }
     // Una sola tendina invece di una fila di chip da scorrere: le linee con
     // molte varianti (la 20 ne ha nove) restano leggibili e si scelgono con
     // un tocco, anche da tastiera.
@@ -8720,6 +8848,7 @@
     }
     html += '<p class="testo-intro">Sequenza della corsa più frequente. Tocca una fermata per gli orari.</p>';
     box.innerHTML = html;
+    if (peopleMover) aggiornaTempoRealeMex();
   }
 
   // La mappa può non avere ancora lo stile (primo avvio, cambio stile o rete

@@ -11,7 +11,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Muovi Bologna">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://*.tper.it https://*.workers.dev https://api.allorigins.win https://routing.openstreetmap.de https://nominatim.openstreetmap.org https://tiles.openfreemap.org https://api.open-meteo.com https://proxy.corsfix.com; img-src 'self' data: blob: https://tiles.openfreemap.org; script-src 'self' https://unpkg.com; style-src 'self' 'unsafe-inline' https://unpkg.com https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; worker-src 'self' blob:; child-src 'self' blob:; base-uri 'self'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://*.tper.it https://*.workers.dev https://api.allorigins.win https://routing.openstreetmap.de https://nominatim.openstreetmap.org https://tiles.openfreemap.org https://api.open-meteo.com https://proxy.corsfix.com https://pmconnect.marconiexpress.it; img-src 'self' data: blob: https://tiles.openfreemap.org; script-src 'self' https://unpkg.com; style-src 'self' 'unsafe-inline' https://unpkg.com https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; worker-src 'self' blob:; child-src 'self' blob:; base-uri 'self'; form-action 'self'">
 <link rel="manifest" href="./manifest.json">
 <link rel="icon" href="./icons/icon-192.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png">
@@ -246,6 +246,7 @@
   .linea-testa{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding:2px 2px 0;}
   .linea-nome{margin:0;font-size:24px;line-height:1.15;letter-spacing:-.4px;font-weight:650;}
   .linea-pos{margin:3px 0 0;font-size:12.5px;color:var(--testo-2);}
+  .linea-live{display:flex;align-items:center;gap:6px;margin:0 2px;padding:9px 10px;border:1px solid var(--bordo);border-radius:12px;background:var(--campo);font-size:13px;line-height:1.4;}
   .linea-direzione{display:flex;flex-direction:column;gap:4px;margin:2px 0 2px;}
   .linea-direzione-eti{font-size:11px;font-weight:500;color:var(--testo-2);line-height:1.2;}
   .linea-direzione select{width:100%;appearance:none;-webkit-appearance:none;border:1px solid var(--bordo);border-radius:12px;background:var(--sup);color:var(--testo);font:inherit;font-size:15px;font-weight:500;letter-spacing:-.1px;padding:12px 40px 12px 14px;min-height:48px;cursor:pointer;background-image:linear-gradient(45deg,transparent 50%,var(--testo-2) 50%),linear-gradient(135deg,var(--testo-2) 50%,transparent 50%);background-position:calc(100% - 18px) 54%,calc(100% - 13px) 54%;background-size:5px 5px,5px 5px;background-repeat:no-repeat;text-overflow:ellipsis;}

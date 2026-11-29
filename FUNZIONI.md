@@ -482,6 +482,7 @@ Solo HTML: riceve un esito e restituisce stringhe, nessun accesso al DOM.
 | `arrivoDellaCorsa(arrivi, tappa)` | Arrivo live di una corsa a una tappa. |
 | `disegnaLivePercorso()` | Aggiorna ritardi e note live nella scheda. |
 | `caricaLivePercorso(forza)` | Scarica gli arrivi live delle corse del percorso. |
+| `caricaTempoRealeMex()` | Legge i minuti reali dei treni MEX da PMConnect (Marconi Express), con cache di 30 secondi. |
 | `ritardiPercorso()` | Ritardi per tappa e stato «a rischio» / «perso». |
 | `scartaCorsaInRitardo()` | Passa all'opzione successiva se la corsa è persa. |
 | `caricaLiveTappe(forza)` | Arrivi live di tutte le tappe, in parallelo. |

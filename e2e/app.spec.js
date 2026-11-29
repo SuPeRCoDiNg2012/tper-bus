@@ -32,9 +32,35 @@ async function inItaliano(page) {
 async function senzaRete(page, opzioni) {
   if (!opzioni || !opzioni.inglese) await inItaliano(page);
   const conHellobus = !!(opzioni && (opzioni.hellobus || opzioni.hellobusRisposta));
+  const conMex = !!(opzioni && opzioni.mex);
   await page.route('**/*', (route) => {
     const url = route.request().url();
     if (url.startsWith(ORIGINE)) return route.continue();
+    if (conMex && url.includes('pmconnect.marconiexpress.it/api/v1/TrainsInformations')) {
+      return route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          lastUpdate: new Date().toISOString(),
+          details: [
+            {
+              outOfService: false, forcedOutOfService: false, lastUpdateTooOld: false,
+              nextStopsInformations: [
+                { nextStop: 'FS', estimatedTimeForNextStop: '00:01:30' },
+                { nextStop: 'BLQ', estimatedTimeForNextStop: '00:08:00' }
+              ]
+            },
+            {
+              outOfService: false, forcedOutOfService: false, lastUpdateTooOld: false,
+              nextStopsInformations: [
+                { nextStop: 'FS', estimatedTimeForNextStop: '00:05:00' },
+                { nextStop: 'BLQ', estimatedTimeForNextStop: '00:02:20' }
+              ]
+            }
+          ]
+        })
+      });
+    }
     if (conHellobus && (url.includes('hellobus') || url.includes('tper.it'))) {
       // Una risposta su misura serve al test dei cambi a rischio: deve
       // arrivare proprio per la linea e la fermata della corsa da ritardare.
@@ -524,4 +550,12 @@ test('la proposta scelta dice perché, con le differenze già calcolate', async 
   const perche = page.locator('.opzione-riga[aria-current="true"] .perche');
   await expect(perche).toBeVisible({ timeout: 20000 });
   await expect(perche).toContainText('Perché questa:');
+});
+
+test('la linea MEX legge il tempo reale dal sito Marconi Express', async ({ page }) => {
+  await senzaRete(page, { mex: true });
+  await page.goto('/?linea=MEX');
+  const live = page.locator('#mex-live');
+  await expect(live).toContainText('dalla Stazione FS tra 1 min', { timeout: 20000 });
+  await expect(live).toContainText("dall'Aeroporto tra 2 min");
 });
