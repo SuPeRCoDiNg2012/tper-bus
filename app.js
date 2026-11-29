@@ -249,7 +249,7 @@
   let vistaRitorno = null;
   // Diagnostica di campo: il caricamento dati alimenta il log errori, relay,
   // latenza e storico alimentano il pannello ?debug=1.
-  const diagnostica = { caricamentoMs: null, relay: null, ms: null, corse: 0, conRitardo: 0, tappe: 0, fermateLinee: null, fermateColori: null, storico: null, ts: null };
+  const diagnostica = { caricamentoMs: null, relay: null, ms: null, corse: 0, conRitardo: 0, tappe: 0, fermateLinee: null, fermateTratti: null, fermateColori: null, storico: null, ts: null };
   // Durante il ripristino da un tasto indietro non si aggiungono altre voci.
   let ripristinandoStoria = false;
   let lineeInCaricamento = false;
@@ -8695,35 +8695,47 @@
       Linee.tragittiAllaFermata(indice, fermata.id).forEach((voce) => {
         const punti = TPERRouting.formaCorsa(voce.corsa);
         if (!punti || punti.length < 2) return;
-        const primo = punti[0];
-        const ultimo = punti[punti.length - 1];
-        // Due varianti possono usare la stessa forma: si disegna una volta sola.
-        const firma = [primo[0], primo[1], ultimo[0], ultimo[1]]
-          .map((numero) => Math.round(numero * 1e4)).join(',');
+        // Firma dell'intera forma: due varianti con gli stessi capolinea ma
+        // strade diverse restano entrambe. Si scartano solo le copie esatte.
+        const firma = punti
+          .map((punto) => Math.round(punto[0] * 1e4) + ',' + Math.round(punto[1] * 1e4))
+          .join(';');
         if (visti.has(firma)) return;
         visti.add(firma);
         scelte.push({ voce: voce, punti: punti });
       });
       // Le linee si affiancano come in una mappa metro: la prima a sinistra,
-      // l'ultima a destra, quella centrale sulla geometria originale. Ogni
-      // linea ha una corsia sola. Colori
-      // ufficiali (scuriti solo se troppo chiari per il fondo) e spessore
-      // invariato; se non c'è il modulo di scostamento si disegna come prima.
-      const centro = (scelte.length - 1) / 2;
-      const features = scelte.map((scelta, indiceLinea) => ({
-        type: 'Feature',
-        properties: { colore: coloreTracciato(scelta.voce.nome) || '#C1121F' },
-        geometry: {
-          type: 'LineString',
-          coordinates: typeof Linee.scosta === 'function'
-            ? Linee.scosta(scelta.punti, (indiceLinea - centro) * LARGHEZZA_CORSIA)
-            : scelta.punti
+      // l'ultima a destra, quella centrale sulla geometria originale. Tutte le
+      // forme della stessa linea (varianti e due sensi) stanno sulla stessa
+      // corsia. Colori ufficiali (scuriti solo se troppo chiari per il fondo)
+      // e spessore invariato; senza il modulo di scostamento si disegna come
+      // prima.
+      const corsie = new Map();
+      scelte.forEach((scelta) => {
+        const chiave = scelta.voce.base || scelta.voce.nome;
+        if (!corsie.has(chiave)) corsie.set(chiave, corsie.size);
+      });
+      const centro = (corsie.size - 1) / 2;
+      const features = scelte.map((scelta) => {
+        const chiave = scelta.voce.base || scelta.voce.nome;
+        const corsia = (corsie.get(chiave) - centro) * LARGHEZZA_CORSIA;
+        let punti = scelta.punti;
+        if (typeof Linee.scostaCorsia === 'function') {
+          punti = Linee.scostaCorsia(punti, corsia);
+        } else if (typeof Linee.scosta === 'function') {
+          punti = Linee.scosta(punti, corsia);
         }
-      }));
+        return {
+          type: 'Feature',
+          properties: { colore: coloreTracciato(scelta.voce.nome) || '#C1121F' },
+          geometry: { type: 'LineString', coordinates: punti }
+        };
+      });
       const sorgente = mappa.getSource('fermate-linee');
       if (!sorgente) return;
       sorgente.setData({ type: 'FeatureCollection', features: features });
-      diagnostica.fermateLinee = features.length;
+      diagnostica.fermateLinee = corsie.size;
+      diagnostica.fermateTratti = features.length;
       diagnostica.fermateColori = features.filter((feature) => feature.properties.colore !== '#C1121F').length;
       fermataMappa.chiave = fermata.id;
       fermataMappa.ts = Date.now();
@@ -10381,6 +10393,7 @@
         'corse lette: ' + diagnostica.conRitardo + '/' + diagnostica.tappe +
           (diagnostica.corse ? ' · ' + diagnostica.corse + ' richieste' : ''),
         'linee fermata: ' + (diagnostica.fermateLinee == null ? '—' : diagnostica.fermateLinee) +
+          (diagnostica.fermateTratti == null ? '' : ' · ' + diagnostica.fermateTratti + ' tratti') +
           (diagnostica.fermateColori == null ? '' : ' · colori ufficiali ' + diagnostica.fermateColori),
         'ultimo dato: ' + (diagnostica.ts ? ora(diagnostica.ts) : '—'),
         'storico: ' + (storico

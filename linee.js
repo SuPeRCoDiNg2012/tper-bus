@@ -174,37 +174,26 @@
   }
 
   /**
-   * Tragitto di ogni linea che passa da una fermata: uno solo per linea, anche
-   * se ha più versi o varianti (S1A/S1B → S1). Si prende il gruppo con più
-   * corse, non una variante rara. Serve alla mappa della fermata, dove ogni
-   * linea deve occupare una sola corsia.
+   * Tutti i tragitti che passano da una fermata: uno per gruppo di fermate,
+   * quindi ogni variante e ogni senso di marcia resta disponibile. La chiave
+   * `base` unisce le varianti SFM (S1A/S1B → S1) per la corsia in mappa.
    */
   function tragittiAllaFermata(linee, idFermata, massimo) {
-    const perLinea = new Map();
-    if (!linee || idFermata == null) return [];
+    const elenco = [];
+    if (!linee || idFermata == null) return elenco;
     linee.forEach((linea) => {
-      const chiave = lineaBase(linea.nome);
-      let migliore = null;
+      const base = lineaBase(linea.nome);
       linea.gruppi.forEach((gruppo) => {
         if (gruppo.fermate.indexOf(idFermata) < 0) return;
-        if (!migliore || gruppo.corse.length > migliore.corse.length) migliore = gruppo;
-      });
-      if (!migliore) return;
-      const attuale = perLinea.get(chiave);
-      if (!attuale || migliore.corse.length > attuale.corse) {
-        perLinea.set(chiave, {
-          voce: {
-            nome: linea.nome,
-            tipo: linea.tipo,
-            capolinea: migliore.capolinea,
-            corsa: migliore.corsa
-          },
-          corse: migliore.corse.length
+        elenco.push({
+          nome: linea.nome,
+          base: base,
+          tipo: linea.tipo,
+          capolinea: gruppo.capolinea,
+          corsa: gruppo.corsa
         });
-      }
+      });
     });
-    const elenco = [];
-    perLinea.forEach((scelta) => elenco.push(scelta.voce));
     return typeof massimo === 'number' ? elenco.slice(0, massimo) : elenco;
   }
 
@@ -241,6 +230,24 @@
         punto[1] + (ny * scartoMetri) / metriPerLat
       ];
     });
+  }
+
+  /**
+   * Scostamento di una forma lungo la corsia di una linea. Il lato viene
+   * normalizzato rispetto al verso di percorrenza: andata e ritorno della
+   * stessa linea finiscono così sulla stessa corsia, non su due righe opposte.
+   */
+  function scostaCorsia(punti, metri) {
+    if (!Array.isArray(punti) || punti.length < 2) return scosta(punti, metri);
+    const primo = punti[0];
+    const ultimo = punti[punti.length - 1];
+    const dx = ultimo[0] - primo[0];
+    const dy = ultimo[1] - primo[1];
+    // Ovest→est o sud→nord è il verso positivo; il contrario cambia segno.
+    const segno = Math.abs(dx) >= Math.abs(dy)
+      ? (dx < 0 ? -1 : 1)
+      : (dy < 0 ? -1 : 1);
+    return scosta(punti, metri * segno);
   }
 
   /**
@@ -282,6 +289,7 @@
     partenze: partenze,
     tragittiAllaFermata: tragittiAllaFermata,
     scosta: scosta,
+    scostaCorsia: scostaCorsia,
     ultima: ultima,
     ultimaAllaFermata: ultimaAllaFermata,
     cerca: cerca

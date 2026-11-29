@@ -78,20 +78,19 @@ test('l\'indice regge orari vuoti o incompleti', () => {
   assert.equal(Linee.ultima(null, 'C', null), null);
 });
 
-test('i tragitti di una fermata sono uno per linea, anche con più versi', () => {
+test('i tragitti di una fermata tengono tutti i versi e le varianti', () => {
   const indice = Linee.indice(orari);
   const tragitti = Linee.tragittiAllaFermata(indice, 'B');
-  assert.equal(tragitti.length, 1);
-  assert.equal(tragitti[0].nome, '20');
-  // Il verso scelto è quello con più corse, non il primo capitato.
-  assert.equal(tragitti[0].capolinea, 'C');
-  assert.equal(typeof tragitti[0].corsa, 'number');
+  assert.equal(tragitti.length, 2);
+  assert.deepEqual(tragitti.map((t) => t.capolinea).sort(), ['A', 'C']);
+  assert.deepEqual(tragitti.map((t) => t.base), ['20', '20']);
+  tragitti.forEach((t) => assert.equal(typeof t.corsa, 'number'));
   // Una fermata che non esiste non inventa linee.
   assert.deepEqual(Linee.tragittiAllaFermata(indice, 'Z'), []);
   assert.deepEqual(Linee.tragittiAllaFermata(indice, 'B', 1).length, 1);
 });
 
-test('le varianti SFM della stessa linea occupano una riga sola', () => {
+test('le varianti SFM restano tutte, ma sulla stessa chiave di linea', () => {
   const dati = {
     fermate: ['A', 'B', 'C', 'D'],
     linee: [['S1A', 2], ['S1B', 2]],
@@ -102,10 +101,9 @@ test('le varianti SFM della stessa linea occupano una riga sola', () => {
     ]
   };
   const tragitti = Linee.tragittiAllaFermata(Linee.indice(dati), 'B');
-  assert.equal(tragitti.length, 1);
-  assert.equal(tragitti[0].nome, 'S1A');
-  // Il ramo scelto è comunque uno di quelli che passa da B.
-  assert.ok(['C', 'D'].includes(tragitti[0].capolinea));
+  assert.equal(tragitti.length, 2);
+  assert.deepEqual(tragitti.map((t) => t.nome).sort(), ['S1A', 'S1B']);
+  assert.deepEqual(tragitti.map((t) => t.base), ['S1', 'S1']);
 });
 
 test('le linee affiancate si scostano senza cambiare forma', () => {
@@ -125,4 +123,17 @@ test('le linee affiancate si scostano senza cambiare forma', () => {
   assert.deepEqual(Linee.scosta(punti, 0), punti);
   assert.deepEqual(Linee.scosta([[11.34, 44.49]], 20), [[11.34, 44.49]]);
   assert.deepEqual(Linee.scosta(null, 20), []);
+});
+
+test('andata e ritorno della stessa linea restano sulla stessa corsia', () => {
+  // La stessa via percorsa nei due sensi: lo scostamento normalizzato deve
+  // portare entrambe le forme dallo stesso lato, non su due righe opposte.
+  const est = [[11.34, 44.49], [11.35, 44.49], [11.36, 44.49]];
+  const ovest = est.slice().reverse();
+  const andata = Linee.scostaCorsia(est, 20);
+  const ritorno = Linee.scostaCorsia(ovest, 20).reverse();
+  andata.forEach((punto, indice) => {
+    assert.ok(Math.abs(punto[0] - ritorno[indice][0]) < 1e-9);
+    assert.ok(Math.abs(punto[1] - ritorno[indice][1]) < 1e-9);
+  });
 });
