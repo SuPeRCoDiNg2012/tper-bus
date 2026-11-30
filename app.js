@@ -3623,9 +3623,12 @@
     const d = dataDaGiorno(routing.giorno);
     const oggi = routing.giorno === oggiISO();
     const giorno = oggi ? 'Oggi' : (d ? d.toLocaleDateString('it-IT', { day: 'numeric', month: 'short' }) : routing.giorno);
+    // La modalità vince sullo stato «adesso»: una scadenza non è una partenza,
+    // anche se per un errore precedente i due valori fossero rimasti entrambi.
+    if (routing.modo === 'arrivo') return 'Arrivo entro ' + giorno + ' ' + (routing.orario || oraAdesso());
     // "Adesso" implica già oggi: ripetere "Oggi" allunga l'etichetta senza dire nulla.
     if (routing.adesso) return routing.orario ? 'Adesso · ' + routing.orario : 'Adesso';
-    return (routing.modo === 'arrivo' ? 'Arrivo entro ' : 'Partenza ') + giorno + ' ' + routing.orario;
+    return 'Partenza ' + giorno + ' ' + routing.orario;
   }
 
   function rigaCampoHTML(ruolo) {
@@ -5387,6 +5390,9 @@
   function renderPercorso() {
     const vista = $('vista-percorso');
     if (!vista) return;
+    // Data e ora vanno normalizzate prima di comporre l'etichetta «Quando»:
+    // un URL con `m=arrivo` ma senza `o` non deve mostrare «Adesso».
+    assicuraQuando();
     const tratta = !!(sel.partenza && sel.destinazione);
     vista.classList.toggle('con-percorso', tratta);
     // Una sola superficie: partenza, destinazione e quando nella stessa
@@ -6085,13 +6091,16 @@
     // Arrotondato: nei giorni di cambio ora legale la differenza non è un
     // multiplo esatto di 24 ore.
     const recente = data && Math.round((mezzanotte - data) / 86400000) <= GIORNI_RICORDATI;
+    const modo = salvato.modo === 'arrivo' ? 'arrivo' : 'partenza';
     return {
       giorno: recente ? salvato.giorno : '',
       orario: orarioValido(salvato.orario) ? salvato.orario : '',
-      modo: salvato.modo === 'arrivo' ? 'arrivo' : 'partenza',
-      adesso: typeof salvato.adesso === 'boolean'
+      modo: modo,
+      // Un salvataggio vecchio poteva avere insieme modo arrivo e adesso: la
+      // scadenza non è mai «adesso» e va riallineata già all'avvio.
+      adesso: modo === 'arrivo' ? false : (typeof salvato.adesso === 'boolean'
         ? salvato.adesso
-        : !orarioValido(salvato.orario)
+        : !orarioValido(salvato.orario))
     };
   }
 
@@ -6148,7 +6157,12 @@
     if (routing.giorno) p.set('g', routing.giorno);
     if (!routing.adesso && routing.orario) p.set('o', routing.orario);
     if (routing.modo === 'arrivo') p.set('m', 'arrivo');
-    if (lineaVista.nome) p.set('linea', lineaVista.nome);
+    if (lineaVista.nome) {
+      p.set('linea', lineaVista.nome);
+      // La direzione fa parte dello stato: senza, tornando da una fermata la
+      // linea ripartirebbe dal primo capolinea invece di quello scelto.
+      if (lineaVista.capolinea != null) p.set('verso', String(lineaVista.capolinea));
+    }
     if (vistaAttiva === 'orari' && live.fermata) p.set('fermata', live.fermata.id);
     const q = p.toString();
     const indirizzo = location.pathname + (q ? '?' + q : '') + location.hash;
@@ -6300,7 +6314,17 @@
     if (/^\d{4}-\d{2}-\d{2}$/.test(g || '')) { routing.giorno = g; usato = true; }
     const o = p.get('o');
     if (/^\d{2}:\d{2}$/.test(o || '')) { routing.orario = o; routing.adesso = false; usato = true; }
-    if (p.get('m') === 'arrivo') { routing.modo = 'arrivo'; usato = true; }
+    if (p.get('m') === 'arrivo') {
+      routing.modo = 'arrivo';
+      usato = true;
+    } else if (p.has('m') || p.has('da') || p.has('a') || p.has('o')) {
+      // Un URL di viaggio senza `m=arrivo` è una partenza. Senza questo, chi
+      // apriva un link di andata mentre aveva una scadenza salvata vedeva
+      // «Arriva entro» al posto dell'orario di partenza del link.
+      routing.modo = 'partenza';
+      usato = true;
+    }
+    if (routing.modo === 'arrivo') routing.adesso = false;
     if (usato) { routing.chiave = null; salvaQuando(); }
     // La voce corrente è nostra ma non ha un «prima»: all'avvio il tasto
     // indietro non deve riaprire un viaggio che non esiste.
@@ -6329,6 +6353,7 @@
       routing.adesso = !/^\d{2}:\d{2}$/.test(o || '');
       routing.orario = routing.adesso ? oraAdesso() : o;
       routing.modo = p.get('m') === 'arrivo' ? 'arrivo' : 'partenza';
+      if (routing.modo === 'arrivo') routing.adesso = false;
       // Una risposta ancora in volo per lo stato precedente non deve
       // sovrascrivere quello che il tasto indietro ha appena ripristinato.
       routing.richiesta += 1;
@@ -6346,18 +6371,24 @@
       salvaTratta();
       const linea = p.get('linea');
       const fermata = fermataPerId(p.get('fermata'));
+      const verso = p.get('verso');
       lineaVista.nome = linea ? linea.toUpperCase() : null;
-      lineaVista.capolinea = null;
+      lineaVista.capolinea = verso || null;
       vistaRitorno = linea ? 'linea' : null;
       if (fermata) {
         apriOrari(fermata, { storia: false });
       } else if (lineaVista.nome) {
-        apriLinea(lineaVista.nome, { storia: false });
+        apriLinea(lineaVista.nome, { storia: false, verso: verso });
       } else {
         vistaRitorno = null;
         mostraVista('percorso');
-        if (sel.partenza && sel.destinazione) calcolaPercorso();
-        else { renderPercorso(); impostaSheet('peek'); }
+        if (sel.partenza && sel.destinazione) {
+          // La vista percorso può essere rimasta com'era prima di aprire
+          // linea o orari: ricomporla prima del calcolo evita etichette e
+          // segmento della modalità precedente.
+          renderPercorso();
+          calcolaPercorso();
+        } else { renderPercorso(); impostaSheet('peek'); }
       }
     } finally {
       ripristinandoStoria = false;
@@ -6372,6 +6403,9 @@
   // modalità "adesso" l'ora segue il tempo reale a ogni ridisegno.
   function assicuraQuando() {
     if (!routing.giorno) routing.giorno = oggiISO();
+    // In modalità arrivo l'orario è una scadenza, non «adesso»: normalizza lo
+    // stato anche quando arriva da un URL o da un salvataggio precedente.
+    if (routing.modo === 'arrivo') routing.adesso = false;
     if (routing.adesso) {
       // Dopo mezzanotte la data salvata è quella di ieri: in modalità "adesso"
       // il giorno segue l'orologio, altrimenti il pannello orari resta vuoto.
@@ -6397,16 +6431,37 @@
 
   // Unico punto di modifica di giorno/ora: stato, campi visibili, cache del
   // risultato e ricalcolo. Prima era ripetuto in quattro gestori diversi.
+  // Il segmento e l'aria-label del campo ora possono cambiare senza che il
+  // pannello venga ricostruito: li allineiamo allo stato anche quando la
+  // modalità è cambiata dentro un gestore (inversione, prima corsa, ritardo).
+  function sincronizzaControlliQuando() {
+    const arrivo = routing.modo === 'arrivo';
+    const partenza = document.querySelector('[data-azione="modo-partenza"]');
+    const arrivoBtn = document.querySelector('[data-azione="modo-arrivo"]');
+    if (partenza) {
+      partenza.classList.toggle('attivo', !arrivo);
+      partenza.setAttribute('aria-pressed', arrivo ? 'false' : 'true');
+    }
+    if (arrivoBtn) {
+      arrivoBtn.classList.toggle('attivo', arrivo);
+      arrivoBtn.setAttribute('aria-pressed', arrivo ? 'true' : 'false');
+    }
+    const campoOra = $('input-ora');
+    if (campoOra) campoOra.setAttribute('aria-label', arrivo ? 'Ora di arrivo' : 'Ora di partenza');
+  }
+
   function aggiornaQuando(giorno, orario, adesso) {
     routing.giorno = giorno || oggiISO();
     routing.orario = orario || oraAdesso();
-    routing.adesso = adesso === true;
+    // In modalità arrivo non esiste «adesso»: l'orario è sempre una scadenza.
+    routing.adesso = adesso === true && routing.modo !== 'arrivo';
     routing.chiave = null;
     salvaQuando();
     const campoData = $('input-data');
     const campoOra = $('input-ora');
     if (campoData) campoData.value = routing.giorno;
     if (campoOra) campoOra.value = routing.orario;
+    sincronizzaControlliQuando();
     // La riga «Quando» è fuori dal risultato: senza questo aggiornamento
     // resterebbe all'orario precedente dopo un cambio o un ritorno.
     const etichetta = $('btn-quando');
@@ -6438,7 +6493,9 @@
       routing.adesso = true;
     }
     salvaQuando();
-    disegnaPercorso();
+    // Non basta ridisegnare il risultato: con il pannello data/ora aperto
+    // resterebbero visibili il segmento e l'etichetta della modalità vecchia.
+    renderPercorso();
     calcolaPercorso();
   }
 
@@ -7188,6 +7245,7 @@
   function avviaOrologio() {
     if (orologio) return;
     orologio = setInterval(() => {
+      if (routing.modo === 'arrivo') return;
       if (!routing.adesso) return;
       if (routing.giorno !== oggiISO()) return;
       if (routing.orario === oraAdesso()) return;
@@ -7735,6 +7793,9 @@
     salvaQuando();
     mostraToast('Ricalcolo da ' + (da || 'la partenza') +
       (info.lineaPersa ? ' senza la linea ' + info.lineaPersa : ''));
+    // Il ricalcolo cambia anche giorno, ora e modalità: la scheda deve
+    // mostrare subito la partenza da adesso, non la vecchia scadenza.
+    renderPercorso();
     calcolaPercorso({ evita: info.lineaPersa });
   }
 
@@ -8930,8 +8991,11 @@
       const linea = indice ? Linee.lineaDi(indice, pulito) : null;
       if (!linea) { mostraToast('Linea non disponibile'); return; }
       const versi = Linee.versi(linea);
+      const verso = opzioni && opzioni.verso != null
+        ? versi.filter((voce) => String(voce.capolinea) === String(opzioni.verso))[0]
+        : null;
       lineaVista.nome = linea.nome;
-      lineaVista.capolinea = versi.length ? versi[0].capolinea : null;
+      lineaVista.capolinea = verso ? verso.capolinea : (versi.length ? versi[0].capolinea : null);
       vistaRitorno = null;
       chiudiOverlay();
       mostraVista('linea');
@@ -9211,14 +9275,30 @@
     // alla voce precedente vera, non solo a una vista ricostruita.
     const profondita = history.state && history.state.tper ? history.state.profondita || 0 : 0;
     if (vistaAttiva !== 'percorso' && profondita > 0) { history.back(); return; }
-    if (vistaAttiva === 'linea') { mostraVista('percorso'); impostaSheet('meta'); return; }
+    // Aperta da un link diretto non c'è una voce precedente nella cronologia:
+    // la freccia deve comunque togliere linea o fermata dall'URL, altrimenti
+    // un ricaricamento riaprirebbe la schermata appena lasciata.
+    if (vistaAttiva === 'linea') {
+      mostraVista('percorso');
+      impostaSheet(sel.partenza && sel.destinazione ? 'meta' : 'peek');
+      renderPercorso();
+      aggiornaUrl('replace');
+      return;
+    }
     if (vistaAttiva === 'orari' && vistaRitorno === 'linea') {
       vistaRitorno = null;
       mostraVista('linea');
       impostaSheet('meta');
+      aggiornaUrl('replace');
       return;
     }
-    if (vistaAttiva === 'orari') { mostraVista('percorso'); impostaSheet('meta'); return; }
+    if (vistaAttiva === 'orari') {
+      mostraVista('percorso');
+      impostaSheet(sel.partenza && sel.destinazione ? 'meta' : 'peek');
+      renderPercorso();
+      aggiornaUrl('replace');
+      return;
+    }
     // Il pannello non è una schermata: ridurlo è un gesto, non un passo
     // indietro. Dalla vista dettaglio si torna al riepilogo, dal riepilogo si
     // torna alla home con un tocco solo; il peek resta una posizione del
@@ -10480,6 +10560,7 @@
       lineaVista.capolinea = verso.value;
       renderLinea();
       disegnaLineaMappa();
+      aggiornaUrl('replace');
     });
     $('sheet-corpo').addEventListener('click', (evento) => {
       if (sopprimiClick) { evento.preventDefault(); evento.stopPropagation(); sopprimiClick = false; return; }
@@ -10919,8 +11000,13 @@
     const fermataAvviso = new URLSearchParams(location.search).get('fermata');
     if (fermataAvviso) {
       const fermata = fermataPerId(fermataAvviso);
-      history.replaceState(null, '', location.pathname);
-      if (fermata) apriOrari(fermata);
+      if (fermata) {
+        // Aperta da un link o da una notifica non deve creare una seconda
+        // voce di cronologia con lo stesso URL: la freccia in alto deve
+        // poter tornare alla home, non restare intrappolata sulla fermata.
+        apriOrari(fermata, { storia: false });
+      }
+      aggiornaUrl('replace');
     }
   }
 

@@ -159,6 +159,42 @@ test('gli orari di una fermata mostrano le corse, senza etichette ripetute', asy
   await expect(vista).not.toContainText('Direzione non disponibile');
 });
 
+test('la freccia da una fermata aperta da link torna al percorso', async ({ page }) => {
+  await senzaRete(page);
+  await page.goto('/?fermata=100');
+  await expect(page.locator('#vista-orari')).toBeVisible();
+  await page.locator('#btn-menu').click();
+  await expect(page.locator('#vista-percorso')).toBeVisible();
+  await expect(page).not.toHaveURL(/fermata=/);
+});
+
+test('la direzione della linea resta dopo una fermata e il ritorno', async ({ page }) => {
+  await senzaRete(page);
+  await page.goto('/?linea=30');
+  await expect(page.locator('#vista-linea')).toBeVisible();
+  const select = page.locator('[data-linea-verso]');
+  await expect(select).toBeVisible();
+  await select.selectOption({ index: 1 });
+  const verso = await select.inputValue();
+  await expect(page).toHaveURL(new RegExp('verso=' + verso));
+  const fermata = page.locator('[data-fermata-linea]').first();
+  const nome = await fermata.innerText();
+  await fermata.click();
+  await expect(page.locator('#vista-orari')).toBeVisible();
+  await page.locator('#btn-menu').click();
+  await expect(page.locator('#vista-linea')).toBeVisible();
+  await expect(page.locator('[data-linea-verso]')).toHaveValue(verso);
+  await expect(page.locator('[data-fermata-linea]').first()).toHaveText(nome);
+});
+
+test('la mappa offline mostra lo stato della cache nelle impostazioni', async ({ page }) => {
+  await senzaRete(page);
+  await page.goto('/');
+  await chiudiOnboarding(page);
+  await apriImpostazioni(page);
+  await expect(page.locator('#menu-mappa-nota')).toContainText(/file|tasselli/);
+});
+
 test('la fermata filtra per linea e non mostra pannelli superflui', async ({ page }) => {
   await senzaRete(page, { hellobus: true });
   await page.goto('/?fermata=2');
@@ -477,6 +513,27 @@ async function percorsoFisso(page, tappeFisse) {
     });
   }, tappeFisse);
 }
+
+test('cambiare modalità aggiorna segmento, etichetta e campo ora', async ({ page }) => {
+  await percorsoFisso(page);
+  await senzaRete(page);
+  await page.goto('/?da=10002&a=4305&g=2026-11-28&o=09:00');
+  await expect(page.locator('.riepilogo')).toBeVisible({ timeout: 20000 });
+  await page.locator('#btn-quando').click();
+
+  await page.locator('[data-azione="modo-arrivo"]').click();
+  await expect(page.locator('[data-azione="modo-arrivo"]')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('[data-azione="modo-partenza"]')).toHaveAttribute('aria-pressed', 'false');
+  await expect(page.locator('#input-ora')).toHaveAttribute('aria-label', 'Ora di arrivo');
+  await expect(page.locator('#btn-quando')).toContainText('Arrivo entro');
+
+  // Il passaggio inverso deve riallineare gli stessi tre controlli.
+  await page.locator('[data-azione="modo-partenza"]').click();
+  await expect(page.locator('[data-azione="modo-partenza"]')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('[data-azione="modo-arrivo"]')).toHaveAttribute('aria-pressed', 'false');
+  await expect(page.locator('#input-ora')).toHaveAttribute('aria-label', 'Ora di partenza');
+  await expect(page.locator('#btn-quando')).toContainText('Partenza');
+});
 
 test('un ritardo live rende arancione il cambio a rischio, con il motivo', async ({ page }) => {
   await percorsoFisso(page);
