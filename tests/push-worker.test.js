@@ -10,7 +10,10 @@ let Worker;
 let controllaGuardia;
 let normalizzaPromemoria;
 let svuotaCache;
+let cancellataBus;
 let cancellataTreno;
+let ritardoBusFeed;
+let ritardoTreno;
 
 function b64u(buffer) {
   return Buffer.from(buffer).toString('base64url');
@@ -90,7 +93,10 @@ test.before(async () => {
   controllaGuardia = modulo.controllaGuardia;
   normalizzaPromemoria = modulo.normalizzaPromemoria;
   svuotaCache = modulo.svuotaCache;
+  cancellataBus = modulo.cancellataBus;
   cancellataTreno = modulo.cancellataTreno;
+  ritardoBusFeed = modulo.ritardoBusFeed;
+  ritardoTreno = modulo.ritardoTreno;
 });
 
 test('la notifica di prova aggiorna consegne e ultimo invio sul Worker', async () => {
@@ -265,6 +271,24 @@ test('il cambio a rischio usa il ritardo live e il margine reale', async () => {
         status: 200, headers: { 'content-type': 'text/plain' }
       });
     }
+    // Struttura reale BusOne/TPER: il ritardo è nella fermata, non in HelloBus.
+    if (testo.indexOf('/tper/gtfs-rt/trip-updates.json') >= 0) {
+      return new Response(JSON.stringify({
+        entity: [{
+          trip_update: {
+            trip: { trip_id: 't1', route_id: 'r25', start_date: '20261130' },
+            stop_time_update: [{
+              stop_id: 'b10002', arrival: { time: 9 * 3600 + 8 * 60, delay: 300 }
+            }]
+          }
+        }]
+      }), { status: 200, headers: { 'content-type': 'application/json' } });
+    }
+    if (testo.indexOf('/data/busone-linee.json') >= 0) {
+      return new Response(JSON.stringify({ linee: { r25: '25' } }), {
+        status: 200, headers: { 'content-type': 'application/json' }
+      });
+    }
     invii += 1;
     return new Response('', { status: 201 });
   };
@@ -378,6 +402,198 @@ test('una corsa regionale cancellata viene riconosciuta dal feed treni', async (
   }
 });
 
+test('una cancellazione TPER senza fermate si riconosce dall’inizio corsa', async () => {
+  const { env } = await chiaviProva();
+  env.ORIGIN = 'https://app.test/tper-cancel';
+  svuotaCache();
+  const fetchOriginale = global.fetch;
+  global.fetch = async (url) => {
+    const testo = String(url);
+    if (testo.indexOf('/data/busone-linee.json') >= 0) {
+      return new Response(JSON.stringify({ linee: { r2z: '25' } }), { status: 200 });
+    }
+    if (testo.indexOf('/tper/gtfs-rt/trip-updates.json') >= 0) {
+      // Forma reale osservata il 30/11/2026: la corsa cancellata non ha
+      // stop_time_update, ma conserva route_id, start_time e start_date.
+      return new Response(JSON.stringify({
+        entity: [{
+          id: 'phantom_t2ffw_20261130',
+          trip_update: {
+            trip: {
+              trip_id: 't2ffw',
+              route_id: 'r2z',
+              start_time: '16:20:00',
+              start_date: '20261130',
+              schedule_relationship: 'CANCELED'
+            },
+            delay: 290
+          }
+        }]
+      }), { status: 200 });
+    }
+    return new Response('', { status: 201 });
+  };
+  try {
+    assert.equal(await cancellataBus(env, {
+      tipoCorsa: 'bus',
+      linea: '25',
+      fermata: '10002',
+      partenza: 16 * 3600 + 30 * 60,
+      inizioCorsa: 16 * 3600 + 20 * 60,
+      giorno: '2026-11-30'
+    }), true);
+  } finally {
+    global.fetch = fetchOriginale;
+  }
+});
+
+test('il ritardo TPER arriva dal feed BusOne anche se HelloBus dice Previsto', async () => {
+  const { env } = await chiaviProva();
+  env.ORIGIN = 'https://app.test/tper-delay';
+  svuotaCache();
+  const fetchOriginale = global.fetch;
+  global.fetch = async (url) => {
+    const testo = String(url);
+    if (testo.indexOf('/data/busone-linee.json') >= 0) {
+      return new Response(JSON.stringify({ linee: { r2: '101' } }), { status: 200 });
+    }
+    if (testo.indexOf('/tper/gtfs-rt/trip-updates.json') >= 0) {
+      return new Response(JSON.stringify({
+        entity: [{
+          trip_update: {
+            trip: { trip_id: 't25w2', route_id: 'r2', start_date: '20261130' },
+            stop_time_update: [{
+              stop_id: 'b10002',
+              arrival: { time: 16 * 3600 + 56 * 60, delay: 188 }
+            }]
+          }
+        }]
+      }), { status: 200 });
+    }
+    return new Response('TperHellobus: 101 Previsto 16:56', { status: 200 });
+  };
+  try {
+    assert.equal(await ritardoBusFeed(env, {
+      tipoCorsa: 'bus',
+      linea: '101',
+      fermata: '10002',
+      partenza: 16 * 3600 + 56 * 60
+    }), 188);
+  } finally {
+    global.fetch = fetchOriginale;
+  }
+});
+
+test('il ritardo Trenitalia si legge dal camelCase reale del feed', async () => {
+  const { env } = await chiaviProva();
+  env.ORIGIN = 'https://app.test/treni-delay';
+  svuotaCache();
+  const fetchOriginale = global.fetch;
+  global.fetch = async (url) => {
+    const testo = String(url);
+    if (testo.indexOf('/data/treni-rt.json') >= 0) {
+      return new Response(JSON.stringify({ fermate: { TRN001: { rf: '05043' } } }), { status: 200 });
+    }
+    if (testo.indexOf('trenitalia/gtfs-rt/trip-updates.json') >= 0) {
+      return new Response(JSON.stringify({
+        entity: [{
+          tripUpdate: {
+            trip: { tripId: 'REG 1', startDate: '20261130' },
+            stopTimeUpdate: [{
+              stopId: '05043',
+              departure: { time: String(14 * 3600 + 15 * 60), delay: 300 }
+            }]
+          }
+        }]
+      }), { status: 200 });
+    }
+    return new Response('', { status: 201 });
+  };
+  try {
+    assert.equal(await ritardoTreno(env, {
+      tipoCorsa: 'treno',
+      fermata: 'TRN001',
+      partenza: 14 * 3600 + 15 * 60,
+      giorno: '2026-11-30'
+    }), 300);
+  } finally {
+    global.fetch = fetchOriginale;
+  }
+});
+
+test('una fermata treno saltata senza orario si riconosce dalla fermata vicina', async () => {
+  const { env } = await chiaviProva();
+  env.ORIGIN = 'https://app.test/treni-skip';
+  svuotaCache();
+  const fetchOriginale = global.fetch;
+  global.fetch = async (url) => {
+    const testo = String(url);
+    if (testo.indexOf('/data/treni-rt.json') >= 0) {
+      return new Response(JSON.stringify({ fermate: { TRN001: { rf: '05043' }, TRN010: { rf: '05054' } } }), { status: 200 });
+    }
+    if (testo.indexOf('trenitalia/gtfs-rt/trip-updates.json') >= 0) {
+      return new Response(JSON.stringify({
+        entity: [{
+          tripUpdate: {
+            trip: { tripId: 'REG 2', startDate: '20261130' },
+            stopTimeUpdate: [
+              { stopId: '05043', scheduleRelationship: 'SKIPPED' },
+              { stopId: '05054', arrival: { time: 9 * 3600 + 10 * 60 } }
+            ]
+          }
+        }]
+      }), { status: 200 });
+    }
+    return new Response('', { status: 201 });
+  };
+  try {
+    assert.equal(await cancellataTreno(env, {
+      tipoCorsa: 'treno',
+      fermata: 'TRN001',
+      a: 'TRN010',
+      partenza: 9 * 3600 + 5 * 60,
+      giorno: '2026-11-30'
+    }), true);
+  } finally {
+    global.fetch = fetchOriginale;
+  }
+});
+
+test('una cancellazione totale Trenitalia si riconosce dal trip_id già noto', async () => {
+  const { env } = await chiaviProva();
+  env.ORIGIN = 'https://app.test/treni-cancel-id';
+  svuotaCache();
+  const fetchOriginale = global.fetch;
+  global.fetch = async (url) => {
+    const testo = String(url);
+    if (testo.indexOf('/data/treni-rt.json') >= 0) {
+      return new Response(JSON.stringify({ fermate: { TRN001: { rf: '05043' }, TRN010: { rf: '05054' } } }), { status: 200 });
+    }
+    if (testo.indexOf('trenitalia/gtfs-rt/trip-updates.json') >= 0) {
+      return new Response(JSON.stringify({
+        entity: [{
+          tripUpdate: {
+            trip: { tripId: 'REG 3', startDate: '20261130', scheduleRelationship: 'CANCELED' }
+          }
+        }]
+      }), { status: 200 });
+    }
+    return new Response('', { status: 201 });
+  };
+  try {
+    assert.equal(await cancellataTreno(env, {
+      tipoCorsa: 'treno',
+      fermata: 'TRN001',
+      a: 'TRN010',
+      partenza: 9 * 3600,
+      giorno: '2026-11-30',
+      corsaId: 'REG 3'
+    }), true);
+  } finally {
+    global.fetch = fetchOriginale;
+  }
+});
+
 test('la guardia rispetta il silenzio notturno e normalizza i campi live', async () => {
   const notte = new Date(2026, 10, 29, 3, 30, 0).getTime();
   assert.equal((await import('../push/worker.js')).inSilenzio(notte, 'guardia-uscita-x'), true);
@@ -390,11 +606,15 @@ test('la guardia rispetta il silenzio notturno e normalizza i campi live', async
     buffer: '242',
     minimo: '90',
     tipoCorsa: 'treno',
-    alternativa: 'linea 27'
+    alternativa: 'linea 27',
+    inizioCorsa: '61200',
+    corsaId: 'REG 1'
   }]);
   assert.equal(normalizzati.length, 1);
   assert.equal(normalizzati[0].tipo, 'guardia-cambio');
   assert.equal(normalizzati[0].buffer, 242);
   assert.equal(normalizzati[0].minimo, 90);
   assert.equal(normalizzati[0].tipoCorsa, 'treno');
+  assert.equal(normalizzati[0].inizioCorsa, 61200);
+  assert.equal(normalizzati[0].corsaId, 'REG 1');
 });

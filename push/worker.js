@@ -163,6 +163,9 @@ function normalizzaPromemoria(elenco) {
       luogo: String(voce.luogo || '').slice(0, 60),
       a: String(voce.a || '').slice(0, 24),
       capolinea: String(voce.capolinea || '').slice(0, 24),
+      inizioCorsa: voce.inizioCorsa != null && Number.isFinite(Number(voce.inizioCorsa))
+        ? Number(voce.inizioCorsa) : null,
+      corsaId: String(voce.corsaId || '').slice(0, 120),
       buffer: Number.isFinite(Number(voce.buffer)) ? Math.max(0, Number(voce.buffer)) : null,
       minimo: Number.isFinite(Number(voce.minimo)) ? Math.max(30, Number(voce.minimo)) : null,
       prossimaLinea: String(voce.prossimaLinea || '').slice(0, 8),
@@ -349,6 +352,44 @@ function oraStazione(stop) {
     (stop.departure && stop.departure.time));
 }
 
+/** «16:20:00» o «16:20» del feed TPER, non un timestamp. */
+function secondiDaTesto(valore) {
+  const trovato = /^(\d{1,2}):(\d{2})(?::(\d{2}))?$/.exec(String(valore == null ? '' : valore));
+  if (!trovato) return null;
+  return (Number(trovato[1]) % 24) * 3600 + Number(trovato[2]) * 60 +
+    Number(trovato[3] || 0);
+}
+
+function giornoFeed(trip) {
+  return String((trip && (trip.start_date || trip.startDate)) || '').replace(/[^0-9]/g, '');
+}
+
+function giornoCoerente(voce, trip) {
+  const data = giornoFeed(trip);
+  if (!data || !voce.giorno) return true;
+  return data === String(voce.giorno).replace(/[^0-9]/g, '');
+}
+
+function haOrarioVicino(fermate, target, tolleranza) {
+  if (target == null) return false;
+  return fermate.some((stop) => {
+    const quando = oraStazione(stop);
+    return quando != null && distanzaOraria(quando, target) <= tolleranza;
+  });
+}
+
+function ritardoDelloStop(stop, trip) {
+  const valori = [
+    stop.arrival && stop.arrival.delay,
+    stop.departure && stop.departure.delay,
+    trip && trip.delay
+  ];
+  for (const valore of valori) {
+    if (valore != null && Number.isFinite(Number(valore))) return Number(valore);
+  }
+  return null;
+}
+
 async function lineeBusOne(env) {
   const dati = await jsonApp(env, 'data/busone-linee.json');
   return dati && dati.linee && typeof dati.linee === 'object' ? dati.linee : null;
@@ -359,38 +400,96 @@ async function mappaTreni(env) {
   return dati && dati.fermate && typeof dati.fermate === 'object' ? dati.fermate : null;
 }
 
-async function cancellataBus(env, voce) {
+async function datiBus(env) {
   const [feed, linee] = await Promise.all([
     feedConCache(TPER_FEED, 60000),
     lineeBusOne(env)
   ]);
+  return { feed: feed, linee: linee };
+}
+
+async function cancellataBus(env, voce) {
+  const { feed, linee } = await datiBus(env);
   if (!feed || !linee || voce.partenza == null) return false;
   const linea = chiaveLinea(voce.linea);
   const fermata = normalizzaFermata(voce.fermata);
   const capolinea = voce.capolinea ? normalizzaFermata(voce.capolinea) : '';
   const target = Number(voce.partenza);
+  const inizio = voce.inizioCorsa == null ? null : Number(voce.inizioCorsa);
   if (!linea || !fermata || !Number.isFinite(target)) return false;
   const entita = Array.isArray(feed.entity) ? feed.entity : [];
   for (const voceFeed of entita) {
     const aggiornamento = voceFeed && voceFeed.trip_update;
     const trip = aggiornamento && aggiornamento.trip;
     if (!trip || chiaveLinea(linee[trip.route_id]) !== linea) continue;
+    if (!giornoCoerente(voce, trip)) continue;
+    const fermate = Array.isArray(aggiornamento.stop_time_update)
+      ? aggiornamento.stop_time_update : [];
+    // BusOne/TPER pubblica le corse cancellate come un trip_update senza
+    // fermate, con start_time della prima fermata. L'app conserva proprio
+    // quell'orario in `inizioCorsa`: senza questo ramo la cancellazione reale
+    // non veniva mai riconosciuta.
+    if (trip.schedule_relationship === 'CANCELED') {
+      const partenzaCorsa = secondiDaTesto(trip.start_time);
+      if (inizio != null && partenzaCorsa != null &&
+        distanzaOraria(partenzaCorsa, inizio) <= 120) return true;
+    }
+    const ultima = fermate.length ? normalizzaFermata(fermate[fermate.length - 1].stop_id) : '';
+    if (capolinea && ultima && ultima !== capolinea) continue;
+    for (const stop of fermate) {
+      if (normalizzaFermata(stop.stop_id) !== fermata) continue;
+      const cancellata = trip.schedule_relationship === 'CANCELED' ||
+        stop.schedule_relationship === 'CANCELED' ||
+        stop.schedule_relationship === 'SKIPPED';
+      if (!cancellata) continue;
+      // Prima si identifica la corsa giusta con l'orario, poi si guarda se è
+      // cancellata: sulla stessa linea passano più corse nella stessa fermata.
+      const quando = oraStazione(stop);
+      if (quando != null) {
+        if (distanzaOraria(quando, target) <= 420) return true;
+        continue;
+      }
+      // Anche la fermata cancellata può arrivare senza orario: in quel caso
+      // basta una fermata vicina della stessa corsa per identificarla.
+      if (haOrarioVicino(fermate, target, 1200)) return true;
+    }
+  }
+  return false;
+}
+
+async function ritardoBusFeed(env, voce) {
+  if (!voce || voce.partenza == null) return null;
+  const { feed, linee } = await datiBus(env);
+  if (!feed || !linee) return null;
+  const linea = chiaveLinea(voce.linea);
+  const fermata = normalizzaFermata(voce.fermata);
+  const capolinea = voce.capolinea ? normalizzaFermata(voce.capolinea) : '';
+  const target = Number(voce.partenza);
+  if (!linea || !fermata || !Number.isFinite(target)) return null;
+  let migliore = null;
+  for (const voceFeed of (Array.isArray(feed.entity) ? feed.entity : [])) {
+    const aggiornamento = voceFeed && voceFeed.trip_update;
+    const trip = aggiornamento && aggiornamento.trip;
+    if (!trip || trip.schedule_relationship === 'CANCELED') continue;
+    if (chiaveLinea(linee[trip.route_id]) !== linea || !giornoCoerente(voce, trip)) continue;
     const fermate = Array.isArray(aggiornamento.stop_time_update)
       ? aggiornamento.stop_time_update : [];
     const ultima = fermate.length ? normalizzaFermata(fermate[fermate.length - 1].stop_id) : '';
     if (capolinea && ultima && ultima !== capolinea) continue;
     for (const stop of fermate) {
       if (normalizzaFermata(stop.stop_id) !== fermata) continue;
-      // Prima si identifica la corsa giusta con l'orario, poi si guarda se è
-      // cancellata: sulla stessa linea passano più corse nella stessa fermata.
       const quando = oraStazione(stop);
-      if (quando == null || distanzaOraria(quando, target) > 420) continue;
-      if (trip.schedule_relationship === 'CANCELED' ||
-        stop.schedule_relationship === 'CANCELED' ||
-        stop.schedule_relationship === 'SKIPPED') return true;
+      if (quando == null) continue;
+      const distanza = distanzaOraria(quando, target);
+      if (distanza > 420) continue;
+      const ritardo = ritardoDelloStop(stop, trip);
+      if (ritardo == null) continue;
+      if (!migliore || distanza < migliore.distanza) {
+        migliore = { distanza: distanza, ritardo: ritardo };
+      }
     }
   }
-  return false;
+  return migliore ? migliore.ritardo : null;
 }
 
 async function cancellataTreno(env, voce) {
@@ -406,8 +505,11 @@ async function cancellataTreno(env, voce) {
   const entita = Array.isArray(feed.entity) ? feed.entity : [];
   for (const voceFeed of entita) {
     const aggiornamento = voceFeed && voceFeed.tripUpdate;
-    if (!aggiornamento || !Array.isArray(aggiornamento.stopTimeUpdate)) continue;
-    const fermate = aggiornamento.stopTimeUpdate;
+    if (!aggiornamento) continue;
+    const trip = aggiornamento.trip || {};
+    if (!giornoCoerente(voce, trip)) continue;
+    const fermate = Array.isArray(aggiornamento.stopTimeUpdate)
+      ? aggiornamento.stopTimeUpdate : [];
     let partenza = -1;
     let arrivo = -1;
     fermate.forEach((stop, indice) => {
@@ -415,14 +517,29 @@ async function cancellataTreno(env, voce) {
       if (rf === da && partenza < 0) partenza = indice;
       if (partenza >= 0 && a && rf === a && arrivo < 0) arrivo = indice;
     });
+    const corsaEsatta = !!voce.corsaId && !!trip.tripId &&
+      String(trip.tripId) === String(voce.corsaId);
+    // Se l'app ha riconosciuto il trip_id, una cancellazione totale non ha
+    // bisogno di fermate: il feed Trenitalia le omette proprio in questo caso.
+    if (corsaEsatta && trip.scheduleRelationship === 'CANCELED') return true;
     if (partenza < 0) continue;
-    const quando = oraStazione(fermate[partenza]);
-    if (quando == null || distanzaOraria(quando, target) > 180) continue;
-    if (aggiornamento.trip && aggiornamento.trip.scheduleRelationship === 'CANCELED') return true;
-    if (fermate[partenza].scheduleRelationship === 'CANCELED' ||
-      fermate[partenza].scheduleRelationship === 'SKIPPED') return true;
-    if (arrivo > partenza && (fermate[arrivo].scheduleRelationship === 'CANCELED' ||
-      fermate[arrivo].scheduleRelationship === 'SKIPPED')) return true;
+    const stopPartenza = fermate[partenza];
+    const stopArrivo = arrivo > partenza ? fermate[arrivo] : null;
+    const cancellata = trip.scheduleRelationship === 'CANCELED' ||
+      stopPartenza.scheduleRelationship === 'CANCELED' ||
+      stopPartenza.scheduleRelationship === 'SKIPPED' ||
+      (stopArrivo && (stopArrivo.scheduleRelationship === 'CANCELED' ||
+        stopArrivo.scheduleRelationship === 'SKIPPED'));
+    if (!cancellata) continue;
+    if (corsaEsatta) return true;
+    const quando = oraStazione(stopPartenza);
+    if (quando != null) {
+      if (distanzaOraria(quando, target) <= 180) return true;
+      continue;
+    }
+    // Una fermata saltata può non avere orario: la corsa si riconosce dalle
+    // fermate vicine, purché l'orario previsto cada nella stessa finestra.
+    if (haOrarioVicino(fermate, target, 1200)) return true;
   }
   return false;
 }
@@ -461,6 +578,11 @@ async function ritardoTreno(env, voce) {
 
 async function ritardoCorsa(env, voce) {
   if (voce.tipoCorsa === 'treno') return ritardoTreno(env, voce);
+  // Il feed BusOne/TPER ha il ritardo per fermata anche quando HelloBus
+  // risponde solo «Previsto»: si usa prima quello, con HelloBus come fallback
+  // per i bus non ancora presenti nel feed.
+  const dalFeed = await ritardoBusFeed(env, voce);
+  if (dalFeed != null) return dalFeed;
   const testo = await testoHellobus(voce);
   const scarto = ritardoDellaCorsa(testo, voce.linea, voce.partenza);
   return Number.isFinite(scarto) ? scarto : null;
@@ -846,4 +968,7 @@ export default {
 };
 
 // Esportati per i test Node: il cron resta l'unico ingresso in produzione.
-export { controllaGuardia, cancellataBus, cancellataTreno, normalizzaPromemoria, svuotaCache, inSilenzio };
+export {
+  controllaGuardia, cancellataBus, cancellataTreno, ritardoBusFeed, ritardoCorsa,
+  ritardoTreno, normalizzaPromemoria, svuotaCache, inSilenzio, secondiDaTesto
+};

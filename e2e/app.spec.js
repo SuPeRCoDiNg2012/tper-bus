@@ -732,7 +732,7 @@ test('la guardia programma uscita e controllo del cambio con il pianificatore re
     } catch (errore) { /* storage negato */ }
   });
   await percorsoFisso(page, [
-    { tipo: 3, linea: '25', da: '10002', a: '1', partenza: 9 * 3600 + 50 * 60, arrivo: 10 * 3600, fermate: 3, attesa: 0, camminoPrima: null, forma: 0 },
+    { tipo: 3, linea: '25', da: '10002', a: '1', partenza: 9 * 3600 + 50 * 60, arrivo: 10 * 3600, inizioCorsa: 9 * 3600 + 40 * 60, fermate: 3, attesa: 0, camminoPrima: null, forma: 0 },
     { tipo: 3, linea: '27', da: '1', a: '4305', partenza: 10 * 3600 + 10 * 60, arrivo: 10 * 3600 + 20 * 60, fermate: 2, attesa: 600, camminoPrima: null, forma: 0 }
   ]);
   await senzaRete(page);
@@ -756,6 +756,8 @@ test('la guardia programma uscita e controllo del cambio con il pianificatore re
   assert.match(uscita.titolo, /Esci ora: linea 25/);
   assert.equal(cambio.buffer, 10 * 60);
   assert.equal(cambio.prossimaLinea, '27');
+  const salvata = await page.evaluate(() => JSON.parse(localStorage.getItem('tperzc_guardia_v1')));
+  assert.equal(salvata.tappe[0].inizioCorsa, 9 * 3600 + 40 * 60);
   assert.equal(cambio.tag.slice(0, 15), 'guardia-cambio-');
 });
 

@@ -378,6 +378,9 @@
       capolinea: String(scelte.capolinea || ''),
       a: String(scelte.a || ''),
       luogo: String(scelte.luogo || ''),
+      inizioCorsa: scelte.inizioCorsa != null && Number.isFinite(Number(scelte.inizioCorsa))
+        ? Number(scelte.inizioCorsa) : null,
+      corsaId: String(scelte.corsaId || '').slice(0, 120),
       alternativa: String(scelte.alternativa || '').slice(0, 120)
     };
   }

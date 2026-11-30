@@ -4235,6 +4235,9 @@
       aNome: nomeLuogoGuardia(tappa.a),
       partenza: Number(tappa.partenza),
       arrivo: Number(tappa.arrivo),
+      inizioCorsa: tappa.inizioCorsa != null && Number.isFinite(Number(tappa.inizioCorsa))
+        ? Number(tappa.inizioCorsa) : null,
+      corsaId: tappa.corsaId ? String(tappa.corsaId).slice(0, 120) : '',
       capolineaId: idLuogoGuardia(tappa.capolineaId)
     })).filter((tappa) => tappa.linea && Number.isFinite(tappa.partenza) && Number.isFinite(tappa.arrivo));
     if (!tappe.length) return;
@@ -4317,6 +4320,8 @@
         capolinea: prima.capolineaId,
         tipoCorsa: tipoCorsa,
         luogo: prima.daNome,
+        inizioCorsa: prima.inizioCorsa,
+        corsaId: prima.corsaId,
         alternativa: guardia.alternativa,
         anticipoMinuti: 20
       });
@@ -8369,7 +8374,15 @@
     tappe.forEach((tappa, indice) => {
       if (valori[indice] != null) tappa.ritardoLive = valori[indice];
       else delete tappa.ritardoLive;
+      // Il trip_id live permette al Worker di riconoscere anche una
+      // cancellazione Trenitalia che il feed pubblica senza fermate.
+      const treno = treniTrovati.get(indice);
+      if (treno && treno.corsa) tappa.corsaId = String(treno.corsa);
     });
+    if (routing.esito === esito) {
+      salvaGuardia();
+      sincronizzaPush();
+    }
     esito.punteggio = null;
     if (typeof TPERRouting.punteggio === 'function') TPERRouting.punteggio(esito);
     if (scartaCorsaInRitardo()) return;

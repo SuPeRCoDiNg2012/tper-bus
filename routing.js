@@ -461,6 +461,10 @@
         partenza: passo.partenza,
         arrivo: passo.arrivo,
         fermate: passo.discesa - passo.salita,
+        // Orario della prima fermata dell'intera corsa: serve al Worker per
+        // riconoscere le cancellazioni TPER, che arrivano senza fermate.
+        inizioCorsa: passo.corsa.orari && Number.isFinite(Number(passo.corsa.orari[0]))
+          ? Number(passo.corsa.orari[0]) : null,
         forma: passo.corsa.forma,
         capolineaId: fermataCapolinea && typeof fermataCapolinea === 'object'
           ? fermataCapolinea.id : fermataCapolinea,

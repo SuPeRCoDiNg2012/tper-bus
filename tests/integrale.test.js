@@ -23,6 +23,7 @@ test('rete reale: Bologna C.le → Imola in treno con geometria', async () => {
   assert.equal(tappa.da, 'TRN001');
   assert.equal(tappa.a, 'TRN010');
   assert.equal(tappa.partenza, 16 * 3600 + 34 * 60);
+  assert.ok(Number.isFinite(tappa.inizioCorsa), 'manca l’orario di inizio corsa');
   assert.equal(tappa.arrivo, 16 * 3600 + 54 * 60);
 
   const punti = routing.tratta(tappa.forma, tappa.da, tappa.a, tappa.sequenza);

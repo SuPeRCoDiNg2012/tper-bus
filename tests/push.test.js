@@ -277,6 +277,8 @@ test('la cancellazione parte venti minuti prima e porta un’alternativa', () =>
     capolinea: '1',
     tipoCorsa: 'bus',
     luogo: 'Idice',
+    inizioCorsa: 8 * 3600,
+    corsaId: 'REG 1',
     alternativa: 'linea 27 alle 09:18',
     anticipoMinuti: 20
   });
@@ -285,6 +287,8 @@ test('la cancellazione parte venti minuti prima e porta un’alternativa', () =>
   assert.equal(voce.tipo, 'guardia-cancellazione');
   assert.equal(voce.alternativa, 'linea 27 alle 09:18');
   assert.equal(voce.partenza, 9 * 3600);
+  assert.equal(voce.inizioCorsa, 8 * 3600);
+  assert.equal(voce.corsaId, 'REG 1');
   assert.equal(push.pianificaCancellazione({
     linea: '25',
     partenza: adesso + 10 * 60000
