@@ -68,7 +68,6 @@
     'criterio_scelte',
     'criterio_proposto'
   ];
-  const URL_UFFICIALE = 'https://solweb.tper.it/web/tools/zone-calculator.aspx';
   const HELLOBUS = 'https://hellobuswsweb.tper.it/web-services/hellobus.asmx/QueryHellobus';
   const RELAY_PREDEFINITO = 'https://api.allorigins.win/raw?url=';
   // Worker Cloudflare personale per il relay CORS verso HelloBus. Se un giorno
@@ -786,7 +785,7 @@
       } else {
         fermate = FERMATE_FALLBACK;
         lineePerFermata = {};
-        mostraToast('Elenco fermate ridotto: connessione non disponibile');
+        mostraToast('Elenco fermate ridotto.');
       }
     } finally {
       diagnostica.caricamentoMs = Math.round(performance.now() - inizioCaricamento);
@@ -938,9 +937,9 @@
     const elemento = $('mappa');
     if (!window.maplibregl) {
       elemento.classList.add('senza-mappa');
-      elemento.innerHTML = '<p>Mappa non disponibile offline: la ricerca fermate funziona lo stesso.</p>';
+      elemento.innerHTML = '<p>Mappa non disponibile.</p>';
       chiudiAttesaMappa();
-      mostraAvvisoMappa('Mappa non disponibile offline: gli orari restano aggiornati.');
+      mostraAvvisoMappa('Mappa non disponibile.');
       return;
     }
     mappa = new maplibregl.Map({
@@ -996,8 +995,8 @@
       if (senzaStile || /fetch|network|tile/i.test(messaggio)) {
         if (senzaStile) chiudiAttesaMappa();
         mostraAvvisoMappa(senzaStile
-          ? 'Mappa non disponibile: gli orari restano aggiornati.'
-          : 'Alcune parti della mappa non sono disponibili: gli orari restano aggiornati.');
+          ? 'Mappa non disponibile.'
+          : 'Mappa parzialmente non disponibile.');
       }
     });
     mappa.on('load', () => {
@@ -2601,7 +2600,6 @@
     scriviTesto('nav-titolo', titolo);
     scriviTesto('nav-sotto', sotto);
     scriviTesto('nav-distanza', destra);
-    scriviTesto('nav-passo', passi.length > 1 ? (indice + 1) + ' di ' + passi.length : '');
     segmentiProgresso();
 
     // Arrivo previsto: a piedi si ricalcola dal punto in cui sei, con i mezzi
@@ -2785,10 +2783,9 @@
   /* ------------------------------------------------------------------ *
    * Ricerca e selettore fermate
    * ------------------------------------------------------------------ */
-  // Il motivo per cui una fermata è suggerita: "a 200 m da te", "ultima
-  // usata". Un suggerimento senza spiegazione è solo una lista più lunga.
+  // Il motivo per cui una fermata è suggerita: "a 200 m da te". Un
+  // suggerimento senza spiegazione è solo una lista più lunga.
   function motivoVoce(f, titolo, indice) {
-    if (titolo === 'Recenti') return indice === 0 ? 'ultima usata' : 'usata di recente';
     if (titolo === 'Vicine a te' && posizioneUtente) {
       return 'a ' + metriTesto(distanzaMetri(posizioneUtente, f)) + ' da te';
     }
@@ -3659,11 +3656,6 @@
       '<span class="eti">A piedi</span>' +
       '<input id="input-camminata" type="range" min="3" max="25" step="1" value="' + camminata + '" aria-label="Minuti disposti a camminare">' +
       '<output id="valore-camminata">' + camminata + ' min</output>' +
-      '</div>' +
-      '<div style="display:flex;gap:8px">' +
-      (arrivo
-        ? '<button type="button" class="btn btn-tenue" style="flex:1" data-azione="tra-un-ora">Tra 1 ora</button>'
-        : '<button type="button" class="btn btn-tenue" style="flex:1" data-azione="ora-adesso">Adesso</button>') +
       '</div></div>';
   }
 
@@ -4447,14 +4439,14 @@
 
   async function salvaMappaCasa() {
     if (typeof caches === 'undefined') {
-      mostraToast('Questo browser non permette di salvare la mappa');
+      mostraToast('Mappa non salvabile.');
       return;
     }
     const casa = preferitiValidi().find((voce) => voce.slot === 'casa');
     const centro = casa && casa.luogo ? casa.luogo
       : (mappa && mappa.getCenter ? { lat: mappa.getCenter().lat, lon: mappa.getCenter().lng } : null);
     if (!centro) {
-      mostraToast('Imposta Casa o sposta la mappa sulla zona che ti serve');
+      mostraToast('Imposta Casa o sposta la mappa.');
       return;
     }
     mostraToast('Salvo la mappa attorno a casa…');
@@ -4462,7 +4454,7 @@
     try {
       dati = await modelliMappa();
     } catch (errore) {
-      mostraToast('Mappa non raggiungibile: serve la rete per salvarla');
+      mostraToast('Mappa non raggiungibile.');
       return;
     }
     const indirizzi = [];
@@ -4674,7 +4666,7 @@
     renderNotificheMenu();
     if (permesso === 'granted') {
       avviaAvvisi();
-      mostraToast("Notifiche attive: tocca la campanella di un preferito o l'avviso a 2 minuti di una corsa (con l'app aperta o in background)");
+      mostraToast('Notifiche attive.');
     } else if (permesso === 'denied') {
       mostraToast('Notifiche bloccate: riattivale dalle impostazioni del sito');
     } else if (permesso === 'unsupported') {
@@ -4942,14 +4934,11 @@
       { nome: 'Meteo (Open-Meteo)', url: 'https://api.open-meteo.com/v1/forecast?latitude=44.49&longitude=11.34&current=temperature_2m' }
     ];
     Promise.all(voci.map((voce) => provaServizio(voce.nome, voce.url, voce.controllo))).then((esiti) => {
-      const aggiornato = document.getElementById('drawer-aggiornato');
       const righe = esiti.map((esito) =>
         '<li><span class="spazio">' + esc(esito.nome) + '</span>' +
         '<span class="esito ' + (esito.ok ? 'ok' : 'ko') + '">' + (esito.ok ? '✓ online' : '✗ ' + esc(esito.nota)) + '</span></li>'
       ).join('');
-      corpo.innerHTML = '<ul class="stato-servizio">' + righe + '</ul>' +
-        '<p class="menu-nota-notifiche">Se un servizio è giù, gli orari e le previsioni possono non aggiornarsi: l\'app continua a mostrare gli ultimi dati scaricati.</p>' +
-        (aggiornato && aggiornato.textContent ? '<p class="menu-nota-notifiche">' + esc(aggiornato.textContent) + '</p>' : '');
+      corpo.innerHTML = '<ul class="stato-servizio">' + righe + '</ul>';
     });
   }
 
@@ -4973,8 +4962,7 @@
     const pannello = apriPannello('pannello-faq', 'Domande frequenti',
       '<input type="search" id="faq-cerca" placeholder="Cerca nelle domande" aria-label="Cerca nelle domande frequenti">' +
       '<div id="faq-elenco">' + voci + '</div>' +
-      '<p class="menu-nota-notifiche" id="faq-vuoto" hidden>Nessuna domanda corrisponde. Prova con un\'altra parola.</p>' +
-      '<p class="menu-nota-notifiche">Non trovi la risposta? Segnala il problema su GitHub: <a href="https://github.com/SuPeRCoDiNg2012/tper-bus/issues" target="_blank" rel="noopener">issues</a>.</p>');
+      '<p class="menu-nota-notifiche" id="faq-vuoto" hidden>Nessun risultato.</p>');
     const campo = pannello.querySelector('#faq-cerca');
     const elenco = pannello.querySelector('#faq-elenco');
     const vuoto = pannello.querySelector('#faq-vuoto');
@@ -5156,7 +5144,7 @@
     if (permesso === 'granted') {
       avviaAvvisiArrivo();
       controllaAvvisoArrivo();
-      mostraToast('Ti avviso 2 minuti prima con una notifica (con app aperta o in background)');
+      mostraToast('Avviso 2 minuti prima.');
     } else if (permesso === 'denied') {
       mostraToast("Avviso solo nell'app: notifiche bloccate dalle impostazioni del sito");
     } else if (permesso === 'unsupported') {
@@ -5297,10 +5285,6 @@
         '<button type="button" class="chip-pref" data-azione="pref-vai" data-slot="' + voce.slot + '">' +
         Icone.svg(voce.icona, 16) + '<span>' + voce.etichetta + ' · ' + esc(nomeBreve(voce.luogo.nome)) + '</span></button>'
       ).join('') + '</div>';
-    } else {
-      // Una riga sola, e sparisce appena ci sono i preferiti: serve a far
-      // scoprire la funzione, non a occupare spazio per sempre.
-      html += '<button type="button" class="pref-aggiungi" data-azione="apri-preferiti">Salva casa e lavoro</button>';
     }
     html += '</div>';
     return html;
@@ -5562,8 +5546,7 @@
     const tappa = e.tappe && e.tappe[0];
     // L'orario di arrivo è il dato che si guarda per primo dopo la durata.
     const arrivo = e.arrivo + (e.camminoFinale || 0);
-    let meta = 'Arrivo ' + hhmm(arrivo) + ' · ' + (tappa ? 'Linea ' + tappa.linea : 'A piedi');
-    if (tappa) meta += ' · ' + tappa.fermate + (tappa.fermate === 1 ? ' fermata' : ' fermate');
+    let meta = 'Arrivo ' + hhmm(arrivo) + (tappa ? '' : ' · A piedi');
     if (e.cambi) meta += ' · ' + (e.cambi === 1 ? '1 cambio' : e.cambi + ' cambi');
     const piedi = Math.round(((e.camminoIniziale || 0) + (e.camminoFinale || 0)) / 60);
     if (piedi >= 1) meta += ' · a piedi ' + piedi + ' min';
@@ -5690,7 +5673,7 @@
     return '<button type="button" class="opzione-riga" data-opzione="piedi" aria-current="' +
       (routing.stato === 'piedi' ? 'true' : 'false') + '">' +
       '<span class="testo"><span class="orari">A piedi · ' + offerta.minuti + ' min</span>' +
-      '<span class="meta">' + offerta.metri + ' m, senza cambi</span></span>' +
+      '<span class="meta">' + offerta.metri + ' m</span></span>' +
       '<span class="linee"></span></button>';
   }
 
@@ -5710,61 +5693,36 @@
     disegnaPercorso();
   }
 
-  // Consigli sul biglietto: solo fatti che l'app conosce davvero (zone, mezzo,
-  // listino). Meglio nessun consiglio che un risparmio inventato.
-  function consigliBiglietto(r) {
-    const consigli = [];
-    if (!r || r.prezzo == null || r.prezzo === 0) return consigli;
-    const p = sel.partenza;
-    const d = sel.destinazione;
-    const urbane = !!(p && d && Tariffe.isZonaUrbana(p.zona) && Tariffe.isZonaUrbana(d.zona));
-    if (urbane) {
-      consigli.push('Tratta tutta in area urbana: <b>l\'abbonamento urbano</b> (zone 500–509) la copre.');
-    }
-    if (trenoNellItinerario().treno) {
-      consigli.push('Sul treno il prezzo segue i chilometri (tariffa regionale 2ª classe), non le zone.');
-    } else if (!urbane) {
-      consigli.push('Fuori dalle zone 500–509 il biglietto urbano non basta: serve l\'integrazione.');
-    }
-    return consigli.slice(0, 2);
-  }
-
   function bigliettoHTML(r) {
     if (!r) return '';
-    const nota = r.prezzo === 0 ? 'Nessun costo aggiuntivo' : r.prezzoNota;
-    const consigli = consigliBiglietto(r);
+    const nota = r.prezzo === 0 ? '' : (r.prezzoNota || '');
     const prodotto = r.prezzo === 0 ? 'Coperto dall\'abbonamento' : (r.prodotto || r.titolo);
     const validita = r.prezzo === 0
-      ? 'nessun biglietto'
+      ? ''
       : (r.validita
-        ? r.validita + ' min · valido a ogni cambio'
+        ? r.validita + ' min'
         : (r.prodotto === 'Marconi Express' ? 'tariffa separata' : (r.acquisto ? 'tariffa a km' : '')));
     const compra = r.acquisto && r.prezzo > 0
       ? '<a class="btn btn-primario b-compra" href="' + esc(r.acquisto.url) + '" target="_blank" rel="noopener">' +
         esc(r.acquisto.azione) + '</a>'
       : '';
     const quantita = r.quantita > 1
-      ? '<p class="b-conviene">Viaggio di ' + esc(String(r.minuti)) + ' min con cambio: il biglietto vale ' +
-        esc(String(r.validita)) + ' minuti, quindi serve il secondo (' + esc(euro(r.prezzoTotale)) + ' in tutto).</p>'
+      ? '<p class="b-conviene">Serve un secondo biglietto (' +
+        esc(euro(r.prezzoTotale)) + ' in tutto).</p>'
       : '';
     return '<details class="biglietto">' +
       '<summary><span class="b-stato">' + esc(prodotto) + '</span>' +
       '<span class="b-nota">' + esc(validita) + '</span>' +
       '<span class="b-freccia">' + ICONA_GIU + '</span></summary>' +
       '<div class="b-corpo">' +
-      '<span class="b-nota">' + esc(nota) + '</span>' +
+      (nota ? '<span class="b-nota">' + esc(nota) + '</span>' : '') +
       compra +
       quantita +
       (r.avviso ? '<p>' + esc(r.avviso) + '</p>' : '') +
-      '<div class="riga b-riga"><span class="etichetta">Ho l\'abbonamento urbano' +
-      '<button type="button" class="btn-info" data-azione="spiega-abbonamento" aria-expanded="false"' +
-      ' aria-label="Cosa copre l\'abbonamento urbano">i</button></span>' +
+      '<div class="riga b-riga"><span class="etichetta">Ho l\'abbonamento urbano</span>' +
       '<span class="interruttore"><input type="checkbox" id="check-abbonamento"' + (abbonamento ? ' checked' : '') +
       ' aria-label="Ho l\'abbonamento urbano"><span class="binario"></span></span></div>' +
-      '<p class="b-spiega" id="spiega-abbonamento" hidden>L\'abbonamento urbano copre la zona 500 (Bologna città) e le zone neutre 501–509. Per uscire servono le integrazioni extraurbane.</p>' +
-      (consigli.length ? '<p class="b-conviene">' + consigli[0] + '</p>' : '') +
       convieneHTML(r) +
-      '<a href="' + URL_UFFICIALE + '" target="_blank" rel="noopener">Calcolatore TPER</a>' +
       '</div></details>';
   }
 
@@ -5780,8 +5738,6 @@
       '<label class="conviene-riga"><span>Abbonamento al mese (€)</span>' +
       '<input type="number" id="conviene-prezzo" inputmode="decimal" min="0" step="0.10" placeholder="39,00"></label>' +
       '<p class="conviene-esito" id="conviene-esito" role="status"></p>' +
-      '<p class="micro" style="margin:0">Ogni corsa costa ' + esc(euro(r.prezzo)) +
-      '. Il prezzo dell\'abbonamento non è nei dati aperti: scrivi quello che paghi davvero.</p>' +
       '</div></details>';
   }
 
@@ -5818,7 +5774,6 @@
     const e = routing.esito;
     if (routing.stato !== 'ok' || !e) return '';
     return '<div class="dettaglio">' +
-      '<h2 class="sez">Viaggio</h2>' +
       VistaPercorso.dettaglio(e, etichettaFermata) +
       '<div class="live-percorso" id="live-percorso" hidden></div>' +
       '</div>';
@@ -5836,7 +5791,7 @@
       const da = candidatiPercorso(sel.partenza);
       const a = candidatiPercorso(sel.destinazione);
       if (!da.length || !a.length) {
-        mostraToast('Nessuna fermata con orari vicino a questa ricerca');
+        mostraToast('Nessuna fermata con orari.');
         return;
       }
       let inizio = dataDaGiornoEOra(routing.giorno, routing.orario);
@@ -5873,7 +5828,7 @@
         if (pausa) await pausa;
       }
     } catch (errore) { /* si resta nello stato vuoto */ }
-    mostraToast('Nessuna corsa utile trovata nelle prossime 24 ore');
+    mostraToast('Nessuna corsa nelle prossime 24 ore.');
   }
 
   function htmlStatoPercorso() {
@@ -5993,9 +5948,9 @@
     const nota = card.querySelector('.b-corpo .b-nota');
     if (stato) stato.textContent = r.prezzo === 0 ? 'Coperto dall\'abbonamento' : (r.prodotto || r.titolo);
     if (validita) {
-      validita.textContent = r.prezzo === 0 ? 'nessun biglietto' : (r.validita ? r.validita + ' min' : '');
+      validita.textContent = r.prezzo === 0 ? '' : (r.validita ? r.validita + ' min' : '');
     }
-    if (nota) nota.textContent = r.prezzo === 0 ? 'Nessun costo aggiuntivo' : r.prezzoNota;
+    if (nota) nota.textContent = r.prezzo === 0 ? '' : r.prezzoNota;
   }
 
   function collegaRisultato() {
@@ -6058,10 +6013,6 @@
     const box = $('mini-fermata');
     if (!box) return;
     $('mini-nome').textContent = nomeLuogo(f);
-    const linee = lineaDi(f).slice(0, 4);
-    $('mini-meta').textContent = (eIndirizzo(f) ? 'Indirizzo' : 'Palina ' + f.id) +
-      (dettaglioFermata(f) ? ' · ' + dettaglioFermata(f) : '') +
-      ' · zona ' + f.zona + (linee.length ? ' · ' + linee.join(' · ') : '');
     box.hidden = false;
     // La mini-card occupa il bordo inferiore: i comandi mappa si tolgono.
     const comandi = $('mappa-comandi');
@@ -7424,7 +7375,7 @@
     let tag = '<span class="tag-orario">ORARIO</span>';
     if (peopleMover) {
       if (livePercorso.caricamento) {
-        html = '<span class="punto off"></span><span>Controllo il tempo reale del people mover <b>' + linea + '</b>…</span>';
+        html = '<span class="punto off"></span><span>Controllo il people mover <b>' + linea + '</b>…</span>';
       } else if (livePercorso.stato === 'mex' && livePercorso.mex != null) {
         tag = '<span class="tag-live">LIVE</span>';
         html = '<span>People mover <b>' + linea + '</b> alle <b>' + programmato + '</b> · prossimo treno <b>' + quandoMex(livePercorso.mex) + '</b>.</span>';
@@ -7451,10 +7402,10 @@
       const stima = stimaRitardo(tappa.linea, tappa.partenza, new Date().getDay());
       html = '<span>Treno <b>' + linea + '</b> alle <b>' + programmato + '</b>' +
         (stima ? ' · di solito ' + (stima > 0 ? '+' : '−') + Math.abs(Math.round(stima / 60)) + ' min' : '') +
-        ' · orario programmato.</span>';
+        '.</span>';
     } else if (livePercorso.caricamento) {
-      html = '<span class="punto off"></span><span>Controllo se il bus <b>' + linea +
-        '</b> è in orario…</span>';
+      html = '<span class="punto off"></span><span>Controllo il bus <b>' + linea +
+        '</b>…</span>';
     } else if (livePercorso.stato === 'ok' && corsa) {
       const vivo = corsa.tipo === 'live';
       // HelloBus «Previsto» non conosce il ritardo: se BusOne ha la corsa
@@ -7476,8 +7427,7 @@
         (busOne && (busOne.gps || busOne.ritardo != null)
           ? '' : ' · tempo reale non raggiungibile') + '</span>';
     } else {
-      html = '<span>Bus <b>' + linea + '</b> alle <b>' + programmato +
-        '</b> · orario programmato.</span>';
+      html = '<span>Bus <b>' + linea + '</b> alle <b>' + programmato + '</b>.</span>';
     }
     // Le altre tappe: solo quando HelloBus ha risposto per almeno una.
     const info = ritardiPercorso();
@@ -7490,9 +7440,6 @@
         html += '<span><b>Cambio a rischio:</b> al ritardo attuale restano meno di 2 minuti per la coincidenza.</span>';
       } else if (info.ultimo >= 120) {
         html += '<span>Arrivo previsto con <b>' + Math.round(info.ultimo / 60) + ' min</b> di ritardo.</span>';
-      }
-      if (info.totale > 1) {
-        html += '<span class="live-nota">Tempo reale su ' + info.noti + ' di ' + info.totale + ' corse.</span>';
       }
     }
     // La prima corsa bus porta anche il dato BusOne: la posizione GPS
@@ -7752,13 +7699,6 @@
       // rifatto, altrimenti la scelta resterebbe quella del solo orario.
       esito.punteggio = null;
     });
-  }
-
-  function ritardoTipico(linea) {
-    const stats = Intelligenza.statisticheLinea(storicoRitardi(), linea);
-    if (!stats || stats.n < Intelligenza.SOGLIE.OSSERVAZIONI_MINIME || stats.mediana == null) return null;
-    if (Math.abs(stats.mediana) < 60) return null;
-    return Math.round(stats.mediana / 60);
   }
 
   function ritardiPercorso() {
@@ -8286,26 +8226,6 @@
     renderLive();
   }
 
-  function statoLiveHTML() {
-    if (live.caricamento && !live.items.length) {
-      return '<div class="stato-live"><span class="punto"></span>Cerco i passaggi…</div>';
-    }
-    if (live.stato === 'errore' && !live.items.length) {
-      return '<div class="stato-live"><span class="punto off"></span>Tempo reale non disponibile</div>';
-    }
-    if (!live.ts && !live.items.length) {
-      return '<div class="stato-live"><span class="punto off"></span>In attesa</div>';
-    }
-    const liveCount = live.items.filter((a) => a.tipo === 'live').length;
-    const eta = live.ts ? Math.round((Date.now() - live.ts) / 60000) : null;
-    const quando = eta == null || eta <= 0
-      ? 'Aggiornato ora'
-      : eta === 1 ? 'Aggiornato 1 min fa' : 'Aggiornato ' + eta + ' min fa';
-    return '<div class="stato-live"><span class="punto' + (liveCount ? '' : ' off') + '"></span>' +
-      '<span>' + quando + (liveCount ? '' : ' · solo orari') + '</span>' +
-      '</div>';
-  }
-
   // Entro 50 minuti conta quanto manca («tra 10 min»): oltre, l'orario esatto
   // dice più di un numero grande che nessuno traduce in partenza.
   const MINUTI_RELATIVI = 50;
@@ -8500,22 +8420,16 @@
     const pallino = o.colore
       ? '<span class="chip-pallino" style="background:' + esc(o.colore) + '"></span>'
       : '';
-    const quando = o.quando && o.attiva === false
-      ? '<span class="chip-quando">' + esc(o.quando) + '</span>'
-      : '';
-    const titolo = o.quando && o.attiva === false
-      ? ' title="Prossima corsa alle ' + esc(o.quando) + '"'
-      : '';
-    return '<button type="button" class="' + classe + '"' + titolo +
+    return '<button type="button" class="' + classe + '"' +
       ' data-linea="' + esc(valore) + '" aria-pressed="' + (attivo ? 'true' : 'false') + '">' +
-      pallino + esc(testo) + quando + '</button>';
+      pallino + esc(testo) + '</button>';
   }
 
   function lineeSpecialiHTML(fermata) {
     const speciali = lineeSpeciali(fermata);
     if (!speciali.length) return '';
-    return '<p class="linee-speciali">Servizi speciali: <b>' + esc(speciali.join(' · ')) +
-      '</b> · senza orari.</p>';
+    return '<p class="linee-speciali"><b>' + esc(speciali.join(' · ')) +
+      '</b> · senza orari</p>';
   }
 
   // Il filtro per linea ridisegna solo l'elenco unico: nessuna nuova chiamata
@@ -8572,7 +8486,7 @@
 
   async function impostaSchermo(attivo) {
     if (attivo && !('wakeLock' in navigator)) {
-      mostraToast('Questo browser non può tenere lo schermo acceso');
+      mostraToast('Schermo non disponibile.');
       aggiornaSchermoToggle();
       return;
     }
@@ -8580,7 +8494,7 @@
     aggiornaSchermoToggle();
     if (!attivo) {
       rilasciaSchermo();
-      mostraToast('Lo schermo può spegnersi di nuovo');
+      mostraToast('Schermo libero.');
       return;
     }
     if (vistaAttiva === 'orari') {
@@ -8588,7 +8502,7 @@
       const ok = await chiediSchermo();
       if (!ok) schermoSempre = false;
     }
-    mostraToast('Schermo acceso mentre guardi gli orari');
+    mostraToast('Schermo acceso.');
   }
 
   // Il browser toglie il wake lock quando la pagina va in background: al
@@ -8625,26 +8539,13 @@
       '<button type="button" class="btn-aggiorna' + (live.caricamento ? ' gira' : '') +
       '" data-azione="aggiorna" aria-label="Aggiorna gli arrivi"' + (fermata ? '' : ' disabled') + '>' +
       ICONA_REFRESH + '</button></div>';
-    // Dalla fermata si continua il viaggio senza tornare alla home: gli stessi
-    // due gesti della mini-card, ma dentro gli orari.
-    if (fermata && !eIndirizzo(fermata)) {
-      html += '<div class="orari-azioni">' +
-        '<button type="button" class="btn btn-tenue" data-azione="orari-partenza">Parti da qui</button>' +
-        '<button type="button" class="btn btn-tenue" data-azione="orari-destinazione">Vai qui</button>' +
-        '</div>';
-    }
     if (!fermata) {
-      html += '<div class="box">Tocca una fermata sulla mappa.</div>';
-    } else if (live.stato === 'senza-linee') {
-      html += '<div class="box">Qui passano solo treni: valgono gli orari programmati.</div>';
-      html += arriviHTML();
-    } else if (live.stato === 'non-gestita') {
-      // Non è un errore: nell'elenco unico restano le corse programmate.
-      html += '<div class="box">Tempo reale non disponibile.</div>';
+      html += '<div class="box">Scegli una fermata.</div>';
+    } else if (live.stato === 'senza-linee' || live.stato === 'non-gestita') {
+      html += '<div class="box">Solo orari programmati.</div>';
       html += arriviHTML();
     } else {
-      if (mappaAdesso()) html += statoLiveHTML();
-      else {
+      if (!mappaAdesso()) {
         html += '<div class="box">Orari programmati per ' +
           esc(giornoMappa() === oggiISO() ? 'oggi' : dataEstesa(giornoMappa())) +
           ' alle ' + esc(oraMappa()) + '.</div>';
@@ -8655,18 +8556,10 @@
         const quanti = vicino ? minutiA(vicino.ora) : null;
         html += '<div class="avviso-attivo">' + (quanti != null && quanti <= 2
           ? 'Bus ' + esc(live.avvisa.linea) + ' a ' + Math.max(0, quanti) + ' min'
-          : 'Avviso attivo: bus ' + esc(live.avvisa.linea) + ' delle ' + esc(live.avvisa.ora)) + '</div>';
+          : 'Avviso: ' + esc(live.avvisa.linea) + ' alle ' + esc(live.avvisa.ora)) + '</div>';
       }
-      if (mappaAdesso() && live.stato === 'errore' && !live.items.length) {
-        // Anche senza tempo reale le linee della fermata devono restare
-        // selezionabili: il filtro è geometria e orari, non HelloBus.
-        html += arriviHTML();
-        html += '<div class="box">Dati non aggiornati. ' +
-          '<button type="button" class="link" data-azione="aggiorna">Riprova</button></div>';
-      } else {
-        // Un solo elenco: prima le corse reali, poi quelle programmate.
-        html += arriviHTML() || '<div class="box">Nessun passaggio.</div>';
-      }
+      // Un solo elenco: prima le corse reali, poi quelle programmate.
+      html += arriviHTML() || '<div class="box">Nessun passaggio.</div>';
     }
     box.innerHTML = html;
     aggiornaScrim();
@@ -8885,7 +8778,6 @@
     busMappa.ts = Date.now();
     const etaDato = live.ts ? Date.now() - live.ts : null;
     const vecchio = etaDato != null && etaDato > 90000;
-    const oraDato = live.ts ? hhmm(new Date(live.ts).getHours() * 3600 + new Date(live.ts).getMinutes() * 60) : '';
     trovati.forEach((voce) => {
       const elemento = document.createElement('div');
       const eGps = !!voce.gps;
@@ -8900,10 +8792,7 @@
       elemento.setAttribute('role', 'button');
       elemento.tabIndex = 0;
       elemento.setAttribute('aria-label', 'Linea ' + linea + ', ' + quanti + ' minuti' +
-        (direzione ? ', direzione ' + direzione : '') +
-        (eGps ? ', posizione GPS BusOne' : (voce.live ? ', tempo reale' :
-          (voce.fonte === 'busone' ? ', stima da BusOne' : ', stima dall\'orario'))) +
-        (vecchioMarker ? ', ultimo dato alle ' + oraDato : ''));
+        (direzione ? ', direzione ' + direzione : ''));
       elemento.style.setProperty('--bus-colore', coloreTracciato(linea) || '#C1121F');
       // Sul bus solo linea, minuti e direzione: la posizione vera resta
       // nell'anello del marker e nell'etichetta per i lettori di schermo.
@@ -9173,14 +9062,10 @@
     const treno = linea.tipo === 1 || linea.tipo === 2;
     const peopleMover = String(linea.nome).toUpperCase() === 'MEX';
     let html = '<div class="linea-testa"><div>' +
-      '<h2 class="linea-nome">Linea ' + esc(etichettaLinea(linea.nome, linea.tipo)) + '</h2>' +
+      '<h2 class="linea-nome">' + esc(etichettaLinea(linea.nome, linea.tipo)) + '</h2>' +
       '<p class="linea-pos">' + (peopleMover ? 'People mover' : treno ? 'Treno' : 'Bus') + ' · ' +
-      (ultima ? 'ultima corsa ' + esc(hhmm(ultima.secondi)) : 'orari non disponibili per oggi') +
-      '</p>' + (ritardoTipico(linea.nome) != null
-        ? '<p class="linea-pos">Di solito ' + (ritardoTipico(linea.nome) > 0 ? '+' : '−') +
-          Math.abs(ritardoTipico(linea.nome)) + ' min, dai tuoi viaggi</p>'
-        : '') +
-      '</div></div>';
+      (ultima ? 'ultima corsa ' + esc(hhmm(ultima.secondi)) : 'nessun orario oggi') +
+      '</p></div></div>';
     if (peopleMover) {
       html += '<div class="linea-live" id="mex-live" aria-live="polite">Tempo reale MEX…</div>';
     }
@@ -9188,7 +9073,7 @@
     // molte varianti (la 20 ne ha nove) restano leggibili e si scelgono con
     // un tocco, anche da tastiera.
     if (versi.length > 1) {
-      html += '<label class="linea-direzione"><span class="linea-direzione-eti">Direzione</span>' +
+      html += '<label class="linea-direzione">' +
         '<select data-linea-verso aria-label="Direzione della linea">' +
         versi.map((voce) => '<option value="' + esc(voce.capolinea) + '"' +
           (String(voce.capolinea) === String(lineaVista.capolinea) ? ' selected' : '') + '>→ ' +
@@ -9204,13 +9089,11 @@
         return '<li' + (capolinea ? ' class="capolinea"' : '') + '><button type="button" class="linea-fermata" data-fermata-linea="' +
           esc(id) + '"><span class="linea-testo"><span class="linea-stop">' +
           esc(f ? nomeFermataBreve(f.nome, f.tipo) : id) + '</span>' +
-          (f && f.zona ? '<span class="linea-meta">zona ' + esc(f.zona) + '</span>' : '') +
           '</span></button></li>';
       }).join('') + '</ol>';
     } else {
-      html += '<div class="box">Questa linea non ha fermate in comune con il dataset.</div>';
+      html += '<div class="box">Nessuna fermata.</div>';
     }
-    html += '<p class="testo-intro">Sequenza della corsa più frequente. Tocca una fermata per gli orari.</p>';
     box.innerHTML = html;
     if (peopleMover) aggiornaTempoRealeMex();
   }
@@ -9842,20 +9725,18 @@
       if (conteggio) conteggio.textContent = quanti ? String(quanti) : '';
     }
     const recente = $('menu-recente');
-    const vuoto = $('menu-recente-vuoto');
-    if (recente && vuoto) {
-      if (sel.partenza && sel.destinazione) {
+    const sezioneRecente = $('menu-recente-sezione');
+    if (recente) {
+      const aperto = !!(sel.partenza && sel.destinazione);
+      if (aperto) {
         recente.innerHTML = '<span>' + esc(nomeLuogo(sel.partenza)) + ' → ' + esc(nomeLuogo(sel.destinazione)) + '</span>' +
           '<small>' + esc(quandoEtichetta()) + '</small>';
-        recente.hidden = false;
-        vuoto.hidden = true;
-      } else {
-        recente.hidden = true;
-        vuoto.hidden = false;
       }
+      recente.hidden = !aperto;
+      if (sezioneRecente) sezioneRecente.hidden = !aperto;
     }
     const statoPosizione = $('menu-posizione-stato');
-    if (statoPosizione) statoPosizione.textContent = posizioneUtente ? 'Attiva' : 'Trova';
+    if (statoPosizione) statoPosizione.textContent = posizioneUtente ? 'Attiva' : '';
     const tema = $('menu-tema');
     if (tema) tema.checked = document.documentElement.getAttribute('data-tema') === 'scuro';
     renderNotificheMenu();
@@ -10025,7 +9906,7 @@
       posizioneInPartenza(posizione);
       mostraToast('Partenza: la tua posizione');
     }, () => {
-      mostraToast('Posizione non disponibile: controlla i permessi del browser');
+      mostraToast('Posizione non disponibile.');
     }, { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 });
   }
 
@@ -10041,7 +9922,7 @@
     if (navigator.permissions && navigator.permissions.query) {
       navigator.permissions.query({ name: 'geolocation' }).then((stato) => {
         if (stato.state === 'denied') {
-          mostraToast('Posizione bloccata: consenti l\'accesso dal browser');
+          mostraToast('Posizione bloccata.');
         }
       }).catch(() => { /* Permissions API assente: vale il timeout */ });
     }
@@ -10059,9 +9940,9 @@
       mostraVista('percorso');
       impostaSheet('meta');
       renderPercorso();
-      if (vicine.length) mostraToast('Trovate ' + vicine.length + ' fermate vicine');
+      if (vicine.length) mostraToast(vicine.length + ' fermate vicine');
     }, () => {
-      mostraToast('Posizione non disponibile: controlla i permessi del browser');
+      mostraToast('Posizione non disponibile.');
     }, { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 });
   }
 
@@ -10673,13 +10554,6 @@
           alternaAvvisoArrivo(linea, ora);
           return;
         }
-        if (azione === 'spiega-abbonamento') {
-          const testo = $('spiega-abbonamento');
-          if (testo) {
-            testo.hidden = !testo.hidden;
-            pulsante.setAttribute('aria-expanded', testo.hidden ? 'false' : 'true');
-          }
-        }
         if (azione === 'cerca') {
           if (!sel.destinazione) apriCerca(sel.partenza ? 'destinazione' : 'partenza');
           else { routing.chiave = null; impostaSheet('meta'); calcolaPercorso(); }
@@ -10733,23 +10607,7 @@
             calcolaPercorso();
           }
         }
-        if (azione === 'orari-partenza') {
-          const f = fermataLive();
-          if (f) selezionaFermata('partenza', f);
-          return;
-        }
-        if (azione === 'orari-destinazione') {
-          const f = fermataLive();
-          if (f) selezionaFermata('destinazione', f);
-          return;
-        }
         if (azione === 'avvia-navigazione') avviaNavigazione();
-        if (azione === 'ora-adesso') aggiornaQuando(oggiISO(), oraAdesso(), true);
-        if (azione === 'tra-un-ora') {
-          const d = new Date(Date.now() + 60 * 60000);
-          d.setMinutes(Math.ceil(d.getMinutes() / 5) * 5, 0, 0);
-          aggiornaQuando(isoDi(d), due(d.getHours()) + ':' + due(d.getMinutes()), false);
-        }
         if (azione === 'modo-partenza') impostaModo('partenza');
         if (azione === 'modo-arrivo') impostaModo('arrivo');
         if (azione === 'riprova-percorso') {

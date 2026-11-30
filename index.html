@@ -849,7 +849,6 @@
     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
   </button>
   <p class="mini-nome" id="mini-nome"></p>
-  <p class="mini-meta" id="mini-meta"></p>
   <div class="mini-azioni">
     <button class="btn btn-primario" data-mini="orari">Orari</button>
     <button class="btn btn-tenue" data-mini="partenza">Partenza</button>
@@ -875,7 +874,6 @@
   </div>
   <div class="nav-destra">
     <b id="nav-distanza">…</b>
-    <span id="nav-passo"></span>
   </div>
   <div class="nav-progresso" id="nav-progresso" aria-hidden="true" hidden></div>
 </div>
@@ -896,7 +894,6 @@
   <div class="ob-slide" data-slide="0">
     <span class="ob-ico" aria-hidden="true"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0"/><circle cx="12" cy="10" r="3"/></svg></span>
     <h2 class="ob-titolo">Dove vai?</h2>
-    <p class="ob-testo">Fermate, percorso e prezzo.</p>
   </div>
   <div class="onboarding-piede">
     <button type="button" class="btn btn-primario" id="ob-avanti">Inizia</button>
@@ -906,7 +903,7 @@
 <div class="velo" id="drawer-velo" hidden></div>
 <aside class="drawer" id="drawer" role="dialog" aria-modal="true" aria-label="Impostazioni" aria-hidden="true">
   <div class="drawer-testa">
-    <h2>Impostazioni</h2>
+    <h2>Menu</h2>
     <button class="icona" id="drawer-chiudi" aria-label="Chiudi il menu">
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
     </button>
@@ -915,25 +912,19 @@
     <button class="voce-menu" id="menu-posizione">
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>
       <span class="spazio">La mia posizione</span>
-      <span class="nota" id="menu-posizione-stato">Trova</span>
+      <span class="nota" id="menu-posizione-stato"></span>
     </button>
     <button class="voce-menu" id="menu-impostazioni">
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg>
       <span class="spazio">Impostazioni</span>
       <span class="nota">⌄</span>
     </button>
-    <div class="menu-sezione">Percorso attuale</div>
+    <div class="menu-sezione" id="menu-recente-sezione" hidden>Percorso attuale</div>
     <button class="menu-recente" id="menu-recente" hidden></button>
-    <p class="menu-sezione" id="menu-recente-vuoto">Nessun percorso aperto.</p>
     <div class="menu-sezione">Viaggi salvati</div>
     <div id="menu-viaggi"></div>
     <div class="menu-sezione">Preferiti</div>
     <div id="menu-preferiti"></div>
-    <a class="voce-menu" id="menu-changelog" href="changelog.html">
-      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/></svg>
-      <span class="spazio">Changelog</span>
-      <span class="nota">↗</span>
-    </a>
   </div>
   <div class="drawer-piede">
     <span class="piede-nota">App non ufficiale TPER. Orari e prezzi indicativi: verifica su tper.it.</span>
@@ -967,19 +958,16 @@
       <span class="spazio">Notifiche</span>
       <span class="nota" id="menu-notifiche-stato">Attiva</span>
     </button>
-    <p class="menu-nota-notifiche" id="menu-notifiche-nota">Arrivano solo con l'app aperta o in background recente: ad app chiusa del tutto non ne ricevi, perché non c'è un server push.</p>
     <label class="voce-menu" for="menu-push" hidden>
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.268 21a2 2 0 0 0 3.464 0"/><path d="M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326"/></svg>
       <span class="spazio">Notifiche ad app chiusa</span>
       <span class="interruttore"><input type="checkbox" id="menu-push"><span class="binario"></span></span>
     </label>
-    <p class="menu-nota-notifiche" id="menu-push-nota" hidden>Promemoria dei preferiti con gli avvisi accesi, ultima corsa e promemoria feriale: li spedisce un Worker, non il telefono.</p>
     <label class="voce-menu" for="menu-push-ritardi" hidden>
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 8v4"/><path d="M12 16h.01"/></svg>
       <span class="spazio">Avvisi di ritardo</span>
       <span class="interruttore"><input type="checkbox" id="menu-push-ritardi"><span class="binario"></span></span>
     </label>
-    <p class="menu-nota-notifiche" id="menu-push-ritardi-nota" hidden>Otto minuti prima della corsa salvata il Worker chiede a HelloBus se è in ritardo: un avviso solo sopra i 2 minuti, al massimo tre al giorno, solo per oggi.</p>
     <div class="menu-sezione">Promemoria feriale</div>
     <label class="voce-menu" for="menu-feriale">
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>
@@ -1039,20 +1027,17 @@
       <span class="spazio">Modalità semplice</span>
       <span class="interruttore"><input type="checkbox" id="menu-semplice"><span class="binario"></span></span>
     </label>
-    <p class="menu-nota-notifiche">La modalità semplice lascia solo ricerca, mappa e «dove sono»: nasconde criteri, alternative e le voci avanzate.</p>
 
     <div class="menu-sezione">I tuoi dati</div>
     <button class="voce-menu" id="menu-dati">
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 4 6v6c0 5 3.4 8.3 8 9 4.6-.7 8-4 8-9V6l-8-3Z"/><path d="M9 12l2 2 4-4"/></svg>
       <span class="spazio">Cosa sa l'app di te</span>
-      <span class="nota">Solo sul telefono</span>
     </button>
 
     <div class="menu-sezione">Servizio</div>
     <button class="voce-menu" id="menu-stato-servizio">
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h4l3-9 4 18 3-9h4"/></svg>
       <span class="spazio">Stato del servizio</span>
-      <span class="nota">Verifica</span>
     </button>
     <button class="voce-menu" id="menu-faq">
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.7.4-1 .9-1 1.7"/><path d="M12 17h.01"/></svg>
@@ -1061,7 +1046,6 @@
     <button class="voce-menu" id="menu-sos">
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2 2 21h20L12 2Z"/><path d="M12 9v5"/><path d="M12 17h.01"/></svg>
       <span class="spazio">Chiama il 112</span>
-      <span class="nota">Emergenza</span>
     </button>
     <label class="voce-menu" id="menu-lingua-riga" for="menu-lingua">
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 8 6 6"/><path d="m4 14 6-6 2-3"/><path d="M2 5h12"/><path d="M7 2h1"/><path d="m22 22-5-10-5 10"/><path d="M14 18h6"/></svg>
@@ -1078,18 +1062,15 @@
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><line x1="10" x2="10" y1="11" y2="17"/><line x1="14" x2="14" y1="11" y2="17"/></svg>
       <span class="spazio">Svuota la mappa salvata</span>
     </button>
-    <p class="menu-nota-notifiche" id="menu-mappa-nota">I tasselli della mappa già visti restano sul telefono: non si riscaricano e la zona funziona senza rete.</p>
 
     <div class="menu-sezione">Backup</div>
     <button class="voce-menu" id="menu-esporta">
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V3"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/></svg>
       <span class="spazio">Esporta i miei dati</span>
-      <span class="nota" id="menu-esporta-nota"></span>
     </button>
     <label class="voce-menu" for="menu-importa">
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 8 5-5 5 5"/></svg>
       <span class="spazio">Importa un backup</span>
-      <span class="nota">JSON</span>
       <input type="file" id="menu-importa" accept="application/json,.json" hidden>
     </label>
 
@@ -1141,7 +1122,6 @@
             <input id="input-proxy" type="url" placeholder="Indirizzo del relay" aria-label="Indirizzo del relay HelloBus">
             <button type="button" class="btn btn-tenue" data-azione="salva-proxy">Salva</button>
           </div>
-          <p class="nota-piccola" style="margin:6px 0 0">Vuoto = relay predefinito. Serve solo se hai un proxy tuo.</p>
           <button type="button" class="link-mini" data-azione="azzera-proxy">Usa il relay predefinito</button>
         </div>
       </details>
@@ -1151,7 +1131,6 @@
         <span class="nota" id="menu-errori-conteggio"></span>
       </button>
       <div class="log-errori" id="log-errori" hidden></div>
-      <p class="nota-piccola" style="padding:6px 16px 0;margin:0">Il pannello non compare nel menu: si apre scrivendo «admin» nella ricerca.</p>
     </div>
   </div>
 </div>

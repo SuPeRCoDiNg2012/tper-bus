@@ -403,7 +403,7 @@ Solo HTML: riceve un esito e restituisce stringhe, nessun accesso al DOM.
 | `renderPercorso()` | Unica sorgente del pannello percorso. |
 | `collegaCampi()` | Aggancia i due campi di ricerca. |
 
-## Scheda viaggio e biglietto — 25
+## Scheda viaggio e biglietto — 24
 
 | Funzione | Cosa fa |
 | --- | --- |
@@ -421,7 +421,6 @@ Solo HTML: riceve un esito e restituisce stringhe, nessun accesso al DOM.
 | `htmlAlternative()` | Riga delle altre opzioni. |
 | `htmlPiediAlternativa()` | Opzione «solo a piedi». |
 | `mostraPiedi()` | Mostra il percorso a piedi. |
-| `consigliBiglietto(r)` | Consiglio su biglietto o abbonamento. |
 | `bigliettoHTML(r)` | Scheda del biglietto: titolo giusto, validità e acquisto sul canale ufficiale. |
 | `htmlDettaglio(r)` | Contenitore del dettaglio dell'itinerario. |
 | `htmlStatoPercorso()` | Stato del percorso: attesa, errore, vuoto. |
@@ -522,7 +521,7 @@ Solo HTML: riceve un esito e restituisce stringhe, nessun accesso al DOM.
 | `caricaLiveTappe(forza)` | Arrivi live di tutte le tappe, in parallelo. |
 | `avviaTimerPercorso()` | Timer del live e delle segnalazioni. |
 
-## HelloBus e orari — 19
+## HelloBus e orari — 18
 
 | Funzione | Cosa fa |
 | --- | --- |
@@ -536,7 +535,6 @@ Solo HTML: riceve un esito e restituisce stringhe, nessun accesso al DOM.
 | `inBlocchi(elementi, quanti, compito)` | Esegue richieste in parallelo a piccoli blocchi. |
 | `palinaConLinee(fermata)` | Palina con l'elenco delle linee. |
 | `caricaLive(forza)` | Carica arrivi live della fermata. |
-| `statoLiveHTML()` | Stato del live: attesa, errore, aggiornato. |
 | `arriviHTML()` | Elenco unico di arrivi: solo linea, minuti e direzione, live e programmati. |
 | `arriviUniti(f)` | Adatta la fermata e il GTFS e chiama `VistaPercorso.arriviUniti`. |
 | `partenzeDelGiorno(f)` | Partenze programmate del giorno. |
