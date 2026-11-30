@@ -90,6 +90,51 @@ test('un file che non è un backup viene rifiutato', () => {
   assert.equal(Utilita.applicaDati(storage, { dati: { tperzc_tema_v1: 'scuro' } }).scritte, 1);
 });
 
+test('se lo spazio finisce a metà, il ripristino non lascia metà dati nuovi', () => {
+  const mappa = { tperzc_tema_v1: 'chiaro', tperzc_recenti_v2: 'vecchio' };
+  let scritture = 0;
+  const storage = {
+    get length() { return Object.keys(mappa).length; },
+    key: (indice) => Object.keys(mappa)[indice],
+    getItem: (chiave) => (Object.prototype.hasOwnProperty.call(mappa, chiave) ? mappa[chiave] : null),
+    setItem: (chiave, valore) => {
+      scritture += 1;
+      if (scritture === 2) throw new Error('QuotaExceededError');
+      mappa[chiave] = String(valore);
+    },
+    removeItem: (chiave) => { delete mappa[chiave]; }
+  };
+  const esito = Utilita.applicaDati(storage, {
+    dati: { tperzc_tema_v1: 'scuro', tperzc_recenti_v2: 'nuovo' }
+  });
+  assert.equal(esito.scritte, 0);
+  assert.equal(esito.errore, 'spazio');
+  assert.equal(storage.getItem('tperzc_tema_v1'), 'chiaro');
+  assert.equal(storage.getItem('tperzc_recenti_v2'), 'vecchio');
+});
+
+test('una chiave nuova scritta prima dell’errore viene rimossa dal ripristino', () => {
+  const mappa = {};
+  let scritture = 0;
+  const storage = {
+    get length() { return Object.keys(mappa).length; },
+    key: (indice) => Object.keys(mappa)[indice],
+    getItem: (chiave) => (Object.prototype.hasOwnProperty.call(mappa, chiave) ? mappa[chiave] : null),
+    setItem: (chiave, valore) => {
+      scritture += 1;
+      if (scritture === 2) throw new Error('QuotaExceededError');
+      mappa[chiave] = String(valore);
+    },
+    removeItem: (chiave) => { delete mappa[chiave]; }
+  };
+  const esito = Utilita.applicaDati(storage, {
+    dati: { tperzc_tema_v1: 'scuro', tperzc_recenti_v2: 'nuovo' }
+  });
+  assert.equal(esito.errore, 'spazio');
+  assert.equal(storage.getItem('tperzc_tema_v1'), null);
+  assert.equal(storage.getItem('tperzc_recenti_v2'), null);
+});
+
 test('le durate sopra l\'ora passano a ore e minuti', () => {
   assert.equal(Utilita.durata(0), '0 min');
   assert.equal(Utilita.durata(59), '59 min');

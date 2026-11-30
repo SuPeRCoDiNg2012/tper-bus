@@ -8,8 +8,9 @@
  */
 
 const { test, expect } = require('@playwright/test');
+const assert = require('node:assert/strict');
 
-const ORIGINE = 'http://127.0.0.1:8124';
+const ORIGINE = 'http://127.0.0.1:' + Number(process.env.PORTA_E2E || 8124);
 
 function oraTra(minuti) {
   const d = new Date(Date.now() + minuti * 60000);
@@ -36,6 +37,19 @@ async function senzaRete(page, opzioni) {
   const conTreni = !!(opzioni && opzioni.treni);
   await page.route('**/*', (route) => {
     const url = route.request().url();
+    if (opzioni && opzioni.pushStub && url.endsWith('/push.js')) {
+      const stub = [
+        'Object.defineProperty(window, "Notification", { value: { permission: "granted", requestPermission: function () { return Promise.resolve("granted"); } } });',
+        'window.Push = {',
+        '  configurato: function () { return true; },',
+        '  supportato: function () { return true; },',
+        '  attivo: function () { return true; },',
+        '  stato: function () { return Promise.resolve({ iscritto: true, consegne: 2, ultimoInvio: Date.now() - 60000, ultimoErrore: null, promemoria: 1 }); },',
+        '  prova: function () { window.__provePush = (window.__provePush || 0) + 1; return Promise.resolve({ esito: "ok", stato: 201 }); }',
+        '};'
+      ].join('\n');
+      return route.fulfill({ status: 200, contentType: 'text/javascript', body: stub });
+    }
     if (url.startsWith(ORIGINE)) return route.continue();
     if (conTreni && url.includes('proxy.busone.app/trenitalia/gtfs-rt/trip-updates.json')) {
       const quando = new Date();
@@ -193,6 +207,124 @@ test('la mappa offline mostra lo stato della cache nelle impostazioni', async ({
   await chiudiOnboarding(page);
   await apriImpostazioni(page);
   await expect(page.locator('#menu-mappa-nota')).toContainText(/file|tasselli/);
+});
+
+test('la notifica di prova si invia dal menu e mostra lo stato del Worker', async ({ page }) => {
+  await page.context().grantPermissions(['notifications']);
+  await senzaRete(page, { pushStub: true });
+  await page.goto('/');
+  await chiudiOnboarding(page);
+  await apriImpostazioni(page);
+  const prova = page.locator('#menu-push-prova');
+  await expect(prova).toBeVisible();
+  await expect(page.locator('#menu-push-nota')).toContainText(/consegnate|promemoria/);
+  await prova.click();
+  await expect(page.locator('#riga-stato')).toContainText('Notifica di prova inviata');
+  assert.equal(await page.evaluate(() => window.__provePush), 1);
+});
+
+test('la notifica di prova dice quando il Worker non risponde', async ({ page }) => {
+  await page.context().grantPermissions(['notifications']);
+  await senzaRete(page, { pushStub: true });
+  await page.route('**/push.js', (route) => route.fulfill({
+    status: 200,
+    contentType: 'text/javascript',
+    body: 'Object.defineProperty(window, "Notification", { value: { permission: "granted", requestPermission: function(){return Promise.resolve("granted");} } }); window.Push = { configurato: function(){return true;}, supportato: function(){return true;}, attivo: function(){return true;}, stato: function(){return Promise.resolve({iscritto:true,consegne:0,ultimoInvio:null,ultimoErrore:null,promemoria:0});}, prova: function(){return Promise.resolve({esito:"errore",status:0});} };'
+  }));
+  await page.goto('/');
+  await chiudiOnboarding(page);
+  await apriImpostazioni(page);
+  await page.locator('#menu-push-prova').click();
+  await expect(page.locator('#riga-stato')).toContainText('Worker irraggiungibile');
+});
+
+test('il pannello servizi distingue un HTTP 200 con contenuto non valido', async ({ page }) => {
+  await senzaRete(page);
+  await page.route((url) => url.href.includes('hellobus'), (route) => route.fulfill({
+    status: 200,
+    contentType: 'text/plain',
+    body: '<html>manutenzione</html>'
+  }));
+  await page.goto('/');
+  await chiudiOnboarding(page);
+  await apriImpostazioni(page);
+  await page.locator('#menu-stato-servizio').click();
+  const pannello = page.locator('#pannello-stato-servizio');
+  await expect(pannello).toBeVisible();
+  await expect(pannello).toContainText('Orari in tempo reale (HelloBus)');
+  await expect(pannello).toContainText('contenuto non valido');
+  await expect(pannello.locator('.esito.degradato').first()).toBeVisible();
+});
+
+test('la zona di casa salva davvero stile e tasselli nella Cache API', async ({ page }) => {
+  await senzaRete(page);
+  await page.addInitScript(() => {
+    localStorage.setItem('tperzc_preferiti_v1', JSON.stringify({
+      casa: {
+        id: '100', nome: 'Piazza Maggiore', indirizzo: '',
+        lat: 44.4937, lon: 11.343, zona: '500',
+        tipo: 'fermata', genere: 'fermata', categoria: ''
+      }
+    }));
+  });
+  await page.route((url) => url.href.includes('tiles.openfreemap.org'), (route) => {
+    const url = route.request().url();
+    const headers = { 'access-control-allow-origin': '*' };
+    if (url.includes('/styles/liberty')) {
+      return route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        headers: headers,
+        body: JSON.stringify({
+          version: 8,
+          sources: {
+            openmaptiles: { type: 'vector', url: 'https://tiles.openfreemap.org/planet' }
+          },
+          sprite: 'https://tiles.openfreemap.org/sprites/test/sprite',
+          glyphs: 'https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf',
+          layers: [
+            { id: 'labels', type: 'symbol', layout: { 'text-font': ['Noto Sans Regular'] } }
+          ]
+        })
+      });
+    }
+    if (url.endsWith('/planet')) {
+      return route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        headers: headers,
+        body: JSON.stringify({ tiles: ['https://tiles.openfreemap.org/tiles/{z}/{x}/{y}.pbf'] })
+      });
+    }
+    return route.fulfill({
+      status: 200,
+      contentType: url.endsWith('.pbf') ? 'application/x-protobuf' : 'application/octet-stream',
+      headers: headers,
+      body: 'finto'
+    });
+  });
+  await page.goto('/');
+  await chiudiOnboarding(page);
+  await apriImpostazioni(page);
+  await page.locator('#menu-mappa-salva').click();
+  const nota = page.locator('#menu-mappa-nota');
+  await expect(nota).toContainText('Aggiornata il', { timeout: 25000 });
+  const cache = await page.evaluate(async () => {
+    const c = await caches.open('muovi-bologna-mappa');
+    const chiavi = await c.keys();
+    const prima = chiavi.length ? await c.match(chiavi[0]) : null;
+    return { file: chiavi.length, prima: !!prima };
+  });
+  assert.ok(cache.file > 20, 'attesi stile e tasselli, trovati ' + cache.file);
+  assert.equal(cache.prima, true);
+  // Offline la Cache API resta leggibile: è il pezzo che serve alla mappa.
+  await page.context().setOffline(true);
+  const offline = await page.evaluate(async () => {
+    const c = await caches.open('muovi-bologna-mappa');
+    const chiavi = await c.keys();
+    return !!(chiavi.length && await c.match(chiavi[chiavi.length - 1]));
+  });
+  assert.equal(offline, true);
 });
 
 test('la fermata filtra per linea e non mostra pannelli superflui', async ({ page }) => {
@@ -533,6 +665,40 @@ test('cambiare modalità aggiorna segmento, etichetta e campo ora', async ({ pag
   await expect(page.locator('[data-azione="modo-arrivo"]')).toHaveAttribute('aria-pressed', 'false');
   await expect(page.locator('#input-ora')).toHaveAttribute('aria-label', 'Ora di partenza');
   await expect(page.locator('#btn-quando')).toContainText('Partenza');
+});
+
+test('i pulsanti principali restano toccabili e dentro lo schermo', async ({ page }) => {
+  await percorsoFisso(page);
+  await senzaRete(page);
+  await page.goto('/?da=10002&a=4305&g=2026-11-28&o=09:00');
+  await expect(page.locator('.riep-azioni .btn').first()).toBeVisible();
+  await expect(page.locator('.riep-azioni .btn')).toHaveCount(3);
+  // La scheda entra con un'animazione: si misura quando il layout è stabile,
+  // non nel frame in cui un pulsante può essere ancora a zero.
+  await expect.poll(async () => page.locator('.riep-azioni .btn').evaluateAll((pulsanti) =>
+    Math.min(...pulsanti.map((pulsante) => {
+      const r = pulsante.getBoundingClientRect();
+      return Math.min(r.width, r.height);
+    }))
+  ), { timeout: 5000 }).toBeGreaterThanOrEqual(44);
+  const metriche = await page.locator('.riep-azioni .btn').evaluateAll((pulsanti) =>
+    pulsanti.map((pulsante) => {
+      const r = pulsante.getBoundingClientRect();
+      return { testo: pulsante.textContent.trim(), larghezza: r.width, altezza: r.height, destra: r.right };
+    })
+  );
+  expect(metriche.map((m) => m.testo)).toEqual(['Avvia', 'Dettagli', 'Salva']);
+  const larghezzaSchermo = await page.evaluate(() => window.innerWidth);
+  // 44 CSS px può arrivare a 43,9999 per l'arrotondamento del device pixel
+  // ratio: la soglia resta 44, con la tolleranza di un centesimo.
+  metriche.forEach((m) => {
+    expect(m.altezza).toBeGreaterThanOrEqual(43.9);
+    expect(m.larghezza).toBeGreaterThanOrEqual(43.9);
+    expect(m.destra).toBeLessThanOrEqual(larghezzaSchermo);
+  });
+  const menu = await page.locator('#btn-menu').boundingBox();
+  expect(menu.width).toBeGreaterThanOrEqual(43.9);
+  expect(menu.height).toBeGreaterThanOrEqual(43.9);
 });
 
 test('un ritardo live rende arancione il cambio a rischio, con il motivo', async ({ page }) => {

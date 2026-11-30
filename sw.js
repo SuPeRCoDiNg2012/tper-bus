@@ -3,8 +3,8 @@
 // Le richieste verso altri domini (mappa, relay degli orari live) non vengono intercettate:
 // gli orari in tempo reale non devono mai arrivare dalla cache.
 
-const CACHE_STATICA = 'muovi-bologna-static-v309';
-const CACHE_DATI = 'muovi-bologna-data-v309';
+const CACHE_STATICA = 'muovi-bologna-static-v311';
+const CACHE_DATI = 'muovi-bologna-data-v311';
 // Mappa: cache non versionata, così la zona salvata sopravvive agli aggiornamenti
 // dell'app. Non entra in pulisciCacheVecchie (che guarda solo i nomi -vN).
 const CACHE_MAPPA = 'muovi-bologna-mappa';
@@ -16,6 +16,8 @@ const ASSET_STATICI = [
   './index.html',
   './app.min.js',
   './utilita.js',
+  './stato-servizi.js',
+  './mappa-cache.js',
   './routing.js',
   './posizioni.js',
   './busone.js',
@@ -23,6 +25,8 @@ const ASSET_STATICI = [
   './linee.js',
   './icone.js',
   './push.js',
+  './vendor/maplibre-gl.js',
+  './vendor/maplibre-gl.css',
   './treni-live.js',
   './lingua.js',
   './vista-percorso.js',
@@ -152,7 +156,9 @@ self.addEventListener('push', (event) => {
     icon: './icons/icon-192.png',
     badge: './icons/icon-192.png',
     tag: dati.tag || 'muovi-bologna-push',
-    renotify: true,
+    // La corsa «ultima» può arrivare anche dalla notifica locale: stesso tag,
+    // sostituzione silenziosa invece di due avvisi per la stessa corsa.
+    renotify: !/^ultima-/.test(String(dati.tag || '')),
     data: { fermata: dati.fermata || '' }
   }));
 });
@@ -221,8 +227,10 @@ self.addEventListener('fetch', (event) => {
   const isApp = url.pathname.endsWith('/') || url.pathname.endsWith('/index.html') ||
           url.pathname.endsWith('/app.js') || url.pathname.endsWith('/app.min.js') || url.pathname.endsWith('/routing.js') ||
       url.pathname.endsWith('/posizioni.js') || url.pathname.endsWith('/busone.js') ||
-    url.pathname.endsWith('/utilita.js') || url.pathname.endsWith('/vista-percorso.js') ||
+    url.pathname.endsWith('/utilita.js') || url.pathname.endsWith('/stato-servizi.js') ||
+    url.pathname.endsWith('/mappa-cache.js') || url.pathname.endsWith('/vista-percorso.js') ||
     url.pathname.endsWith('/icone.js') || url.pathname.endsWith('/push.js') ||
+    url.pathname.endsWith('/vendor/maplibre-gl.js') || url.pathname.endsWith('/vendor/maplibre-gl.css') ||
     url.pathname.endsWith('/treni-live.js') || url.pathname.endsWith('/lingua.js') || url.pathname.endsWith('/tariffe.js') ||
     url.pathname.endsWith('/piedi.js') || url.pathname.endsWith('/manifest.json') ||
     url.pathname.endsWith('/privacy.html') || url.pathname.endsWith('/changelog.html');

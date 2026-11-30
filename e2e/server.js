@@ -29,6 +29,19 @@ const TIPI = {
 const server = http.createServer((richiesta, risposta) => {
   const url = new URL(richiesta.url, 'http://127.0.0.1');
   let percorso = decodeURIComponent(url.pathname);
+  // Solo per il test dell'aggiornamento: la stessa app con una versione cache
+  // più alta, servita sullo stesso scope. Non viene mai pubblicata.
+  if (percorso === '/sw-test.js') {
+    const originale = fs.readFileSync(path.join(RADICE, 'sw.js'), 'utf8');
+    const versione = Number((originale.match(/muovi-bologna-static-v(\d+)/) || [0, '0'])[1]) + 1;
+    const nuovo = originale.replace(/(muovi-bologna-(?:static|data)-v)\d+/g, '$1' + versione);
+    risposta.writeHead(200, {
+      'content-type': 'text/javascript; charset=utf-8',
+      'cache-control': 'no-store'
+    });
+    risposta.end(nuovo);
+    return;
+  }
   if (percorso.endsWith('/')) percorso += 'index.html';
   const file = path.join(RADICE, percorso);
   // Niente uscite dalla cartella dell'app.

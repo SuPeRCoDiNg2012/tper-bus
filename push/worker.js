@@ -29,6 +29,9 @@ const LIMITE_PROMEMORIA = 48;
 const RITARDO_MINIMO = 120;
 // Tetto giornaliero per telefono: oltre, l'avviso non è più un servizio.
 const RITARDI_MAX_GIORNO = 3;
+// Una notifica di prova è utile una volta, non dieci: il limite vive anche sul
+// Worker perché il cooldown dell'interfaccia si aggira ricaricando la pagina.
+const PROVA_MINIMA = 60 * 1000;
 const HELLOBUS = 'https://hellobuswsweb.tper.it/web-services/hellobus.asmx/QueryHellobus';
 const GIORNO = 24 * 3600 * 1000;
 const INDICE = 'indice';
@@ -412,6 +415,7 @@ export default {
         consegne: precedente ? Number(precedente.consegne) || 0 : 0,
         ultimoInvio: precedente ? precedente.ultimoInvio || null : null,
         ultimoErrore: precedente ? precedente.ultimoErrore || null : null,
+        provaUltima: precedente ? precedente.provaUltima || null : null,
         // Il tetto giornaliero vive qui: se la sincronizzazione lo azzerasse,
         // l'app aperta ogni minuto lo rimetterebbe a zero e il limite non
         // esisterebbe più.
@@ -433,6 +437,7 @@ export default {
         consegne: Number(record.consegne) || 0,
         ultimoInvio: record.ultimoInvio || null,
         ultimoErrore: record.ultimoErrore || null,
+        provaUltima: record.provaUltima || null,
         promemoria: (record.promemoria || []).length,
         prossimo: prossimaScadenza(record)
       }, 200, env);
@@ -449,6 +454,12 @@ export default {
     if (url.pathname === '/prova') {
       const vapid = vapidDi(env);
       if (!vapid) return json({ errore: 'vapid-non-configurato' }, 503, env);
+      const record = await leggi(env, id);
+      const adesso = Date.now();
+      if (record && record.provaUltima && adesso - Number(record.provaUltima) < PROVA_MINIMA) {
+        const attendi = Math.ceil((PROVA_MINIMA - (adesso - Number(record.provaUltima))) / 1000);
+        return json({ errore: 'prova-ravvicinata', attendi: attendi }, 429, env);
+      }
       const risposta = await inviaPush({
         sottoscrizione: corpo.sottoscrizione,
         payload: JSON.stringify({
@@ -458,7 +469,29 @@ export default {
         }),
         vapid
       });
-      return json({ stato: risposta.status }, risposta.ok ? 200 : 502, env);
+      if (risposta.status === 404 || risposta.status === 410) {
+        // La sottoscrizione è stata revocata dal browser: tenerla ancora
+        // significa continuare a dire «iscritto» a un telefono che non riceve.
+        await env.PUSH_KV.delete('sub:' + id);
+        const indice = await leggiIndice(env);
+        if (id in indice) {
+          delete indice[id];
+          await scriviIndice(env, indice);
+        }
+        return json({ stato: risposta.status, scaduta: true, errore: 'sottoscrizione-scaduta' }, 410, env);
+      }
+      if (record) {
+        record.provaUltima = adesso;
+        if (risposta.ok) {
+          record.ultimoInvio = adesso;
+          record.consegne = (Number(record.consegne) || 0) + 1;
+          record.ultimoErrore = null;
+        } else {
+          record.ultimoErrore = 'prova http ' + risposta.status;
+        }
+        await scrivi(env, id, record);
+      }
+      return json({ stato: risposta.status, registrata: !!record }, risposta.ok ? 200 : 502, env);
     }
     return json({ errore: 'rotta' }, 404, env);
   },

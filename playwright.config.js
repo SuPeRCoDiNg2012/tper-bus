@@ -2,6 +2,9 @@
 
 const { defineConfig, devices } = require('@playwright/test');
 
+const PORTA = Number(process.env.PORTA_E2E || 8124);
+const ORIGINE = 'http://127.0.0.1:' + PORTA;
+
 /* Test end-to-end sui flussi che si rompono davvero. Il server è quello di
  * e2e/server.js (niente dipendenze) e la rete esterna è bloccata nei test:
  * mappa, HelloBus e Nominatim non devono rendere instabile il risultato. */
@@ -14,19 +17,26 @@ module.exports = defineConfig({
   workers: 1,
   reporter: [['list']],
   use: {
-    baseURL: 'http://127.0.0.1:8124',
+    baseURL: ORIGINE,
     serviceWorkers: 'block',
     trace: 'off',
     screenshot: 'off'
   },
   projects: [
-    { name: 'desktop', use: { ...devices['Desktop Chrome'] } },
-    { name: 'telefono', use: { ...devices['Pixel 7'] } }
+    { name: 'desktop', testIgnore: /pwa\.spec\.js/, use: { ...devices['Desktop Chrome'] } },
+    { name: 'telefono', testIgnore: /pwa\.spec\.js/, use: { ...devices['Pixel 7'] } },
+    // Il service worker è spento negli altri test: qui si accende davvero per
+    // verificare che l'app installata riapra senza rete.
+    {
+      name: 'pwa',
+      testMatch: /pwa\.spec\.js/,
+      use: { ...devices['Desktop Chrome'], serviceWorkers: 'allow' }
+    }
   ],
   webServer: {
     command: 'node e2e/server.js',
-    url: 'http://127.0.0.1:8124/',
-    reuseExistingServer: true,
+    url: ORIGINE + '/',
+    reuseExistingServer: !process.env.PORTA_E2E,
     timeout: 30000
   }
 });

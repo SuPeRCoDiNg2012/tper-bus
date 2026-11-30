@@ -527,19 +527,37 @@
     const chiavi = Object.keys(dati);
     if (!chiavi.length || chiavi.length > 200) return { scritte: 0, errore: 'formato' };
     let scritte = 0;
-    chiavi.forEach((chiave) => {
-      if (chiave.indexOf('tperzc_') !== 0) return;
-      if (NON_DA_BACKUP.indexOf(chiave) >= 0) return;
+    // Ripristino atomico: o entra tutto, o non cambia niente. Un errore a metà
+    // (quota piena, storage negato) lasciava preferiti nuovi accanto a viaggi
+    // vecchi, cioè uno stato che l'utente non può riconoscere né annullare.
+    const applicabili = chiavi.filter((chiave) => {
+      if (chiave.indexOf('tperzc_') !== 0) return false;
+      if (NON_DA_BACKUP.indexOf(chiave) >= 0) return false;
       const valore = dati[chiave];
-      if (typeof valore !== 'string' || valore.length > 20000) return;
-      try {
-        storage.setItem(chiave, valore);
-        scritte += 1;
-      } catch (errore) {
-        // Spazio pieno o storage negato: le altre chiavi si provano lo stesso.
-      }
+      return typeof valore === 'string' && valore.length <= 20000;
     });
-    return { scritte: scritte, errore: scritte ? null : 'vuoto' };
+    if (!applicabili.length) return { scritte: 0, errore: 'vuoto' };
+    const precedenti = applicabili.map((chiave) => ({
+      chiave: chiave,
+      presente: storage.getItem(chiave) != null,
+      valore: storage.getItem(chiave)
+    }));
+    try {
+      applicabili.forEach((chiave) => {
+        storage.setItem(chiave, dati[chiave]);
+        scritte += 1;
+      });
+    } catch (errore) {
+      // Rimettere lo stato di prima è l'unica cosa che rende l'import sicuro.
+      precedenti.forEach((voce) => {
+        try {
+          if (voce.presente) storage.setItem(voce.chiave, voce.valore);
+          else storage.removeItem(voce.chiave);
+        } catch (e) { /* lo storage è già in errore: non si può fare altro */ }
+      });
+      return { scritte: 0, errore: 'spazio' };
+    }
+    return { scritte: scritte, errore: null };
   }
 
   /**

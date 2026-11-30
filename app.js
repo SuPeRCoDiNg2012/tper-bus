@@ -7,6 +7,9 @@
   // Le logiche pure vivono in moduli separati, così sono testabili a parte.
   const Tariffe = window.Tariffe;
   const Piedi = window.Piedi;
+  const MappaCache = window.MappaCache;
+  const StatoServizi = window.StatoServizi;
+  const registroServizi = StatoServizi ? StatoServizi.crea() : null;
   // Criterio unico della scelta: «combinato» usa i pesi di intelligenza.js
   // (cambi, cammino, attesa, ora, ritardo a cascata) dentro la stessa soglia
   // del 15% sul tempo minimo. Senza il modulo resta il costo storico.
@@ -52,6 +55,8 @@
   const K_APERTE = 'tperzc_fermate_aperte_v1';
   const K_PUSH_PROPOSTO = 'tperzc_push_proposto_v1';
   const K_PUSH_RITARDI = 'tperzc_push_ritardi_v1';
+  const K_PUSH_PROVA = 'tperzc_push_prova_v1';
+  const K_MAPPA_AGGIORNATA = 'tperzc_mappa_aggiornata_v1';
   const K_TESTO = 'tperzc_testo_v1';
   const K_CONTRASTO = 'tperzc_alto_contrasto_v1';
   const K_FONT_LEGGIBILE = 'tperzc_dislessia_v1';
@@ -951,6 +956,14 @@
       dragRotate: false,
       pitchWithRotate: false
     });
+    let mappaPronta = false;
+    // Un errore di una tessera mentre lo stile sta ancora arrivando non
+    // significa che la mappa non si disegnerà: aspettiamo il load o un timeout.
+    const timerMappa = setTimeout(() => {
+      if (mappaPronta) return;
+      chiudiAttesaMappa();
+      mostraAvvisoMappa('Mappa non disponibile.');
+    }, 3000);
     stileAttuale = stileMappa();
     if (mappa.touchZoomRotate) mappa.touchZoomRotate.disableRotation();
     // Le attribuzioni (OpenFreeMap / OpenMapTiles / OpenStreetMap) arrivano già dallo stile.
@@ -991,15 +1004,15 @@
       // sotto devono continuare a funzionare e va detto, senza un riquadro
       // bianco muto. Un errore di una singola tessera è già una rete debole.
       const messaggio = String((evento && evento.error && (evento.error.message || evento.error)) || '');
-      const senzaStile = !mappa.isStyleLoaded();
-      if (senzaStile || /fetch|network|tile/i.test(messaggio)) {
-        if (senzaStile) chiudiAttesaMappa();
-        mostraAvvisoMappa(senzaStile
-          ? 'Mappa non disponibile.'
-          : 'Mappa parzialmente non disponibile.');
+      // Prima del load l'assenza di stile è normale; il timeout sopra decide.
+      if (!mappaPronta) return;
+      if (/fetch|network|tile/i.test(messaggio)) {
+        mostraAvvisoMappa('Mappa parzialmente non disponibile.');
       }
     });
     mappa.on('load', () => {
+      mappaPronta = true;
+      clearTimeout(timerMappa);
       chiudiAttesaMappa();
       nascondiAvvisoMappa();
       aggiungiLivelliPercorso();
@@ -3912,12 +3925,15 @@
   }
 
   async function mostraNotifica(titolo, corpo, fermataId, tag) {
+    // L'ultima corsa arriva anche dal Worker: lo stesso tag sostituisce la
+    // notifica gemella, ma senza un secondo avviso sonoro.
+    const deduplica = /^ultima-/.test(String(tag || ''));
     const opzioni = {
       body: corpo,
       icon: './icons/icon-192.png',
       badge: './icons/icon-192.png',
       tag: tag || 'muovi-bologna-avviso',
-      renotify: true,
+      renotify: !deduplica,
       data: { fermata: fermataId || '' }
     };
     try {
@@ -4383,24 +4399,11 @@
   // visto non si riscarica (meno dati) e la zona salvata si apre anche offline.
   const CACHE_MAPPA = 'muovi-bologna-mappa';
   const TASSELLI_MAX = 900;
+  let mappaInSalvataggio = false;
 
-  function tasselliAttorno(lat, lon, raggio) {
-    const punti = [];
-    [12, 13, 14].forEach((z) => {
-      const scala = Math.pow(2, z);
-      const x0 = Math.floor((lon + 180) / 360 * scala);
-      const latRad = lat * Math.PI / 180;
-      const y0 = Math.floor((1 - Math.log(Math.tan(latRad) + 1 / Math.cos(latRad)) / Math.PI) / 2 * scala);
-      for (let dx = -raggio; dx <= raggio; dx += 1) {
-        for (let dy = -raggio; dy <= raggio; dy += 1) {
-          const x = ((x0 + dx) % scala + scala) % scala;
-          const y = y0 + dy;
-          if (y < 0 || y >= scala) continue;
-          punti.push([z, x, y]);
-        }
-      }
-    });
-    return punti;
+  function mappaAggiornata() {
+    const valore = Number(leggi(K_MAPPA_AGGIORNATA));
+    return valore > 0 ? valore : 0;
   }
 
   // Lo stile dichiara dove stanno i tasselli: si leggono dal suo JSON invece di
@@ -4440,11 +4443,19 @@
     return /[{}]/.test(indirizzo) ? null : indirizzo;
   }
 
+  function impostaPulsantiMappa(disabilitati) {
+    ['menu-mappa-salva', 'menu-mappa-corridoio'].forEach((id) => {
+      const pulsante = $(id);
+      if (pulsante) pulsante.disabled = disabilitati;
+    });
+  }
+
   async function salvaMappaCasa() {
     if (typeof caches === 'undefined') {
       mostraToast('Mappa non salvabile.');
       return;
     }
+    if (mappaInSalvataggio) return;
     const casa = preferitiValidi().find((voce) => voce.slot === 'casa');
     const centro = casa && casa.luogo ? casa.luogo
       : (mappa && mappa.getCenter ? { lat: mappa.getCenter().lat, lon: mappa.getCenter().lng } : null);
@@ -4452,17 +4463,56 @@
       mostraToast('Imposta Casa o sposta la mappa.');
       return;
     }
-    mostraToast('Salvo la mappa attorno a casa…');
+    await scaricaMappaZone([centro], 2, 'la zona di casa', 'Zona di casa salvata');
+  }
+
+  function puntiViaggiSalvati() {
+    const casa = preferitiValidi().find((voce) => voce.slot === 'casa');
+    const partenzaCasa = casa && casa.luogo ? casa.luogo : null;
+    const punti = [];
+    viaggiSalvati().forEach((viaggio) => {
+      const da = viaggio.partenza || partenzaCasa;
+      const a = viaggio.destinazione;
+      if (!da || !a || !MappaCache || !MappaCache.interpolaPercorso) return;
+      MappaCache.interpolaPercorso(da, a, 9).forEach((punto) => punti.push(punto));
+    });
+    return punti;
+  }
+
+  async function salvaCorridoioViaggi() {
+    if (typeof caches === 'undefined') {
+      mostraToast('Mappa non salvabile.');
+      return;
+    }
+    if (mappaInSalvataggio) return;
+    const punti = puntiViaggiSalvati();
+    if (!punti.length) {
+      mostraToast('Salva un viaggio con partenza e destinazione, poi riprova');
+      return;
+    }
+    await scaricaMappaZone(punti, 1, 'il corridoio dei viaggi salvati', 'Corridoio dei viaggi salvato');
+  }
+
+  async function scaricaMappaZone(punti, raggio, etichetta, esitoEtichetta) {
+    mappaInSalvataggio = true;
+    const nota = $('menu-mappa-nota');
+    impostaPulsantiMappa(true);
+    mostraToast('Salvo ' + etichetta + '…');
     let dati = null;
     try {
       dati = await modelliMappa();
     } catch (errore) {
+      mappaInSalvataggio = false;
+      impostaPulsantiMappa(false);
       mostraToast('Mappa non raggiungibile.');
       return;
     }
+    const tasselli = MappaCache && MappaCache.tasselliPercorso
+      ? MappaCache.tasselliPercorso(punti, raggio)
+      : [];
     const indirizzi = [];
     const aggiungi = (indirizzo) => { if (indirizzo && indirizzi.indexOf(indirizzo) < 0) indirizzi.push(indirizzo); };
-    tasselliAttorno(centro.lat, centro.lon, 2).forEach((punto) => {
+    tasselli.forEach((punto) => {
       dati.modelli.forEach((modello) => aggiungi(indirizzoTassello(modello, punto[0], punto[1], punto[2])));
     });
     // Senza stile, sprite e caratteri la mappa salvata non si disegna.
@@ -4489,21 +4539,57 @@
       });
     }
     const cache = await caches.open(CACHE_MAPPA);
+    const totale = Math.min(indirizzi.length, TASSELLI_MAX);
     let salvati = 0;
-    for (let i = 0; i < indirizzi.length && salvati < TASSELLI_MAX; i += 1) {
+    let byteNoti = 0;
+    let conByte = 0;
+    let spazioFinito = false;
+    const aggiornaNota = () => {
+      if (!nota) return;
+      const stima = MappaCache
+        ? MappaCache.stimaDownload({ totale: totale, salvati: salvati, byteNoti: byteNoti, conByte: conByte })
+        : null;
+      nota.textContent = 'Salvo ' + etichetta + '… ' + salvati + '/' + totale +
+        (stima ? ' · circa ' + MappaCache.byteLeggibili(stima) : '');
+    };
+    aggiornaNota();
+    for (let i = 0; i < totale; i += 1) {
       const indirizzo = indirizzi[i];
-      if (await cache.match(indirizzo)) { salvati += 1; continue; }
+      if (await cache.match(indirizzo)) {
+        salvati += 1;
+        if (salvati % 10 === 0) aggiornaNota();
+        continue;
+      }
       try {
         const risposta = await fetch(indirizzo, { cache: 'force-cache' });
         if (risposta && (risposta.ok || risposta.type === 'opaque')) {
+          const lunghezza = Number(risposta.headers.get('content-length'));
+          if (lunghezza > 0) { byteNoti += lunghezza; conByte += 1; }
           await cache.put(indirizzo, risposta);
           salvati += 1;
+          if (salvati % 10 === 0) aggiornaNota();
         }
-      } catch (errore) { /* un tassello mancante non ferma gli altri */ }
+      } catch (errore) {
+        // Un tassello mancante non ferma gli altri; una quota esaurita sì:
+        // continuare a provare produce solo errori e nessun dato in più.
+        if (errore && (errore.name === 'QuotaExceededError' || errore.name === 'NS_ERROR_DOM_QUOTA_REACHED')) {
+          spazioFinito = true;
+          break;
+        }
+      }
     }
     await potaMappa(cache);
+    if (salvati > 0) {
+      try { scrivi(K_MAPPA_AGGIORNATA, String(Date.now())); } catch (errore) { /* storage pieno */ }
+    }
+    mappaInSalvataggio = false;
+    impostaPulsantiMappa(false);
     await renderMappa();
-    mostraToast(salvati ? 'Zona di casa salvata: ' + salvati + ' file' : 'Niente da salvare: controlla la connessione');
+    if (spazioFinito) {
+      mostraToast('Spazio esaurito: salvati ' + salvati + ' file. Libera spazio e riprova.');
+    } else {
+      mostraToast(salvati ? esitoEtichetta + ': ' + salvati + ' file' : 'Niente da salvare: controlla la connessione');
+    }
   }
 
   async function potaMappa(cache) {
@@ -4537,17 +4623,37 @@
     if (!nota) return;
     const stat = await statMappa();
     const peso = stat.byte ? ' · ' + testoUI('circa ', 'about ') + (stat.byte / 1048576).toFixed(1) + ' MB' : '';
-    nota.textContent = stat.file
-      ? testoUI(stat.file + ' file della mappa sul telefono' + peso +
-        '. La zona salvata si apre anche senza rete.',
-        stat.file + ' map files on your phone' + peso +
-        '. The saved area opens even offline.')
-      : testoUI('I tasselli della mappa già visti restano sul telefono: non si riscaricano e la zona funziona senza rete.',
+    const quando = mappaAggiornata();
+    const salute = MappaCache
+      ? MappaCache.statoCache({ file: stat.file, byte: stat.byte, aggiornato: quando })
+      : { giorni: null, vecchia: false };
+    const pulsante = $('menu-mappa-salva');
+    if (pulsante) pulsante.disabled = mappaInSalvataggio;
+    if (!stat.file) {
+      nota.textContent = testoUI('I tasselli della mappa già visti restano sul telefono: non si riscaricano e la zona funziona senza rete.',
         'Map tiles you have already seen stay on your phone: they are not downloaded again and that area works offline.');
+      return;
+    }
+    let testo = testoUI(stat.file + ' file della mappa sul telefono' + peso + '.',
+      stat.file + ' map files on your phone' + peso + '.');
+    if (quando) {
+      const data = new Date(quando);
+      testo += testoUI(' Aggiornata il ' + due(data.getDate()) + '/' + due(data.getMonth() + 1) + '/' + data.getFullYear() + '.',
+        ' Updated ' + due(data.getDate()) + '/' + due(data.getMonth() + 1) + '/' + data.getFullYear() + '.');
+    }
+    if (salute.vecchia) {
+      testo += testoUI(' Sono passati ' + salute.giorni + ' giorni: riscarica la zona prima di partire senza rete.',
+        ' It is ' + salute.giorni + ' days old: download the area again before travelling offline.');
+    } else {
+      testo += testoUI(' La zona salvata si apre anche senza rete.',
+        ' The saved area opens even offline.');
+    }
+    nota.textContent = testo;
   }
 
   async function svuotaMappa() {
     if (typeof caches !== 'undefined') await caches.delete(CACHE_MAPPA);
+    try { localStorage.removeItem(K_MAPPA_AGGIORNATA); } catch (errore) { /* storage negato */ }
     await renderMappa();
     mostraToast('Mappa salvata cancellata');
   }
@@ -4624,6 +4730,14 @@
       if (etichetta) etichetta.hidden = !mostraRitardi;
       if (notaRitardi) notaRitardi.hidden = !mostraRitardi;
     }
+    const prova = $('menu-push-prova');
+    if (prova) {
+      const attesa = secondiProvaPush();
+      prova.hidden = !mostraRitardi;
+      prova.disabled = pushProvaInCorso || attesa > 0;
+      const etichetta = prova.querySelector('.nota');
+      if (etichetta) etichetta.textContent = attesa > 0 ? 'tra ' + attesa + 's' : 'Prova';
+    }
     if (notaPush) {
       notaPush.hidden = !(pronto && pushAttivo);
       // Con il push attivo la nota dice cosa ha fatto il Worker, non come si
@@ -4638,8 +4752,76 @@
     }
   }
 
+  let pushProvaInCorso = false;
+  let timerProvaPush = null;
+
+  function secondiProvaPush() {
+    const ultimo = Number(leggi(K_PUSH_PROVA));
+    if (!ultimo) return 0;
+    return Math.max(0, Math.ceil((60000 - (Date.now() - ultimo)) / 1000));
+  }
+
+  async function provaNotificaPush() {
+    if (!window.Push || !Push.attivo()) {
+      mostraToast('Attiva prima le notifiche ad app chiusa');
+      return;
+    }
+    if (notificheSoloDaHome()) {
+      mostraToast('Su iPhone aggiungi prima l\'app alla Home: Condividi → Aggiungi alla Home');
+      return;
+    }
+    const attesa = secondiProvaPush();
+    if (attesa > 0) {
+      mostraToast('Aspetta ' + attesa + ' secondi prima di un\'altra prova');
+      return;
+    }
+    if (typeof Notification === 'undefined' || Notification.permission !== 'granted') {
+      mostraToast('Le notifiche sono bloccate dalle impostazioni del sito');
+      return;
+    }
+    pushProvaInCorso = true;
+    renderNotificheMenu();
+    const nota = $('menu-push-nota');
+    if (nota) { nota.hidden = false; nota.textContent = 'Invio la notifica di prova…'; }
+    try {
+      const esito = await Push.prova();
+      if (esito && esito.esito === 'ok') {
+        scrivi(K_PUSH_PROVA, String(Date.now()));
+        if (nota) nota.textContent = 'Prova inviata: la notifica arriva dal Worker, non dall\'app aperta.';
+        mostraToast('Notifica di prova inviata: controlla il telefono');
+      } else if (esito && esito.esito === 'senza-sottoscrizione') {
+        if (nota) nota.textContent = 'Questo telefono non ha più una sottoscrizione: spegni e riaccendi il push.';
+        mostraToast('Sottoscrizione assente: spegni e riaccendi il push');
+      } else if (esito && esito.esito === 'scaduta') {
+        if (nota) nota.textContent = 'La sottoscrizione è scaduta: spegni e riaccendi il push.';
+        mostraToast('Sottoscrizione scaduta: spegni e riaccendi il push');
+      } else if (esito && esito.esito === 'troppo-frequente') {
+        mostraToast('Il Worker ha già inviato una prova da poco: riprova tra un minuto');
+      } else if (esito && esito.esito === 'non-configurato') {
+        mostraToast('Il Worker delle notifiche non è configurato');
+      } else {
+        if (nota) nota.textContent = 'Il Worker non ha risposto: la prova non è partita.';
+        mostraToast('Worker irraggiungibile: la prova non è partita');
+      }
+    } catch (errore) {
+      if (nota) nota.textContent = 'Il Worker non ha risposto: la prova non è partita.';
+      mostraToast('Worker irraggiungibile: la prova non è partita');
+    } finally {
+      pushProvaInCorso = false;
+      renderNotificheMenu();
+      const attesa = secondiProvaPush();
+      if (attesa > 0) {
+        if (timerProvaPush) clearTimeout(timerProvaPush);
+        timerProvaPush = setTimeout(() => { timerProvaPush = null; renderNotificheMenu(); }, attesa * 1000 + 150);
+      }
+    }
+  }
+
   function testoStatoPush(esito) {
     if (!esito || esito.esito === 'errore') return 'Stato non disponibile: il Worker non risponde.';
+    if (esito.esito === 'scaduta') return 'La sottoscrizione è scaduta: spegni e riaccendi il push.';
+    if (esito.esito === 'troppo-frequente') return 'Il Worker ha ricevuto troppe prove ravvicinate: riprova tra un minuto.';
+    if (esito.esito === 'non-configurato') return 'Il Worker delle notifiche non è configurato.';
     if (esito.esito === 'senza-sottoscrizione') {
       return 'Questo telefono non ha più una sottoscrizione: spegni e riaccendi il push.';
     }
@@ -4901,22 +5083,84 @@
     return pannello;
   }
 
-  // Un servizio è "online" se risponde entro 8 secondi con un HTTP valido:
-  // un banner verde su una risposta di errore sarebbe la bugia peggiore.
-  function provaServizio(nome, url, controllo) {
+  // Un servizio è "online" solo se risponde con un HTTP valido **e** con il
+  // contenuto che ci si aspetta. Un 200 con una pagina d'errore non è verde.
+  function aggiornaAvvisoServizi() {
+    const box = $('avviso-servizi');
+    const nota = $('menu-stato-nota');
+    if (!StatoServizi || !registroServizi) {
+      if (box) box.hidden = true;
+      if (nota) nota.hidden = true;
+      return;
+    }
+    const riepilogo = StatoServizi.riepilogo(registroServizi);
+    if (nota) {
+      nota.hidden = riepilogo.stato === 'sconosciuto';
+      nota.textContent = StatoServizi.etichetta(riepilogo.stato);
+    }
+    if (!box) return;
+    if (riepilogo.stato === 'ok' || riepilogo.stato === 'sconosciuto') {
+      box.hidden = true;
+      return;
+    }
+    const messaggio = StatoServizi.messaggio(riepilogo);
+    box.textContent = messaggio;
+    box.hidden = !messaggio;
+  }
+
+  function provaServizio(voce) {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 8000);
-    return fetch(url, { signal: controller.signal, cache: 'no-store' })
-      .then((risposta) => {
-        clearTimeout(timer);
-        if (!risposta.ok) return { nome, ok: false, nota: 'HTTP ' + risposta.status };
-        if (controllo) return risposta.text().then((testo) => ({ nome, ok: controllo(testo) !== false, nota: '' }));
-        return { nome, ok: true, nota: '' };
+    const inizio = Date.now();
+    return fetch(voce.url, { signal: controller.signal, cache: 'no-store' })
+      .then(async (risposta) => {
+        let esito;
+        if (!risposta.ok) {
+          esito = {
+            ok: false,
+            stato: risposta.status >= 500 ? 'offline' : 'degradato',
+            nota: 'HTTP ' + risposta.status,
+            http: risposta.status
+          };
+        } else {
+          const testo = await risposta.text();
+          let valido = true;
+          if (voce.controllo) {
+            try { valido = voce.controllo(testo) !== false; } catch (errore) { valido = false; }
+          }
+          esito = valido
+            ? { ok: true, stato: 'ok', nota: '', http: risposta.status }
+            : { ok: false, stato: 'degradato', nota: 'contenuto non valido', http: risposta.status };
+        }
+        const quando = Date.now();
+        const latenza = quando - inizio;
+        if (StatoServizi && registroServizi) {
+          StatoServizi.registra(registroServizi, voce.id, Object.assign({}, esito, {
+            latenza: latenza,
+            quando: quando
+          }), quando);
+          aggiornaAvvisoServizi();
+        }
+        return Object.assign({ id: voce.id, nome: voce.nome, latenza: latenza, quando: quando }, esito);
       })
       .catch((errore) => {
-        clearTimeout(timer);
-        return { nome, ok: false, nota: errore && errore.name === 'AbortError' ? 'nessuna risposta' : 'irraggiungibile' };
-      });
+        const quando = Date.now();
+        const esito = {
+          ok: false,
+          stato: 'offline',
+          nota: errore && errore.name === 'AbortError' ? 'nessuna risposta' : 'irraggiungibile',
+          http: 0
+        };
+        if (StatoServizi && registroServizi) {
+          StatoServizi.registra(registroServizi, voce.id, Object.assign({}, esito, {
+            latenza: quando - inizio,
+            quando: quando
+          }), quando);
+          aggiornaAvvisoServizi();
+        }
+        return Object.assign({ id: voce.id, nome: voce.nome, latenza: quando - inizio, quando: quando }, esito);
+      })
+      .finally(() => clearTimeout(timer));
   }
 
   function apriStatoServizio() {
@@ -4930,18 +5174,35 @@
       '<p class="menu-nota-notifiche">Controllo in corso…</p>');
     const corpo = pannello.querySelector('.impostazioni-corpo');
     const voci = [
-      { nome: 'Orari in tempo reale (HelloBus)', url: hellobus, controllo: (t) => t.indexOf('HellobusHelp') === -1 || true },
-      { nome: 'Posizioni dei bus (BusOne)', url: 'https://proxy.busone.app/tper/gtfs-rt/vehicle-positions.json' },
-      { nome: 'Ritardi dei treni (BusOne)', url: 'https://proxy.busone.app/trenitalia/gtfs-rt/trip-updates.json' },
-      { nome: 'Notifiche ad app chiusa (Worker)', url: 'https://muovi-bologna-push.zeno-astolfi12.workers.dev/' },
-      { nome: 'Meteo (Open-Meteo)', url: 'https://api.open-meteo.com/v1/forecast?latitude=44.49&longitude=11.34&current=temperature_2m' }
+      { id: 'hellobus', nome: 'Orari in tempo reale (HelloBus)', url: hellobus, controllo: (t) => /TperHellobus:/i.test(t) },
+      { id: 'busone', nome: 'Posizioni dei bus (BusOne)', url: 'https://proxy.busone.app/tper/gtfs-rt/vehicle-positions.json', controllo: (t) => Array.isArray(JSON.parse(t).entity) },
+      { id: 'treni', nome: 'Ritardi dei treni (BusOne)', url: 'https://proxy.busone.app/trenitalia/gtfs-rt/trip-updates.json', controllo: (t) => Array.isArray(JSON.parse(t).entity) },
+      { id: 'push', nome: 'Notifiche ad app chiusa (Worker)', url: 'https://muovi-bologna-push.zeno-astolfi12.workers.dev/', controllo: (t) => JSON.parse(t).ok === true },
+      { id: 'meteo', nome: 'Meteo (Open-Meteo)', url: 'https://api.open-meteo.com/v1/forecast?latitude=44.49&longitude=11.34&current=temperature_2m', controllo: (t) => !!JSON.parse(t).current },
+      { id: 'mappa', nome: 'Mappa (OpenFreeMap)', url: stileMappa(), controllo: (t) => !!(JSON.parse(t).sources) },
+      { id: 'osrm', nome: 'Percorsi a piedi (OSRM)', url: 'https://router.project-osrm.org/route/v1/foot/11.3426,44.4949;11.3426,44.5058?overview=false', controllo: (t) => JSON.parse(t).code === 'Ok' }
     ];
-    Promise.all(voci.map((voce) => provaServizio(voce.nome, voce.url, voce.controllo))).then((esiti) => {
-      const righe = esiti.map((esito) =>
-        '<li><span class="spazio">' + esc(esito.nome) + '</span>' +
-        '<span class="esito ' + (esito.ok ? 'ok' : 'ko') + '">' + (esito.ok ? '✓ online' : '✗ ' + esc(esito.nota)) + '</span></li>'
-      ).join('');
-      corpo.innerHTML = '<ul class="stato-servizio">' + righe + '</ul>';
+    Promise.all(voci.map((voce) => provaServizio(voce))).then((esiti) => {
+      const righe = esiti.map((esito) => {
+        const corrente = StatoServizi
+          ? StatoServizi.statoCorrente(registroServizi, esito.id, Date.now())
+          : { stato: esito.stato, eta: null };
+        const etichetta = StatoServizi ? StatoServizi.etichetta(corrente.stato) : (esito.ok ? 'online' : 'offline');
+        const classe = corrente.stato === 'ok' ? 'ok' : (corrente.stato === 'degradato' ? 'degradato' : (corrente.stato === 'vecchio' ? 'vecchio' : 'ko'));
+        const simbolo = corrente.stato === 'ok' ? '✓ ' : (corrente.stato === 'degradato' ? '~ ' : '✗ ');
+        const dettagli = [];
+        if (esito.latenza != null) dettagli.push(esito.latenza + ' ms');
+        if (corrente.eta != null) dettagli.push('ultimo successo ' + Math.round(corrente.eta / 1000) + ' s fa');
+        if (corrente.prossimo && corrente.prossimo > Date.now()) {
+          dettagli.push('nuovo tentativo tra ' + Math.ceil((corrente.prossimo - Date.now()) / 1000) + ' s');
+        }
+        if (esito.nota) dettagli.push(esito.nota);
+        return '<li><span class="spazio">' + esc(esito.nome) +
+          (dettagli.length ? '<small>' + esc(dettagli.join(' · ')) + '</small>' : '') + '</span>' +
+          '<span class="esito ' + classe + '">' + simbolo + esc(etichetta) + '</span></li>';
+      }).join('');
+      corpo.innerHTML = '<ul class="stato-servizio">' + righe + '</ul>' +
+        '<p class="menu-nota-notifiche">Se un servizio è offline restano orari programmati, percorsi e dati già salvati. Riprova più tardi: l\'app non inventa dati per riempire il vuoto.</p>';
     });
   }
 
@@ -5065,6 +5326,10 @@
     }
     if (!window.confirm('Importare il backup? I dati attuali con lo stesso nome vengono sostituiti.')) return;
     const esito = Utilita.applicaDati(window.localStorage, pacchetto);
+    if (esito.errore === 'spazio') {
+      mostraToast('Spazio esaurito: il backup non è stato applicato, i dati attuali sono intatti');
+      return;
+    }
     if (!esito.scritte) {
       mostraToast('Nessun dato importato');
       return;
@@ -8229,6 +8494,15 @@
       live.caricamento = false;
       live.stato = 'errore';
       live.errore = 'Il servizio HelloBus non ha risposto in tempo.';
+      if (StatoServizi && registroServizi) {
+        StatoServizi.registra(registroServizi, 'hellobus', {
+          ok: false,
+          stato: 'offline',
+          errore: 'timeout',
+          quando: Date.now()
+        }, Date.now());
+        aggiornaAvvisoServizi();
+      }
       renderLive();
       return;
     }
@@ -8243,6 +8517,15 @@
     if (risposteOk === 0 && nonGestite > 0) {
       live.stato = 'non-gestita';
       live.items = [];
+      if (StatoServizi && registroServizi) {
+        StatoServizi.registra(registroServizi, 'hellobus', {
+          ok: false,
+          stato: 'degradato',
+          errore: 'linea non gestita',
+          quando: Date.now()
+        }, Date.now());
+        aggiornaAvvisoServizi();
+      }
       renderLive();
       return;
     }
@@ -8250,6 +8533,15 @@
       live.stato = 'errore';
       live.errore = 'Non riesco a raggiungere il servizio HelloBus di TPER.';
       if (!live.items.length) live.items = [];
+      if (StatoServizi && registroServizi) {
+        StatoServizi.registra(registroServizi, 'hellobus', {
+          ok: false,
+          stato: 'offline',
+          errore: 'irraggiungibile',
+          quando: Date.now()
+        }, Date.now());
+        aggiornaAvvisoServizi();
+      }
       renderLive();
       return;
     }
@@ -8268,6 +8560,14 @@
     live.items = unici;
     live.ts = Date.now();
     live.stato = 'ok';
+    if (StatoServizi && registroServizi) {
+      StatoServizi.registra(registroServizi, 'hellobus', {
+        ok: true,
+        latenza: Number(diagnostica.ms) || null,
+        quando: live.ts
+      }, live.ts);
+      aggiornaAvvisoServizi();
+    }
     scrivi('tperzc_live_' + palina.id, JSON.stringify({ ts: live.ts, items: live.items }));
     renderLive();
   }
@@ -10150,6 +10450,8 @@
           : 'Avvisi di ritardo spenti');
       });
     }
+    const pushProva = $('menu-push-prova');
+    if (pushProva) pushProva.addEventListener('click', provaNotificaPush);
     // Un tasto, due mestieri: torna indietro oppure apre il menu.
     $('btn-menu').addEventListener('click', () => {
       const barra = $('barra');
@@ -10205,6 +10507,7 @@
       });
     }
     $('menu-mappa-salva').addEventListener('click', salvaMappaCasa);
+    $('menu-mappa-corridoio').addEventListener('click', salvaCorridoioViaggi);
     $('menu-mappa-svuota').addEventListener('click', svuotaMappa);
     $('menu-esporta').addEventListener('click', scaricaBackup);
     $('menu-importa').addEventListener('change', (evento) => {

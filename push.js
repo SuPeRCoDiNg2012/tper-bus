@@ -72,8 +72,31 @@
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify(corpo)
     });
-    if (!risposta.ok) throw new Error('push ' + rotta + ' ' + risposta.status);
+    if (!risposta.ok) {
+      // Lo stato HTTP serve all'interfaccia per distinguere «troppe prove»,
+      // «Worker spento» e «sottoscrizione scaduta»: senza, ogni errore
+      // diventava lo stesso generico «riprova».
+      const errore = new Error('push ' + rotta + ' ' + risposta.status);
+      errore.status = Number(risposta.status) || 0;
+      errore.rotta = rotta;
+      throw errore;
+    }
     return risposta.json().catch(() => ({}));
+  }
+
+  function esitoErrore(errore, rotta) {
+    const status = Number(errore && errore.status) || 0;
+    if (status === 404 || status === 410) {
+      return { esito: 'scaduta', status: status, rotta: rotta };
+    }
+    if (status === 429) return { esito: 'troppo-frequente', status: status, rotta: rotta };
+    if (status === 503) return { esito: 'non-configurato', status: status, rotta: rotta };
+    return {
+      esito: 'errore',
+      status: status,
+      rotta: rotta,
+      dettaglio: String(errore && errore.message ? errore.message : errore)
+    };
   }
 
   async function sottoscrizione() {
@@ -252,7 +275,7 @@
     try {
       return await chiama('/stato', { sottoscrizione: sotto.toJSON() });
     } catch (errore) {
-      return { esito: 'errore' };
+      return esitoErrore(errore, '/stato');
     }
   }
 
@@ -260,10 +283,10 @@
     const sotto = await sottoscrizione();
     if (!sotto) return { esito: 'senza-sottoscrizione' };
     try {
-      await chiama('/prova', { sottoscrizione: sotto.toJSON() });
-      return { esito: 'ok' };
+      const risposta = await chiama('/prova', { sottoscrizione: sotto.toJSON() });
+      return { esito: 'ok', stato: risposta && risposta.stato };
     } catch (errore) {
-      return { esito: 'errore' };
+      return esitoErrore(errore, '/prova');
     }
   }
 
