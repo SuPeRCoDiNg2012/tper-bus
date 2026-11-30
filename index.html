@@ -470,10 +470,7 @@
   .bus-mappa-dest{display:block;font-size:8.5px;font-weight:600;opacity:.92;}
   .bus-mappa.stimato .bus-mappa-punto{background:#fff;color:var(--bus-colore,#C1121F);border:2px dashed var(--bus-colore,#C1121F);box-shadow:0 2px 8px rgba(0,0,0,.18);}
   .bus-mappa.gps .bus-mappa-punto{box-shadow:0 0 0 3px #fff,0 0 0 5px var(--bus-colore,#C1121F),0 2px 8px rgba(0,0,0,.28);}
-  .bus-mappa-gps{display:inline-block;padding:0 2px;border-radius:3px;background:#fff;color:var(--bus-colore,#C1121F);font-size:8px;font-weight:900;letter-spacing:.03em;vertical-align:1px;}
   .bus-mappa.vecchio{opacity:.48;}
-  .bus-mappa-eta{display:block;font-size:8px;font-weight:600;opacity:.9;margin-top:1px;}
-  .bus-mappa-nota{margin:10px 2px 0;font-size:12.5px;color:var(--testo-2);}
   .chip-pallino{width:8px;height:8px;border-radius:50%;flex:0 0 auto;}
   .chip-filtro{display:inline-flex;align-items:center;gap:5px;}
   .chip-filtro.inattiva{opacity:.62;}
@@ -705,19 +702,18 @@
   .chip-suggerimento{display:inline-flex;align-items:center;min-height:36px;margin:0 6px 6px 0;padding:0 14px;border:1px solid var(--bordo);border-radius:999px;background:var(--sup);font-size:13px;font-weight:600;white-space:nowrap;color:var(--testo);cursor:pointer;}
   .chip-suggerimento:active{background:var(--campo);}
 
-  /* Arrivi: ora, badge della linea, destinazione. Righe basse e vicine, come
-     un tabellone di fermata: niente pallini né timeline. */
+  /* Arrivi: solo linea, quanto manca e direzione. Righe basse e vicine, come
+     un tabellone di fermata: niente pallini, timeline o etichette. */
   .lista-arrivi{position:relative;}
-  .arrivo-item{list-style:none;}
+  .arrivo-item{list-style:none;display:flex;align-items:center;gap:2px;}
   .arrivo-item + .arrivo-item{border-top:1px solid var(--bordo);}
-  .arrivo{display:flex;align-items:center;width:100%;min-height:46px;padding:0;border:0;background:transparent;text-align:left;position:relative;}
-  .arrivo-principale{display:grid;grid-template-columns:52px 44px minmax(0,1fr) auto;align-items:center;gap:8px;flex:1;min-width:0;min-height:46px;padding:6px 0;border:0;background:transparent;text-align:left;cursor:pointer;}
-  .arrivo-chevron{width:36px;height:44px;flex:0 0 auto;border:0;background:transparent;color:var(--testo-2);display:flex;align-items:center;justify-content:center;cursor:pointer;}
-  .arrivo-chevron svg{transition:transform .18s;}
-  .arrivo-chevron[aria-expanded="true"] svg{transform:rotate(180deg);}
+  .arrivo{display:grid;grid-template-columns:44px 52px minmax(0,1fr);align-items:center;gap:8px;flex:1;min-width:0;min-height:46px;padding:6px 0;border:0;background:transparent;text-align:left;cursor:pointer;}
   .arrivo-tempo{font-size:15px;font-weight:700;font-variant-numeric:tabular-nums;letter-spacing:-.2px;}
   .arrivo-tempo .unita{font-size:10px;font-weight:500;color:var(--testo-2);margin-left:2px;}
   .arrivo .badge-linea{justify-self:start;min-width:44px;}
+  /* L'avviso a due minuti resta un'icona: nessun testo nella riga. */
+  .arrivo-avviso{width:36px;height:44px;flex:0 0 auto;border:0;background:transparent;color:var(--testo-2);display:flex;align-items:center;justify-content:center;cursor:pointer;}
+  .arrivo-avviso.attivo{color:var(--rosso-testo);}
 
   /* Zona tariffaria toccata: una scheda di due righe sopra la mappa. */
   .maplibregl-popup.zona-popup .maplibregl-popup-content{padding:10px 12px;border-radius:12px;box-shadow:0 6px 20px rgba(0,0,0,.16);}
@@ -725,9 +721,6 @@
   .zona-scheda b{font-size:14px;font-weight:700;}
   .zona-scheda span{font-size:12px;color:#6B6B6B;}
   .arrivo .arrivo-meta{margin:0;font-size:14px;color:var(--testo);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
-  .arrivo .tag-live,.arrivo .tag-orario{font-size:8px;padding:2px 5px;letter-spacing:.3px;}
-  .arrivo-dettaglio{grid-column:2 / -1;margin-top:8px;padding-top:8px;border-top:1px solid var(--bordo);display:flex;flex-direction:column;gap:8px;font-size:12px;line-height:1.5;color:var(--testo-2);}
-  .arrivo-dettaglio .riga{display:flex;align-items:center;justify-content:space-between;gap:10px;}
   .avviso-attivo{border:1px solid var(--rosso-testo);border-radius:10px;padding:8px 12px;font-size:12px;font-weight:600;color:var(--rosso-testo);}
 
   /* Menu del punto scelto con una pressione lunga sulla mappa. */

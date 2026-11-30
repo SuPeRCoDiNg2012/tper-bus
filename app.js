@@ -254,7 +254,7 @@
   let ripristinandoStoria = false;
   let lineeInCaricamento = false;
 
-  const live = { items: [], ts: 0, stato: 'idle', caricamento: false, errore: null, stopId: null, avviso: '', fermata: null, aperto: -1, avvisa: null };
+  const live = { items: [], ts: 0, stato: 'idle', caricamento: false, errore: null, stopId: null, avviso: '', fermata: null, avvisa: null };
   // Puntini dei bus sulla mappa mentre si guarda una fermata: posizione
   // stimata dall'orario o dal tempo reale, mai un GPS che non abbiamo.
   const busMappa = { marker: [], token: 0, fermata: null, ultimi: [], inquadrata: null, ts: 0 };
@@ -6088,7 +6088,6 @@
     live.ts = 0;
     live.stato = 'idle';
     live.avviso = '';
-    live.aperto = -1;
     live.avvisa = null;
     pulisciBusMappa();
     // Gli orari programmati arrivano dal GTFS: se non sono ancora in memoria
@@ -7399,8 +7398,7 @@
       html = '<span>Bus <b>' + linea + '</b> · <b>' + quando + '</b> · ore ' + esc(corsa.ora) +
         (vivo && Math.abs(scarto) >= 2
           ? ' · ' + (scarto > 0 ? scarto + ' min di ritardo' : Math.abs(scarto) + ' min di anticipo')
-          : '') +
-        (vivo ? '' : ' · orario programmato') + '</span>';
+          : '') + '</span>';
     } else if (livePercorso.stato === 'errore') {
       html = '<span>Bus <b>' + linea + '</b> alle <b>' + programmato +
         '</b> · tempo reale non raggiungibile.</span>';
@@ -8156,13 +8154,13 @@
 
   function statoLiveHTML() {
     if (live.caricamento && !live.items.length) {
-      return '<div class="stato-live"><span class="punto"></span>Cerco i passaggi in tempo reale…</div>';
+      return '<div class="stato-live"><span class="punto"></span>Cerco i passaggi…</div>';
     }
     if (live.stato === 'errore' && !live.items.length) {
-      return '<div class="stato-live"><span class="punto off"></span>Dati realtime non raggiungibili</div>';
+      return '<div class="stato-live"><span class="punto off"></span>Tempo reale non disponibile</div>';
     }
     if (!live.ts && !live.items.length) {
-      return '<div class="stato-live"><span class="punto off"></span>In attesa di aggiornamento</div>';
+      return '<div class="stato-live"><span class="punto off"></span>In attesa</div>';
     }
     const liveCount = live.items.filter((a) => a.tipo === 'live').length;
     const eta = live.ts ? Math.round((Date.now() - live.ts) / 60000) : null;
@@ -8171,7 +8169,6 @@
       : eta === 1 ? 'Aggiornato 1 min fa' : 'Aggiornato ' + eta + ' min fa';
     return '<div class="stato-live"><span class="punto' + (liveCount ? '' : ' off') + '"></span>' +
       '<span>' + quando + (liveCount ? '' : ' · solo orari') + '</span>' +
-      (eta != null && eta >= 2 ? '<button type="button" class="link-mini" data-azione="aggiorna">Aggiorna</button>' : '') +
       '</div>';
   }
 
@@ -8296,7 +8293,7 @@
       : '') + lineeSpecialiHTML(fermata);
     if (!uniti.length) return filtro;
     const oggi = giornoMappa() === oggiISO();
-    return filtro + '<ul class="lista-arrivi">' + uniti.map((arrivo, indice) => {
+    return filtro + '<ul class="lista-arrivi">' + uniti.map((arrivo) => {
       // Relativo solo per le corse vicine e solo se si guarda oggi: «tra 50
       // min» riferito a un altro giorno non vuol dire niente.
       const relativo = oggi && arrivo.minuti <= MINUTI_RELATIVI;
@@ -8309,46 +8306,34 @@
       const colore = voce
         ? ' style="background:' + esc(voce[0]) + ';color:' + esc(Utilita.testoSuColore(voce[0], voce[1])) + '"'
         : '';
-      const aperto = live.aperto === indice;
       const attivo = !!(live.avvisa && live.avvisa.linea === arrivo.linea && live.avvisa.ora === arrivo.ora);
-      // Il numero del bus non è una destinazione: resta nel dettaglio, mentre
-      // in riga si mostra il capolinea o, se il GTFS non lo sa, uno stato
-      // onesto invece di «Bus 5554».
-      // Il capolinea per esteso non ci sta e non dice da che parte va il bus:
-      // in riga resta la direzione compatta, il nome intero nel dettaglio.
+      // La riga dice solo tre cose: linea, quanto manca, direzione. L'avviso a
+      // due minuti resta un'icona senza testo; numero del bus, orario e
+      // ripetizioni della direzione non aggiungono niente.
       const direzione = (typeof Utilita !== 'undefined' && Utilita.direzioneCompatta)
         ? Utilita.direzioneCompatta(arrivo.destinazione || '')
         : (arrivo.destinazione || '');
       const meta = direzione ? '→ ' + direzione : '';
-      const dettaglio = aperto
-        ? '<div class="arrivo-dettaglio">' +
-          '<div class="riga"><span>' + (arrivo.tipo === 'live' ? 'Bus ' + esc(arrivo.bus || '') : 'Orario programmato') + '</span>' +
-          '<span>ore ' + esc(arrivo.ora) + '</span></div>' +
-          (arrivo.destinazione ? '<div class="riga"><span>Direzione</span><span>' + esc(arrivo.destinazione) + '</span></div>' : '') +
-          '<div class="riga"><span>Avviso</span>' +
-          '<button type="button" class="link-mini" data-azione="avvisa" data-avvisa-linea="' + esc(arrivo.linea) +
-          '" data-avvisa-ora="' + esc(arrivo.ora) + '">' + (attivo ? 'Togli l\'avviso' : 'Avvisami') + '</button></div>' +
-          '</div>'
-        : '';
-      // La riga apre la linea; il chevron resta per i dettagli della corsa e
-      // per l'avviso a due minuti, senza nascondere l'azione principale.
-      return '<li class="arrivo-item" data-arrivo-riga="' + indice + '"><div class="arrivo">' +
-        '<button type="button" class="arrivo-principale" data-linea-arrivo="' + esc(arrivo.linea) +
-        '" aria-label="Apri la linea ' + esc(arrivo.linea) +
+      const quando = relativo
+        ? (arrivo.minuti <= 0 ? 'ora' : Math.max(1, arrivo.minuti) + ' minuti')
+        : 'alle ' + arrivo.ora;
+      return '<li class="arrivo-item">' +
+        '<button type="button" class="arrivo" data-linea-arrivo="' + esc(arrivo.linea) + '"' +
+        (arrivo.tipo === 'live' ? ' data-live="1"' : '') +
+        ' aria-label="Linea ' + esc(arrivo.linea) + ', ' + esc(quando) +
         (arrivo.destinazione ? ', direzione ' + esc(arrivo.destinazione) : '') + '">' +
-        '<span class="arrivo-tempo">' + tempo + '</span>' +
         '<span class="badge-linea"' + colore + '>' + esc(arrivo.linea) + '</span>' +
+        '<span class="arrivo-tempo">' + tempo + '</span>' +
         '<span class="arrivo-meta"' + (arrivo.destinazione ? ' title="' + esc(arrivo.destinazione) + '"' : '') + '>' +
         esc(meta) + '</span>' +
-        // Solo le corse reali hanno l'etichetta: quella programmata È la norma
-        // e occupava lo spazio della destinazione.
-        (arrivo.tipo === 'live' ? '<span class="tag-live">LIVE</span>' : '') +
         '</button>' +
-        '<button type="button" class="arrivo-chevron" data-arrivo="' + indice +
-        '" aria-expanded="' + (aperto ? 'true' : 'false') +
-        '" aria-label="Dettagli della corsa ' + esc(arrivo.linea) + ' delle ' + esc(arrivo.ora) + '">' +
-        Icone.svg('chevron-down', 16) + '</button>' +
-        '</div>' + dettaglio + '</li>';
+        '<button type="button" class="arrivo-avviso' + (attivo ? ' attivo' : '') + '" data-azione="avvisa"' +
+        ' data-avvisa-linea="' + esc(arrivo.linea) + '" data-avvisa-ora="' + esc(arrivo.ora) + '"' +
+        ' aria-pressed="' + (attivo ? 'true' : 'false') + '"' +
+        ' aria-label="' + (attivo
+          ? 'Togli l\'avviso per la linea ' + esc(arrivo.linea)
+          : 'Avvisami 2 minuti prima per la linea ' + esc(arrivo.linea)) + '">' +
+        Icone.svg(attivo ? 'bell-off' : 'bell', 16) + '</button></li>';
     }).join('') + '</ul>';
   }
 
@@ -8406,7 +8391,6 @@
     // Lo stesso chip due volte ripristina tutte le linee.
     const nuovo = base && orariGiorno.linea !== base ? base : null;
     orariGiorno.linea = nuovo;
-    live.aperto = -1;
     renderLive();
   }
 
@@ -8496,7 +8480,6 @@
       live.ts = 0;
       live.stato = 'idle';
       live.avviso = '';
-      live.aperto = -1;
       live.avvisa = null;
       orariGiorno.linea = null;
       diagnostica.salute = null;
@@ -8528,9 +8511,9 @@
     } else {
       if (mappaAdesso()) html += statoLiveHTML();
       else {
-        html += '<div class="box">Orario programmato per ' +
+        html += '<div class="box">Orari programmati per ' +
           esc(giornoMappa() === oggiISO() ? 'oggi' : dataEstesa(giornoMappa())) +
-          ' alle ' + esc(oraMappa()) + ': il tempo reale vale solo per adesso.</div>';
+          ' alle ' + esc(oraMappa()) + '.</div>';
       }
       // Avviso attivo: una riga sola, senza notifiche di sistema.
       if (live.avvisa) {
@@ -8551,7 +8534,6 @@
         html += arriviHTML() || '<div class="box">Nessun passaggio.</div>';
       }
     }
-    if (fermata) html += '<p class="bus-mappa-nota" id="bus-mappa-nota" hidden></p>';
     box.innerHTML = html;
     aggiornaScrim();
     if (vistaAttiva === 'orari' && fermata) aggiornaBusMappa(fermata);
@@ -8588,8 +8570,6 @@
     busMappa.fermata = null;
     busMappa.inquadrata = null;
     busMappa.ts = 0;
-    const nota = $('bus-mappa-nota');
-    if (nota) nota.hidden = true;
   }
 
   // 13 e 13A sono la stessa corsa: una lettera di troppo non deve far fallire
@@ -8655,45 +8635,11 @@
     };
   }
 
-  function aggiornaNotaBus(trovati) {
-    const nota = $('bus-mappa-nota');
-    if (!nota) return;
-    if (!trovati.length) { nota.hidden = true; return; }
-    const gps = [];
-    const live = [];
-    const ritardo = [];
-    const stima = [];
-    trovati.forEach((voce) => {
-      const elenco = voce.fonte === 'gps' ? gps :
-        (voce.fonte === 'live' ? live : (voce.fonte === 'busone' ? ritardo : stima));
-      if (elenco.indexOf(voce.arrivo.linea) < 0) elenco.push(voce.arrivo.linea);
-    });
-    const parti = [];
-    if (gps.length) parti.push('bus ' + gps.join(', ') + ' con GPS BusOne');
-    if (live.length) parti.push('bus ' + live.join(', ') + ' in tempo reale TPER');
-    if (ritardo.length) {
-      parti.push('bus ' + ritardo.join(', ') +
-        (ritardo.length === 1 ? ' stimato' : ' stimati') + ' da BusOne');
-    }
-    if (stima.length) {
-      parti.push('bus ' + stima.join(', ') + (stima.length === 1 ? ' stimato' : ' stimati') + ' dall\'orario');
-    }
-    nota.textContent = 'Posizione sulla mappa: ' + parti.join('; ') + '.';
-    nota.hidden = false;
-  }
-
+  // Dal bus sulla mappa si apre la linea: la corsa non ha più un pannello di
+  // dettaglio, e la linea è la cosa che si vuole vedere.
   function apriArrivoDaBus(arrivo) {
-    const fermata = fermataLive();
-    if (!fermata || !arrivo) return;
-    const uniti = arriviUniti(fermata);
-    const indice = uniti.findIndex((voce) => voce.linea === arrivo.linea && voce.ora === arrivo.ora);
-    if (indice < 0) return;
-    live.aperto = indice;
-    renderLive();
-    setTimeout(() => {
-      const riga = document.querySelector('[data-arrivo-riga="' + indice + '"]');
-      if (riga && riga.scrollIntoView) riga.scrollIntoView({ block: 'nearest', behavior: durataMovimento(220) ? 'smooth' : 'auto' });
-    }, 60);
+    if (!arrivo || !arrivo.linea) return;
+    apriLinea(arrivo.linea);
   }
 
   async function aggiornaBusMappa(fermata) {
@@ -8807,27 +8753,16 @@
           (voce.fonte === 'busone' ? ', stima da BusOne' : ', stima dall\'orario'))) +
         (vecchioMarker ? ', ultimo dato alle ' + oraDato : ''));
       elemento.style.setProperty('--bus-colore', coloreTracciato(linea) || '#C1121F');
+      // Sul bus solo linea, minuti e direzione: la posizione vera resta
+      // nell'anello del marker e nell'etichetta per i lettori di schermo.
       const tag = document.createElement('span');
       tag.className = 'bus-mappa-tag';
       tag.textContent = linea + ' · ' + quanti + ' min';
-      if (eGps) {
-        tag.appendChild(document.createTextNode(' '));
-        const gpsTag = document.createElement('span');
-        gpsTag.className = 'bus-mappa-gps';
-        gpsTag.textContent = 'GPS';
-        tag.appendChild(gpsTag);
-      }
       if (direzione) {
         const dest = document.createElement('span');
         dest.className = 'bus-mappa-dest';
         dest.textContent = '→ ' + direzione;
         tag.appendChild(dest);
-      }
-      if (vecchioMarker) {
-        const eta = document.createElement('span');
-        eta.className = 'bus-mappa-eta';
-        eta.textContent = 'ultimo dato ' + oraDato;
-        tag.appendChild(eta);
       }
       const punto = document.createElement('span');
       punto.className = 'bus-mappa-punto';
@@ -8847,7 +8782,6 @@
       busMappa.marker.push(new maplibregl.Marker({ element: elemento, anchor: 'center' })
         .setLngLat([voce.punto.lon, voce.punto.lat]).addTo(mappa));
     });
-    aggiornaNotaBus(trovati);
     // La mappa deve contenere la fermata e i bus che si vedono nell'elenco:
     // centrarla a zoom 15 lasciava fuori schermo proprio i bus a 10-15 minuti.
     // Il margine in basso tiene i marker sopra il pannello, non sotto. La firma
@@ -10576,13 +10510,6 @@
       const lineaArrivo = evento.target.closest('[data-linea-arrivo]');
       if (lineaArrivo) {
         apriLinea(lineaArrivo.getAttribute('data-linea-arrivo'));
-        return;
-      }
-      const arrivo = evento.target.closest('[data-arrivo]');
-      if (arrivo) {
-        const indice = parseInt(arrivo.getAttribute('data-arrivo'), 10);
-        live.aperto = live.aperto === indice ? -1 : indice;
-        renderLive();
         return;
       }
       const pulsante = evento.target.closest('[data-azione]');

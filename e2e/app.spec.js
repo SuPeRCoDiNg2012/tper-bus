@@ -201,9 +201,10 @@ test('a una fermata con molte linee il tempo reale copre anche le linee oltre la
   await expect(page.locator('#vista-orari')).toBeVisible();
   const riga = page.locator('.arrivo-item').filter({
     has: page.locator('.badge-linea', { hasText: /^N5$/ })
-  }).filter({ has: page.locator('.tag-live') });
+  }).filter({ has: page.locator('[data-live="1"]') });
   await expect(riga.first()).toBeVisible({ timeout: 20000 });
-  await expect(riga.first().locator('.tag-live')).toBeVisible();
+  // La riga mostra solo linea, minuti e direzione: il tempo è relativo.
+  await expect(riga.first().locator('.arrivo-tempo')).toContainText(/min|ora/);
 });
 
 test('la segnalazione si fa dalle impostazioni, con la fermata già dentro', async ({ page }) => {

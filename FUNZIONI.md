@@ -534,7 +534,7 @@ Solo HTML: riceve un esito e restituisce stringhe, nessun accesso al DOM.
 | `palinaConLinee(fermata)` | Palina con l'elenco delle linee. |
 | `caricaLive(forza)` | Carica arrivi live della fermata. |
 | `statoLiveHTML()` | Stato del live: attesa, errore, aggiornato. |
-| `arriviHTML()` | Elenco unico di arrivi: live e programmati, minuti relativi entro 50. |
+| `arriviHTML()` | Elenco unico di arrivi: solo linea, minuti e direzione, live e programmati. |
 | `arriviUniti(f)` | Adatta la fermata e il GTFS e chiama `VistaPercorso.arriviUniti`. |
 | `partenzeDelGiorno(f)` | Partenze programmate del giorno. |
 | `chipFiltroLinea(valore, testo)` | Chip per filtrare una linea. |
