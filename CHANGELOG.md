@@ -4,6 +4,8 @@ Tutte le modifiche importanti dell'app. Formato basato su [Keep a Changelog](htt
 
 ## [Non pubblicato]
 
+- **BusOne anche nella scheda percorso**: la prima corsa bus mostra la posizione GPS come distanza dalla fermata e, se HelloBus non è live, il ritardo della corsa esatta. Il ritardo entra anche nella riga della corsa e nell'arrivo previsto; se l'incrocio non è certo (linea, fermata, orario, capolinea, nessuna corsa sovrapposta, posizione fresca) non compare né GPS né ritardo. Corretto anche il confronto delle linee solo-lettera (A, C, D, Q), che prima perdeva la lettera e non poteva incontrare la partenza GTFS.
+
 - **Mappa delle linee BusOne rigenerabile**: `npm run busone-linee` scarica il GTFS statico BusOne, legge `routes.txt` e riscrive `data/busone-linee.json` solo se i `route_id` o i nomi linea sono cambiati. Così un cambio lato BusOne non lascia più le linee senza GPS. Lo script legge lo zip senza dipendenze esterne e accetta `--file` e `--dry-run`. Dopo un aggiornamento effettivo serve `npm run bump` per la precache.
 
 - **Incrocio BusOne più stretto**: il capolinea ora è obbligatorio, così la stessa linea nel senso opposto non può più prestare il suo GPS. Se due corse della stessa linea cadono nella stessa finestra di sette minuti l'incrocio si ferma (niente GPS e niente ritardo dell'altra corsa), e una posizione vecchia oltre 150 secondi non sposta il marker. Tolto il vantaggio che preferiva una corsa con veicolo anche se più lontana dall'orario TPER. Anche la partenza GTFS deve finire al capolinea dichiarato dall'arrivo: se i nomi non coincidono non si tenta l'incrocio. Il codice tiene solo i campi usati da veicoli e corse, non ricostruisce più il candidato a ogni fermata e non espone più `incrocia`/`dimentica`, mai chiamati.

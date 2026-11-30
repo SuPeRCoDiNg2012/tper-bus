@@ -491,7 +491,7 @@ Solo HTML: riceve un esito e restituisce stringhe, nessun accesso al DOM.
 | `costruisci(punti, profondita)` | Nodo dell'albero spaziale. |
 | `piuVicine(nodo, f, raggio, migliore, quante)` | Le N fermate più vicine nell'albero. |
 
-## Percorso e dati live — 17
+## Percorso e dati live — 21
 
 | Funzione | Cosa fa |
 | --- | --- |
@@ -505,6 +505,10 @@ Solo HTML: riceve un esito e restituisce stringhe, nessun accesso al DOM.
 | `affidabilitaStorica(esito)` | Stima l'affidabilità dalle mediane delle linee e la usa nella scelta. |
 | `applicaAffidabilita(esiti)` | Ricalcola affidabilità, ritardi previsti e punteggi del pool. |
 | `primaCorsaPercorso()` | Prima corsa dell'itinerario. |
+| `fermataIdDi(valore)` | Id della fermata, da un id o da un oggetto fermata. |
+| `capolineaPrimaCorsa(tappa)` | Partenza GTFS esatta della prima corsa (linea e orario). |
+| `busOnePrimaCorsa(tappa)` | Ritardo e posizione BusOne della prima corsa, solo a incrocio certo. |
+| `distanzaBreve(metri)` | Distanza in metri o chilometri, in forma breve. |
 | `hhmmDaSecondi(secondi)` | `HH:MM` da secondi del giorno. |
 | `minutiDaAdesso(secondi)` | Distanza in minuti da adesso (-720..720). |
 | `arrivoDellaCorsa(arrivi, tappa)` | Arrivo live di una corsa a una tappa. |

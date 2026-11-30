@@ -446,6 +446,10 @@
       const info = nomeLinea(passo.corsa.linea);
       const precedente = tappe.length ? tappe[tappe.length - 1] : null;
       const ferroviario = info.tipo === 1 || info.tipo === 2;
+      // Il capolinea della corsa intera, non della tratta: serve a BusOne per
+      // riconoscere il verso giusto anche quando si scende prima del termine.
+      const capolineaCorsa = passo.corsa.fermate[passo.corsa.fermate.length - 1];
+      const fermataCapolinea = dati.fermate[capolineaCorsa];
       tappe.push({
         linea: ferroviario ? etichettaTreno(info.linea) : info.linea,
         // Le linee FER (suburbani S1A/S2A: Bologna–Vignola, –Portomaggiore)
@@ -458,6 +462,8 @@
         arrivo: passo.arrivo,
         fermate: passo.discesa - passo.salita,
         forma: passo.corsa.forma,
+        capolineaId: fermataCapolinea && typeof fermataCapolinea === 'object'
+          ? fermataCapolinea.id : fermataCapolinea,
         // Fermate della corsa tra salita e discesa: servono a tagliare il
         // tracciato nel verso giusto (anelli e linee con fermate ripetute).
         sequenza: Array.prototype.slice.call(passo.corsa.fermate, passo.salita, passo.discesa + 1),

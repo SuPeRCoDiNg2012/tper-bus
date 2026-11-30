@@ -2254,6 +2254,7 @@
     livePercorso.caricamento = false;
     livePercorso.mex = null;
     livePercorso.treno = null;
+    livePercorso.busOne = null;
     if (livePercorsoAbort) {
       livePercorsoAbort.abort();
       livePercorsoAbort = null;
@@ -7267,7 +7268,7 @@
    * ------------------------------------------------------------------ */
   const livePercorso = {
     chiave: null, ts: 0, stato: 'idle', corsa: null, ritardo: 0,
-    caricamento: false, errore: null, mex: null, treno: null
+    caricamento: false, errore: null, mex: null, treno: null, busOne: null
   };
   let livePercorsoAbort = null;
   let timerPercorso = null;
@@ -7302,6 +7303,70 @@
     if (routing.stato !== 'ok' || !routing.esito) return null;
     const tappe = routing.esito.tappe || [];
     return tappe.length ? tappe[0] : null;
+  }
+
+  // BusOne sulla prima corsa bus della scheda: si usa solo quando l'incrocio
+  // è certo (linea, fermata, orario e capolinea esatti e nessuna corsa
+  // sovrapposta). Altrimenti non c'è né posizione né ritardo: meglio l'orario
+  // che il GPS di un altro bus.
+  function fermataIdDi(valore) {
+    if (!valore) return null;
+    if (typeof valore === 'string') return valore;
+    return valore.id == null ? null : String(valore.id);
+  }
+
+  function capolineaPrimaCorsa(tappa) {
+    if (!tappa || typeof TPERRouting === 'undefined' || !TPERRouting.partenzeFermata) return null;
+    const id = fermataIdDi(tappa.da);
+    if (!id) return null;
+    const data = dataDaGiorno(routing.giorno) || new Date();
+    let migliore = null;
+    TPERRouting.partenzeFermata(id, data).forEach((partenza) => {
+      if (partenza.tipo === 1 || partenza.tipo === 2) return;
+      if (lineaBase(partenza.linea) !== lineaBase(tappa.linea)) return;
+      const scarto = scartoSecondi(partenza.orario, tappa.partenza);
+      if (!migliore || scarto < migliore.scarto) migliore = { partenza: partenza, scarto: scarto };
+    });
+    // Due partenze della stessa linea a pochi secondi: non si sceglie a caso.
+    return migliore && migliore.scarto <= 120 ? migliore.partenza : null;
+  }
+
+  async function busOnePrimaCorsa(tappa) {
+    if (!tappa || tappa.tipo === 1 || tappa.tipo === 2) return null;
+    // Il feed descrive il servizio di oggi: per un altro giorno non si usa.
+    if (routing.giorno !== oggiISO()) return null;
+    if (typeof BusOne === 'undefined' || !BusOne.prepara || !BusOne.incrociaDati) return null;
+    const id = fermataIdDi(tappa.da);
+    // Il capolinea arriva dal motore insieme alla tappa; per un esito vecchio
+    // o costruito a mano si ricava dalla partenza GTFS esatta.
+    const capolineaId = tappa.capolineaId != null
+      ? tappa.capolineaId
+      : (capolineaPrimaCorsa(tappa) || {}).capolineaId;
+    if (!id || capolineaId == null) return null;
+    const dati = await BusOne.prepara().catch(() => null);
+    if (!dati || !dati.fresco) return null;
+    const trovato = BusOne.incrociaDati(dati.veicoli, dati.corse, {
+      linea: tappa.linea,
+      fermataId: id,
+      targetSec: tappa.partenza,
+      capolineaId: capolineaId
+    });
+    if (!trovato) return null;
+    const fermata = fermataDi(tappa.da);
+    const veicolo = trovato.gps ? trovato.veicolo : null;
+    return {
+      ritardo: trovato.ritardo,
+      gps: !!veicolo,
+      distanza: veicolo && fermata && fermata.lat != null && fermata.lon != null
+        ? distanzaMetri(veicolo, fermata)
+        : null
+    };
+  }
+
+  function distanzaBreve(metri) {
+    if (metri == null || !isFinite(metri)) return '';
+    if (metri < 950) return Math.max(10, Math.round(metri / 10) * 10) + ' m';
+    return (metri / 1000).toFixed(metri < 9500 ? 1 : 0).replace('.', ',') + ' km';
   }
 
   function hhmmDaSecondi(secondi) {
@@ -7354,6 +7419,7 @@
     const corsa = livePercorso.corsa;
     const linea = esc(tappa.linea);
     const programmato = hhmmDaSecondi(tappa.partenza);
+    const busOne = livePercorso.busOne;
     let html;
     let tag = '<span class="tag-orario">ORARIO</span>';
     if (peopleMover) {
@@ -7390,18 +7456,25 @@
       html = '<span class="punto off"></span><span>Controllo se il bus <b>' + linea +
         '</b> è in orario…</span>';
     } else if (livePercorso.stato === 'ok' && corsa) {
-      const minutiAttesa = minutiA(corsa.ora);
-      const quando = minutiAttesa <= 0 ? 'in arrivo' : 'tra ' + minutiAttesa + ' min';
-      const scarto = Math.round(livePercorso.ritardo / 60);
       const vivo = corsa.tipo === 'live';
+      // HelloBus «Previsto» non conosce il ritardo: se BusOne ha la corsa
+      // esatta, l'attesa e l'ora mostrate tengono conto del suo scarto.
+      const ritardoBusOne = !vivo && busOne && busOne.ritardo != null ? busOne.ritardo : 0;
+      const attesa = minutiA(corsa.ora) + Math.round(ritardoBusOne / 60);
+      const quando = attesa <= 0 ? 'in arrivo' : 'tra ' + attesa + ' min';
+      const ora = ritardoBusOne ? hhmmDaSecondi(tappa.partenza + ritardoBusOne) : corsa.ora;
+      const scarto = Math.round(livePercorso.ritardo / 60);
       tag = '<span class="' + (vivo ? 'tag-live' : 'tag-orario') + '">' + (vivo ? 'LIVE' : 'ORARIO') + '</span>';
-      html = '<span>Bus <b>' + linea + '</b> · <b>' + quando + '</b> · ore ' + esc(corsa.ora) +
+      html = '<span>Bus <b>' + linea + '</b> · <b>' + quando + '</b> · ore ' + esc(ora) +
         (vivo && Math.abs(scarto) >= 2
           ? ' · ' + (scarto > 0 ? scarto + ' min di ritardo' : Math.abs(scarto) + ' min di anticipo')
           : '') + '</span>';
     } else if (livePercorso.stato === 'errore') {
-      html = '<span>Bus <b>' + linea + '</b> alle <b>' + programmato +
-        '</b> · tempo reale non raggiungibile.</span>';
+      // HelloBus può cadere mentre BusOne risponde: non si dice che il tempo
+      // reale manca se una posizione vera c'è.
+      html = '<span>Bus <b>' + linea + '</b> alle <b>' + programmato + '</b>' +
+        (busOne && (busOne.gps || busOne.ritardo != null)
+          ? '' : ' · tempo reale non raggiungibile') + '</span>';
     } else {
       html = '<span>Bus <b>' + linea + '</b> alle <b>' + programmato +
         '</b> · orario programmato.</span>';
@@ -7422,6 +7495,28 @@
         html += '<span class="live-nota">Tempo reale su ' + info.noti + ' di ' + info.totale + ' corse.</span>';
       }
     }
+    // La prima corsa bus porta anche il dato BusOne: la posizione GPS
+    // (distanza dalla fermata) e, se HelloBus non è live, il ritardo della
+    // corsa esatta. Se l'incrocio non è certo `busOne` è null e non si scrive
+    // niente al suo posto.
+    const vivoHello = livePercorso.stato === 'ok' && corsa && corsa.tipo === 'live';
+    // Se il ritardo è già entrato nei conti della scheda (riga della corsa e
+    // arrivo previsto), non si ripete qui: resta solo la posizione.
+    const ritardoGiaInScheda = !!(info && info.noti);
+    const notaBusOne = [];
+    if (!peopleMover && busOne) {
+      if (busOne.gps && busOne.distanza != null) {
+        notaBusOne.push('GPS a ' + distanzaBreve(busOne.distanza));
+      }
+      if (!vivoHello && !ritardoGiaInScheda && busOne.ritardo != null && Math.abs(busOne.ritardo) >= 120) {
+        notaBusOne.push(Math.round(Math.abs(busOne.ritardo) / 60) + ' min di ' +
+          (busOne.ritardo > 0 ? 'ritardo' : 'anticipo'));
+      }
+      if (notaBusOne.length) {
+        html += '<span class="live-nota">' + notaBusOne.join(' · ') + '</span>';
+        if (busOne.gps && busOne.distanza != null) tag = '<span class="tag-live">LIVE</span>';
+      }
+    }
     contenitore.innerHTML = tag + '<span class="live-testo">' + html + '</span>';
     contenitore.hidden = false;
   }
@@ -7435,6 +7530,7 @@
       livePercorso.chiave = null;
       livePercorso.mex = null;
       livePercorso.treno = null;
+      livePercorso.busOne = null;
       disegnaLivePercorso();
       return;
     }
@@ -7450,6 +7546,7 @@
       livePercorso.caricamento = true;
       livePercorso.stato = 'caricamento';
       livePercorso.corsa = null;
+      livePercorso.busOne = null;
       disegnaLivePercorso();
       try {
         const attese = await caricaTempoRealeMex();
@@ -7474,6 +7571,7 @@
       livePercorso.corsa = null;
       livePercorso.mex = null;
       livePercorso.treno = null;
+      livePercorso.busOne = null;
       livePercorso.stato = 'treno';
       if (tempoRealeTreniDisponibile()) {
         livePercorso.caricamento = true;
@@ -7503,12 +7601,25 @@
     livePercorsoAbort = new AbortController();
     const segnale = livePercorsoAbort.signal;
     livePercorso.chiave = chiave;
+    livePercorso.busOne = null;
     livePercorso.caricamento = true;
     livePercorso.stato = 'caricamento';
     disegnaLivePercorso();
+    // BusOne non deve tenere in sospeso la scheda: se tarda, si disegna lo
+    // stesso e il dato arriva con un secondo disegno.
+    const busOneLento = busOnePrimaCorsa(tappa).catch(() => null);
+    const busOneVeloce = Promise.race([
+      busOneLento,
+      new Promise((risolvi) => setTimeout(() => risolvi(null), 2500))
+    ]);
     try {
-      const testo = await queryHellobus(tappa.da, tappa.linea, segnale);
+      const esiti = await Promise.all([
+        queryHellobus(tappa.da, tappa.linea, segnale),
+        busOneVeloce
+      ]);
+      const testo = esiti[0];
       if (segnale.aborted) return;
+      livePercorso.busOne = esiti[1];
       const trovato = arrivoDellaCorsa(parseHellobus(testo), tappa);
       const migliore = trovato ? trovato.corsa : null;
       const scarto = trovato ? trovato.scarto : 0;
@@ -7523,6 +7634,11 @@
       livePercorso.errore = errore;
       livePercorso.corsa = null;
     }
+    busOneLento.then((tardivo) => {
+      if (!tardivo || segnale.aborted || livePercorso.chiave !== chiave || livePercorso.busOne) return;
+      livePercorso.busOne = tardivo;
+      disegnaLivePercorso();
+    }).catch(() => {});
     livePercorso.caricamento = false;
     if (scartaCorsaInRitardo()) return;
     disegnaLivePercorso();
@@ -7749,6 +7865,9 @@
     const segnale = liveTappeAbort.signal;
     liveTappe.chiave = chiave;
     liveTappe.caricamento = true;
+    // La prima corsa bus chiede anche il ritardo BusOne: parte in parallelo e
+    // riempie solo il buco lasciato da HelloBus, senza sovrascrivere il live.
+    const busOnePrima = busOnePrimaCorsa(tappe[0]).catch(() => null);
 
     // I treni si chiedono al GTFS-RT nazionale. Il modulo mette in cache il
     // feed per un minuto, quindi cinque tappe non sono cinque download.
@@ -7775,6 +7894,11 @@
       testi.set(voce[0], await voce[1]);
     }));
     if (segnale.aborted || routing.esito !== esito) return;
+    const busOneDato = await Promise.race([
+      busOnePrima,
+      new Promise((risolvi) => setTimeout(() => risolvi(null), 2500))
+    ]);
+    if (segnale.aborted || routing.esito !== esito) return;
 
     const valori = tappe.map((tappa, indice) => {
       if (tappa.tipo === 1 || tappa.tipo === 2) {
@@ -7789,6 +7913,16 @@
       if (!trovato) return null;
       return Math.round(trovato.scarto);
     });
+    // Sulla prima corsa il dato BusOne vale più di HelloBus «Previsto»: quello
+    // è l'orario, non un ritardo. Solo un arrivo DaSatellite già live resta.
+    if (busOneDato && busOneDato.ritardo != null && tappe[0] &&
+        tappe[0].tipo !== 1 && tappe[0].tipo !== 2) {
+      const testoPrima = testi.get(tappe[0].da + '|' + tappe[0].linea);
+      const trovatoPrima = testoPrima && !/NON GESTITA/i.test(testoPrima)
+        ? arrivoDellaCorsa(parseHellobus(testoPrima), tappe[0]) : null;
+      const livePrima = !!(trovatoPrima && trovatoPrima.corsa.tipo === 'live');
+      if (!livePrima) valori[0] = Math.round(busOneDato.ritardo);
+    }
     liveTappe.valori = valori;
     diagnostica.corse = richieste.size;
     diagnostica.treniLive = treniTrovati.size;
@@ -8573,9 +8707,12 @@
   }
 
   // 13 e 13A sono la stessa corsa: una lettera di troppo non deve far fallire
-  // l'incontro tra HelloBus e GTFS.
+  // l'incontro tra HelloBus e GTFS. Solo dopo un numero, però: la linea A resta
+  // A e non diventa una stringa vuota.
   function lineaBase(nome) {
-    return String(nome == null ? '' : nome).toUpperCase().replace(/[A-Z]$/, '');
+    const testo = String(nome == null ? '' : nome).trim().toUpperCase();
+    const variante = /^(\d+)[A-Z]+$/.exec(testo);
+    return variante ? variante[1] : testo;
   }
 
   function scartoSecondi(a, b) {
