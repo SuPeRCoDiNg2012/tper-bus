@@ -131,30 +131,45 @@ test('con tutti i servizi giù il punteggio resta quello base', () => {
   assert.equal(I.affidabilitaRealtime([{ ritardoLive: 0 }, { ritardoLive: null }]), 1);
 });
 
-test('l\'affidabilità è completa solo se tutte le corse bus hanno un ritardo', () => {
+test('l\'affidabilità è completa solo se tutte le corse hanno un ritardo', () => {
   const unaSola = I.coperturaRealtime([
     { tipo: 3, ritardoLive: 0 },
     { tipo: 3, ritardoLive: null },
     { tipo: 1, ritardoLive: null }
   ]);
-  assert.equal(unaSola.corse, 2);
+  assert.equal(unaSola.corse, 3);
   assert.equal(unaSola.note, 1);
   assert.equal(unaSola.treni, true);
   assert.equal(unaSola.completa, false);
-  // Il treno non conta: non ha un feed live e renderebbe parziale ogni viaggio.
+  // Anche il treno conta: ora ha lo stesso tipo di dato del bus.
   const conTreno = I.coperturaRealtime([
     { tipo: 3, ritardoLive: 60 },
     { tipo: 2, ritardoLive: null }
   ]);
-  assert.equal(conTreno.corse, 1);
+  assert.equal(conTreno.corse, 2);
   assert.equal(conTreno.treni, true);
-  assert.equal(conTreno.completa, true);
-  const soloTreno = I.coperturaRealtime([{ tipo: 1, ritardoLive: null }]);
-  assert.equal(soloTreno.completa, false);
+  assert.equal(conTreno.completa, false);
+  const soloTreno = I.coperturaRealtime([{ tipo: 1, ritardoLive: 90 }]);
+  assert.equal(soloTreno.completa, true);
   assert.equal(soloTreno.treni, true);
   const soloBus = I.coperturaRealtime([{ tipo: 3, ritardoLive: 60 }]);
   assert.equal(soloBus.treni, false);
   assert.equal(soloBus.completa, true);
+});
+
+test('il ritardo previsto dallo storico vale come il live, ma si dichiara', () => {
+  const tappe = [
+    { arrivo: 1000, ritardoPrevisto: 120 },
+    { partenza: 1090 }
+  ];
+  assert.equal(I.bufferEffettivo(tappe[0], tappe[1]), -30);
+  assert.equal(I.ritardoCascata(tappe), 120);
+  const rischi = I.rischioCambi(tappe);
+  assert.equal(rischi.length, 1);
+  assert.equal(rischi[0].stima, true);
+  assert.match(rischi[0].motivo, /previsto/);
+  // Il live resta prioritario sulla stima.
+  assert.equal(I.ritardoCascata([{ ritardoLive: 60, ritardoPrevisto: 900 }]), 60);
 });
 
 test('una corsa troppo in ritardo si scarta, una in orario no', () => {

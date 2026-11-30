@@ -133,6 +133,38 @@ test('convenienza abbonamento: corse al mese e soglia di pareggio', () => {
   assert.equal(Tariffe.convenienza(null), null);
 });
 
+test('ogni titolo dice cosa comprare e su quale canale', () => {
+  const urbanoSenza = Tariffe.calcola(urbano, { ...urbano, zona: 508 }, false);
+  assert.equal(urbanoSenza.prodotto, 'Biglietto urbano');
+  assert.equal(urbanoSenza.validita, 75);
+  assert.equal(urbanoSenza.acquisto.url, 'https://rogerapp.it/');
+
+  const urbanoCon = Tariffe.calcola(urbano, urbano, true);
+  assert.equal(urbanoCon.acquisto, null, 'con l’abbonamento non c’è niente da comprare');
+
+  const extra = Tariffe.calcola(urbano, extraBus, false);
+  assert.equal(extra.prodotto, 'Biglietto a 2 zone');
+  assert.equal(extra.validita, 60);
+
+  const treno = Tariffe.calcola(urbano, extraTreno, false, { treno: true });
+  assert.equal(treno.prodotto, 'Biglietto regionale 2ª classe');
+  assert.equal(treno.validita, null);
+  assert.equal(treno.acquisto.url, 'https://www.trenitaliatper.it/');
+
+  const mex = Tariffe.calcolaMex({ id: 'TRN001' }, { id: 'TRN044' });
+  assert.equal(mex.prodotto, 'Marconi Express');
+  assert.equal(mex.acquisto.url, 'https://www.marconiexpress.it/');
+});
+
+test('il secondo biglietto serve solo oltre la validità e con un cambio', () => {
+  assert.equal(Tariffe.contaBiglietti(75, 60, 1), 1);
+  assert.equal(Tariffe.contaBiglietti(75, 90, 0), 1, 'senza cambi si finisce la corsa oltre la scadenza');
+  assert.equal(Tariffe.contaBiglietti(75, 90, 1), 2);
+  assert.equal(Tariffe.contaBiglietti(60, 75, 2), 2);
+  assert.equal(Tariffe.contaBiglietti(null, 90, 2), 1, 'treno e MEX non hanno una validità a tempo');
+  assert.equal(Tariffe.contaBiglietti(75, null, 1), 1);
+});
+
 test('l\'etichetta della zona dice se è urbana, neutra o extraurbana', () => {
   assert.deepEqual(Tariffe.etichettaZona('500'), { titolo: 'Zona 500', nota: 'Area urbana di Bologna · 1 zona' });
   assert.deepEqual(Tariffe.etichettaZona(509), { titolo: 'Zona 509', nota: 'Zona neutra dell’area urbana (cuscinetto)' });

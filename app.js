@@ -2253,6 +2253,7 @@
     livePercorso.stato = 'idle';
     livePercorso.caricamento = false;
     livePercorso.mex = null;
+    livePercorso.treno = null;
     if (livePercorsoAbort) {
       livePercorsoAbort.abort();
       livePercorsoAbort = null;
@@ -4934,6 +4935,8 @@
     const corpo = pannello.querySelector('.impostazioni-corpo');
     const voci = [
       { nome: 'Orari in tempo reale (HelloBus)', url: hellobus, controllo: (t) => t.indexOf('HellobusHelp') === -1 || true },
+      { nome: 'Posizioni dei bus (BusOne)', url: 'https://proxy.busone.app/tper/gtfs-rt/vehicle-positions.json' },
+      { nome: 'Ritardi dei treni (BusOne)', url: 'https://proxy.busone.app/trenitalia/gtfs-rt/trip-updates.json' },
       { nome: 'Notifiche ad app chiusa (Worker)', url: 'https://muovi-bologna-push.zeno-astolfi12.workers.dev/' },
       { nome: 'Meteo (Open-Meteo)', url: 'https://api.open-meteo.com/v1/forecast?latitude=44.49&longitude=11.34&current=temperature_2m' }
     ];
@@ -4952,7 +4955,7 @@
   const DOMANDE_FREQUENTI = [
     ['L\'app è ufficiale TPER?', 'No: è un progetto indipendente che usa i dati aperti di TPER. Per comunicazioni ufficiali vale tper.it.'],
     ['Come segnalo un problema?', 'Apri una segnalazione su GitHub (voce Contatti nel menu del browser) indicando linea, fermata e ora: senza account non possiamo risalire a te, quindi serve che la scriva tu.'],
-    ['Perché a volte il tempo reale non risponde?', 'Le previsioni live arrivano da HelloBus, che non espone CORS: passiamo da un relay. Se il relay o HelloBus sono giù, restano gli orari programmati.'],
+    ['Perché a volte il tempo reale non risponde?', 'Le previsioni dei bus arrivano da HelloBus, che non espone CORS: passiamo da un relay. Le posizioni GPS dei bus e i ritardi dei treni arrivano dai feed GTFS-RT pubblicati da BusOne. Se un servizio è giù restano gli orari programmati, senza ritardi o posizioni inventati.'],
     ['I miei dati sono al sicuro?', 'Sì: preferiti, viaggi e impostazioni restano nel telefono. Non c\'è tracking, non c\'è analytics, non c\'è pubblicità.'],
     ['Perché manca la linea che cerco?', 'Gli orari coprono il bacino bolognese. Le fermate di altri bacini (Ferrara, Ravenna) possono non avere orari programmati: lì si vede solo il tempo reale, quando disponibile.'],
     ['Posso usarla offline?', 'Sì per fermate, orari e preferiti già scaricati. La mappa ha bisogno della rete, salvo le tessere già viste.'],
@@ -5503,18 +5506,40 @@
     return scelta.tappe.find((tappa) => String(tappa.linea).toUpperCase() === 'MEX') || null;
   }
 
+  // Minuti da bordo a bordo: la validità del titolo decorre dalla prima
+  // convalida e comprende anche l'attesa del cambio.
+  function minutiInMezzo(e) {
+    if (!e || !Array.isArray(e.tappe) || !e.tappe.length) return null;
+    const prima = e.tappe[0];
+    const ultima = e.tappe[e.tappe.length - 1];
+    if (!prima || prima.partenza == null || !ultima || ultima.arrivo == null) return null;
+    return Math.max(0, Math.round((ultima.arrivo - prima.partenza) / 60));
+  }
+
   function tariffaCorrente() {
     if (!sel.partenza || !sel.destinazione) return null;
+    const scelta = (routing.opzioni && routing.opzioni.length)
+      ? (routing.opzioni[routing.aperto >= 0 ? routing.aperto : 0] || routing.esito)
+      : routing.esito;
     const tappa = tappaMex();
+    let r = null;
     if (tappa) {
       // Il tratto MEX può essere raggiunto a piedi da una palina bus: per la
       // tariffa contano gli estremi della monorotaia, non quelli del cammino.
       const da = fermataPerId(tappa.da) || sel.partenza;
       const a = fermataPerId(tappa.a) || sel.destinazione;
-      const mex = Tariffe.calcolaMex(da, a);
-      if (mex) return mex;
+      r = Tariffe.calcolaMex(da, a);
     }
-    return Tariffe.calcola(sel.partenza, sel.destinazione, abbonamento, trenoNellItinerario());
+    if (!r) r = Tariffe.calcola(sel.partenza, sel.destinazione, abbonamento, trenoNellItinerario());
+    if (!r) return null;
+    // Il biglietto giusto è anche la quantità giusta: oltre la validità, con
+    // un cambio, il secondo titolo va comprato.
+    r.minuti = minutiInMezzo(scelta);
+    r.quantita = r.prezzo > 0
+      ? Tariffe.contaBiglietti(r.validita, r.minuti, scelta ? scelta.cambi : 0)
+      : 1;
+    r.prezzoTotale = r.prezzo == null ? null : Math.round(r.prezzo * r.quantita * 100) / 100;
+    return r;
   }
 
   function lineeBadge(e) {
@@ -5530,7 +5555,9 @@
   function htmlRiepilogo(r) {
     if (routing.stato !== 'ok' || !routing.esito) return '';
     const e = routing.esito;
-    const prezzo = r && r.prezzo != null ? (r.prezzo === 0 ? 'Incluso' : euro(r.prezzo)) : '';
+    const prezzo = r && r.prezzo != null
+      ? (r.prezzo === 0 ? 'Incluso' : euro(r.prezzoTotale != null ? r.prezzoTotale : r.prezzo))
+      : '';
     const tappa = e.tappe && e.tappe[0];
     // L'orario di arrivo è il dato che si guarda per primo dopo la durata.
     const arrivo = e.arrivo + (e.camminoFinale || 0);
@@ -5539,22 +5566,18 @@
     if (e.cambi) meta += ' · ' + (e.cambi === 1 ? '1 cambio' : e.cambi + ' cambi');
     const piedi = Math.round(((e.camminoIniziale || 0) + (e.camminoFinale || 0)) / 60);
     if (piedi >= 1) meta += ' · a piedi ' + piedi + ' min';
-    // Affidabilità: una parola, non un numero. Il numero vero non lo sappiamo
-    // abbastanza bene da scriverlo. Con un treno nel viaggio la parola riguarda
-    // solo i bus: per i treni non c'è un feed live da controllare.
+    // Affidabilità live: una parola, non un numero. Se il feed ha risposto
+    // solo per una parte delle corse non è un verdetto, si dichiara la
+    // copertura. La stima storica che ha guidato la scelta resta separata.
     const copertura = e.coperturaLive;
-    const conTreno = !!(copertura && copertura.treni);
     if (e.affidabilita != null) {
       meta += ' · ' + (e.affidabilita >= 0.75
-        ? (conTreno ? 'bus in orario' : 'in orario')
-        : e.affidabilita >= 0.5
-          ? (conTreno ? 'qualche ritardo sui bus' : 'qualche ritardo')
-          : (conTreno ? 'ritardi sui bus' : 'ritardi in corso'));
+        ? 'in orario'
+        : e.affidabilita >= 0.5 ? 'qualche ritardo' : 'ritardi in corso');
     } else if (copertura && copertura.note > 0 && !copertura.completa) {
       // Un verdetto su una parte delle corse non è un verdetto: si dice
       // quante ne conosciamo, senza aggiungere «in orario» o «ritardi».
-      meta += ' · dato parziale: ' + copertura.note + ' di ' + copertura.corse +
-        (conTreno ? ' corse bus' : ' corse');
+      meta += ' · dato parziale: ' + copertura.note + ' di ' + copertura.corse + ' corse';
     }
     if (e.stimaStorico) meta += ' · ritardo stimato';
     // Abbonamento: una spunta accanto al prezzo, non un altro chip in alto.
@@ -5566,6 +5589,7 @@
       '<div class="riep-titolo">' + Utilita.durata(totaleMinuti(e)) + (prezzo ? ' · ' + esc(prezzo) + spunta : '') + htmlAvvisoPiano(e) + '</div>' +
       '<div class="riep-meta">' + esc(meta) + '</div>' +
       htmlSuggerimenti() +
+      bigliettoHTML(r) +
       '<div class="riep-azioni">' +
       '<button type="button" class="btn btn-primario" data-azione="avvia-navigazione">Avvia</button>' +
       '<button type="button" class="btn btn-tenue" data-azione="dettagli">Dettagli</button>' +
@@ -5706,13 +5730,30 @@
 
   function bigliettoHTML(r) {
     if (!r) return '';
-    const prezzo = r.prezzo === null ? '—' : (r.prezzo === 0 ? 'Incluso' : euro(r.prezzo));
     const nota = r.prezzo === 0 ? 'Nessun costo aggiuntivo' : r.prezzoNota;
     const consigli = consigliBiglietto(r);
+    const prodotto = r.prezzo === 0 ? 'Coperto dall\'abbonamento' : (r.prodotto || r.titolo);
+    const validita = r.prezzo === 0
+      ? 'nessun biglietto'
+      : (r.validita
+        ? r.validita + ' min · valido a ogni cambio'
+        : (r.prodotto === 'Marconi Express' ? 'tariffa separata' : (r.acquisto ? 'tariffa a km' : '')));
+    const compra = r.acquisto && r.prezzo > 0
+      ? '<a class="btn btn-primario b-compra" href="' + esc(r.acquisto.url) + '" target="_blank" rel="noopener">' +
+        esc(r.acquisto.azione) + '</a>'
+      : '';
+    const quantita = r.quantita > 1
+      ? '<p class="b-conviene">Viaggio di ' + esc(String(r.minuti)) + ' min con cambio: il biglietto vale ' +
+        esc(String(r.validita)) + ' minuti, quindi serve il secondo (' + esc(euro(r.prezzoTotale)) + ' in tutto).</p>'
+      : '';
     return '<details class="biglietto">' +
-      '<summary><span class="b-prezzo">' + esc(prezzo) + '</span><span class="b-nota">' + esc(nota) + '</span></summary>' +
+      '<summary><span class="b-stato">' + esc(prodotto) + '</span>' +
+      '<span class="b-nota">' + esc(validita) + '</span>' +
+      '<span class="b-freccia">' + ICONA_GIU + '</span></summary>' +
       '<div class="b-corpo">' +
-      '<span class="b-stato">' + esc(r.titolo) + '</span>' +
+      '<span class="b-nota">' + esc(nota) + '</span>' +
+      compra +
+      quantita +
       (r.avviso ? '<p>' + esc(r.avviso) + '</p>' : '') +
       '<div class="riga b-riga"><span class="etichetta">Ho l\'abbonamento urbano' +
       '<button type="button" class="btn-info" data-azione="spiega-abbonamento" aria-expanded="false"' +
@@ -5779,7 +5820,6 @@
       '<h2 class="sez">Viaggio</h2>' +
       VistaPercorso.dettaglio(e, etichettaFermata) +
       '<div class="live-percorso" id="live-percorso" hidden></div>' +
-      bigliettoHTML(r) +
       '</div>';
   }
 
@@ -5947,10 +5987,13 @@
     if (!card) return;
     const r = tariffaCorrente();
     if (!r) return;
-    const prezzo = r.prezzo === null ? '—' : (r.prezzo === 0 ? 'Incluso' : euro(r.prezzo));
-    const nota = card.querySelector('.b-nota');
-    const testa = card.querySelector('.b-prezzo');
-    if (testa) testa.textContent = prezzo;
+    const stato = card.querySelector('summary .b-stato');
+    const validita = card.querySelector('summary .b-nota');
+    const nota = card.querySelector('.b-corpo .b-nota');
+    if (stato) stato.textContent = r.prezzo === 0 ? 'Coperto dall\'abbonamento' : (r.prodotto || r.titolo);
+    if (validita) {
+      validita.textContent = r.prezzo === 0 ? 'nessun biglietto' : (r.validita ? r.validita + ' min' : '');
+    }
     if (nota) nota.textContent = r.prezzo === 0 ? 'Nessun costo aggiuntivo' : r.prezzoNota;
   }
 
@@ -7109,6 +7152,10 @@
         }
       } else {
         routing.stato = 'ok';
+        // Lo storico delle linee entra nella scelta: un cambio fragile o una
+        // linea cronica non devono vincere solo perché sulla carta arrivano
+        // prima. I ritardi live, quando ci sono, hanno la precedenza.
+        applicaAffidabilita(risultato.esiti);
         // Un solo elenco, già ordinato dal motore: in testa il percorso
         // migliore, sotto le alternative. Il criterio è una costante del
         // codice (CRITERIO_PERCORSO), non una scelta da fare in scheda.
@@ -7221,10 +7268,28 @@
    * ------------------------------------------------------------------ */
   const livePercorso = {
     chiave: null, ts: 0, stato: 'idle', corsa: null, ritardo: 0,
-    caricamento: false, errore: null, mex: null
+    caricamento: false, errore: null, mex: null, treno: null
   };
   let livePercorsoAbort = null;
   let timerPercorso = null;
+
+  // I treni hanno un GTFS-RT nazionale: si usa solo per il giorno corrente,
+  // perché il feed descrive i treni di oggi. Senza modulo o senza feed si
+  // resta sull'orario programmato, senza inventare un ritardo.
+  function tempoRealeTreniDisponibile() {
+    return typeof TreniLive !== 'undefined' && typeof TreniLive.perTappa === 'function' &&
+      routing.giorno === oggiISO();
+  }
+
+  async function ritardoTreno(tappa) {
+    if (!tempoRealeTreniDisponibile() || !tappa ||
+      (tappa.tipo !== 1 && tappa.tipo !== 2)) return null;
+    try {
+      return await TreniLive.perTappa(tappa);
+    } catch (errore) {
+      return null;
+    }
+  }
 
   // Ritardi di tutte le tappe, non solo della prima: un bus in ritardo sulla
   // seconda gamba sposta l'arrivo o fa perdere il cambio, e la scheda deve
@@ -7303,8 +7368,25 @@
       } else {
         html = '<span>People mover <b>' + linea + '</b> alle <b>' + programmato + '</b>.</span>';
       }
+    } else if (treno && livePercorso.stato === 'treno-live' && livePercorso.treno) {
+      tag = '<span class="tag-live">LIVE</span>';
+      const vivo = livePercorso.treno;
+      if (vivo.cancellata) {
+        html = '<span>Treno <b>' + linea + '</b> delle <b>' + programmato + '</b> · <b>corsa cancellata</b>.</span>';
+      } else {
+        const attesa = Math.max(0, Math.round(minutiDaAdesso(tappa.partenza) / 60));
+        const quando = attesa <= 0 ? 'in arrivo' : 'tra ' + attesa + ' min';
+        const scarto = Math.round(Number(vivo.partenza || 0) / 60);
+        html = '<span>Treno <b>' + linea + '</b> · <b>' + quando + '</b> · ore ' + programmato +
+          (Math.abs(scarto) >= 2
+            ? ' · ' + (scarto > 0 ? scarto + ' min di ritardo' : Math.abs(scarto) + ' min di anticipo')
+            : ' · in orario') + '</span>';
+      }
     } else if (treno) {
-      html = '<span>Treno <b>' + linea + '</b> alle <b>' + programmato + '</b>.</span>';
+      const stima = stimaRitardo(tappa.linea, tappa.partenza, new Date().getDay());
+      html = '<span>Treno <b>' + linea + '</b> alle <b>' + programmato + '</b>' +
+        (stima ? ' · di solito ' + (stima > 0 ? '+' : '−') + Math.abs(Math.round(stima / 60)) + ' min' : '') +
+        ' · orario programmato.</span>';
     } else if (livePercorso.caricamento) {
       html = '<span class="punto off"></span><span>Controllo se il bus <b>' + linea +
         '</b> è in orario…</span>';
@@ -7354,6 +7436,7 @@
       livePercorso.corsa = null;
       livePercorso.chiave = null;
       livePercorso.mex = null;
+      livePercorso.treno = null;
       disegnaLivePercorso();
       return;
     }
@@ -7388,10 +7471,27 @@
     }
     if (tappa.tipo === 1 || tappa.tipo === 2) {
       if (livePercorsoAbort) livePercorsoAbort.abort();
-      livePercorso.stato = 'treno';
+      const chiaveTreno = [tappa.da, tappa.a, tappa.linea, tappa.partenza].join('|');
+      livePercorso.chiave = chiaveTreno;
       livePercorso.corsa = null;
-      livePercorso.chiave = null;
       livePercorso.mex = null;
+      livePercorso.treno = null;
+      livePercorso.stato = 'treno';
+      if (tempoRealeTreniDisponibile()) {
+        livePercorso.caricamento = true;
+        livePercorso.stato = 'caricamento';
+        disegnaLivePercorso();
+        const trovato = await ritardoTreno(tappa);
+        if (livePercorso.chiave !== chiaveTreno) return;
+        livePercorso.caricamento = false;
+        if (trovato) {
+          livePercorso.treno = trovato;
+          livePercorso.stato = 'treno-live';
+          livePercorso.ritardo = trovato.partenza || 0;
+        } else {
+          livePercorso.stato = 'treno';
+        }
+      }
       disegnaLivePercorso();
       return;
     }
@@ -7489,6 +7589,55 @@
     if (!stats || stats.n < Intelligenza.SOGLIE.OSSERVAZIONI_MINIME || stats.mediana == null) return null;
     // Sotto i due minuti non è informazione: è rumore.
     return Math.abs(stats.mediana) >= 120 ? Math.round(stats.mediana) : null;
+  }
+
+  // Affidabilità stimata dallo storico: non è un verdetto live, ma entra nella
+  // scelta del percorso. Una linea con mediana alta o molto dispersa pesa
+  // meno; un cambio che il ritardo tipico rende più corto di 2 minuti è a
+  // rischio anche prima di avere il dato del giorno.
+  function affidabilitaStorica(esito) {
+    if (!esito || !Array.isArray(esito.tappe)) return;
+    const data = dataDaGiorno(routing.giorno);
+    const giorno = data ? data.getDay() : new Date().getDay();
+    const elenco = storicoRitardi();
+    let rel = null;
+    let note = 0;
+    esito.tappe.forEach((tappa) => {
+      if (!tappa || tappa.ritardoLive != null) return;
+      const stats = Intelligenza.statisticheLinea(elenco, tappa.linea, giorno,
+        Math.floor(tappa.partenza / 3600) % 24);
+      if (!stats || stats.n < Intelligenza.SOGLIE.OSSERVAZIONI_MINIME) return;
+      const mediana = Math.max(0, Number(stats.mediana) || 0);
+      let r = Number(stats.affidabilita);
+      if (!Number.isFinite(r)) r = 0.5;
+      if (mediana > 180) r -= Math.min(0.3, mediana / 1800);
+      r = Math.max(0.2, Math.min(0.95, r));
+      rel = rel == null ? r : Math.min(rel, r);
+      note += 1;
+      if (mediana >= 120) tappa.ritardoPrevisto = Math.round(mediana);
+    });
+    if (!note || rel == null) return;
+    esito.tappe.forEach((tappa, indice) => {
+      if (!tappa || tappa.ritardoLive != null) return;
+      const dopo = esito.tappe[indice + 1];
+      if (!dopo) return;
+      const buffer = dopo.partenza - tappa.arrivo -
+        (Number(tappa.ritardoPrevisto) || 0);
+      if (buffer < 120) rel = Math.min(rel, 0.35);
+    });
+    esito.affidabilitaStorica = Math.round(rel * 100) / 100;
+  }
+
+  function applicaAffidabilita(esiti) {
+    (esiti || []).forEach((esito) => {
+      if (!esito || !Array.isArray(esito.tappe)) return;
+      delete esito.affidabilitaStorica;
+      esito.tappe.forEach((tappa) => { if (tappa) delete tappa.ritardoPrevisto; });
+      affidabilitaStorica(esito);
+      // Il punteggio era stato calcolato prima di conoscere lo storico: va
+      // rifatto, altrimenti la scelta resterebbe quella del solo orario.
+      esito.punteggio = null;
+    });
   }
 
   function ritardoTipico(linea) {
@@ -7603,6 +7752,18 @@
     liveTappe.chiave = chiave;
     liveTappe.caricamento = true;
 
+    // I treni si chiedono al GTFS-RT nazionale. Il modulo mette in cache il
+    // feed per un minuto, quindi cinque tappe non sono cinque download.
+    const treniTrovati = new Map();
+    if (tempoRealeTreniDisponibile()) {
+      await Promise.all(tappe.map(async (tappa, indice) => {
+        if (tappa.tipo !== 1 && tappa.tipo !== 2) return;
+        const trovato = await ritardoTreno(tappa);
+        if (trovato) treniTrovati.set(indice, trovato);
+      }));
+      if (segnale.aborted || routing.esito !== esito) return;
+    }
+
     const richieste = new Map();
     tappe.forEach((tappa) => {
       if (tappa.tipo === 1 || tappa.tipo === 2) return;
@@ -7617,8 +7778,13 @@
     }));
     if (segnale.aborted || routing.esito !== esito) return;
 
-    const valori = tappe.map((tappa) => {
-      if (tappa.tipo === 1 || tappa.tipo === 2) return null;
+    const valori = tappe.map((tappa, indice) => {
+      if (tappa.tipo === 1 || tappa.tipo === 2) {
+        const trovato = treniTrovati.get(indice);
+        if (!trovato || trovato.cancellata) return null;
+        const scarto = trovato.arrivo != null ? trovato.arrivo : trovato.partenza;
+        return scarto == null ? null : Math.round(scarto);
+      }
       const testo = testi.get(tappa.da + '|' + tappa.linea);
       if (!testo || /NON GESTITA/i.test(testo)) return null;
       const trovato = arrivoDellaCorsa(parseHellobus(testo), tappa);
@@ -7627,6 +7793,7 @@
     });
     liveTappe.valori = valori;
     diagnostica.corse = richieste.size;
+    diagnostica.treniLive = treniTrovati.size;
     diagnostica.tappe = tappe.length;
     diagnostica.conRitardo = valori.filter((valore) => valore != null).length;
     diagnostica.ts = Date.now();
@@ -7634,21 +7801,25 @@
     liveTappe.ts = Date.now();
     liveTappe.caricamento = false;
     esito.ritardi = valori;
-    // Ogni risposta di HelloBus diventa un'osservazione dello storico.
+    // Ogni risposta live (bus o treno) diventa un'osservazione dello storico.
     valori.forEach((scarto, indice) => {
       const tappa = tappe[indice];
       if (tappa && scarto != null) registraRitardo(tappa.linea, scarto, tappa.partenza);
     });
-    // Dove HelloBus non ha risposto, la stima viene dallo storico e resta
-    // separata dai ritardi live: non entra nei conti di copertura e affidabilità.
+    // Dove il feed non ha risposto, la stima viene dallo storico e resta
+    // separata dai ritardi live: non entra nei conti di copertura live.
     const giornoViaggio = (() => {
       const data = dataDaGiorno(routing.giorno);
       return data ? data.getDay() : new Date().getDay();
     })();
-    esito.ritardiStimati = tappe.map((tappa, indice) => (
-      valori[indice] != null || tappa.tipo === 1 || tappa.tipo === 2
-        ? null : stimaRitardo(tappa.linea, tappa.partenza, giornoViaggio)
-    ));
+    esito.ritardiStimati = tappe.map((tappa, indice) => {
+      if (valori[indice] != null) return null;
+      // Una corsa cancellata non ha un ritardo da stimare: lo dice la scheda,
+      // non lo si copre con la mediana delle corse che hanno viaggiato.
+      const treno = treniTrovati.get(indice);
+      if (treno && treno.cancellata) return null;
+      return stimaRitardo(tappa.linea, tappa.partenza, giornoViaggio);
+    });
     esito.stimaStorico = esito.ritardiStimati.some((stima) => stima != null);
     // I conti dei cambi a rischio e dell'affidabilità li fa il motore:
     // qui si passano solo i ritardi appena letti, allineati alle tappe.
@@ -7656,11 +7827,14 @@
       tipo: tappa.tipo,
       arrivo: tappa.arrivo,
       partenza: tappa.partenza,
-      ritardoLive: valori[indice]
+      ritardoLive: valori[indice],
+      // Il cambio a rischio può nascere anche dalla mediana storica: il
+      // rischio lo dichiara con `stima`, non lo spaccia per live.
+      ritardoPrevisto: tappa.ritardoPrevisto
     }));
     esito.rischi = Intelligenza.rischioCambi(conRitardo);
-    // Una parola sull'affidabilità solo se HelloBus ha risposto per tutte le
-    // corse bus. Con un dato parziale la parola sarebbe una promessa che non
+    // Una parola sull'affidabilità solo se il feed ha risposto per tutte le
+    // corse. Con un dato parziale la parola sarebbe una promessa che non
     // possiamo mantenere: si dichiara la copertura, non il verdetto.
     const copertura = Intelligenza.coperturaRealtime(conRitardo);
     esito.coperturaLive = copertura;
@@ -7816,14 +7990,39 @@
   }
 
   function lineeDaInterrogare(fermata) {
+    // Tutte le linee attive della fermata, non solo le prime quattro: a uno
+    // snodo come la Stazione Centrale la quinta linea restava senza tempo
+    // reale. L'ordine numerico serve solo a rendere leggibile la diagnostica.
     return lineaDi(fermata)
       .filter((l) => /^[A-Za-z0-9]{1,4}$/.test(l))
       .sort((a, b) => {
         const na = /^\d+$/.test(a) ? 0 : 1;
         const nb = /^\d+$/.test(b) ? 0 : 1;
         return na - nb || a.localeCompare(b, 'it', { numeric: true });
-      })
-      .slice(0, 4);
+      });
+  }
+
+  // Un piccolo pool di richieste parallele: le fermate grandi possono avere
+  // decine di linee e un Promise.all unico le manderebbe tutte insieme al
+  // relay. L'ordine del risultato resta quello delle linee.
+  async function inBlocchi(elementi, quanti, compito) {
+    const risultato = new Array(elementi.length);
+    let prossimo = 0;
+    async function operaio() {
+      while (prossimo < elementi.length) {
+        const indice = prossimo;
+        prossimo += 1;
+        try {
+          risultato[indice] = await compito(elementi[indice], indice);
+        } catch (errore) {
+          risultato[indice] = null;
+        }
+      }
+    }
+    const operai = [];
+    for (let i = 0; i < Math.min(quanti, elementi.length); i += 1) operai.push(operaio());
+    await Promise.all(operai);
+    return risultato;
   }
 
   // Il dataset lega le linee al codice palina: alcuni nodi "hub" (la Stazione
@@ -7847,6 +8046,10 @@
 
   async function caricaLive(forza) {
     const fermata = fermataLive();
+    // Gli orari servono a sapere quali linee passano davvero: senza, una
+    // fermata usa il solo dataset ufficiale e può perdere una linea attiva
+    // come N5. Il caricamento, se finisce dopo, richiama questa funzione.
+    preparaLinee();
     if (!fermata) {
       live.stato = 'nessuna-fermata';
       live.avviso = '';
@@ -7890,13 +8093,10 @@
     const scadenzaTotale = new Promise((risolvi) => {
       setTimeout(() => risolvi(null), 15000);
     });
-    const risposte = await Promise.race([Promise.all(linee.map(async (linea) => {
-      try {
-        return await queryHellobus(palina.id, linea, segnale);
-      } catch (errore) {
-        return null;
-      }
-    })), scadenzaTotale]);
+    const risposte = await Promise.race([
+      inBlocchi(linee, 6, (linea) => queryHellobus(palina.id, linea, segnale)),
+      scadenzaTotale
+    ]);
     if (segnale.aborted) {
       // Se ad abortire è stata una richiesta più recente, quella si occupa
       // dello stato; altrimenti lo spinner resterebbe acceso per sempre.
@@ -7944,7 +8144,10 @@
       unici.push(arrivo);
     });
     unici.sort((a, b) => a.minuti - b.minuti);
-    live.items = unici.slice(0, 12);
+    // Nessun taglio: a una fermata con molte linee i dati live oltre il
+    // dodicesimo arrivo sparivano e la corsa tornava a sembrare solo
+    // programmata. L'elenco unisce già tutto e mostra la giornata.
+    live.items = unici;
     live.ts = Date.now();
     live.stato = 'ok';
     scrivi('tperzc_live_' + palina.id, JSON.stringify({ ts: live.ts, items: live.items }));
@@ -8365,13 +8568,14 @@
   }
 
   /* ------------------------------------------------------------------ *
-   * Posizione dei bus sulla mappa (stimata)
+   * Posizione dei bus sulla mappa
    * ------------------------------------------------------------------ */
   // HelloBus dice quando passa il bus, non dove sia: la posizione si ricava
-  // dall'orario della corsa lungo il suo tracciato. Se l'arrivo è live si
-  // tiene conto dell'anticipo o del ritardo dichiarato, altrimenti si assume
-  // che il bus sia in orario. In entrambi i casi è una stima, e la scheda lo
-  // scrive invece di far credere a un GPS.
+  // dall'orario della corsa lungo il suo tracciato. BusOne pubblica anche le
+  // posizioni GPS dei mezzi TPER: quando una corsa BusOne coincide con quella
+  // TPER per linea, fermata, orario e capolinea, il marker usa il GPS vero.
+  // Senza incrocio resta la stima, dichiarata come tale; se BusOne ha solo il
+  // ritardo, la stima parte da quell'orario invece che dall'orario teorico.
   function rimuoviMarkerBus() {
     busMappa.marker.forEach((m) => { try { m.remove(); } catch (errore) { /* già via */ } });
     busMappa.marker = [];
@@ -8423,7 +8627,7 @@
     return migliore && migliore.scarto <= 20 * 60 ? migliore.partenza : null;
   }
 
-  function posizioneStimata(partenza, arrivo, adessoSec) {
+  function posizioneStimata(partenza, arrivo, adessoSec, ritardoBusOne) {
     const traccia = partenza && partenza.tragitto;
     if (!traccia || traccia.forma == null || traccia.forma < 0) return null;
     if (typeof Posizioni === 'undefined' ||
@@ -8431,10 +8635,11 @@
     const geometria = TPERRouting.formaDettaglio(traccia.forma);
     if (!geometria) return null;
     // Con il live l'orologio del bus è l'orario programmato meno i minuti che
-    // HelloBus dichiara; senza live si assume che rispetti l'orario.
+    // HelloBus dichiara. Senza live, un ritardo BusOne sposta l'orologio della
+    // corsa: a un ritardo di 3 minuti il bus è dove sarebbe passato 3 minuti fa.
     const istante = arrivo.tipo === 'live'
       ? partenza.orario - Math.round(arrivo.minuti * 60)
-      : adessoSec;
+      : (ritardoBusOne != null ? adessoSec - Math.round(ritardoBusOne) : adessoSec);
     const punto = Posizioni.stimaPosizione({
       punti: geometria.punti,
       posizioni: geometria.posizioni,
@@ -8442,21 +8647,34 @@
       orari: traccia.orari,
       istante: istante
     });
-    return punto ? { punto: punto, live: arrivo.tipo === 'live' } : null;
+    if (!punto) return null;
+    return {
+      punto: punto,
+      live: arrivo.tipo === 'live',
+      busOne: arrivo.tipo !== 'live' && ritardoBusOne != null
+    };
   }
 
   function aggiornaNotaBus(trovati) {
     const nota = $('bus-mappa-nota');
     if (!nota) return;
     if (!trovati.length) { nota.hidden = true; return; }
+    const gps = [];
     const live = [];
+    const ritardo = [];
     const stima = [];
     trovati.forEach((voce) => {
-      const elenco = voce.live ? live : stima;
+      const elenco = voce.fonte === 'gps' ? gps :
+        (voce.fonte === 'live' ? live : (voce.fonte === 'busone' ? ritardo : stima));
       if (elenco.indexOf(voce.arrivo.linea) < 0) elenco.push(voce.arrivo.linea);
     });
     const parti = [];
-    if (live.length) parti.push('bus ' + live.join(', ') + ' in tempo reale');
+    if (gps.length) parti.push('bus ' + gps.join(', ') + ' con GPS BusOne');
+    if (live.length) parti.push('bus ' + live.join(', ') + ' in tempo reale TPER');
+    if (ritardo.length) {
+      parti.push('bus ' + ritardo.join(', ') +
+        (ritardo.length === 1 ? ' stimato' : ' stimati') + ' da BusOne');
+    }
     if (stima.length) {
       parti.push('bus ' + stima.join(', ') + (stima.length === 1 ? ' stimato' : ' stimati') + ' dall\'orario');
     }
@@ -8491,11 +8709,31 @@
     const token = (busMappa.token += 1);
     // Gli orari stanno ancora arrivando: si riproverà al loro caricamento.
     if (!TPERRouting.disponibile()) return;
-    try {
-      await TPERRouting.caricaTracciati(URL_TRACC_GZ, URL_TRACC);
-    } catch (errore) {
-      return;   // senza tracciato non c'è una posizione da mostrare
+    // I due download non dipendono l'uno dall'altro. Se BusOne non risponde,
+    // restano le posizioni stimate dal tracciato; se manca il tracciato, un GPS
+    // BusOne può comunque essere mostrato.
+    const busOnePronto = typeof BusOne !== 'undefined' && BusOne.prepara
+      ? BusOne.prepara().catch(() => null)
+      : Promise.resolve(null);
+    // BusOne non deve ritardare i marker già stimati: si aspetta al massimo
+    // 2,5 secondi, poi si disegna e si riaggiorna quando il feed arriva.
+    const esiti = await Promise.all([
+      TPERRouting.caricaTracciati(URL_TRACC_GZ, URL_TRACC).then(() => true).catch(() => false),
+      Promise.race([
+        busOnePronto,
+        new Promise((risolvi) => setTimeout(() => risolvi(null), 2500))
+      ])
+    ]);
+    const busOneDati = esiti[1];
+    if (!busOneDati) {
+      busOnePronto.then((dati) => {
+        if (dati && dati.fresco && token === busMappa.token && vistaAttiva === 'orari') {
+          aggiornaBusMappa(fermata);
+        }
+      }).catch(() => {});
     }
+    const busOneProntoPerIncrocio = !!(busOneDati && busOneDati.fresco &&
+      typeof BusOne !== 'undefined' && BusOne.incrociaDati);
     const corrente = fermataLive();
     if (token !== busMappa.token || vistaAttiva !== 'orari' ||
         !corrente || corrente.id !== fermata.id) return;
@@ -8503,7 +8741,7 @@
       .filter((arrivo) => arrivo && arrivo.minuti != null && arrivo.minuti >= 1 && arrivo.minuti <= 30)
       .filter((arrivo) => !orariGiorno.linea ||
         baseLineaMappa(arrivo.linea) === orariGiorno.linea)
-      .slice(0, 8);
+      .slice(0, 24);
     const partenze = TPERRouting.partenzeFermata(fermata.id, dataMappa())
       .filter((partenza) => partenza.tipo !== 1 && partenza.tipo !== 2);
     const adesso = new Date();
@@ -8512,13 +8750,36 @@
     const visti = new Set();
     arrivi.forEach((arrivo) => {
       const partenza = partenzaPerArrivo(partenze, arrivo, adessoSec);
-      if (!partenza) return;
-      const esito = posizioneStimata(partenza, arrivo, adessoSec);
-      if (!esito) return;
-      const chiave = Math.round(esito.punto.lat * 1e4) + '|' + Math.round(esito.punto.lon * 1e4);
+      const incrocio = busOneProntoPerIncrocio
+        ? BusOne.incrociaDati(busOneDati.veicoli, busOneDati.corse, {
+            linea: arrivo.linea,
+            fermataId: fermata.id,
+            targetSec: adessoSec + arrivo.minuti * 60,
+            capolineaId: partenza ? partenza.capolineaId : null
+          })
+        : null;
+      const gps = !!(incrocio && incrocio.gps && incrocio.veicolo &&
+        Number.isFinite(incrocio.veicolo.lat) && Number.isFinite(incrocio.veicolo.lon));
+      const esito = posizioneStimata(partenza, arrivo, adessoSec,
+        incrocio && !gps ? incrocio.ritardo : null);
+      const punto = gps
+        ? { lat: incrocio.veicolo.lat, lon: incrocio.veicolo.lon }
+        : (esito && esito.punto);
+      if (!punto) return;
+      const chiave = gps
+        ? 'gps|' + incrocio.veicolo.id
+        : Math.round(punto.lat * 1e4) + '|' + Math.round(punto.lon * 1e4);
       if (visti.has(chiave)) return;
       visti.add(chiave);
-      trovati.push({ arrivo: arrivo, punto: esito.punto, live: esito.live });
+      const fonte = gps ? 'gps' : (esito.live ? 'live' : (esito.busOne ? 'busone' : 'orario'));
+      trovati.push({
+        arrivo: arrivo,
+        punto: punto,
+        live: gps || esito.live,
+        gps: gps,
+        fonte: fonte,
+        veicolo: gps ? incrocio.veicolo.id : null
+      });
     });
     rimuoviMarkerBus();
     busMappa.ultimi = trovati;
@@ -8529,7 +8790,10 @@
     const oraDato = live.ts ? hhmm(new Date(live.ts).getHours() * 3600 + new Date(live.ts).getMinutes() * 60) : '';
     trovati.forEach((voce) => {
       const elemento = document.createElement('div');
-      elemento.className = 'bus-mappa' + (voce.live ? '' : ' stimato') + (vecchio ? ' vecchio' : '');
+      const eGps = !!voce.gps;
+      const vecchioMarker = vecchio && !eGps;
+      elemento.className = 'bus-mappa' + (voce.live ? '' : ' stimato') +
+        (eGps ? ' gps' : '') + (vecchioMarker ? ' vecchio' : '');
       const linea = voce.arrivo.linea;
       const quanti = Math.max(1, voce.arrivo.minuti);
       const direzione = voce.arrivo.destinazione
@@ -8538,19 +8802,28 @@
       elemento.setAttribute('role', 'button');
       elemento.tabIndex = 0;
       elemento.setAttribute('aria-label', 'Linea ' + linea + ', ' + quanti + ' minuti' +
-        (direzione ? ', direzione ' + direzione : '') + (voce.live ? ', tempo reale' : ', stima dall\'orario') +
-        (vecchio ? ', ultimo dato alle ' + oraDato : ''));
+        (direzione ? ', direzione ' + direzione : '') +
+        (eGps ? ', posizione GPS BusOne' : (voce.live ? ', tempo reale' :
+          (voce.fonte === 'busone' ? ', stima da BusOne' : ', stima dall\'orario'))) +
+        (vecchioMarker ? ', ultimo dato alle ' + oraDato : ''));
       elemento.style.setProperty('--bus-colore', coloreTracciato(linea) || '#C1121F');
       const tag = document.createElement('span');
       tag.className = 'bus-mappa-tag';
       tag.textContent = linea + ' · ' + quanti + ' min';
+      if (eGps) {
+        tag.appendChild(document.createTextNode(' '));
+        const gpsTag = document.createElement('span');
+        gpsTag.className = 'bus-mappa-gps';
+        gpsTag.textContent = 'GPS';
+        tag.appendChild(gpsTag);
+      }
       if (direzione) {
         const dest = document.createElement('span');
         dest.className = 'bus-mappa-dest';
         dest.textContent = '→ ' + direzione;
         tag.appendChild(dest);
       }
-      if (vecchio) {
+      if (vecchioMarker) {
         const eta = document.createElement('span');
         eta.className = 'bus-mappa-eta';
         eta.textContent = 'ultimo dato ' + oraDato;
@@ -8580,7 +8853,7 @@
     // Il margine in basso tiene i marker sopra il pannello, non sotto. La firma
     // cambia quando entrano o escono bus, così non si reinquadra a ogni tick.
     const firma = fermata.id + '|' + trovati
-      .map((voce) => voce.arrivo.linea + ':' + voce.arrivo.ora)
+      .map((voce) => voce.arrivo.linea + ':' + voce.arrivo.ora + ':' + voce.fonte)
       .sort().join(';');
     if (busMappa.inquadrata !== firma && fermata.lat != null && fermata.lon != null) {
       busMappa.inquadrata = firma;
@@ -8655,6 +8928,11 @@
         segnaUltimaCorsa(routing.esito);
         if (vistaAttiva === 'percorso') disegnaPercorso();
       }
+      // La prima lettura della fermata può essere partita prima degli orari e
+      // aver chiesto solo le linee del dataset ufficiale: N5, per esempio, non
+      // c'è. Appena l'indice è pronto si rilegge il tempo reale con le linee
+      // attive davvero, altrimenti quella corsa resterebbe senza live.
+      if (vistaAttiva === 'orari' && fermataLive()) caricaLive(true);
     }).catch(() => { /* la ricerca delle fermate funziona lo stesso */ })
       .finally(() => { lineeInCaricamento = false; });
   }
@@ -9364,8 +9642,8 @@
     if (!box || box.dataset.pronto === '1') return;
     box.dataset.pronto = '1';
     box.innerHTML =
-      '<div><h3>Tempo reale</h3><p>Gli arrivi arrivano da HelloBus, il servizio TPER. LIVE = posizione reale del bus. ORARIO = orario programmato. Per i treni esiste solo l\'orario programmato.</p></div>' +
-      '<div><h3>Dati</h3><p>Fermate, zone e linee: open data TPER / Regione Emilia-Romagna (CC BY 3.0 IT). Orari bus: GTFS TPER. Orari treni: GTFS Trenitalia (CC BY 4.0), conversione deryclem/trenitalia-gtfs. Percorsi a piedi: OSRM / OpenStreetMap.</p>' +
+      '<div><h3>Tempo reale</h3><p>Gli arrivi dei bus arrivano da HelloBus, il servizio TPER. LIVE = posizione reale del bus. ORARIO = orario programmato. Per i treni, dove la stazione è coperta, il ritardo arriva dal GTFS-RT nazionale Trenitalia pubblicato da BusOne; altrove resta l\'orario programmato.</p></div>' +
+      '<div><h3>Dati</h3><p>Fermate, zone e linee: open data TPER / Regione Emilia-Romagna (CC BY 3.0 IT). Orari bus: GTFS TPER. Orari treni: GTFS Trenitalia (CC BY 4.0), conversione deryclem/trenitalia-gtfs. Ritardi treni: GTFS-RT Trenitalia via BusOne, uso non commerciale con attribuzione. Percorsi a piedi: OSRM / OpenStreetMap.</p>' +
       '<p>Treni coperti: Bologna C.le, Imola, Bologna–Pianoro, la S1 Bologna–Porretta e la S2A Bologna–Vignola.</p>' +
       '<p>Fermate aggiornate al ' + esc(aggiornato || 'non disponibile') + '. Prezzi indicativi: verifica su tper.it.</p>' +
       '<a href="https://www.tper.it" target="_blank" rel="noopener">Apri tper.it</a></div>' +

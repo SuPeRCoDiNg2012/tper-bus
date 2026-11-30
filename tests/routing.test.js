@@ -475,6 +475,28 @@ test('il criterio combinato usa ritardo, ora e pesi dell’intelligenza', async 
   assert.equal(routing.graduatoria([inRitardo, puntuale], { criterio: 'combinato' })[0], puntuale);
 });
 
+test('l\'affidabilità storica guida la scelta anche senza dati live', async () => {
+  const routing = await caricaRouting(dati([]));
+  routing.impostaIntelligenza(require('../intelligenza'));
+
+  const puntuale = esitoFinto([
+    tappaFinta('20', 600, 1100, 4, 300),
+    tappaFinta('27', 1200, 2000, 4, 600)
+  ]);
+  // Firma diversa, altrimenti il pool considera le due soluzioni la stessa.
+  const incerta = esitoFinto([
+    tappaFinta('20', 600, 1100, 4, 300),
+    tappaFinta('25', 1200, 2000, 4, 600)
+  ]);
+  puntuale.affidabilitaStorica = 0.9;
+  incerta.affidabilitaStorica = 0.35;
+  // Nessun dato live: il punteggio deve usare la stima storica, non ignorarla.
+  routing.punteggio(puntuale);
+  routing.punteggio(incerta);
+  assert.ok(incerta.punteggio.costoCombinato > puntuale.punteggio.costoCombinato);
+  assert.equal(routing.migliore([incerta, puntuale], { criterio: 'combinato' }), puntuale);
+});
+
 test('la fascia di punta pesa solo nel criterio combinato', async () => {
   const routing = await caricaRouting(dati([]));
   routing.impostaIntelligenza(require('../intelligenza'));

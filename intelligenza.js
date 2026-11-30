@@ -45,15 +45,26 @@
     return 0.05;
   }
 
+  // Il ritardo che conta: prima il live, poi la mediana dello storico. Il
+  // secondo è una stima, ma è meglio di un cambio dichiarato sicuro quando la
+  // linea che arriva è cronica.
+  function ritardoEffettivo(tappa) {
+    if (!tappa) return 0;
+    const live = Number(tappa.ritardoLive);
+    if (Number.isFinite(live)) return Math.max(0, live);
+    const previsto = Number(tappa.ritardoPrevisto);
+    return Number.isFinite(previsto) ? Math.max(0, previsto) : 0;
+  }
+
   // Buffer effettivo = attesa prevista meno il ritardo già accumulato dalla
-  // corsa che arriva. Il ritardo live, se c'è, mangia il buffer.
+  // corsa che arriva. Il ritardo live, se c'è, mangia il buffer; in mancanza
+  // vale la stima storica, dichiarata come tale.
   function bufferEffettivo(tappaArrivo, tappaPartenza) {
     if (!tappaArrivo || !tappaPartenza) return null;
     const arrivo = Number(tappaArrivo.arrivo);
     const partenza = Number(tappaPartenza.partenza);
     if (!Number.isFinite(arrivo) || !Number.isFinite(partenza)) return null;
-    const ritardo = Number(tappaArrivo.ritardoLive);
-    return partenza - arrivo - (Number.isFinite(ritardo) && ritardo > 0 ? ritardo : 0);
+    return partenza - arrivo - ritardoEffettivo(tappaArrivo);
   }
 
   // Elenca solo i cambi che rischiano davvero: sotto il 50% non è un
@@ -66,13 +77,17 @@
       if (buffer === null) continue;
       const probabilita = probabilitaCambio(buffer);
       if (probabilita <= 0.5) continue;
-      const ritardo = Number(tappe[i] && tappe[i].ritardoLive);
+      const tappa = tappe[i];
+      const live = haRitardo(tappa);
+      const ritardo = ritardoEffettivo(tappa);
       rischi.push({
         indice: i,
         buffer,
         probabilita,
-        motivo: Number.isFinite(ritardo) && ritardo > 0
-          ? 'ritardo di ' + Math.round(ritardo / 60) + ' min sulla corsa che arriva'
+        stima: !live && ritardo > 0,
+        motivo: ritardo > 0
+          ? (live ? 'ritardo di ' : 'ritardo previsto di ') +
+            Math.round(ritardo / 60) + ' min sulla corsa che arriva'
           : 'attesa di ' + Math.round(buffer / 60) + ' min: troppo poca'
       });
     }
@@ -85,8 +100,7 @@
     if (!Array.isArray(tappe)) return 0;
     let accumulato = 0;
     tappe.forEach((tappa) => {
-      const live = Number(tappa && tappa.ritardoLive);
-      if (Number.isFinite(live) && live > 0) accumulato = Math.max(accumulato, live);
+      accumulato = Math.max(accumulato, ritardoEffettivo(tappa));
     });
     return accumulato;
   }
@@ -115,19 +129,18 @@
     return 1;
   }
 
-  // Quante corse bus hanno davvero un ritardo noto. Serve a non spacciare per
-  // «in orario» un viaggio in cui HelloBus ha risposto solo per una tappa.
-  // `treni` dice se il viaggio contiene un treno: il verdetto vale solo per i
-  // bus, perché per i treni non esiste un feed in tempo reale.
+  // Quante corse hanno davvero un ritardo noto. Serve a non spacciare per
+  // «in orario» un viaggio in cui il feed ha risposto solo per una tappa. Da
+  // quando anche i treni hanno il loro GTFS-RT, il verdetto copre tutte le
+  // corse; `treni` resta per la diagnostica di campo.
   function coperturaRealtime(tappe) {
     if (!Array.isArray(tappe)) return { corse: 0, note: 0, treni: false, completa: false };
-    const bus = tappe.filter((t) => t && t.tipo !== 1 && t.tipo !== 2);
-    const note = bus.filter(haRitardo).length;
+    const note = tappe.filter(haRitardo).length;
     return {
-      corse: bus.length,
+      corse: tappe.length,
       note: note,
-      treni: bus.length < tappe.length,
-      completa: bus.length > 0 && note === bus.length
+      treni: tappe.some((t) => t && (t.tipo === 1 || t.tipo === 2)),
+      completa: tappe.length > 0 && note === tappe.length
     };
   }
 
@@ -368,6 +381,7 @@
     PESI,
     SOGLIE,
     probabilitaCambio,
+    ritardoEffettivo,
     bufferEffettivo,
     rischioCambi,
     ritardoCascata,

@@ -13,7 +13,9 @@ Web app mobile-first (PWA) per calcolare zone tariffarie, costo del biglietto e 
 | Dati fermate bus | Dataset open data Regione Emilia-Romagna | 0 € — licenza aperta | Aggiornato ogni notte dal workflow `aggiorna-dati` (non in tempo reale) | https://dati.emilia-romagna.it/dataset/tper-fermate-autobus |
 | Linee/orari (GTFS) | Feed open data GTFS ufficiale TPER | 0 € — licenza open data | File grande: va preprocessato offline con lo script incluso, non scaricato dal browser | https://solweb.tper.it/web/tools/open-data/open-data-download.aspx |
 | Orari in tempo reale | TPER HelloBus (web service XML pubblico) | 0 € — nessuna API key | Il servizio non invia header CORS: l'app passa da un Worker proprio (`hellobus-proxy.zeno-astolfi12.workers.dev`) e, se non risponde, dal relay pubblico `api.allorigins.win`, sostituibile dal menu → Informazioni e fonti dati | https://hellobuswsweb.tper.it/web-services/hellobus.asmx |
-| Calcolo del percorso | Motore RAPTOR in `routing.js` sugli orari programmati GTFS TPER (bus) e Trenitalia (treni) | 0 € — nessuna API esterna, nessuna key | Orari di tabella: la prima corsa bus mostra il passaggio reale da HelloBus, i treni restano sull'orario programmato perché non esiste un feed aperto. Il piano considera tempi di cambio diversi per bus e treno e propone percorsi alternativi distinti | https://developers.google.com/transit/gtfs |
+| Posizioni GPS dei bus | GTFS-RT TPER pubblicato da BusOne | 0 € — nessuna chiave, uso non commerciale con attribuzione | Due feed aperti: posizioni di tutti i mezzi e aggiornamenti per fermata. L'app legge il feed intero e lo incrocia con gli arrivi HelloBus per linea, fermata, orario e capolinea; il GPS compare solo quando l'incrocio è certo, altrimenti resta la stima dichiarata | https://proxy.busone.app/tper/gtfs-rt/vehicle-positions.json · https://proxy.busone.app/tper/gtfs-rt/trip-updates.json |
+| Calcolo del percorso | Motore RAPTOR in `routing.js` sugli orari programmati GTFS TPER (bus) e Trenitalia (treni) | 0 € — nessuna API esterna, nessuna key | Orari di tabella: la prima corsa bus mostra il passaggio reale da HelloBus, i treni usano il GTFS-RT nazionale quando la stazione è coperta. Il piano considera tempi di cambio diversi per bus e treno e propone percorsi alternativi distinti | https://developers.google.com/transit/gtfs |
+| Ritardi dei treni | GTFS-RT nazionale Trenitalia via BusOne | 0 € — nessuna chiave, uso non commerciale con attribuzione | Solo per le 25 stazioni mappate in `data/treni-rt.json`; per le altre resta lo storico. Il feed descrive i treni di oggi | https://proxy.busone.app/trenitalia/gtfs-rt/trip-updates.json |
 | Meteo | Open-Meteo (`api.open-meteo.com`) | 0 € — uso non commerciale, nessuna chiave | Solo per pesare i tratti a piedi quando piove, nevica o c'è vento forte. Se non risponde, il percorso si calcola come sempre e non compare nessuna nota. La posizione inviata è quella della fermata di partenza | https://open-meteo.com |
 | Percorsi a piedi | OSRM pedonale pubblico FOSSGIS (`routing.openstreetmap.de`) | 0 € — nessuna API key | Solo online: se il servizio non risponde o manca la rete si usa il segmento diritto. La richiesta contiene solo le coordinate del tratto | https://routing.openstreetmap.de |
 | Coordinate stazioni | OpenStreetMap / FER, con integrazione manuale | 0 € — ODbL | Solo per le stazioni ferroviarie; nessun dato personale | https://www.openstreetmap.org |
@@ -37,6 +39,9 @@ tper-zone-calc/
 ├── index.html                    # Struttura e stili dell'app (mappa, ricerca, bottom sheet)
 ├── app.js                        # Logica: fermate, calcolo zone, orari live, mappa
 ├── routing.js                    # Calcolo del percorso (linee, orari, cambi) sugli orari GTFS
+├── intelligenza.js               # Pesi, ritardi, storico locale, meteo e suggerimenti
+├── treni-live.js                 # GTFS-RT Trenitalia via BusOne: ritardo del treno per tappa
+├── busone.js                     # GTFS-RT TPER via BusOne: GPS e ritardi dei bus, incrociati con HelloBus
 ├── vista-percorso.js             # Rendering HTML della scheda percorso (tempi, cambi, tratti a piedi)
 ├── tariffe.js                    # Logica pura di zone e prezzi (testabile senza DOM)
 ├── piedi.js                      # URL, cache e parsing OSRM pedonale (coordinate [lon, lat])
@@ -54,6 +59,8 @@ tper-zone-calc/
 │   ├── fermate.json                # 9.677 fermate: bus reali + stazioni ferroviarie e people mover
 │   ├── linee-per-fermata.json      # Linee che servono ciascuna fermata (dal dataset ufficiale)
 │   ├── linee-colori.json           # Colore ufficiale di ogni linea (GTFS route_color) per scheda e mappa
+│   ├── treni-rt.json                # Stazioni coperte dal feed treni: id app → codice RF e nome
+│   ├── busone-linee.json            # route_id BusOne → nome linea TPER (401 route)
 │   ├── orari.json                  # Orari di tutte le corse bus + 3.815 corse treno/people mover (~6,0 MB)
 │   ├── orari.json.gz               # Stessa cosa in gzip (~280 KB): è questo che l'app scarica
 │   ├── tracciati.json              # Geometrie reali di bus e treni/people mover (1.681 forme, ~1,9 MB)
@@ -71,6 +78,8 @@ tper-zone-calc/
 │   └── preprocess-gtfs.js          # (opzionale) elabora il GTFS completo, utile solo per dati extra
 ├── tests/
 │   ├── dati.test.js                # Invarianti dei JSON (fermate, corse, forme, treni)
+│   ├── busone.test.js              # Incrocio dei feed BusOne con gli arrivi TPER
+│   ├── treni-live.test.js          # Aggancio del feed treni per stazione e orario
 │   ├── routing.test.js             # Percorsi, cambi, cammini, calendari e mezzanotte
 │   ├── tariffe.test.js             # Zone e prezzi bus/treno
 │   ├── piedi.test.js               # Coordinate, chiave e risposta OSRM pedonale
@@ -290,6 +299,8 @@ Le zone neutre non aggiungono scatti se solo attraversate; aggiungono uno scatto
 - Treno regionale: tariffa regionale Trenitalia Tper a scaglioni di km, 2ª classe (1–10 km 2,90 €, 11–20 3,40 €, 21–30 4,00 €, 31–40 4,90 €, 41–50 5,40 €, 51–60 5,70 €, 61–70 6,40 €, …). Bologna–Imola sono 34 km, quindi 4,90 €: non 3,10 € come diceva la vecchia stima "a due zone". L'app misura i km in linea d'aria tra le due fermate, quindi vicino ai confini di scaglione il prezzo può differire di una fascia. Le linee FER (Bologna–Portomaggiore, Bologna–Vignola) fanno eccezione: lì valgono i titoli a zone, come sui bus.
 - Marconi Express (MEX): tariffa separata, non coperta dall'abbonamento TPER. Aeroporto–Bologna Centrale 12,80 €; Bologna Centrale–Lazzaretto 2,30 €. L'app la mostra quando il percorso usa MEX.
 
+Nella scheda del percorso il biglietto è quello giusto per l'itinerario scelto: urbano 2,30 € (75 minuti), 2 zone 2,90 € (60 minuti), regionale a km, MEX separato. Se il viaggio supera la validità e prevede un cambio, l'app dice che serve il secondo titolo e mostra il totale. Il pulsante di acquisto apre il canale ufficiale — Roger per i titoli TPER, Trenitalia Tper per i regionali, il sito Marconi Express per il people mover: l'app non vende biglietti e non gestisce pagamenti.
+
 **Verifica sempre il prezzo esatto su tper.it, trenitaliatper.it o sul calcolatore ufficiale** (https://solweb.tper.it/web/tools/zone-calculator.aspx): questa app fornisce una stima rapida, non un biglietto valido.
 
 ## Provare l'app in locale (prima del deploy)
@@ -343,7 +354,7 @@ Lo script legge `git log` dalla cartella del progetto, quindi va lanciato dove c
 - La logica di calcolo gestisce i casi "urbano↔urbano" e "urbano↔extraurbano" con regole precise; per tratte tra due zone extraurbane l'app rimanda al calcolatore ufficiale TPER, perché il numero di scatti dipende dal percorso esatto.
 - **Percorso**: il pianificatore usa gli orari programmati del GTFS e parte dalla data e ora scelte. Il cambio tra due bus chiede 3 minuti (30 secondi se è la stessa linea), quello che coinvolge un treno 4 (banchina e scale) e 6 tra due treni; le alternative si ottengono vietando a turno la linea principale, così non sono quattro partenze della stessa corsa. Con "Arriva entro" le opzioni sono ordinate dall'arrivo più tardi ma in tempo, con 5 minuti di margine richiesti sulla scadenza. La domenica il feed TPER include soprattutto corse extraurbane: per molte fermate urbane il risultato può essere "nessun collegamento", ed è un limite del dato, non dell'app. I treni sono usabili su Bologna C.le, Imola, Pianoro, la S1 Bologna–Porretta e la S2A Bologna–Vignola; il Marconi Express collega Bologna C.le, Lazzaretto e l'aeroporto. Per le altre stazioni ferroviarie (codici `TRN…`) non ci sono orari aperti e l'app suggerisce una fermata vicina.
 - **Percorsi a piedi**: la geometria arriva da OSRM pedonale FOSSGIS, che richiede connessione. Senza rete, o se il servizio è occupato, i tratti a piedi restano segmenti diritti tratteggiati; il percorso e i prezzi funzionano comunque.
-- **Orari in tempo reale**: la vista orari interroga HelloBus, il servizio TPER con la posizione GPS dei bus. Anche la scheda del percorso mostra il passaggio reale della prima corsa bus (LIVE o orario programmato, con l'eventuale ritardo) e lo aggiorna ogni 30 secondi. Per i treni non esiste un feed in tempo reale aperto: l'app lo scrive e mostra l'orario programmato invece di inventare un ritardo. Il servizio non abilita CORS, quindi dal browser si passa da un Worker proprio (`hellobus-proxy.zeno-astolfi12.workers.dev`) e, in fallback, dal relay pubblico `api.allorigins.win`. I relay gratuiti possono essere lenti o non raggiungibili: in quel caso l'app mostra un messaggio con "Riprova" e il pulsante "Usa il relay predefinito". Nel menu → Informazioni e fonti dati puoi incollare un relay tuo (`https://tuo-relay/?url={url}`) per non dipendere da servizi terzi.
+- **Orari in tempo reale**: la vista orari interroga HelloBus per gli arrivi e BusOne per le posizioni GPS e i ritardi dei bus, incrociati per linea, fermata, orario e capolinea. Anche la scheda del percorso mostra il passaggio reale della prima corsa bus (LIVE o orario programmato, con l'eventuale ritardo) e lo aggiorna ogni 30 secondi. I treni usano il GTFS-RT nazionale pubblicato da BusOne: il ritardo di salita e di discesa viene agganciato per stazione e orario, propagato all'arrivo finale e al rischio di perdere la coincidenza. Dove la stazione non è nella mappa `data/treni-rt.json` resta l'orario programmato, dichiarato. HelloBus non abilita CORS, quindi dal browser si passa da un Worker proprio (`hellobus-proxy.zeno-astolfi12.workers.dev`) e, in fallback, dal relay pubblico `api.allorigins.win`. I relay gratuiti possono essere lenti o non raggiungibili: in quel caso l'app mostra un messaggio con "Riprova" e il pulsante "Usa il relay predefinito". Nel menu → Informazioni e fonti dati puoi incollare un relay tuo (`https://tuo-relay/?url={url}`) per non dipendere da servizi terzi.
 - Alcuni codici fermata del dataset regionale non sono gestiti da HelloBus o non hanno corse nelle ore serali: l'app lo segnala con un messaggio invece di mostrare un elenco vuoto.
 - Le tile della mappa arrivano da OpenFreeMap/OpenStreetMap: senza connessione la mappa resta grigia, ma ricerca fermate, zone e prezzi continuano a funzionare con i dati in cache.
 

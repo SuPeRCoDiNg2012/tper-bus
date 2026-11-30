@@ -1,8 +1,8 @@
 # Tutte le funzioni di Muovi Bologna
 
-Indice completo del codice: **430 funzioni** — 340 in `app.js` e 90 negli altri moduli (in `routing.js` cinque sono scritte come costanti interne) — raggruppate per area. Una riga per funzione, nell'ordine in cui compaiono nel file. La colonna «cosa fa» è volutamente di poche parole: serve a ritrovare il punto giusto, non a sostituire la lettura del codice.
+Indice completo del codice: **448 funzioni** — 340 in `app.js` e 108 negli altri moduli (in `routing.js` cinque sono scritte come costanti interne) — raggruppate per area. Una riga per funzione, nell'ordine in cui compaiono nel file. La colonna «cosa fa» è volutamente di poche parole: serve a ritrovare il punto giusto, non a sostituire la lettura del codice.
 
-Nessun framework e nessun bundler: `index.html` carica gli script con `<script>` normali, `app.js` è l'unico file grande e gli altri moduli sono oggetti globali (`Utilita`, `Tariffe`, `Piedi`, `Routing`, `VistaPercorso`, `Icone`).
+Nessun framework e nessun bundler: `index.html` carica gli script con `<script>` normali, `app.js` è l'unico file grande e gli altri moduli sono oggetti globali (`Utilita`, `Tariffe`, `Piedi`, `Routing`, `VistaPercorso`, `Icone`, `BusOne`).
 
 ---
 
@@ -30,6 +30,31 @@ Colori, contrasto, cache, tempi e geometria: roba che non sa niente di bus.
 
 ---
 
+## busone.js — 18 funzioni
+
+Feed GTFS-RT TPER di BusOne: posizioni dei veicoli, aggiornamenti per fermata e incrocio con gli arrivi HelloBus. Puro, senza DOM; la rete passa da `prepara()`.
+
+| Funzione | Cosa fa |
+| --- | --- |
+| `numero(valore)` | Numero finito o `null`, senza confondere stringa vuota e zero. |
+| `seconda(valore)` | Secondi della giornata locale da un orario o da un timestamp epoch. |
+| `normalizzaFermata(valore)` | Toglie il prefisso di bacino BusOne (`f600242` → `600242`, `b2` → `2`). |
+| `chiaveLinea(nome)` | Linea normalizzata: `14/` e `13A` diventano `14` e `13`. |
+| `distanzaOraria(a, b)` | Distanza fra due orari, anche a cavallo della mezzanotte. |
+| `lineaDaRoute(routeId, linee)` | Nome TPER di un `route_id` BusOne (`r98` → `1`). |
+| `leggiVeicolo(entita, linee)` | Un veicolo con coordinate, linea, corsa e fermata corrente. |
+| `indiceVeicoli(dati, linee)` | Tutti i veicoli del feed, scartando quelli senza posizione. |
+| `leggiCorsa(entita, linee)` | Una corsa con fermate, orari, ritardi e capolinea. |
+| `indiceCorse(dati, linee)` | Tutte le corse del feed, scartando quelle senza fermate utili. |
+| `incrociaDati(veicoli, corse, query)` | Stessa corsa per linea, fermata, orario e capolinea; restituisce GPS e ritardo. |
+| `chiedi(url, opzioni)` | `fetch` con timeout di 8 secondi, per non bloccare la mappa. |
+| `preparaLinee()` | Scarica una volta la mappa `route_id` → linea. |
+| `caricaVeicoli(linee)` | Feed veicoli, con cache di 25 secondi. |
+| `caricaCorse(linee)` | Feed trip update, con cache di 60 secondi. |
+| `prepara()` | Carica mappa, veicoli e corse; dichiara se il GPS è fresco. |
+| `incrocia(query)` | Incrocio sugli ultimi dati scaricati. |
+| `dimentica()` | Svuota le cache del modulo. |
+
 ## linee.js — 12 funzioni
 
 Indice delle linee costruito dagli orari GTFS: ricerca «dove passa il 20», direzioni, sequenza fermate, partenze e ultima corsa. Puro, senza DOM.
@@ -49,7 +74,7 @@ Indice delle linee costruito dagli orari GTFS: ricerca «dove passa il 20», dir
 | `ultimaAllaFermata(linea, capolinea, idFermata, attive)` | Ultima corsa che passa davvero da una fermata. |
 | `cerca(linee, testo)` | Linee per nome esatto, prefisso o contenuto; `REG`, `RV` e `MEX` cercano per categoria ferroviaria. |
 
-## tariffe.js — 7 funzioni
+## tariffe.js — 8 funzioni
 
 | Funzione | Cosa fa |
 | --- | --- |
@@ -59,7 +84,8 @@ Indice delle linee costruito dagli orari GTFS: ricerca «dove passa il 20», dir
 | `distanzaKm(a, b)` | Distanza in linea d'aria; `null` se manca una coordinata. |
 | `prezzoTreno(km)` | Prezzo del regionale per km (`null` oltre 200 km). |
 | `avvisoConfine(fermataExtraurbana)` | Nota quando la fermata scelta esce dalla zona urbana. |
-| `calcola(partenza, destinazione, conAbbonamento, opzioni)` | Biglietto o abbonamento per una tratta, con il perché. |
+| `calcola(partenza, destinazione, conAbbonamento, opzioni)` | Biglietto o abbonamento per una tratta, con il perché, la validità e il canale di acquisto. |
+| `contaBiglietti(validita, minuti, cambi)` | Quanti titoli servono: due solo se il viaggio supera la validità e prevede un cambio. |
 
 ## piedi.js — 5 funzioni
 
@@ -237,7 +263,7 @@ Solo HTML: riceve un esito e restituisce stringhe, nessun accesso al DOM.
 | `initMappa()` | Crea la mappa MapLibre e i livelli base. |
 | `aggiornaMarker()` | Aggiorna i pin di partenza e arrivo. |
 | `inquadra(animato)` | Inquadra i punti di interesse sulla mappa. |
-| `aggiornaBusMappa(fermata)` | Posizione stimata dei bus in arrivo, inquadrata sopra il pannello. |
+| `aggiornaBusMappa(fermata)` | Posizione GPS o stimata dei bus in arrivo, inquadrata sopra il pannello. |
 | `aggiornaPinFermataScelta()` | Unico pin visibile quando è aperta la scheda di una fermata. |
 | `nascondiPoiTransito()` | Nasconde i punti di interesse durante il viaggio. |
 | `aggiungiLivelliPercorso()` | Aggiunge i livelli del percorso alla mappa. |
@@ -378,7 +404,7 @@ Solo HTML: riceve un esito e restituisce stringhe, nessun accesso al DOM.
 | `renderPercorso()` | Unica sorgente del pannello percorso. |
 | `collegaCampi()` | Aggancia i due campi di ricerca. |
 
-## Scheda viaggio e biglietto — 24
+## Scheda viaggio e biglietto — 25
 
 | Funzione | Cosa fa |
 | --- | --- |
@@ -387,7 +413,8 @@ Solo HTML: riceve un esito e restituisce stringhe, nessun accesso al DOM.
 | `totaleMinuti(e)` | Durata totale di un esito in minuti. |
 | `trattaAPiedi()` | La ricerca è solo cammino (sotto 400 m)? |
 | `trenoNellItinerario()` | C'è un treno nell'itinerario? |
-| `tariffaCorrente()` | Tariffa da mostrare per la ricerca corrente. |
+| `tariffaCorrente()` | Tariffa da mostrare per la ricerca corrente, con quantità e totale. |
+| `minutiInMezzo(e)` | Minuti da bordo a bordo, attesa del cambio compresa. |
 | `lineeBadge(e)` | Badge delle linee di un esito. |
 | `htmlRiepilogo(r)` | Riepilogo in cima alla scheda. |
 | `fermataDi(valore)` | Fermata corrispondente a un valore salvato. |
@@ -396,7 +423,7 @@ Solo HTML: riceve un esito e restituisce stringhe, nessun accesso al DOM.
 | `htmlPiediAlternativa()` | Opzione «solo a piedi». |
 | `mostraPiedi()` | Mostra il percorso a piedi. |
 | `consigliBiglietto(r)` | Consiglio su biglietto o abbonamento. |
-| `bigliettoHTML(r)` | Scheda del biglietto. |
+| `bigliettoHTML(r)` | Scheda del biglietto: titolo giusto, validità e acquisto sul canale ufficiale. |
 | `htmlDettaglio(r)` | Contenitore del dettaglio dell'itinerario. |
 | `htmlStatoPercorso()` | Stato del percorso: attesa, errore, vuoto. |
 | `listaViciniHTML()` | Fermate vicine come alternative. |
@@ -476,11 +503,15 @@ Solo HTML: riceve un esito e restituisce stringhe, nessun accesso al DOM.
 | `calcolaPercorso()` | Prepara i dati e calcola il percorso. |
 | `avviaSuggerimento(richiesta)` | Applica un suggerimento in una riga. |
 | `avviaOrologio()` | Aggiorna gli orari relativi ogni 30 secondi. |
+| `affidabilitaStorica(esito)` | Stima l'affidabilità dalle mediane delle linee e la usa nella scelta. |
+| `applicaAffidabilita(esiti)` | Ricalcola affidabilità, ritardi previsti e punteggi del pool. |
 | `primaCorsaPercorso()` | Prima corsa dell'itinerario. |
 | `hhmmDaSecondi(secondi)` | `HH:MM` da secondi del giorno. |
 | `minutiDaAdesso(secondi)` | Distanza in minuti da adesso (-720..720). |
 | `arrivoDellaCorsa(arrivi, tappa)` | Arrivo live di una corsa a una tappa. |
 | `disegnaLivePercorso()` | Aggiorna ritardi e note live nella scheda. |
+| `tempoRealeTreniDisponibile()` | Dice se il feed treni vale per il giorno del viaggio. |
+| `ritardoTreno(tappa)` | Ritardo reale di una tappa ferroviaria, o `null`. |
 | `caricaLivePercorso(forza)` | Scarica gli arrivi live delle corse del percorso. |
 | `caricaTempoRealeMex()` | Legge i minuti reali dei treni MEX da PMConnect (Marconi Express), con cache di 30 secondi. |
 | `ritardiPercorso()` | Ritardi per tappa e stato «a rischio» / «perso». |
@@ -498,7 +529,8 @@ Solo HTML: riceve un esito e restituisce stringhe, nessun accesso al DOM.
 | `minutiA(ora)` | Minuti mancanti a un orario. |
 | `parseHellobus(testo)` | Estrae gli arrivi dalla risposta HelloBus. |
 | `fermataLive()` | Fermata della vista orari. |
-| `lineeDaInterrogare(fermata)` | Linee da chiedere per una fermata. |
+| `lineeDaInterrogare(fermata)` | Tutte le linee attive da chiedere per una fermata. |
+| `inBlocchi(elementi, quanti, compito)` | Esegue richieste in parallelo a piccoli blocchi. |
 | `palinaConLinee(fermata)` | Palina con l'elenco delle linee. |
 | `caricaLive(forza)` | Carica arrivi live della fermata. |
 | `statoLiveHTML()` | Stato del live: attesa, errore, aggiornato. |

@@ -12,7 +12,21 @@ const orari = leggi('orari.json');
 const tracciati = leggi('tracciati.json');
 const fermate = leggi('fermate.json');
 const lineePerFermata = leggi('linee-per-fermata.json');
+const treniRt = leggi('treni-rt.json');
 const Linee = require('../linee');
+
+test('treni in tempo reale: la mappa usa fermate e codici RF validi', () => {
+  const ids = new Set(fermate.fermate.map((f) => f.id));
+  const rf = new Set();
+  Object.entries(treniRt.fermate).forEach(([id, voce]) => {
+    assert.ok(ids.has(id), 'stazione assente da fermate.json: ' + id);
+    assert.match(String(voce.rf), /^\d{5}$/, 'codice RF non valido: ' + id);
+    assert.equal(rf.has(voce.rf), false, 'codice RF duplicato: ' + voce.rf);
+    rf.add(voce.rf);
+  });
+  assert.ok(Object.keys(treniRt.fermate).length >= 20);
+  assert.match(treniRt.aggiornato, /^\d{4}-\d{2}-\d{2}$/);
+});
 
 test('fermata 2: elenco e mappa mostrano le stesse linee', () => {
   const ufficiali = lineePerFermata.linee['2'] || [];

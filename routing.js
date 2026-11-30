@@ -693,7 +693,8 @@
         metriCammino: metriCammino,
         tempoAttesa: tempoAttesa,
         ritardoLive: ritardoCascata,
-        affidabilita: esito.affidabilita,
+        affidabilita: esito.affidabilita != null
+          ? esito.affidabilita : esito.affidabilitaStorica,
         aggiustamentoOra: aggiustamentoOra,
         aggiustamentoPersonale: extraRouting +
           metriCammino * p.PESO_CAMMINO * (pesoCammino - 1)

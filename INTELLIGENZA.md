@@ -78,21 +78,21 @@ compare più: il limite è per tipo, non globale, così un utente che ignora
   `app.js` chiama `rischioCambi` e `affidabilitaRealtime`, il riepilogo scrive
   «in orario / qualche ritardo / ritardi in corso» e il dettaglio marca i
   cambi con «a rischio» e il motivo. La parola compare solo se `coperturaRealtime`
-  dice che **tutte** le corse bus hanno un ritardo noto: con una risposta sola
+  dice che **tutte** le corse hanno un ritardo noto: con una risposta sola
   su tre il riepilogo scrive «dato parziale: 1 di 3 corse» e non un verdetto.
-  Se il viaggio include un treno la parola è qualificata — «bus in orario»,
-  «ritardi sui bus» — perché per i treni non esiste un feed live.
+  Da quando anche i treni hanno un feed, il conteggio comprende bus e treni.
   Ogni ritardo letto diventa un'osservazione con `registraOsservazione`
   (linea, giorno della settimana, ora, ritardo; niente posizione), tenuta in
   `tperzc_storico_ritardi_v3`. Una corsa viene registrata una volta sola, anche
   se la interroghiamo da due punti.
-- **Stima dallo storico**: se HelloBus non risponde per una corsa bus,
-  `statisticheLinea` cerca la mediana della stessa linea nella stessa fascia
-  oraria, poi nello stesso giorno, poi in tutto lo storico. La stima compare
-  solo con almeno 5 osservazioni e sopra i 2 minuti, ed è **dichiarata** —
-  «+3 min stimati» nel dettaglio, «ritardo stimato» nel riepilogo. Non entra
-  nei conti di copertura, affidabilità o cambi a rischio: quelli restano solo
-  sui dati live.
+- **Stima dallo storico**: se HelloBus o il feed dei treni non risponde per una
+  corsa, `statisticheLinea` cerca la mediana della stessa linea nella stessa
+  fascia oraria, poi nello stesso giorno, poi in tutto lo storico. La stima
+  compare solo con almeno 5 osservazioni e sopra i 2 minuti, ed è **dichiarata**
+  — «+3 min stimati» nel dettaglio, «ritardo stimato» nel riepilogo. Da qui la
+  stima entra anche nell'affidabilità del percorso (`affidabilitaStorica`) e nel
+  buffer dei cambi, come `tappa.ritardoPrevisto`: il live, quando c'è, vince
+  sempre sulla stima. Una stima non viene mai spacciata per un dato live.
   `intelligenza.js` è nel precache del service worker.
 - **Collegato al routing**: `punteggio` di `routing.js` espone
   `costoCombinato`, `ritardoCascata` e `arrivoStimato`; `migliore` e
@@ -102,9 +102,16 @@ compare più: il limite è per tipo, non globale, così un utente che ignora
   attese lunghe e pioggia. `ritardoCascata` entra anche dopo i dati live, sui
   ritardi appena letti per l'esito scelto. Restano fuori la riga del
   suggerimento in cima, la cache dei risultati e gli eventi.
-- **Verifica**: il ritardo live e la stima sono coperti da test end-to-end con
-  HelloBus simulato e percorso fissato; non sono stati visti con HelloBus reale,
-  che in prova non produce ritardi controllabili.
+- **Treni in tempo reale**: `treni-live.js` legge il GTFS-RT nazionale
+  Trenitalia pubblicato da BusOne, lo confronta con la stazione di partenza,
+  quella di arrivo e l'orario (tolleranza 180 s) e restituisce il ritardo di
+  salita e di discesa. La mappa `data/treni-rt.json` copre 25 stazioni; per le
+  fermate non mappate resta lo storico e la scheda scrive «orario programmato».
+  Il feed descrive i treni di oggi: per le altre date non viene interrogato.
+- **Verifica**: il ritardo live, quello dei treni e la stima sono coperti da
+  test end-to-end con feed e HelloBus simulati e percorso fissato; il feed
+  Trenitalia reale è stato letto in prova, ma i suoi ritardi non sono
+  controllabili da un test.
 - **Eventi e disruzioni**: `disturboAttivo` e `toccaDisturbo` leggono una lista
   che qualcuno deve fornire. Non esiste `data/eventi.json`: **non ho inventato
   eventi**, partite o scioperi.

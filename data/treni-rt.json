@@ -1,0 +1,131 @@
+{
+ "aggiornato": "2026-11-29",
+ "fonte": "BusOne Trenitalia GTFS-RT",
+ "fermate": {
+  "TRN001": {
+   "rf": "05043",
+   "nome": "Bologna C.le/AV",
+   "m": 0
+  },
+  "TRN038": {
+   "rf": "05081",
+   "nome": "Bologna S. Vitale",
+   "m": 207
+  },
+  "TRN039": {
+   "rf": "05140",
+   "nome": "Bologna Mazzini",
+   "m": 30
+  },
+  "TRN040": {
+   "rf": "05130",
+   "nome": "BOLOGNA S.RUFFILLO",
+   "m": 10
+  },
+  "TRN042": {
+   "rf": "05139",
+   "nome": "Musiano-Pian di Macina",
+   "m": 119
+  },
+  "TRN011": {
+   "rf": "05131",
+   "nome": "PIANORO",
+   "m": 0
+  },
+  "TRN010": {
+   "rf": "05054",
+   "nome": "IMOLA",
+   "m": 0
+  },
+  "TRN037": {
+   "rf": "05110",
+   "nome": "PORRETTA TERME",
+   "m": 25
+  },
+  "TRN064": {
+   "rf": "05134",
+   "nome": "S.BENEDETTO SAMBRO-CASTIGLIONE-P.",
+   "m": 23
+  },
+  "TRN063": {
+   "rf": "05133",
+   "nome": "GRIZZANA",
+   "m": 4
+  },
+  "TRN062": {
+   "rf": "05132",
+   "nome": "MONZUNO",
+   "m": 26
+  },
+  "TRN057": {
+   "rf": "05308",
+   "nome": "POGGIO RUSCO",
+   "m": 15
+  },
+  "TRN056": {
+   "rf": "05311",
+   "nome": "MIRANDOLA",
+   "m": 15
+  },
+  "TRN055": {
+   "rf": "05313",
+   "nome": "S.FELICE SUL PANARO",
+   "m": 16
+  },
+  "TRN054": {
+   "rf": "05314",
+   "nome": "CAMPOSANTO",
+   "m": 103
+  },
+  "TRN053": {
+   "rf": "05316",
+   "nome": "CREVALCORE",
+   "m": 10
+  },
+  "TRN052": {
+   "rf": "05319",
+   "nome": "S.GIOVANNI IN PERSICETO",
+   "m": 7
+  },
+  "TRN051": {
+   "rf": "05302",
+   "nome": "OSTERIA NUOVA",
+   "m": 22
+  },
+  "TRN050": {
+   "rf": "05010",
+   "nome": "CALDERARA-BARGE.",
+   "m": 21
+  },
+  "TRN045": {
+   "rf": "05722",
+   "nome": "S.PIETRO IN CASALE",
+   "m": 6
+  },
+  "TRN046": {
+   "rf": "05712",
+   "nome": "FERRARA",
+   "m": 19
+  },
+  "TRN047": {
+   "rf": "05055",
+   "nome": "OZZANO DELL'EMILIA",
+   "m": 188
+  },
+  "TRN049": {
+   "rf": "05053",
+   "nome": "CASTEL S.PIETRO TERME",
+   "m": 4
+  },
+  "TRN060": {
+   "rf": "05037",
+   "nome": "CASTELFRANCO EMILIA",
+   "m": 13
+  },
+  "TRN061": {
+   "rf": "05032",
+   "nome": "MODENA",
+   "m": 17
+  }
+ }
+}

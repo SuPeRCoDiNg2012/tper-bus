@@ -72,6 +72,19 @@
     'Aggiornato ora': 'Updated just now',
     'solo orari': 'timetable only',
     'Calcolatore TPER': 'TPER fare calculator',
+    'Biglietto urbano': 'Urban ticket',
+    'Biglietto a 2 zone': 'Two-zone ticket',
+    'Biglietto regionale 2ª classe': '2nd class regional ticket',
+    'Integrazione extraurbana': 'Extra-urban add-on',
+    'Tratta complessa': 'Complex trip',
+    'Coperto dall\'abbonamento': 'Covered by your pass',
+    'nessun biglietto': 'no ticket needed',
+    'tariffa separata': 'separate fare',
+    'tariffa a km': 'fare by distance',
+    'Acquista su Roger': 'Buy on Roger',
+    'Acquista su Trenitalia Tper': 'Buy on Trenitalia Tper',
+    'Acquista sul sito MEX': 'Buy on the MEX website',
+    'Nessun costo aggiuntivo': 'No extra cost',
     'Biglietto': 'Ticket',
     'Biglietti': 'Tickets',
     'Abbonamento': 'Pass',
@@ -193,7 +206,8 @@
     [/^Ultima corsa tra (\d+) min$/, 'Last bus in $1 min'],
     [/^Ultima corsa alle (.+)$/, 'Last bus at $1'],
     [/^Bus (\S+) alle (.+)$/, 'Bus $1 at $2'],
-    [/(\d+) min a piedi/, '$1 min on foot']
+    [/(\d+) min a piedi/, '$1 min on foot'],
+    [/(\d+) min · valido a ogni cambio/, '$1 min · validate at every change']
   ];
 
   function traduci(testo) {

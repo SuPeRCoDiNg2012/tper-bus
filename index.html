@@ -11,7 +11,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Muovi Bologna">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://*.tper.it https://*.workers.dev https://api.allorigins.win https://routing.openstreetmap.de https://nominatim.openstreetmap.org https://tiles.openfreemap.org https://api.open-meteo.com https://proxy.corsfix.com https://pmconnect.marconiexpress.it; img-src 'self' data: blob: https://tiles.openfreemap.org; script-src 'self' https://unpkg.com; style-src 'self' 'unsafe-inline' https://unpkg.com https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; worker-src 'self' blob:; child-src 'self' blob:; base-uri 'self'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://*.tper.it https://*.workers.dev https://api.allorigins.win https://routing.openstreetmap.de https://nominatim.openstreetmap.org https://tiles.openfreemap.org https://api.open-meteo.com https://proxy.corsfix.com https://pmconnect.marconiexpress.it https://proxy.busone.app; img-src 'self' data: blob: https://tiles.openfreemap.org; script-src 'self' https://unpkg.com; style-src 'self' 'unsafe-inline' https://unpkg.com https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; worker-src 'self' blob:; child-src 'self' blob:; base-uri 'self'; form-action 'self'">
 <link rel="manifest" href="./manifest.json">
 <link rel="icon" href="./icons/icon-192.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png">
@@ -363,7 +363,12 @@
   .sheet[data-stato="peek"] .opzioni,
   .sheet[data-stato="peek"] .dettaglio,
   .sheet[data-stato="meta"] .dettaglio,
-  .sheet[data-stato="piena"] .riepilogo{display:none;}
+  /* In «piena» spariscono titolo, meta e azioni: l'itinerario prende il posto
+     del riepilogo, ma il biglietto resta (serve anche mentre si legge il
+     viaggio). */
+  .sheet[data-stato="piena"] .riep-titolo,
+  .sheet[data-stato="piena"] .riep-meta,
+  .sheet[data-stato="piena"] .riep-azioni{display:none;}
   .viaggio{display:flex;flex-direction:column;}
   .corsa{display:flex;gap:12px;padding:12px 0;}
   .corsa + .corsa,.piedi + .corsa,.corsa + .piedi{border-top:1px solid var(--bordo);}
@@ -395,8 +400,14 @@
   .b-nota{font-size:12px;color:var(--testo-2);text-align:right;}
   .b-corpo{display:flex;flex-direction:column;gap:10px;padding:0 16px 16px;font-size:13px;color:var(--testo-2);}
   .b-stato{font-size:12px;font-weight:600;color:var(--testo);}
+  .b-corpo .b-nota{text-align:left;}
+  .b-freccia{display:flex;color:var(--testo-2);transition:transform .18s;}
+  .biglietto[open] .b-freccia{transform:rotate(180deg);}
   .b-corpo .riga{display:flex;align-items:center;justify-content:space-between;gap:12px;color:var(--testo);}
   .b-corpo a{font-size:12px;color:var(--testo-2);text-decoration:underline;text-underline-offset:2px;}
+  /* Il biglietto giusto si compra dal canale ufficiale: un pulsante pieno,
+     non un link tra le note. */
+  .b-corpo a.b-compra{display:flex;justify-content:center;min-height:44px;padding:0 16px;border-radius:999px;background:var(--rosso);color:#fff;font-size:14px;font-weight:600;text-decoration:none;}
   /* Confronto biglietti/abbonamento dentro la card del prezzo. L'abbonamento
      non è un dato aperto: il prezzo lo scrive chi lo paga. */
   .conviene{border-top:1px solid var(--bordo);margin-top:4px;padding-top:2px;}
@@ -447,14 +458,19 @@
   .punto.off{background:var(--testo-2);}
   /* Bus sulla mappa: un pallino con l'icona e, sopra, il numero della linea
      in bianco sul colore ufficiale. Pieno per il tempo reale, tratteggiato per
-     la stima dall'orario. */
-  .bus-mappa{position:relative;width:30px;height:30px;color:var(--bus-colore,#C1121F);cursor:pointer;}
+     la stima dall'orario; l'anello e la sigla GPS indicano la posizione reale
+     incrociata da BusOne. */
+  /* Il marker è figlio del contenitore MapLibre e deve restare ancorato con
+     transform: la posizione relativa lo faceva scivolare durante lo zoom. */
+  .bus-mappa{position:absolute;top:0;left:0;width:30px;height:30px;color:var(--bus-colore,#C1121F);cursor:pointer;}
   .bus-mappa:focus-visible{outline:2px solid #fff;outline-offset:2px;border-radius:50%;box-shadow:0 0 0 4px var(--bus-colore,#C1121F);}
   .bus-mappa-punto{display:flex;align-items:center;justify-content:center;width:30px;height:30px;border-radius:50%;background:var(--bus-colore,#C1121F);color:#fff;border:2px solid #fff;box-shadow:0 2px 8px rgba(0,0,0,.28);}
   .bus-mappa-punto svg{display:block;width:18px;height:18px;}
   .bus-mappa-tag{position:absolute;left:50%;bottom:calc(100% + 3px);transform:translateX(-50%);min-width:22px;padding:3px 5px;border-radius:5px;background:var(--bus-colore,#C1121F);color:#fff;font-size:10px;font-weight:800;line-height:1.15;text-align:center;white-space:nowrap;box-shadow:0 1px 4px rgba(0,0,0,.28);}
   .bus-mappa-dest{display:block;font-size:8.5px;font-weight:600;opacity:.92;}
   .bus-mappa.stimato .bus-mappa-punto{background:#fff;color:var(--bus-colore,#C1121F);border:2px dashed var(--bus-colore,#C1121F);box-shadow:0 2px 8px rgba(0,0,0,.18);}
+  .bus-mappa.gps .bus-mappa-punto{box-shadow:0 0 0 3px #fff,0 0 0 5px var(--bus-colore,#C1121F),0 2px 8px rgba(0,0,0,.28);}
+  .bus-mappa-gps{display:inline-block;padding:0 2px;border-radius:3px;background:#fff;color:var(--bus-colore,#C1121F);font-size:8px;font-weight:900;letter-spacing:.03em;vertical-align:1px;}
   .bus-mappa.vecchio{opacity:.48;}
   .bus-mappa-eta{display:block;font-size:8px;font-weight:600;opacity:.9;margin-top:1px;}
   .bus-mappa-nota{margin:10px 2px 0;font-size:12.5px;color:var(--testo-2);}
@@ -1179,12 +1195,14 @@
   <script src="./intelligenza.js" defer></script>
   <script src="./routing.js" defer></script>
 <script src="./posizioni.js" defer></script>
-  <script src="./linee.js" defer></script>
+<script src="./busone.js" defer></script>
+<script src="./linee.js" defer></script>
   <script src="./icone.js" defer></script>
 <script src="./vista-percorso.js" defer></script>
 <script src="./tariffe.js" defer></script>
 <script src="./piedi.js" defer></script>
 <script src="./push.js" defer></script>
+<script src="./treni-live.js" defer></script>
 <script src="./lingua.js" defer></script>
 <script src="./app.min.js" defer></script>
 </body>

@@ -3,8 +3,8 @@
 // Le richieste verso altri domini (mappa, relay degli orari live) non vengono intercettate:
 // gli orari in tempo reale non devono mai arrivare dalla cache.
 
-const CACHE_STATICA = 'muovi-bologna-static-v287';
-const CACHE_DATI = 'muovi-bologna-data-v287';
+const CACHE_STATICA = 'muovi-bologna-static-v296';
+const CACHE_DATI = 'muovi-bologna-data-v296';
 // Mappa: cache non versionata, così la zona salvata sopravvive agli aggiornamenti
 // dell'app. Non entra in pulisciCacheVecchie (che guarda solo i nomi -vN).
 const CACHE_MAPPA = 'muovi-bologna-mappa';
@@ -18,10 +18,12 @@ const ASSET_STATICI = [
   './utilita.js',
   './routing.js',
   './posizioni.js',
-  './intelligenza.js'
+  './busone.js',
+  './intelligenza.js',
   './linee.js',
   './icone.js',
   './push.js',
+  './treni-live.js',
   './lingua.js',
   './vista-percorso.js',
   './tariffe.js',
@@ -47,6 +49,8 @@ const ASSET_DATI = [
   './data/fermate.json',
   './data/linee-per-fermata.json',
   './data/linee-colori.json',
+  './data/treni-rt.json',
+  './data/busone-linee.json',
   './data/orari.json',
   './data/orari.json.gz',
   './data/tracciati.json',
@@ -216,10 +220,10 @@ self.addEventListener('fetch', (event) => {
   // cache-first, un aggiornamento darebbe app.js nuovo con icone.js vecchio.
   const isApp = url.pathname.endsWith('/') || url.pathname.endsWith('/index.html') ||
           url.pathname.endsWith('/app.js') || url.pathname.endsWith('/app.min.js') || url.pathname.endsWith('/routing.js') ||
-      url.pathname.endsWith('/posizioni.js') ||
+      url.pathname.endsWith('/posizioni.js') || url.pathname.endsWith('/busone.js') ||
     url.pathname.endsWith('/utilita.js') || url.pathname.endsWith('/vista-percorso.js') ||
     url.pathname.endsWith('/icone.js') || url.pathname.endsWith('/push.js') ||
-    url.pathname.endsWith('/lingua.js') || url.pathname.endsWith('/tariffe.js') ||
+    url.pathname.endsWith('/treni-live.js') || url.pathname.endsWith('/lingua.js') || url.pathname.endsWith('/tariffe.js') ||
     url.pathname.endsWith('/piedi.js') || url.pathname.endsWith('/manifest.json') ||
     url.pathname.endsWith('/privacy.html') || url.pathname.endsWith('/changelog.html');
   if (isApp) {

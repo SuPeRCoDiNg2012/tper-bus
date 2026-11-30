@@ -7,6 +7,15 @@
   const ZONE_URBANE = new Set(['500', '501', '502', '503', '504', '505', '506', '507', '508', '509']);
   const TARIFFE_BUS = { 1: 2.30, 2: 2.90, 3: 3.70, 4: 4.50, 5: 5.40 };
 
+  /* Dove si compra il titolo. L'app non vende biglietti: dice quale serve e
+   * apre il canale ufficiale. Roger è l'app TPER, il Marconi Express ha una
+   * biglietteria separata e i regionali si comprano su Trenitalia Tper. */
+  const ACQUISTO = {
+    roger: { nome: 'Roger', url: 'https://rogerapp.it/', azione: 'Acquista su Roger' },
+    trenitalia: { nome: 'Trenitalia Tper', url: 'https://www.trenitaliatper.it/', azione: 'Acquista su Trenitalia Tper' },
+    mex: { nome: 'Marconi Express', url: 'https://www.marconiexpress.it/', azione: 'Acquista sul sito MEX' }
+  };
+
   /* Tariffa regionale Trenitalia Tper, 2ª classe: il prezzo dipende dai km, a
    * scaglioni (tariffa ordinaria regionale valida dal 17/10/2026). Bologna–Imola
    * sono 34 km e costano 4,90 €, non i 3,10 € "a due zone" usati prima.
@@ -83,6 +92,9 @@
       prezzoNota: aeroporto
         ? 'Aeroporto–Bologna Centrale · tariffa Marconi Express'
         : 'Bologna Centrale–Lazzaretto · tariffa Marconi Express',
+      prodotto: 'Marconi Express',
+      validita: null,
+      acquisto: ACQUISTO.mex,
       avviso: 'Il biglietto Marconi Express è separato dai titoli TPER: acquistalo sul sito o alle emettitrici. L\'abbonamento urbano non lo copre.'
     };
   }
@@ -100,6 +112,9 @@
         titolo: conAbbonamento ? 'Coperto dall\'abbonamento urbano' : 'Biglietto urbano necessario',
         prezzo: conAbbonamento ? 0 : TARIFFE_BUS[1],
         prezzoNota: conAbbonamento ? 'Nessun costo aggiuntivo' : '1 zona · Area Urbana Bologna',
+        prodotto: 'Biglietto urbano',
+        validita: 75,
+        acquisto: conAbbonamento ? null : ACQUISTO.roger,
         avviso: null
       };
     }
@@ -110,6 +125,9 @@
         titolo: 'Tratta complessa',
         prezzo: null,
         prezzoNota: 'Numero di scatti variabile',
+        prodotto: 'Tratta complessa',
+        validita: null,
+        acquisto: null,
         avviso: 'Tratta tra due zone extraurbane: il numero di scatti dipende dal percorso esatto. Usa il calcolatore ufficiale TPER per il prezzo preciso.'
       };
     }
@@ -128,6 +146,9 @@
         titolo: 'Biglietto regionale necessario',
         prezzo: prezzoTrenoKm,
         prezzoNota: nota,
+        prodotto: 'Biglietto regionale 2ª classe',
+        validita: null,
+        acquisto: ACQUISTO.trenitalia,
         avviso: conAbbonamento
           ? 'L\'abbonamento urbano vale tra le stazioni dell\'area urbana di Bologna: per uscire serve il biglietto regionale fino a destinazione.'
           : null
@@ -142,6 +163,9 @@
         titolo: 'Integrazione extraurbana necessaria',
         prezzo: TARIFFE_BUS[1],
         prezzoNota: '1 zona extraurbana oltre all\'abbonamento',
+        prodotto: 'Integrazione extraurbana',
+        validita: 60,
+        acquisto: ACQUISTO.roger,
         avviso: avvisoConfine(extraurbana)
       };
     }
@@ -151,8 +175,22 @@
       titolo: 'Biglietto a 2 zone necessario',
       prezzo: TARIFFE_BUS[2],
       prezzoNota: '2 zone',
+      prodotto: 'Biglietto a 2 zone',
+      validita: 60,
+      acquisto: ACQUISTO.roger,
       avviso: null
     };
+  }
+
+  /**
+   * Quanti biglietti servono per un viaggio. Il titolo dura 75 minuti (urbano)
+   * o 60 (a zone): se il viaggio è più lungo e c'è un cambio, il secondo va
+   * convalidato dopo la scadenza e quindi comprato. Senza cambi si può finire
+   * la corsa anche oltre la scadenza, quindi basta un titolo.
+   */
+  function contaBiglietti(validita, minuti, cambi) {
+    if (!validita || minuti == null || !isFinite(minuti) || minuti <= validita) return 1;
+    return Number(cambi) > 0 ? 2 : 1;
   }
 
   /**
@@ -186,12 +224,14 @@
     ZONE_URBANE: ZONE_URBANE,
     TARIFFE_BUS: TARIFFE_BUS,
     SCAGLIONI_TRENO: SCAGLIONI_TRENO,
+    ACQUISTO: ACQUISTO,
     isZonaUrbana: isZonaUrbana,
     etichettaZona: etichettaZona,
     distanzaKm: distanzaKm,
     prezzoTreno: prezzoTreno,
     avvisoConfine: avvisoConfine,
     calcolaMex: calcolaMex,
+    contaBiglietti: contaBiglietti,
     convenienza: convenienza,
     calcola: calcola
   };

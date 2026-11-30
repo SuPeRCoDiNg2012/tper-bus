@@ -33,9 +33,38 @@ async function senzaRete(page, opzioni) {
   if (!opzioni || !opzioni.inglese) await inItaliano(page);
   const conHellobus = !!(opzioni && (opzioni.hellobus || opzioni.hellobusRisposta));
   const conMex = !!(opzioni && opzioni.mex);
+  const conTreni = !!(opzioni && opzioni.treni);
   await page.route('**/*', (route) => {
     const url = route.request().url();
     if (url.startsWith(ORIGINE)) return route.continue();
+    if (conTreni && url.includes('proxy.busone.app/trenitalia/gtfs-rt/trip-updates.json')) {
+      const quando = new Date();
+      const epoch = (ore, minuti) => Math.floor(new Date(quando.getFullYear(),
+        quando.getMonth(), quando.getDate(), ore, minuti, 0).getTime() / 1000);
+      return route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          entity: [{
+            tripUpdate: {
+              trip: { tripId: 'REG 1234' },
+              stopTimeUpdate: [
+                {
+                  stopId: '05043:platform:1',
+                  departure: { time: epoch(9, 5), delay: 300 },
+                  arrival: { time: epoch(9, 5), delay: 300 }
+                },
+                {
+                  stopId: '05054',
+                  departure: { time: epoch(9, 35), delay: 300 },
+                  arrival: { time: epoch(9, 35), delay: 300 }
+                }
+              ]
+            }
+          }]
+        })
+      });
+    }
     if (conMex && url.includes('pmconnect.marconiexpress.it/api/v1/TrainsInformations')) {
       return route.fulfill({
         status: 200,
@@ -154,6 +183,27 @@ test('la fermata filtra per linea e non mostra pannelli superflui', async ({ pag
   await expect(page.locator('[data-azione="orari-destinazioni"], .da-fermata, .mappa-quando, [data-azione="mappa-adesso"], [data-azione="mappa-giorno"]')).toHaveCount(0);
   await expect(page.locator('#vista-orari')).not.toContainText('Ora della mappa');
   await expect(page.locator('#vista-orari')).not.toContainText('Dove posso andare da qui');
+});
+
+test('a una fermata con molte linee il tempo reale copre anche le linee oltre la quarta', async ({ page }) => {
+  await senzaRete(page, {
+    hellobusRisposta: (url) => {
+      const target = decodeURIComponent(url);
+      if (/linea=N5(&|$)/.test(target)) {
+        return 'TperHellobus: N5 DaSatellite ' + oraTra(5) + ' (Bus 5151)';
+      }
+      return 'TperHellobus: NESSUNA ALTRA CORSA';
+    }
+  });
+  // La Stazione Centrale ha sei linee attive: N5 è la sesta nell'ordine
+  // numerico e prima veniva tagliata fuori dalle quattro richieste.
+  await page.goto('/?fermata=2');
+  await expect(page.locator('#vista-orari')).toBeVisible();
+  const riga = page.locator('.arrivo-item').filter({
+    has: page.locator('.badge-linea', { hasText: /^N5$/ })
+  }).filter({ has: page.locator('.tag-live') });
+  await expect(riga.first()).toBeVisible({ timeout: 20000 });
+  await expect(riga.first().locator('.tag-live')).toBeVisible();
 });
 
 test('la segnalazione si fa dalle impostazioni, con la fermata già dentro', async ({ page }) => {
@@ -367,8 +417,8 @@ test('le pagine legali seguono la lingua scelta', async ({ page }) => {
 // una risposta fissa a due corse con 242 secondi di cambio. Tutto il resto è
 // quello di produzione: HelloBus (intercettato), il motore dell'intelligenza
 // e il rendering della scheda. Serve a vedere la riga che nessun test toccava.
-async function percorsoFisso(page) {
-  await page.addInitScript(() => {
+async function percorsoFisso(page, tappeFisse) {
+  await page.addInitScript((tappeFisse) => {
     // L'ora è fissata alle 09:00: l'arrivo live dichiarato da HelloBus viene
     // confrontato con `new Date()`, e senza un orologio fermo il test
     // dipenderebbe dall'ora in cui gira.
@@ -387,7 +437,7 @@ async function percorsoFisso(page) {
       richiesta: 9 * 3600,
       partenza: 32700,          // 09:05 dalla fermata 10002 con la linea 25
       arrivo: 34000,
-      tappe: [
+      tappe: tappeFisse || [
         { tipo: 3, linea: '25', da: '10002', a: '1', partenza: 32700, arrivo: 33020, fermate: 3, attesa: 0, camminoPrima: null, forma: 0 },
         { tipo: 3, linea: '27', da: '1', a: '4305', partenza: 33262, arrivo: 34000, fermate: 2, attesa: 242, camminoPrima: null, forma: 0 }
       ]
@@ -424,7 +474,7 @@ async function percorsoFisso(page) {
         valore.caricaTracciati = () => Promise.resolve();
       }
     });
-  });
+  }, tappeFisse);
 }
 
 test('un ritardo live rende arancione il cambio a rischio, con il motivo', async ({ page }) => {
@@ -458,6 +508,18 @@ test('un ritardo live rende arancione il cambio a rischio, con il motivo', async
   await expect(meta).toContainText('dato parziale: 1 di 2 corse');
   await expect(meta).not.toContainText('in orario');
   await expect(meta).not.toContainText('ritardi in corso');
+});
+
+test('il ritardo del treno arriva in scheda e pesa su tutto il viaggio', async ({ page }) => {
+  await percorsoFisso(page, [
+    { tipo: 2, linea: 'REG', da: 'TRN001', a: 'TRN010', partenza: 32700, arrivo: 34000, fermate: 2, attesa: 0, camminoPrima: null, forma: 0 }
+  ]);
+  await senzaRete(page, { treni: true });
+  await page.goto('/?da=10002&a=4305&g=2026-11-28&o=09:00');
+  const live = page.locator('#live-percorso');
+  await expect(live).toContainText('5 min di ritardo', { timeout: 20000 });
+  // Il ritardo non resta sulla riga del treno: entra nel verdetto del viaggio.
+  await expect(page.locator('.riep-meta')).toContainText('qualche ritardo');
 });
 
 test('senza risposta live il ritardo arriva dallo storico ed è dichiarato stimato', async ({ page }) => {
