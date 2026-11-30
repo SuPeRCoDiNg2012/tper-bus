@@ -15,6 +15,8 @@
   const DURATA_VEICOLI = 25000;  // le posizioni cambiano in pochi secondi
   const DURATA_CORSE = 60000;    // gli aggiornamenti per fermata sono più stabili
   const TOLLERANZA = 420;        // secondi fra l'ora TPER e quella BusOne
+  const ETA_MASSIMA_VEICOLO = 150; // oltre, quella posizione non è più "adesso"
+  const AMBIGUITA = 120;           // due corse più vicine di così non si distinguono
 
   let mappaLinee = null;
   let mappaInCorso = null;
@@ -79,23 +81,12 @@
     const lon = numero(posizione.longitude);
     if (lat == null || lon == null || Math.abs(lat) > 90 || Math.abs(lon) > 180) return null;
     const trip = veicolo.trip || {};
-    const routeId = trip.route_id || null;
     return {
       id: String((veicolo.vehicle && veicolo.vehicle.id) || (entita && entita.id) || ''),
-      label: (veicolo.vehicle && (veicolo.vehicle.label || veicolo.vehicle.id)) || '',
       tripId: trip.trip_id == null ? null : String(trip.trip_id),
-      routeId: routeId,
-      linea: lineaDaRoute(routeId, linee),
-      direzione: numero(trip.direction_id),
-      startTime: trip.start_time || null,
-      startDate: trip.start_date || null,
+      linea: lineaDaRoute(trip.route_id, linee),
       lat: lat,
       lon: lon,
-      bearing: numero(posizione.bearing),
-      speed: numero(posizione.speed),
-      stopId: normalizzaFermata(veicolo.stop_id),
-      stopSequence: numero(veicolo.current_stop_sequence),
-      stato: veicolo.current_status || '',
       ts: numero(veicolo.timestamp)
     };
   }
@@ -113,7 +104,6 @@
     const aggiornamento = entita && entita.trip_update;
     if (!aggiornamento) return null;
     const trip = aggiornamento.trip || {};
-    const routeId = trip.route_id || null;
     const fermate = (aggiornamento.stop_time_update || []).map((stop) => {
       const arrivo = stop.arrival || null;
       const partenza = stop.departure || null;
@@ -136,16 +126,11 @@
     if (fermate.length < 2) return null;
     return {
       id: trip.trip_id == null ? String((entita && entita.id) || '') : String(trip.trip_id),
-      routeId: routeId,
-      linea: lineaDaRoute(routeId, linee),
-      direzione: numero(trip.direction_id),
-      startTime: trip.start_time || null,
-      startDate: trip.start_date || null,
-      vehicleId: (aggiornamento.vehicle && aggiornamento.vehicle.id) || null,
+      linea: lineaDaRoute(trip.route_id, linee),
+      cancellata: trip.schedule_relationship === 'CANCELED',
       fermate: fermate,
       capolinea: fermate[fermate.length - 1].id,
-      ritardo: numero(aggiornamento.delay),
-      ts: numero(aggiornamento.timestamp)
+      ritardo: numero(aggiornamento.delay)
     };
   }
 
@@ -161,69 +146,53 @@
   /**
    * Trova la corsa BusOne che corrisponde a un arrivo TPER.
    * `targetSec` è l'ora prevista dall'app in secondi della giornata.
-   * `capolineaId` restringe alle corse che finiscono dove finisce quella TPER:
-   * è ciò che distingue due passaggi della stessa linea nello stesso minuto.
+   * Il capolinea è obbligatorio: senza, la stessa linea nel senso opposto
+   * passerebbe dalla stessa fermata e il GPS sarebbe quello di un altro bus.
    */
   function incrociaDati(elencoVeicoli, elencoCorse, query) {
     const q = query || {};
     const linea = chiaveLinea(q.linea);
     const fermata = normalizzaFermata(q.fermataId);
     const target = numero(q.targetSec);
-    if (!linea || !fermata || target == null) return null;
-    const tolleranza = numero(q.tolleranza) != null ? numero(q.tolleranza) : TOLLERANZA;
     const capolinea = q.capolineaId ? normalizzaFermata(q.capolineaId) : null;
+    if (!linea || !fermata || target == null || !capolinea) return null;
+    const adesso = numero(q.adessoMs) != null ? numero(q.adessoMs) : Date.now();
 
-    function cerca(conCapolinea) {
-      let migliore = null;
-      (elencoCorse || []).forEach((corsa) => {
-        if (!corsa || chiaveLinea(corsa.linea) !== linea) return;
-        if (conCapolinea && capolinea && corsa.capolinea !== capolinea) return;
-        corsa.fermate.forEach((stop, indice) => {
-          if (stop.id !== fermata || stop.cancellata) return;
-          const quando = stop.arrivoSec != null ? stop.arrivoSec : stop.partenzaSec;
-          if (quando == null) return;
-          const scarto = distanzaOraria(quando, target);
-          if (scarto > tolleranza) return;
-          // Un mezzo già localizzato vale più di uno senza posizione; a pari
-          // orario una fermata intermedia è più probabile del capolinea.
-          const veicolo = (elencoVeicoli || []).find((voce) =>
-            voce.tripId && corsa.id && voce.tripId === corsa.id) || null;
-          const peso = scarto + (veicolo ? 0 : 90) +
-            (indice >= corsa.fermate.length - 1 ? 60 : 0);
-          if (!migliore || peso < migliore.peso) {
-            migliore = {
-              corsa: corsa,
-              fermata: stop,
-              indice: indice,
-              veicolo: veicolo,
-              scarto: scarto,
-              peso: peso
-            };
-          }
-        });
+    const candidati = [];
+    (elencoCorse || []).forEach((corsa) => {
+      if (!corsa || corsa.cancellata || chiaveLinea(corsa.linea) !== linea) return;
+      if (corsa.capolinea !== capolinea) return;
+      corsa.fermate.forEach((stop, indice) => {
+        if (stop.id !== fermata || stop.cancellata) return;
+        const quando = stop.arrivoSec != null ? stop.arrivoSec : stop.partenzaSec;
+        if (quando == null) return;
+        const scarto = distanzaOraria(quando, target);
+        if (scarto <= TOLLERANZA) candidati.push({ corsa: corsa, indice: indice, scarto: scarto });
       });
-      return migliore;
-    }
+    });
+    if (!candidati.length) return null;
+    // L'ora più vicina vince; a pari orario la fermata prima nella corsa.
+    candidati.sort((a, b) => a.scarto - b.scarto || a.indice - b.indice);
+    const migliore = candidati[0];
 
-    // Se il capolinea TPER è noto, una corsa che finisce altrove è un'altra
-    // corsa: non si ripiega su un incrocio più debole solo per avere un GPS.
-    const trovato = cerca(!!capolinea);
-    if (!trovato) return null;
+    // Due corse diverse nella stessa finestra: l'ora non basta a dire quale
+    // sia, quindi niente GPS e niente ritardo dell'altra corsa.
+    const ambiguo = candidati.some((c) =>
+      c.corsa.id !== migliore.corsa.id && c.scarto <= migliore.scarto + AMBIGUITA);
+    if (ambiguo) return null;
+
+    const stop = migliore.corsa.fermate[migliore.indice];
+    // Il veicolo deve essere quello della corsa scelta e avere una posizione
+    // recente: un'assegnazione vecchia non è la posizione del bus adesso.
+    const veicolo = (elencoVeicoli || []).find((voce) => voce && voce.tripId &&
+      voce.tripId === migliore.corsa.id && voce.ts != null &&
+      Math.abs(adesso / 1000 - voce.ts) <= ETA_MASSIMA_VEICOLO) || null;
     return {
-      linea: trovato.corsa.linea,
-      corsa: trovato.corsa.id,
-      veicolo: trovato.veicolo,
-      fermata: trovato.fermata,
-      indice: trovato.indice,
-      scarto: trovato.scarto,
-      arrivoSec: trovato.fermata.arrivoSec != null
-        ? trovato.fermata.arrivoSec
-        : trovato.fermata.partenzaSec,
-      targetSec: target,
-      ritardo: trovato.fermata.ritardo != null
-        ? trovato.fermata.ritardo
-        : trovato.corsa.ritardo,
-      gps: !!trovato.veicolo
+      corsa: migliore.corsa.id,
+      veicolo: veicolo,
+      scarto: migliore.scarto,
+      ritardo: stop.ritardo != null ? stop.ritardo : migliore.corsa.ritardo,
+      gps: !!veicolo
     };
   }
 
@@ -310,7 +279,7 @@
     } catch (errore) {
       linee = null;   // senza i nomi delle linee non si può incrociare nulla
     }
-    if (!linee) return { veicoli: [], corse: [], linee: {}, aggiornato: 0, fresco: false };
+    if (!linee) return { veicoli: [], corse: [], fresco: false };
     const esiti = await Promise.all([
       caricaVeicoli(linee).catch(() => veicoli),
       caricaCorse(linee).catch(() => corse)
@@ -318,8 +287,6 @@
     return {
       veicoli: esiti[0] || [],
       corse: esiti[1] || [],
-      linee: linee,
-      aggiornato: veicoliTs,
       // Oltre due minuti la posizione non è più "adesso": non si usa per
       // spostare un marker, si torna alla stima dichiarata dall'app. Anche le
       // corse devono essere fresche, altrimenti l'incrocio userebbe orari vecchi.
@@ -328,27 +295,14 @@
     };
   }
 
-  function incrocia(query) {
-    return incrociaDati(veicoli, corse, query);
-  }
-
-  function dimentica() {
-    veicoli = [];
-    veicoliTs = 0;
-    corse = [];
-    corseTs = 0;
-  }
-
   globale.BusOne = {
     prepara: prepara,
-    incrocia: incrocia,
     incrociaDati: incrociaDati,
     indiceVeicoli: indiceVeicoli,
     indiceCorse: indiceCorse,
     chiaveLinea: chiaveLinea,
     normalizzaFermata: normalizzaFermata,
-    seconda: seconda,
-    dimentica: dimentica
+    seconda: seconda
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = globale.BusOne;
 })(typeof window !== 'undefined' ? window : globalThis);

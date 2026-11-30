@@ -30,7 +30,7 @@ Colori, contrasto, cache, tempi e geometria: roba che non sa niente di bus.
 
 ---
 
-## busone.js — 18 funzioni
+## busone.js — 16 funzioni
 
 Feed GTFS-RT TPER di BusOne: posizioni dei veicoli, aggiornamenti per fermata e incrocio con gli arrivi HelloBus. Puro, senza DOM; la rete passa da `prepara()`.
 
@@ -42,18 +42,16 @@ Feed GTFS-RT TPER di BusOne: posizioni dei veicoli, aggiornamenti per fermata e 
 | `chiaveLinea(nome)` | Linea normalizzata: `14/` e `13A` diventano `14` e `13`. |
 | `distanzaOraria(a, b)` | Distanza fra due orari, anche a cavallo della mezzanotte. |
 | `lineaDaRoute(routeId, linee)` | Nome TPER di un `route_id` BusOne (`r98` → `1`). |
-| `leggiVeicolo(entita, linee)` | Un veicolo con coordinate, linea, corsa e fermata corrente. |
+| `leggiVeicolo(entita, linee)` | Un veicolo con coordinate, linea, corsa e timestamp della posizione. |
 | `indiceVeicoli(dati, linee)` | Tutti i veicoli del feed, scartando quelli senza posizione. |
 | `leggiCorsa(entita, linee)` | Una corsa con fermate, orari, ritardi e capolinea. |
 | `indiceCorse(dati, linee)` | Tutte le corse del feed, scartando quelle senza fermate utili. |
-| `incrociaDati(veicoli, corse, query)` | Stessa corsa per linea, fermata, orario e capolinea; restituisce GPS e ritardo. |
+| `incrociaDati(veicoli, corse, query)` | Stessa corsa per linea, fermata, orario e capolinea; niente GPS se due corse si sovrappongono o la posizione è vecchia. |
 | `chiedi(url, opzioni)` | `fetch` con timeout di 8 secondi, per non bloccare la mappa. |
 | `preparaLinee()` | Scarica una volta la mappa `route_id` → linea. |
 | `caricaVeicoli(linee)` | Feed veicoli, con cache di 25 secondi. |
 | `caricaCorse(linee)` | Feed trip update, con cache di 60 secondi. |
 | `prepara()` | Carica mappa, veicoli e corse; dichiara se il GPS è fresco. |
-| `incrocia(query)` | Incrocio sugli ultimi dati scaricati. |
-| `dimentica()` | Svuota le cache del modulo. |
 
 ## linee.js — 12 funzioni
 
@@ -255,7 +253,7 @@ Solo HTML: riceve un esito e restituisce stringhe, nessun accesso al DOM.
 | `recenti()` | Fermate cercate di recente. |
 | `aggiungiRecente(f)` | Aggiunge una fermata ai recenti. |
 
-## Mappa — 21
+## Mappa — 22
 
 | Funzione | Cosa fa |
 | --- | --- |
@@ -263,7 +261,8 @@ Solo HTML: riceve un esito e restituisce stringhe, nessun accesso al DOM.
 | `initMappa()` | Crea la mappa MapLibre e i livelli base. |
 | `aggiornaMarker()` | Aggiorna i pin di partenza e arrivo. |
 | `inquadra(animato)` | Inquadra i punti di interesse sulla mappa. |
-| `aggiornaBusMappa(fermata)` | Posizione GPS o stimata dei bus in arrivo, inquadrata sopra il pannello. |
+| `aggiornaBusMappa(fermata)` | Posizione GPS o stimata dei bus in arrivo, inquadrata sopra il pannello; il GPS BusOne passa solo se il capolinea coincide. |
+| `capolineaCoerente(partenza, arrivo)` | Il capolinea della partenza GTFS è quello dichiarato dall'arrivo? |
 | `aggiornaPinFermataScelta()` | Unico pin visibile quando è aperta la scheda di una fermata. |
 | `nascondiPoiTransito()` | Nasconde i punti di interesse durante il viaggio. |
 | `aggiungiLivelliPercorso()` | Aggiunge i livelli del percorso alla mappa. |

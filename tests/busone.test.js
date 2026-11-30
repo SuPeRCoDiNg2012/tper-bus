@@ -10,6 +10,9 @@ function epoch(ore, minuti) {
   return Math.floor(new Date(2026, 10, 29, ore, minuti, 0).getTime() / 1000);
 }
 
+// Lo stesso istante dei feed: senza, il GPS risulterebbe vecchio di un giorno.
+const ADESSO = epoch(16, 22) * 1000;
+
 function feedVeicoli() {
   return {
     entity: [
@@ -30,8 +33,7 @@ function feedVeicoli() {
         vehicle: {
           trip: { trip_id: 't2', route_id: 'r9f' },
           vehicle: { id: '1705' },
-          position: { latitude: 44.8, longitude: 11.6 },
-          stop_id: 'f600242'
+          position: { latitude: 44.8, longitude: 11.6 }
         }
       },
       {
@@ -47,54 +49,45 @@ function feedVeicoli() {
   };
 }
 
+function corsa(tripId, routeId, fermate, extra) {
+  return {
+    id: 'e:' + tripId,
+    trip_update: Object.assign({
+      trip: { trip_id: tripId, route_id: routeId },
+      stop_time_update: fermate
+    }, extra || {})
+  };
+}
+
 function feedCorse() {
   return {
     entity: [
-      {
-        id: 'oracle:tper:20261129:5:t1ic5:16:25:00',
-        trip_update: {
-          trip: { trip_id: 't1ic5', route_id: 'r98', direction_id: 0, start_time: '16:25:00' },
-          vehicle: { id: '2709' },
-          stop_time_update: [
-            { stop_sequence: 1, stop_id: 'f600935', schedule_relationship: 'NO_DATA' },
-            {
-              stop_sequence: 16,
-              stop_id: 'f600242',
-              arrival: { delay: 110, time: epoch(16, 25), uncertainty: 600 },
-              departure: { delay: 110, time: epoch(16, 25) },
-              schedule_relationship: 'SCHEDULED'
-            },
-            {
-              stop_sequence: 17,
-              stop_id: 'f600250',
-              arrival: { delay: 69, time: epoch(16, 40) },
-              schedule_relationship: 'SCHEDULED'
-            }
-          ],
-          timestamp: epoch(16, 21),
-          delay: 6
-        }
-      },
-      {
-        id: 'altra-corsa',
-        trip_update: {
-          trip: { trip_id: 't2', route_id: 'r9f' },
-          stop_time_update: [
-            { stop_id: 'f600242', departure: { time: epoch(16, 25), delay: 0 } },
-            { stop_id: 'f600250', departure: { time: epoch(16, 40), delay: 0 } }
-          ]
-        }
-      }
+      corsa('t1ic5', 'r98', [
+        { stop_sequence: 16, stop_id: 'f600242', arrival: { delay: 110, time: epoch(16, 25) }, departure: { delay: 110, time: epoch(16, 25) } },
+        { stop_sequence: 17, stop_id: 'f600250', arrival: { delay: 69, time: epoch(16, 40) } }
+      ], { timestamp: epoch(16, 21), delay: 6 }),
+      corsa('t2', 'r9f', [
+        { stop_id: 'f600242', departure: { time: epoch(16, 25), delay: 0 } },
+        { stop_id: 'f600250', departure: { time: epoch(16, 40), delay: 0 } }
+      ])
     ]
   };
 }
+
+const QUERY = {
+  linea: '1',
+  fermataId: '600242',
+  targetSec: 16 * 3600 + 25 * 60,
+  capolineaId: '600250',
+  adessoMs: ADESSO
+};
 
 test('BusOne traduce i route_id nei nomi di linea TPER e scarta i veicoli senza coordinate', () => {
   const veicoli = BusOne.indiceVeicoli(feedVeicoli(), LINEE);
   assert.equal(veicoli.length, 2);
   assert.equal(veicoli[0].linea, '1');
   assert.equal(veicoli[0].tripId, 't1ic5');
-  assert.equal(veicoli[0].stopId, '600242');
+  assert.equal(veicoli[0].ts, epoch(16, 21));
   assert.equal(veicoli[1].linea, '2');
   assert.equal(BusOne.chiaveLinea('14/'), '14');
   assert.equal(BusOne.chiaveLinea('13A'), '13');
@@ -113,15 +106,10 @@ test('BusOne legge gli aggiornamenti per fermata e il capolinea della corsa', ()
   assert.equal(corse[0].fermate[0].ritardo, 110);
 });
 
-test('BusOne incrocia la stessa corsa TPER per linea, fermata, orario e capolinea', () => {
+test('BusOne incrocia la stessa corsa per linea, fermata, orario e capolinea', () => {
   const veicoli = BusOne.indiceVeicoli(feedVeicoli(), LINEE);
   const corse = BusOne.indiceCorse(feedCorse(), LINEE);
-  const trovato = BusOne.incrociaDati(veicoli, corse, {
-    linea: '1',
-    fermataId: '600242',
-    targetSec: 16 * 3600 + 25 * 60,
-    capolineaId: '600250'
-  });
+  const trovato = BusOne.incrociaDati(veicoli, corse, QUERY);
   assert.ok(trovato);
   assert.equal(trovato.corsa, 't1ic5');
   assert.equal(trovato.veicolo.id, '2709');
@@ -133,22 +121,39 @@ test('BusOne incrocia la stessa corsa TPER per linea, fermata, orario e capoline
 test('BusOne non usa il GPS di una linea, di un capolinea o di un orario diversi', () => {
   const veicoli = BusOne.indiceVeicoli(feedVeicoli(), LINEE);
   const corse = BusOne.indiceCorse(feedCorse(), LINEE);
-  const base = { fermataId: '600242', targetSec: 16 * 3600 + 25 * 60 };
-  assert.equal(BusOne.incrociaDati(veicoli, corse, Object.assign({ linea: '3', capolineaId: '600250' }, base)), null);
-  assert.equal(BusOne.incrociaDati(veicoli, corse, Object.assign({ linea: '1', capolineaId: '600999' }, base)), null);
-  assert.equal(BusOne.incrociaDati(veicoli, corse, {
-    linea: '1', fermataId: '600242', targetSec: 18 * 3600, capolineaId: '600250'
-  }), null);
+  assert.equal(BusOne.incrociaDati(veicoli, corse, Object.assign({}, QUERY, { linea: '3' })), null);
+  assert.equal(BusOne.incrociaDati(veicoli, corse, Object.assign({}, QUERY, { capolineaId: '600999' })), null);
+  assert.equal(BusOne.incrociaDati(veicoli, corse, Object.assign({}, QUERY, { targetSec: 18 * 3600 })), null);
+  // Senza capolinea non si può escludere l'altro senso di marcia.
+  assert.equal(BusOne.incrociaDati(veicoli, corse, Object.assign({}, QUERY, { capolineaId: null })), null);
+});
+
+test('BusOne non sceglie una corsa quando due passaggi sono sovrapposti', () => {
+  const dati = feedCorse();
+  dati.entity.push(corsa('t1bis', 'r98', [
+    { stop_id: 'f600242', arrival: { time: epoch(16, 26), delay: 0 } },
+    { stop_id: 'f600250', arrival: { time: epoch(16, 41), delay: 0 } }
+  ]));
+  const veicoli = BusOne.indiceVeicoli(feedVeicoli(), LINEE);
+  const corse = BusOne.indiceCorse(dati, LINEE);
+  assert.equal(BusOne.incrociaDati(veicoli, corse, QUERY), null);
+});
+
+test('BusOne scarta il GPS vecchio ma tiene il ritardo della corsa', () => {
+  const veicoli = BusOne.indiceVeicoli(feedVeicoli(), LINEE);
+  const corse = BusOne.indiceCorse(feedCorse(), LINEE);
+  const trovato = BusOne.incrociaDati(veicoli, corse,
+    Object.assign({}, QUERY, { adessoMs: epoch(16, 40) * 1000 }));
+  assert.ok(trovato);
+  assert.equal(trovato.gps, false);
+  assert.equal(trovato.veicolo, null);
+  assert.equal(trovato.ritardo, 110);
 });
 
 test('BusOne restituisce anche il ritardo quando il mezzo non ha una posizione', () => {
   const corse = BusOne.indiceCorse(feedCorse(), LINEE);
-  const trovato = BusOne.incrociaDati([], corse, {
-    linea: '1',
-    fermataId: '600242',
-    targetSec: 16 * 3600 + 27 * 60,
-    capolineaId: '600250'
-  });
+  const trovato = BusOne.incrociaDati([], corse,
+    Object.assign({}, QUERY, { targetSec: 16 * 3600 + 27 * 60 }));
   assert.ok(trovato);
   assert.equal(trovato.gps, false);
   assert.equal(trovato.ritardo, 110);

@@ -8607,6 +8607,19 @@
     return migliore && migliore.scarto <= 20 * 60 ? migliore.partenza : null;
   }
 
+  // Il capolinea della partenza GTFS deve essere quello che l'arrivo dichiara:
+  // se non coincide, la partenza scelta è un'altra corsa e il suo GPS sarebbe
+  // quello di un altro bus. Il confronto è sui nomi brevi, non sull'id.
+  function capolineaCoerente(partenza, arrivo) {
+    if (!partenza || !arrivo || !arrivo.destinazione) return true;
+    const cap = partenza.capolineaId ? fermataPerId(partenza.capolineaId) : null;
+    const nome = cap ? nomeFermataBreve(cap.nome, cap.tipo) : partenza.capolinea;
+    if (!nome) return true;
+    const a = normalizza(nome);
+    const b = normalizza(arrivo.destinazione);
+    return a === b || a.indexOf(b) !== -1 || b.indexOf(a) !== -1;
+  }
+
   function posizioneStimata(partenza, arrivo, adessoSec, ritardoBusOne) {
     const traccia = partenza && partenza.tragitto;
     if (!traccia || traccia.forma == null || traccia.forma < 0) return null;
@@ -8696,12 +8709,14 @@
     const visti = new Set();
     arrivi.forEach((arrivo) => {
       const partenza = partenzaPerArrivo(partenze, arrivo, adessoSec);
-      const incrocio = busOneProntoPerIncrocio
+      // Senza la partenza GTFS manca il capolinea: l'incrocio non saprebbe
+      // distinguere i due sensi della linea, quindi non si usa BusOne.
+      const incrocio = busOneProntoPerIncrocio && partenza && capolineaCoerente(partenza, arrivo)
         ? BusOne.incrociaDati(busOneDati.veicoli, busOneDati.corse, {
             linea: arrivo.linea,
             fermataId: fermata.id,
             targetSec: adessoSec + arrivo.minuti * 60,
-            capolineaId: partenza ? partenza.capolineaId : null
+            capolineaId: partenza.capolineaId
           })
         : null;
       const gps = !!(incrocio && incrocio.gps && incrocio.veicolo &&
