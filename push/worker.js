@@ -29,6 +29,13 @@ const LIMITE_PROMEMORIA = 48;
 const RITARDO_MINIMO = 120;
 // Tetto giornaliero per telefono: oltre, l'avviso non è più un servizio.
 const RITARDI_MAX_GIORNO = 3;
+// La guardia del viaggio è più utile di un avviso generico, ma non può
+// diventare una raffica: uscita, cambio e cancellazione condividono lo stesso
+// tetto giornaliero. I vecchi controlli di ritardo restano separati.
+const GUARDIE_MAX_GIORNO = 3;
+const CAMBIO_MINIMO = 90;
+const TPER_FEED = 'https://proxy.busone.app/tper/gtfs-rt/trip-updates.json';
+const TRENI_FEED = 'https://proxy.busone.app/trenitalia/gtfs-rt/trip-updates.json';
 // Una notifica di prova è utile una volta, non dieci: il limite vive anche sul
 // Worker perché il cooldown dell'interfaccia si aggira ricaricando la pagina.
 const PROVA_MINIMA = 60 * 1000;
@@ -49,6 +56,7 @@ const SILENZIO_A = 6;
 const LIMITE_RICHIESTE = 60;
 const FINESTRA_LIMITE = 60000;
 const contatori = new Map();
+const cacheEsterne = new Map();
 
 function origineConsentita(env, richiesta) {
   const consentite = String(env.ORIGIN || '')
@@ -132,6 +140,7 @@ function troppoTaffrico(richiesta) {
 
 function normalizzaPromemoria(elenco) {
   if (!Array.isArray(elenco)) return [];
+  const tipi = new Set(['ritardo', 'guardia-uscita', 'guardia-cambio', 'guardia-cancellazione']);
   return elenco
     .filter((voce) => voce && Number.isFinite(Number(voce.quando)) && String(voce.titolo || ''))
     .slice(0, LIMITE_PROMEMORIA)
@@ -144,13 +153,20 @@ function normalizzaPromemoria(elenco) {
       // Stesso tag della notifica locale: se arrivano tutte e due, la seconda
       // sostituisce la prima invece di lasciare due avvisi uguali.
       tag: String(voce.tag || '').slice(0, 48),
-      // Solo i controlli di ritardo hanno un tipo: gli altri promemoria
-      // restano com'erano e il Worker li spedisce alla data indicata.
-      tipo: voce.tipo === 'ritardo' ? 'ritardo' : '',
+      // I controlli live hanno un tipo; gli altri promemoria restano com'erano
+      // e il Worker li spedisce alla data indicata.
+      tipo: tipi.has(String(voce.tipo || '')) ? String(voce.tipo) : '',
+      tipoCorsa: voce.tipoCorsa === 'treno' ? 'treno' : 'bus',
       linea: String(voce.linea || '').slice(0, 8),
       partenza: Number.isFinite(Number(voce.partenza)) ? Number(voce.partenza) : null,
       giorno: /^\d{4}-\d{2}-\d{2}$/.test(String(voce.giorno || '')) ? String(voce.giorno) : '',
-      luogo: String(voce.luogo || '').slice(0, 60)
+      luogo: String(voce.luogo || '').slice(0, 60),
+      a: String(voce.a || '').slice(0, 24),
+      capolinea: String(voce.capolinea || '').slice(0, 24),
+      buffer: Number.isFinite(Number(voce.buffer)) ? Math.max(0, Number(voce.buffer)) : null,
+      minimo: Number.isFinite(Number(voce.minimo)) ? Math.max(30, Number(voce.minimo)) : null,
+      prossimaLinea: String(voce.prossimaLinea || '').slice(0, 8),
+      alternativa: String(voce.alternativa || '').slice(0, 120)
     }))
     .sort((a, b) => a.quando - b.quando);
 }
@@ -236,6 +252,220 @@ async function testoHellobus(voce) {
   }
 }
 
+async function jsonEsterno(url) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 8000);
+  try {
+    const risposta = await fetch(url, { signal: controller.signal });
+    if (!risposta.ok) return null;
+    return await risposta.json();
+  } catch (errore) {
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+function originiApp(env) {
+  return String(env && env.ORIGIN || '')
+    .split(',')
+    .map((voce) => voce.trim().replace(/\/+$/, ''))
+    .filter(Boolean);
+}
+
+async function jsonApp(env, file) {
+  const basi = originiApp(env);
+  if (!basi.length) return null;
+  const adesso = Date.now();
+  const percorso = String(file).replace(/^\/+/, '');
+  for (const base of basi) { // eslint-disable-line no-restricted-syntax
+    const url = base + '/' + percorso;
+    const salvato = cacheEsterne.get(url);
+    if (salvato && adesso - salvato.ts < 6 * 3600 * 1000) return salvato.dati;
+    const dati = await jsonEsterno(url);
+    if (dati != null) {
+      cacheEsterne.set(url, { ts: adesso, dati: dati });
+      return dati;
+    }
+  }
+  return null;
+}
+
+async function feedConCache(url, durata) {
+  const adesso = Date.now();
+  const salvato = cacheEsterne.get(url);
+  if (salvato && adesso - salvato.ts < durata) return salvato.dati;
+  const dati = await jsonEsterno(url);
+  if (dati != null) cacheEsterne.set(url, { ts: adesso, dati: dati });
+  return dati;
+}
+
+function svuotaCache() {
+  cacheEsterne.clear();
+}
+
+function chiaveLinea(nome) {
+  return String(nome == null ? '' : nome)
+    .toUpperCase()
+    .replace(/\s+/g, '')
+    .replace(/[^0-9A-Z]+$/g, '')
+    .replace(/[A-Z]$/g, '');
+}
+
+function normalizzaFermata(valore) {
+  return String(valore == null ? '' : valore).trim().replace(/^[fb](?=\d)/i, '');
+}
+
+function distanzaOraria(a, b) {
+  const d = Math.abs(a - b) % 86400;
+  return d > 43200 ? 86400 - d : d;
+}
+
+/** Secondi del giorno a Bologna, anche quando il feed usa un timestamp epoch. */
+function secondiLocali(valore) {
+  const n = Number(valore);
+  if (!Number.isFinite(n)) return null;
+  if (n > 86400 * 2) {
+    const data = new Date(n * 1000);
+    try {
+      const testo = new Intl.DateTimeFormat('en-GB', {
+        timeZone: 'Europe/Rome',
+        hour: '2-digit',
+        minute: '2-digit',
+        second: '2-digit',
+        hour12: false
+      }).format(data);
+      const parti = testo.split(':').map((parte) => Number(parte));
+      return (parti[0] % 24) * 3600 + parti[1] * 60 + parti[2];
+    } catch (errore) {
+      return data.getUTCHours() * 3600 + data.getUTCMinutes() * 60 + data.getUTCSeconds();
+    }
+  }
+  return ((Math.round(n) % 86400) + 86400) % 86400;
+}
+
+function oraStazione(stop) {
+  return secondiLocali((stop.arrival && stop.arrival.time) ||
+    (stop.departure && stop.departure.time));
+}
+
+async function lineeBusOne(env) {
+  const dati = await jsonApp(env, 'data/busone-linee.json');
+  return dati && dati.linee && typeof dati.linee === 'object' ? dati.linee : null;
+}
+
+async function mappaTreni(env) {
+  const dati = await jsonApp(env, 'data/treni-rt.json');
+  return dati && dati.fermate && typeof dati.fermate === 'object' ? dati.fermate : null;
+}
+
+async function cancellataBus(env, voce) {
+  const [feed, linee] = await Promise.all([
+    feedConCache(TPER_FEED, 60000),
+    lineeBusOne(env)
+  ]);
+  if (!feed || !linee || voce.partenza == null) return false;
+  const linea = chiaveLinea(voce.linea);
+  const fermata = normalizzaFermata(voce.fermata);
+  const capolinea = voce.capolinea ? normalizzaFermata(voce.capolinea) : '';
+  const target = Number(voce.partenza);
+  if (!linea || !fermata || !Number.isFinite(target)) return false;
+  const entita = Array.isArray(feed.entity) ? feed.entity : [];
+  for (const voceFeed of entita) {
+    const aggiornamento = voceFeed && voceFeed.trip_update;
+    const trip = aggiornamento && aggiornamento.trip;
+    if (!trip || chiaveLinea(linee[trip.route_id]) !== linea) continue;
+    const fermate = Array.isArray(aggiornamento.stop_time_update)
+      ? aggiornamento.stop_time_update : [];
+    const ultima = fermate.length ? normalizzaFermata(fermate[fermate.length - 1].stop_id) : '';
+    if (capolinea && ultima && ultima !== capolinea) continue;
+    for (const stop of fermate) {
+      if (normalizzaFermata(stop.stop_id) !== fermata) continue;
+      // Prima si identifica la corsa giusta con l'orario, poi si guarda se è
+      // cancellata: sulla stessa linea passano più corse nella stessa fermata.
+      const quando = oraStazione(stop);
+      if (quando == null || distanzaOraria(quando, target) > 420) continue;
+      if (trip.schedule_relationship === 'CANCELED' ||
+        stop.schedule_relationship === 'CANCELED' ||
+        stop.schedule_relationship === 'SKIPPED') return true;
+    }
+  }
+  return false;
+}
+
+async function cancellataTreno(env, voce) {
+  const [feed, mappa] = await Promise.all([
+    feedConCache(TRENI_FEED, 60000),
+    mappaTreni(env)
+  ]);
+  if (!feed || !mappa || voce.partenza == null) return false;
+  const da = mappa[voce.fermata] && mappa[voce.fermata].rf;
+  const a = mappa[voce.a] && mappa[voce.a].rf;
+  const target = Number(voce.partenza);
+  if (!da || !Number.isFinite(target)) return false;
+  const entita = Array.isArray(feed.entity) ? feed.entity : [];
+  for (const voceFeed of entita) {
+    const aggiornamento = voceFeed && voceFeed.tripUpdate;
+    if (!aggiornamento || !Array.isArray(aggiornamento.stopTimeUpdate)) continue;
+    const fermate = aggiornamento.stopTimeUpdate;
+    let partenza = -1;
+    let arrivo = -1;
+    fermate.forEach((stop, indice) => {
+      const rf = String(stop.stopId || '').split(':')[0];
+      if (rf === da && partenza < 0) partenza = indice;
+      if (partenza >= 0 && a && rf === a && arrivo < 0) arrivo = indice;
+    });
+    if (partenza < 0) continue;
+    const quando = oraStazione(fermate[partenza]);
+    if (quando == null || distanzaOraria(quando, target) > 180) continue;
+    if (aggiornamento.trip && aggiornamento.trip.scheduleRelationship === 'CANCELED') return true;
+    if (fermate[partenza].scheduleRelationship === 'CANCELED' ||
+      fermate[partenza].scheduleRelationship === 'SKIPPED') return true;
+    if (arrivo > partenza && (fermate[arrivo].scheduleRelationship === 'CANCELED' ||
+      fermate[arrivo].scheduleRelationship === 'SKIPPED')) return true;
+  }
+  return false;
+}
+
+async function cancellataCorsa(env, voce) {
+  return voce.tipoCorsa === 'treno'
+    ? cancellataTreno(env, voce)
+    : cancellataBus(env, voce);
+}
+
+async function ritardoTreno(env, voce) {
+  const [feed, mappa] = await Promise.all([
+    feedConCache(TRENI_FEED, 60000),
+    mappaTreni(env)
+  ]);
+  if (!feed || !mappa || voce.partenza == null) return null;
+  const da = mappa[voce.fermata] && mappa[voce.fermata].rf;
+  const target = Number(voce.partenza);
+  if (!da || !Number.isFinite(target)) return null;
+  const entita = Array.isArray(feed.entity) ? feed.entity : [];
+  for (const voceFeed of entita) {
+    const aggiornamento = voceFeed && voceFeed.tripUpdate;
+    if (!aggiornamento || !Array.isArray(aggiornamento.stopTimeUpdate)) continue;
+    const stop = aggiornamento.stopTimeUpdate.find((fermata) =>
+      String(fermata.stopId || '').split(':')[0] === da);
+    if (!stop) continue;
+    const quando = oraStazione(stop);
+    if (quando == null || distanzaOraria(quando, target) > 180) continue;
+    const ritardo = Number((stop.departure && stop.departure.delay) != null
+      ? stop.departure.delay
+      : ((stop.arrival && stop.arrival.delay) != null ? stop.arrival.delay : aggiornamento.delay));
+    return Number.isFinite(ritardo) ? ritardo : null;
+  }
+  return null;
+}
+
+async function ritardoCorsa(env, voce) {
+  if (voce.tipoCorsa === 'treno') return ritardoTreno(env, voce);
+  const testo = await testoHellobus(voce);
+  const scarto = ritardoDellaCorsa(testo, voce.linea, voce.partenza);
+  return Number.isFinite(scarto) ? scarto : null;
+}
+
 /**
  * Controlla una corsa salvata e avvisa se è in ritardo. Non lancia mai: un
  * HelloBus muto deve consumare il controllo, non bloccare gli altri.
@@ -285,6 +515,102 @@ async function controllaRitardo(env, id, record, voce, vapid, adesso) {
   return esito;
 }
 
+/**
+ * Guardia del viaggio: uscita, cambio a rischio e corsa cancellata. I tre tipi
+ * condividono tetto giornaliero, tag e silenzio notturno. Il testo del cambio
+ * e della cancellazione si compone qui, perché solo il Worker conosce il dato
+ * live al momento giusto.
+ */
+async function controllaGuardia(env, id, record, voce, vapid, adesso) {
+  const esito = { inviato: false, scaduta: false };
+  const giorno = giornoLocale(adesso);
+  const stato = record.guardie && record.guardie.giorno === giorno
+    ? record.guardie : { giorno: giorno, n: 0 };
+  if (stato.n >= GUARDIE_MAX_GIORNO) return esito;
+  const inviate = record.inviate && record.inviate.giorno === giorno
+    ? (record.inviate.tags || {}) : {};
+  // La stessa guardia può essere risincronizzata dall'app mentre il cron sta
+  // partendo: il tag già inviato oggi non deve produrre un secondo avviso.
+  if (voce.tag && inviate[voce.tag]) return esito;
+
+  let titolo = String(voce.titolo || '');
+  let corpo = String(voce.corpo || '');
+  if (voce.tipo === 'guardia-cambio') {
+    if (!voce.linea || voce.partenza == null || !Number.isFinite(Number(voce.buffer))) return esito;
+    const ritardo = await ritardoCorsa(env, voce);
+    // Anche un minuto può bruciare un cambio già stretto: decide il margine
+    // residuo, non una soglia fissa di ritardo.
+    if (ritardo == null || ritardo <= 0) return esito;
+    const restante = Number(voce.buffer) - ritardo;
+    const minimo = Math.max(30, Number(voce.minimo) || CAMBIO_MINIMO);
+    if (restante >= minimo) return esito;
+    const minuti = Math.round(ritardo / 60);
+    titolo = 'Cambio a rischio: linea ' + voce.linea;
+    corpo = 'Linea ' + voce.linea + ' in ritardo di ' + minuti + ' min. ' +
+      (restante <= 0
+        ? 'Il cambio con la linea ' + (voce.prossimaLinea || 'successiva') + ' è perso.'
+        : 'Restano ' + Math.ceil(restante / 60) + ' min per la linea ' +
+          (voce.prossimaLinea || 'successiva') + '.');
+    if (voce.alternativa) corpo += ' Alternativa: ' + voce.alternativa;
+  } else if (voce.tipo === 'guardia-cancellazione') {
+    if (!voce.linea || voce.partenza == null) return esito;
+    const cancellata = await cancellataCorsa(env, voce);
+    if (!cancellata) return esito;
+    titolo = 'Corsa cancellata: linea ' + voce.linea;
+    corpo = 'La corsa delle ' + orarioDaSecondi(voce.partenza) +
+      (voce.luogo ? ' da ' + voce.luogo : '') + ' non parte. ' +
+      (voce.alternativa ? 'Alternativa: ' + voce.alternativa + '.' : 'Cerca un\'altra soluzione nell\'app.');
+  } else if (!titolo) {
+    return esito;
+  }
+
+  titolo = titolo.slice(0, 120);
+  corpo = corpo.slice(0, 220);
+  let risposta;
+  try {
+    risposta = await inviaPush({
+      sottoscrizione: record.sottoscrizione,
+      payload: JSON.stringify({
+        titolo: titolo,
+        corpo: corpo,
+        fermata: voce.fermata,
+        tag: voce.tag
+      }),
+      vapid
+    });
+  } catch (errore) {
+    record.ultimoErrore = 'rete';
+    return esito;
+  }
+  if (risposta.status === 404 || risposta.status === 410) {
+    await env.PUSH_KV.delete('sub:' + id);
+    const indice = await leggiIndice(env);
+    if (id in indice) {
+      delete indice[id];
+      await scriviIndice(env, indice);
+    }
+    esito.scaduta = true;
+    return esito;
+  }
+  if (!risposta.ok) {
+    record.ultimoErrore = 'http ' + risposta.status;
+    return esito;
+  }
+  record.guardie = { giorno: giorno, n: stato.n + 1 };
+  const tags = Object.assign({}, inviate);
+  if (voce.tag) tags[voce.tag] = adesso;
+  const recenti = Object.keys(tags).sort((a, b) => Number(tags[b]) - Number(tags[a])).slice(0, 20);
+  record.inviate = { giorno: giorno, tags: recenti.reduce((acc, chiave) => {
+    acc[chiave] = tags[chiave];
+    return acc;
+  }, {}) };
+  record.consegne = (Number(record.consegne) || 0) + 1;
+  record.ultimoInvio = adesso;
+  record.ultimoErrore = null;
+  esito.inviato = true;
+  return esito;
+}
+
 async function consegna(env) {
   const vapid = vapidDi(env);
   if (!vapid) return { inviati: 0, scartati: 0, motivo: 'vapid-non-configurato' };
@@ -320,6 +646,13 @@ async function consegna(env) {
       }
       if (voce.tipo === 'ritardo') {
         const controllo = await controllaRitardo(env, id, record, voce, vapid, adesso);
+        if (controllo.inviato) inviati += 1;
+        else scartati += 1;
+        if (controllo.scaduta) spenta = true;
+        continue;
+      }
+      if (voce.tipo && voce.tipo.indexOf('guardia-') === 0) {
+        const controllo = await controllaGuardia(env, id, record, voce, vapid, adesso);
         if (controllo.inviato) inviati += 1;
         else scartati += 1;
         if (controllo.scaduta) spenta = true;
@@ -419,7 +752,9 @@ export default {
         // Il tetto giornaliero vive qui: se la sincronizzazione lo azzerasse,
         // l'app aperta ogni minuto lo rimetterebbe a zero e il limite non
         // esisterebbe più.
-        ritardi: precedente ? precedente.ritardi || null : null
+        ritardi: precedente ? precedente.ritardi || null : null,
+        guardie: precedente ? precedente.guardie || null : null,
+        inviate: precedente ? precedente.inviate || null : null
       };
       await scrivi(env, id, record);
       const indice = await leggiIndice(env);
@@ -438,6 +773,9 @@ export default {
         ultimoInvio: record.ultimoInvio || null,
         ultimoErrore: record.ultimoErrore || null,
         provaUltima: record.provaUltima || null,
+        guardie: record.guardie || null,
+        inviateOggi: record.inviate && record.inviate.giorno === giornoLocale(Date.now())
+          ? Object.keys(record.inviate.tags || {}).length : 0,
         promemoria: (record.promemoria || []).length,
         prossimo: prossimaScadenza(record)
       }, 200, env);
@@ -506,3 +844,6 @@ export default {
     );
   }
 };
+
+// Esportati per i test Node: il cron resta l'unico ingresso in produzione.
+export { controllaGuardia, cancellataBus, cancellataTreno, normalizzaPromemoria, svuotaCache, inSilenzio };

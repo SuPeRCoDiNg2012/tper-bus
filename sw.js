@@ -3,8 +3,8 @@
 // Le richieste verso altri domini (mappa, relay degli orari live) non vengono intercettate:
 // gli orari in tempo reale non devono mai arrivare dalla cache.
 
-const CACHE_STATICA = 'muovi-bologna-static-v311';
-const CACHE_DATI = 'muovi-bologna-data-v311';
+const CACHE_STATICA = 'muovi-bologna-static-v312';
+const CACHE_DATI = 'muovi-bologna-data-v312';
 // Mappa: cache non versionata, così la zona salvata sopravvive agli aggiornamenti
 // dell'app. Non entra in pulisciCacheVecchie (che guarda solo i nomi -vN).
 const CACHE_MAPPA = 'muovi-bologna-mappa';
@@ -158,7 +158,7 @@ self.addEventListener('push', (event) => {
     tag: dati.tag || 'muovi-bologna-push',
     // La corsa «ultima» può arrivare anche dalla notifica locale: stesso tag,
     // sostituzione silenziosa invece di due avvisi per la stessa corsa.
-    renotify: !/^ultima-/.test(String(dati.tag || '')),
+    renotify: !/^(ultima|guardia)-/.test(String(dati.tag || '')),
     data: { fermata: dati.fermata || '' }
   }));
 });

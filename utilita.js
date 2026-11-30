@@ -486,7 +486,7 @@
   // backup, altrimenti il file diventa di megabyte per niente.
   const NON_DA_BACKUP = [
     'tperzc_fermate_v2', 'tperzc_linee_v2', 'tperzc_colori_v1',
-    'tperzc_snap_v4', 'tperzc_piedi_v4', 'tperzc_errori_v1'
+    'tperzc_snap_v4', 'tperzc_piedi_v4', 'tperzc_errori_v1', 'tperzc_guardia_v1'
   ];
 
   /**

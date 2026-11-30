@@ -56,6 +56,7 @@
   const K_PUSH_PROPOSTO = 'tperzc_push_proposto_v1';
   const K_PUSH_RITARDI = 'tperzc_push_ritardi_v1';
   const K_PUSH_PROVA = 'tperzc_push_prova_v1';
+  const K_GUARDIA = 'tperzc_guardia_v1';
   const K_MAPPA_AGGIORNATA = 'tperzc_mappa_aggiornata_v1';
   const K_TESTO = 'tperzc_testo_v1';
   const K_CONTRASTO = 'tperzc_alto_contrasto_v1';
@@ -2245,6 +2246,8 @@
     if (navigazione.attiva) fermaNavigazione(true);
     chiudiMini();
     sel.destinazione = null;
+    // Il viaggio è stato abbandonato: la guardia non deve più avvisare.
+    try { localStorage.removeItem(K_GUARDIA); } catch (errore) { /* storage negato */ }
     impostaInput('destinazione');
     aggiornaMarker();
     salvaTratta();
@@ -4191,6 +4194,137 @@
     return elenco;
   }
 
+  // Il viaggio calcolato viene conservato in forma minima: se l'app si chiude,
+  // la guardia continua a vivere sul Worker anche senza la scheda aperta.
+  function idLuogoGuardia(luogo) {
+    if (luogo == null) return '';
+    return String(typeof luogo === 'object' ? (luogo.id == null ? '' : luogo.id) : luogo);
+  }
+
+  function nomeLuogoGuardia(luogo) {
+    if (luogo == null) return '';
+    const nome = typeof luogo === 'object' ? luogo.nome : luogo;
+    return nome ? nomeBreve(nome) : '';
+  }
+
+  function alternativaGuardia(esito) {
+    const corrente = esito && esito.tappe && esito.tappe[0];
+    if (!corrente) return '';
+    const alternativa = (routing.opzioni || [])
+      .filter((voce) => voce && voce !== esito && Array.isArray(voce.tappe) && voce.tappe.length)
+      .filter((voce) => voce.tappe[0].linea !== corrente.linea ||
+        Math.abs(Number(voce.tappe[0].partenza) - Number(corrente.partenza)) > 120)
+      .sort((a, b) => Number(a.arrivo) - Number(b.arrivo))[0];
+    if (!alternativa) return '';
+    const prima = alternativa.tappe[0];
+    return ('linea ' + prima.linea + ' alle ' + hhmm(prima.partenza) +
+      ' (arrivo ' + hhmm(alternativa.arrivo) + ')').slice(0, 120);
+  }
+
+  function salvaGuardia() {
+    if (routing.stato !== 'ok' || !routing.esito || !Array.isArray(routing.esito.tappe) ||
+      !routing.esito.tappe.length) return;
+    const base = dataDaGiorno(routing.giorno);
+    if (!base) return;
+    const tappe = routing.esito.tappe.slice(0, 6).map((tappa) => ({
+      linea: String(tappa.linea || ''),
+      tipo: Number(tappa.tipo) || 3,
+      da: idLuogoGuardia(tappa.da),
+      daNome: nomeLuogoGuardia(tappa.da),
+      a: idLuogoGuardia(tappa.a),
+      aNome: nomeLuogoGuardia(tappa.a),
+      partenza: Number(tappa.partenza),
+      arrivo: Number(tappa.arrivo),
+      capolineaId: idLuogoGuardia(tappa.capolineaId)
+    })).filter((tappa) => tappa.linea && Number.isFinite(tappa.partenza) && Number.isFinite(tappa.arrivo));
+    if (!tappe.length) return;
+    const prima = tappe[0];
+    const partenza = base.getTime() + prima.partenza * 1000;
+    // Un viaggio già partito non ha una guardia da programmare.
+    if (partenza <= Date.now() + 30000) {
+      try { localStorage.removeItem(K_GUARDIA); } catch (errore) { /* storage negato */ }
+      return;
+    }
+    const guardia = {
+      creato: Date.now(),
+      giorno: routing.giorno,
+      etichetta: (nomeLuogoGuardia(routing.esito.da) || 'Partenza') + ' → ' +
+        (nomeLuogoGuardia(routing.esito.a) || 'Destinazione'),
+      camminoIniziale: Math.max(0, Number(routing.esito.camminoIniziale) || 0),
+      alternativa: alternativaGuardia(routing.esito),
+      tappe: tappe
+    };
+    try { scrivi(K_GUARDIA, JSON.stringify(guardia)); } catch (errore) { /* storage negato */ }
+  }
+
+  function promemoriaGuardia() {
+    const elenco = [];
+    if (!window.Push || typeof Push.pianificaUscita !== 'function') return elenco;
+    const guardia = leggiJSON(K_GUARDIA);
+    if (!guardia || !Array.isArray(guardia.tappe) || !guardia.tappe.length) return elenco;
+    const base = dataDaGiorno(guardia.giorno);
+    if (!base) return elenco;
+    const tappe = guardia.tappe
+      .filter((tappa) => tappa && tappa.linea && Number.isFinite(Number(tappa.partenza)))
+      .slice(0, 6);
+    if (!tappe.length) return elenco;
+    const prima = tappe[0];
+    const partenza = base.getTime() + Number(prima.partenza) * 1000;
+    const arrivo = base.getTime() + Number(prima.arrivo) * 1000;
+    if (!Number.isFinite(partenza) || partenza <= Date.now()) return elenco;
+    const pioggia = probabilitaPioggia(partenza);
+    const tipoCorsa = prima.tipo === 1 || prima.tipo === 2 ? 'treno' : 'bus';
+    const uscita = Push.pianificaUscita({
+      linea: prima.linea,
+      partenza: partenza,
+      orario: prima.partenza,
+      fermata: prima.da,
+      luogo: prima.daNome
+    }, Date.now(), {
+      giorno: guardia.giorno,
+      camminoSecondi: guardia.camminoIniziale,
+      pioggiaProbabilita: pioggia
+    });
+    if (uscita) elenco.push(uscita);
+    if (tappe.length > 1 && typeof Push.pianificaCambio === 'function') {
+      const seconda = tappe[1];
+      const cambio = Push.pianificaCambio({
+        linea: prima.linea,
+        partenza: partenza,
+        arrivo: arrivo,
+        bufferSecondi: Number(seconda.partenza) - Number(prima.arrivo)
+      }, Date.now(), {
+        giorno: guardia.giorno,
+        fermata: prima.da,
+        tipoCorsa: tipoCorsa,
+        capolinea: prima.capolineaId,
+        prossimaLinea: seconda.linea,
+        alternativa: guardia.alternativa,
+        anticipoMinuti: 8,
+        minimoSecondi: 90
+      });
+      if (cambio) elenco.push(cambio);
+    }
+    if (guardia.alternativa && typeof Push.pianificaCancellazione === 'function') {
+      const cancellazione = Push.pianificaCancellazione({
+        linea: prima.linea,
+        partenza: partenza,
+        orario: prima.partenza
+      }, Date.now(), {
+        giorno: guardia.giorno,
+        fermata: prima.da,
+        a: prima.a,
+        capolinea: prima.capolineaId,
+        tipoCorsa: tipoCorsa,
+        luogo: prima.daNome,
+        alternativa: guardia.alternativa,
+        anticipoMinuti: 20
+      });
+      if (cancellazione) elenco.push(cancellazione);
+    }
+    return elenco;
+  }
+
   async function promemoriaPush() {
     // Senza rete si va avanti lo stesso: l'elenco esce come prima.
     await caricaPioggia();
@@ -4213,7 +4347,7 @@
         tag: 'ultima-' + voce.slot
       });
     });
-    return promemoriaProssimiBus().concat(elenco, promemoriaFeriale());
+    return promemoriaProssimiBus().concat(elenco, promemoriaGuardia(), promemoriaFeriale());
   }
 
   async function sincronizzaPush() {
@@ -7402,6 +7536,7 @@
     }).then((risultato) => {
       if (richiesta !== routing.richiesta || !risultato) return;
       if (!risultato.esiti.length) {
+        try { localStorage.removeItem(K_GUARDIA); } catch (errore) { /* storage negato */ }
         if (risultato.errore) {
           routing.stato = 'messaggio';
           routing.esito = risultato.errore;
@@ -7422,6 +7557,7 @@
           ? TPERRouting.graduatoria(risultato.esiti, { criterio: CRITERIO_PERCORSO })
           : risultato.esiti;
         routing.esito = routing.opzioni[0] || null;
+        salvaGuardia();
         segnaUltimaCorsa(routing.esito);
         routing.aperto = routing.esito ? Math.max(0, routing.opzioni.indexOf(routing.esito)) : -1;
         routing.opzionePiedi = risultato.piedi || null;
@@ -7451,7 +7587,12 @@
         }
       }
       disegnaPercorso();
-      if (routing.stato === 'ok') avviaSuggerimento(richiesta);
+      if (routing.stato === 'ok') {
+        avviaSuggerimento(richiesta);
+        // La guardia nasce col percorso, non solo quando si tocca «Salva»:
+        // chi chiude l'app dopo averlo visto deve ricevere gli avvisi.
+        sincronizzaPush();
+      }
     }).catch((errore) => {
       if (richiesta !== routing.richiesta) return;
       routing.stato = 'errore';

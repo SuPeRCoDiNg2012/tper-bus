@@ -253,6 +253,135 @@
     };
   }
 
+  function orarioDaSecondi(secondi) {
+    const s = ((Math.round(Number(secondi) || 0) % 86400) + 86400) % 86400;
+    return String(Math.floor(s / 3600)).padStart(2, '0') + ':' +
+      String(Math.floor((s % 3600) / 60)).padStart(2, '0');
+  }
+
+  function secondiDelGiorno(ms) {
+    const d = new Date(Number(ms));
+    return d.getHours() * 3600 + d.getMinutes() * 60 + d.getSeconds();
+  }
+
+  /** Minuti prima della partenza: cammino reale, un minuto di margine e pioggia. */
+  function minutiUscita(camminoSec, pioggiaProbabilita) {
+    const cammino = Math.max(0, Number(camminoSec) || 0);
+    const base = Math.max(5, Math.ceil(cammino / 60) + 1);
+    return base + minutiPioggia(pioggiaProbabilita);
+  }
+
+  /**
+   * «Esci ora» per la prima corsa del viaggio. Il testo è già composto qui:
+   * il Worker deve solo spedirlo, senza ricalcolare il cammino a piedi.
+   */
+  function pianificaUscita(corsa, adessoMs, opzioni) {
+    const scelte = opzioni || {};
+    if (!corsa || !corsa.linea || !Number.isFinite(Number(corsa.partenza))) return null;
+    const partenza = Number(corsa.partenza);
+    const adesso = Number(adessoMs) || Date.now();
+    const pioggia = Number(scelte.pioggiaProbabilita) || 0;
+    const minuti = minutiUscita(scelte.camminoSecondi, pioggia);
+    const quando = partenza - minuti * 60000;
+    if (quando <= adesso + 1000) return null;
+    const orario = Number.isFinite(Number(corsa.orario)) ? Number(corsa.orario) : secondiDelGiorno(partenza);
+    const linea = String(corsa.linea);
+    const luogo = String(corsa.luogo || '');
+    const cammino = Math.max(0, Math.ceil((Number(scelte.camminoSecondi) || 0) / 60));
+    const dettagli = [];
+    if (cammino) dettagli.push('a piedi ' + cammino + ' min');
+    if (pioggia >= 50) dettagli.push('pioggia ' + Math.round(pioggia) + '%');
+    const corpo = ('Linea ' + linea + ' alle ' + orarioDaSecondi(orario) +
+      (luogo ? ' da ' + luogo : '') +
+      (dettagli.length ? ' · ' + dettagli.join(' · ') : '') + '.').slice(0, 220);
+    const chiave = String(scelte.giorno || '') + '-' + linea + '-' + Math.round(partenza / 60000);
+    return {
+      id: 'guardia-uscita-' + chiave,
+      quando: quando,
+      titolo: 'Esci ora: linea ' + linea + ' alle ' + orarioDaSecondi(orario),
+      corpo: corpo,
+      fermata: String(scelte.fermata || ''),
+      tag: 'guardia-uscita-' + chiave,
+      tipo: 'guardia-uscita'
+    };
+  }
+
+  /**
+   * Controllo prima dell'arrivo al cambio. Il Worker leggerà il ritardo della
+   * corsa che arriva e avviserà solo se il margine scende sotto il minimo.
+   */
+  function pianificaCambio(corsa, adessoMs, opzioni) {
+    const scelte = opzioni || {};
+    if (!corsa || !corsa.linea || !Number.isFinite(Number(corsa.partenza))) return null;
+    const partenza = Number(corsa.partenza);
+    const arrivo = Number(corsa.arrivo);
+    if (!Number.isFinite(arrivo)) return null;
+    const buffer = Number.isFinite(Number(corsa.bufferSecondi))
+      ? Number(corsa.bufferSecondi)
+      : (Number(corsa.prossimaPartenza) - arrivo) / 1000;
+    if (!Number.isFinite(buffer) || buffer <= 0) return null;
+    const adesso = Number(adessoMs) || Date.now();
+    const anticipo = Math.max(1, Number(scelte.anticipoMinuti) || 8) * 60000;
+    const quando = Math.max(partenza + 60000, arrivo - anticipo);
+    if (quando <= adesso + 1000 || quando >= arrivo) return null;
+    const minimo = Math.max(30, Number(scelte.minimoSecondi) || 90);
+    const giorno = String(scelte.giorno || '');
+    const chiave = giorno + '-' + String(corsa.linea) + '-' + Math.round(partenza / 60000);
+    return {
+      id: 'guardia-cambio-' + chiave,
+      quando: quando,
+      // Il testo definitivo lo compone il Worker col ritardo letto.
+      titolo: 'Cambio a rischio: linea ' + corsa.linea,
+      corpo: '',
+      fermata: String(scelte.fermata || ''),
+      tag: 'guardia-cambio-' + chiave,
+      tipo: 'guardia-cambio',
+      tipoCorsa: scelte.tipoCorsa === 'treno' ? 'treno' : 'bus',
+      linea: String(corsa.linea),
+      partenza: secondiDelGiorno(partenza),
+      giorno: giorno,
+      capolinea: String(scelte.capolinea || ''),
+      buffer: Math.round(buffer),
+      minimo: Math.round(minimo),
+      prossimaLinea: String(scelte.prossimaLinea || ''),
+      alternativa: String(scelte.alternativa || '').slice(0, 120)
+    };
+  }
+
+  /**
+   * Controllo di cancellazione della prima corsa. Parte abbastanza prima da
+   * lasciare il tempo di prendere l'alternativa già scelta dall'app.
+   */
+  function pianificaCancellazione(corsa, adessoMs, opzioni) {
+    const scelte = opzioni || {};
+    if (!corsa || !corsa.linea || !Number.isFinite(Number(corsa.partenza))) return null;
+    const partenza = Number(corsa.partenza);
+    const adesso = Number(adessoMs) || Date.now();
+    const anticipo = Math.max(5, Number(scelte.anticipoMinuti) || 20) * 60000;
+    const quando = partenza - anticipo;
+    if (quando <= adesso + 1000) return null;
+    const orario = Number.isFinite(Number(corsa.orario)) ? Number(corsa.orario) : secondiDelGiorno(partenza);
+    const giorno = String(scelte.giorno || '');
+    const chiave = giorno + '-' + String(corsa.linea) + '-' + Math.round(partenza / 60000);
+    return {
+      id: 'guardia-cancellazione-' + chiave,
+      quando: quando,
+      titolo: 'Controllo corsa linea ' + corsa.linea,
+      corpo: '',
+      fermata: String(scelte.fermata || ''),
+      tag: 'guardia-cancellazione-' + chiave,
+      tipo: 'guardia-cancellazione',
+      tipoCorsa: scelte.tipoCorsa === 'treno' ? 'treno' : 'bus',
+      linea: String(corsa.linea),
+      partenza: secondiDelGiorno(partenza),
+      giorno: giorno,
+      capolinea: String(scelte.capolinea || ''),
+      a: String(scelte.a || ''),
+      luogo: String(scelte.luogo || ''),
+      alternativa: String(scelte.alternativa || '').slice(0, 120)
+    };
+  }
+
   // Silenzio notturno: fra le 23 e le 6 non parte niente, perché un avviso
   // alle tre sveglia e basta. L'ultima corsa e il promemoria feriale sono
   // l'eccezione: sono a un'ora scelta (o a mezzanotte) e servono proprio lì.
@@ -299,6 +428,10 @@
     sincronizza: sincronizza,
     pianificaPartenze: pianificaPartenze,
     pianificaControlloRitardo: pianificaControlloRitardo,
+    pianificaUscita: pianificaUscita,
+    pianificaCambio: pianificaCambio,
+    pianificaCancellazione: pianificaCancellazione,
+    minutiUscita: minutiUscita,
     inSilenzio: inSilenzio,
     minutiPioggia: minutiPioggia,
     stato: stato,

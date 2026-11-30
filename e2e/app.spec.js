@@ -602,14 +602,15 @@ async function percorsoFisso(page, tappeFisse) {
     }
     window.Date = Orologio;
 
-    const base = {
-      richiesta: 9 * 3600,
-      partenza: 32700,          // 09:05 dalla fermata 10002 con la linea 25
-      arrivo: 34000,
-      tappe: tappeFisse || [
+    const tappe = tappeFisse || [
         { tipo: 3, linea: '25', da: '10002', a: '1', partenza: 32700, arrivo: 33020, fermate: 3, attesa: 0, camminoPrima: null, forma: 0 },
         { tipo: 3, linea: '27', da: '1', a: '4305', partenza: 33262, arrivo: 34000, fermate: 2, attesa: 242, camminoPrima: null, forma: 0 }
-      ]
+      ];
+    const base = {
+      richiesta: 9 * 3600,
+      partenza: tappe[0].partenza,
+      arrivo: tappe[tappe.length - 1].arrivo,
+      tappe: tappe
     };
     let chiamate = 0;
     let reale = null;
@@ -699,6 +700,63 @@ test('i pulsanti principali restano toccabili e dentro lo schermo', async ({ pag
   const menu = await page.locator('#btn-menu').boundingBox();
   expect(menu.width).toBeGreaterThanOrEqual(43.9);
   expect(menu.height).toBeGreaterThanOrEqual(43.9);
+});
+
+test('un percorso con cambio lascia una guardia pronta per il Worker', async ({ page }) => {
+  await percorsoFisso(page);
+  await senzaRete(page);
+  await page.goto('/?da=10002&a=4305&g=2026-11-28&o=09:00');
+  await expect(page.locator('.riepilogo')).toBeVisible({ timeout: 20000 });
+  await expect.poll(async () => page.evaluate(() => {
+    try { return JSON.parse(localStorage.getItem('tperzc_guardia_v1')); } catch (errore) { return null; }
+  })).toBeTruthy();
+  const guardia = await page.evaluate(() => JSON.parse(localStorage.getItem('tperzc_guardia_v1')));
+  assert.equal(guardia.giorno, '2026-11-28');
+  assert.equal(guardia.tappe.length, 2);
+  assert.equal(guardia.tappe[0].linea, '25');
+  assert.equal(guardia.tappe[1].linea, '27');
+  assert.equal(guardia.tappe[0].da, '10002');
+  assert.ok(guardia.tappe[1].partenza > guardia.tappe[0].arrivo);
+});
+
+test('la guardia programma uscita e controllo del cambio con il pianificatore reale', async ({ page }) => {
+  await page.addInitScript(() => {
+    try {
+      localStorage.setItem('tperzc_push_v1', '1');
+      localStorage.setItem('tperzc_lingua_v1', 'it');
+      localStorage.setItem('tperzc_onboarding_visto_v1', '1');
+      Object.defineProperty(window, 'Notification', {
+        configurable: true,
+        value: { permission: 'granted', requestPermission: function () { return Promise.resolve('granted'); } }
+      });
+    } catch (errore) { /* storage negato */ }
+  });
+  await percorsoFisso(page, [
+    { tipo: 3, linea: '25', da: '10002', a: '1', partenza: 9 * 3600 + 50 * 60, arrivo: 10 * 3600, fermate: 3, attesa: 0, camminoPrima: null, forma: 0 },
+    { tipo: 3, linea: '27', da: '1', a: '4305', partenza: 10 * 3600 + 10 * 60, arrivo: 10 * 3600 + 20 * 60, fermate: 2, attesa: 600, camminoPrima: null, forma: 0 }
+  ]);
+  await senzaRete(page);
+  // Il vero push.js, con solo l'invio sostituito: così i pianificatori sono
+  // quelli di produzione e il test vede l'elenco che arriverebbe al Worker.
+  await page.route('**/push.js', async (route) => {
+    const risposta = await route.fetch();
+    const corpo = await risposta.text() + '\n' +
+      'window.Push.attivo = function () { return true; };\n' +
+      'window.Push.sincronizza = function (elenco) { window.__promemoriaPush = elenco; return Promise.resolve({ esito: "ok" }); };';
+    await route.fulfill({ status: 200, contentType: 'text/javascript', body: corpo });
+  });
+  await page.goto('/?da=10002&a=4305&g=2026-11-28&o=09:00');
+  await expect(page.locator('.riepilogo')).toBeVisible({ timeout: 20000 });
+  await expect.poll(async () => page.evaluate(() => Array.isArray(window.__promemoriaPush))).toBe(true);
+  const voci = await page.evaluate(() => window.__promemoriaPush || []);
+  const uscita = voci.find((voce) => voce.tipo === 'guardia-uscita');
+  const cambio = voci.find((voce) => voce.tipo === 'guardia-cambio');
+  assert.ok(uscita, 'manca l’avviso per uscire');
+  assert.ok(cambio, 'manca il controllo del cambio');
+  assert.match(uscita.titolo, /Esci ora: linea 25/);
+  assert.equal(cambio.buffer, 10 * 60);
+  assert.equal(cambio.prossimaLinea, '27');
+  assert.equal(cambio.tag.slice(0, 15), 'guardia-cambio-');
 });
 
 test('un ritardo live rende arancione il cambio a rischio, con il motivo', async ({ page }) => {

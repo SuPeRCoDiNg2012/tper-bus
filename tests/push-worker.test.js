@@ -7,6 +7,10 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 
 let Worker;
+let controllaGuardia;
+let normalizzaPromemoria;
+let svuotaCache;
+let cancellataTreno;
 
 function b64u(buffer) {
   return Buffer.from(buffer).toString('base64url');
@@ -81,7 +85,12 @@ function richiesta(corpo, origine) {
 }
 
 test.before(async () => {
-  Worker = (await import('../push/worker.js')).default;
+  const modulo = await import('../push/worker.js');
+  Worker = modulo.default;
+  controllaGuardia = modulo.controllaGuardia;
+  normalizzaPromemoria = modulo.normalizzaPromemoria;
+  svuotaCache = modulo.svuotaCache;
+  cancellataTreno = modulo.cancellataTreno;
 });
 
 test('la notifica di prova aggiorna consegne e ultimo invio sul Worker', async () => {
@@ -175,4 +184,217 @@ test('senza chiavi VAPID la prova dice che il Worker non è configurato', async 
   const risposta = await Worker.fetch(richiesta({ sottoscrizione: sottoscrizione }), { PUSH_KV: kv });
   assert.equal(risposta.status, 503);
   assert.equal((await risposta.json()).errore, 'vapid-non-configurato');
+});
+
+function giornoBologna(ms) {
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Europe/Rome', year: 'numeric', month: '2-digit', day: '2-digit'
+  }).format(new Date(ms));
+}
+
+async function recordGuardia(sottoscrizione, extra) {
+  return Object.assign({
+    sottoscrizione: sottoscrizione,
+    promemoria: [],
+    consegne: 0,
+    ultimoInvio: null,
+    ultimoErrore: null,
+    guardie: null,
+    inviate: null
+  }, extra || {});
+}
+
+function vapidProva(env) {
+  return {
+    chiavePrivata: JSON.parse(env.VAPID_PRIVATE_JWK),
+    chiavePubblica: env.VAPID_PUBLIC,
+    soggetto: env.VAPID_SUBJECT
+  };
+}
+
+test('la guardia di uscita parte una volta e rispetta il tetto giornaliero', async () => {
+  const { sottoscrizione, env } = await chiaviProva();
+  env.ORIGIN = 'https://app.test/uscita';
+  const record = await recordGuardia(sottoscrizione);
+  const fetchOriginale = global.fetch;
+  let invii = 0;
+  global.fetch = async () => { invii += 1; return new Response('', { status: 201 }); };
+  try {
+    const voce = {
+      tipo: 'guardia-uscita',
+      titolo: 'Esci ora: linea 25 alle 09:05',
+      corpo: 'Linea 25 alle 09:05 da Idice · a piedi 8 min.',
+      fermata: '10002',
+      tag: 'guardia-uscita-2026-11-29-25-540'
+    };
+    const primo = await controllaGuardia(env, 'test', record, voce, vapidProva(env), Date.now());
+    assert.equal(primo.inviato, true);
+    assert.equal(invii, 1);
+    assert.equal(record.guardie.n, 1);
+    const secondo = await controllaGuardia(env, 'test', record, voce, vapidProva(env), Date.now());
+    assert.equal(secondo.inviato, false);
+    assert.equal(invii, 1, 'lo stesso tag non deve partire due volte');
+
+    const pieno = await recordGuardia(sottoscrizione, {
+      guardie: { giorno: giornoBologna(Date.now()), n: 3 }
+    });
+    const bloccata = await controllaGuardia(env, 'test', pieno, {
+      tipo: 'guardia-uscita',
+      titolo: 'Esci ora',
+      corpo: 'Test',
+      tag: 'guardia-uscita-tetto'
+    }, vapidProva(env), Date.now());
+    assert.equal(bloccata.inviato, false);
+    assert.equal(invii, 1, 'il tetto giornaliero deve fermare il quarto avviso');
+  } finally {
+    global.fetch = fetchOriginale;
+  }
+});
+
+test('il cambio a rischio usa il ritardo live e il margine reale', async () => {
+  const { sottoscrizione, env } = await chiaviProva();
+  env.ORIGIN = 'https://app.test/cambio';
+  svuotaCache();
+  const record = await recordGuardia(sottoscrizione);
+  const fetchOriginale = global.fetch;
+  let invii = 0;
+  global.fetch = async (url) => {
+    const testo = String(url);
+    if (testo.indexOf('hellobuswsweb') >= 0) {
+      return new Response('TperHellobus: 25 DaSatellite 09:08 (Bus 5151)', {
+        status: 200, headers: { 'content-type': 'text/plain' }
+      });
+    }
+    invii += 1;
+    return new Response('', { status: 201 });
+  };
+  try {
+    const esito = await controllaGuardia(env, 'test', record, {
+      tipo: 'guardia-cambio',
+      linea: '25',
+      partenza: 9 * 3600 + 5 * 60,
+      fermata: '10002',
+      buffer: 242,
+      minimo: 90,
+      prossimaLinea: '27',
+      alternativa: 'linea 27 alle 09:18',
+      tag: 'guardia-cambio-2026-11-29-25-545'
+    }, vapidProva(env), Date.now());
+    assert.equal(esito.inviato, true);
+    assert.equal(invii, 1);
+    assert.equal(record.guardie.n, 1);
+  } finally {
+    global.fetch = fetchOriginale;
+  }
+});
+
+test('la corsa cancellata dal feed BusOne produce un avviso con alternativa', async () => {
+  const { sottoscrizione, env } = await chiaviProva();
+  env.ORIGIN = 'https://app.test/cancellazione';
+  svuotaCache();
+  const record = await recordGuardia(sottoscrizione);
+  const fetchOriginale = global.fetch;
+  let invii = 0;
+  global.fetch = async (url) => {
+    const testo = String(url);
+    if (testo.indexOf('/data/busone-linee.json') >= 0) {
+      return new Response(JSON.stringify({ linee: { r25: '25' } }), {
+        status: 200, headers: { 'content-type': 'application/json' }
+      });
+    }
+    if (testo.indexOf('trip-updates.json') >= 0) {
+      return new Response(JSON.stringify({
+        entity: [{
+          trip_update: {
+            trip: { route_id: 'r25' },
+            stop_time_update: [
+              { stop_id: 'b10002', arrival: { time: 9 * 3600 }, schedule_relationship: 'CANCELED' },
+              { stop_id: 'b1', arrival: { time: 9 * 3600 + 600 } }
+            ]
+          }
+        }]
+      }), { status: 200, headers: { 'content-type': 'application/json' } });
+    }
+    invii += 1;
+    return new Response('', { status: 201 });
+  };
+  try {
+    const esito = await controllaGuardia(env, 'test', record, {
+      tipo: 'guardia-cancellazione',
+      tipoCorsa: 'bus',
+      linea: '25',
+      partenza: 9 * 3600,
+      fermata: '10002',
+      capolinea: '1',
+      a: '4305',
+      luogo: 'Idice',
+      alternativa: 'linea 27 alle 09:18',
+      tag: 'guardia-cancellazione-2026-11-29-25-540'
+    }, vapidProva(env), Date.now());
+    assert.equal(esito.inviato, true);
+    assert.equal(invii, 1);
+    assert.equal(record.guardie.n, 1);
+  } finally {
+    global.fetch = fetchOriginale;
+  }
+});
+
+test('una corsa regionale cancellata viene riconosciuta dal feed treni', async () => {
+  const { env } = await chiaviProva();
+  env.ORIGIN = 'https://app.test/treni';
+  svuotaCache();
+  const fetchOriginale = global.fetch;
+  global.fetch = async (url) => {
+    const testo = String(url);
+    if (testo.indexOf('/data/treni-rt.json') >= 0) {
+      return new Response(JSON.stringify({
+        fermate: { TRN001: { rf: '05043' }, TRN010: { rf: '05054' } }
+      }), { status: 200, headers: { 'content-type': 'application/json' } });
+    }
+    if (testo.indexOf('trenitalia/gtfs-rt/trip-updates.json') >= 0) {
+      return new Response(JSON.stringify({
+        entity: [{
+          tripUpdate: {
+            trip: { tripId: 'REG 1' },
+            stopTimeUpdate: [
+              { stopId: '05043:platform:1', departure: { time: 9 * 3600 }, scheduleRelationship: 'CANCELED' },
+              { stopId: '05054', departure: { time: 9 * 3600 + 1200 } }
+            ]
+          }
+        }]
+      }), { status: 200, headers: { 'content-type': 'application/json' } });
+    }
+    return new Response('', { status: 201 });
+  };
+  try {
+    assert.equal(await cancellataTreno(env, {
+      tipoCorsa: 'treno',
+      fermata: 'TRN001',
+      a: 'TRN010',
+      partenza: 9 * 3600
+    }), true);
+  } finally {
+    global.fetch = fetchOriginale;
+  }
+});
+
+test('la guardia rispetta il silenzio notturno e normalizza i campi live', async () => {
+  const notte = new Date(2026, 10, 29, 3, 30, 0).getTime();
+  assert.equal((await import('../push/worker.js')).inSilenzio(notte, 'guardia-uscita-x'), true);
+  const normalizzati = normalizzaPromemoria([{
+    id: 'g1',
+    quando: Date.now() + 60000,
+    titolo: 'Controllo',
+    tipo: 'guardia-cambio',
+    linea: '25',
+    buffer: '242',
+    minimo: '90',
+    tipoCorsa: 'treno',
+    alternativa: 'linea 27'
+  }]);
+  assert.equal(normalizzati.length, 1);
+  assert.equal(normalizzati[0].tipo, 'guardia-cambio');
+  assert.equal(normalizzati[0].buffer, 242);
+  assert.equal(normalizzati[0].minimo, 90);
+  assert.equal(normalizzati[0].tipoCorsa, 'treno');
 });

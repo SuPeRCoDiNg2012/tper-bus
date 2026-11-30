@@ -213,3 +213,80 @@ test('il controllo di ritardo si programma otto minuti prima, solo per oggi', ()
   assert.equal(push.pianificaControlloRitardo({ linea: '25', partenza: adesso + 60000 }, adesso, {}), null);
   assert.equal(push.pianificaControlloRitardo(null, adesso, {}), null);
 });
+
+test('la guardia esce prima col cammino e con la pioggia', () => {
+  assert.equal(push.minutiUscita(0, 0), 5);
+  assert.equal(push.minutiUscita(8 * 60, 0), 9);
+  assert.equal(push.minutiUscita(8 * 60, 80), 13);
+  const adesso = new Date(2026, 10, 29, 8, 0, 0).getTime();
+  const corsa = { linea: '25', partenza: adesso + 60 * 60000, orario: 9 * 3600, fermata: '10002', luogo: 'Idice' };
+  const voce = push.pianificaUscita(corsa, adesso, {
+    giorno: '2026-11-29',
+    camminoSecondi: 8 * 60,
+    pioggiaProbabilita: 80
+  });
+  assert.ok(voce);
+  assert.equal(voce.quando, adesso + 47 * 60000);
+  assert.equal(voce.tipo, 'guardia-uscita');
+  assert.match(voce.titolo, /Esci ora/);
+  assert.match(voce.corpo, /a piedi 8 min/);
+  assert.match(voce.corpo, /pioggia 80%/);
+  assert.match(voce.tag, /^guardia-uscita-/);
+  assert.equal(push.pianificaUscita(corsa, adesso + 60 * 60000, {}), null);
+});
+
+test('il cambio a rischio si controlla prima dell’arrivo e conserva il margine', () => {
+  const adesso = new Date(2026, 10, 29, 8, 0, 0).getTime();
+  const corsa = {
+    linea: '25',
+    partenza: adesso + 20 * 60000,
+    arrivo: adesso + 30 * 60000,
+    bufferSecondi: 242
+  };
+  const voce = push.pianificaCambio(corsa, adesso, {
+    giorno: '2026-11-29',
+    fermata: '10002',
+    tipoCorsa: 'bus',
+    capolinea: '1',
+    prossimaLinea: '27',
+    alternativa: 'linea 27 alle 09:18',
+    anticipoMinuti: 8,
+    minimoSecondi: 90
+  });
+  assert.ok(voce);
+  assert.equal(voce.quando, adesso + 22 * 60000);
+  assert.equal(voce.tipo, 'guardia-cambio');
+  assert.equal(voce.buffer, 242);
+  assert.equal(voce.minimo, 90);
+  assert.equal(voce.prossimaLinea, '27');
+  assert.equal(voce.partenza, 8 * 3600 + 20 * 60);
+  assert.equal(push.pianificaCambio({ linea: '25', partenza: adesso - 10 * 60000, arrivo: adesso - 60000, bufferSecondi: 120 }, adesso, {}), null);
+  assert.equal(push.pianificaCambio({ linea: '25', partenza: adesso + 20 * 60000, arrivo: adesso + 30 * 60000, bufferSecondi: 0 }, adesso, {}), null);
+});
+
+test('la cancellazione parte venti minuti prima e porta un’alternativa', () => {
+  const adesso = new Date(2026, 10, 29, 8, 0, 0).getTime();
+  const voce = push.pianificaCancellazione({
+    linea: '25',
+    partenza: adesso + 60 * 60000,
+    orario: 9 * 3600
+  }, adesso, {
+    giorno: '2026-11-29',
+    fermata: '10002',
+    a: '4305',
+    capolinea: '1',
+    tipoCorsa: 'bus',
+    luogo: 'Idice',
+    alternativa: 'linea 27 alle 09:18',
+    anticipoMinuti: 20
+  });
+  assert.ok(voce);
+  assert.equal(voce.quando, adesso + 40 * 60000);
+  assert.equal(voce.tipo, 'guardia-cancellazione');
+  assert.equal(voce.alternativa, 'linea 27 alle 09:18');
+  assert.equal(voce.partenza, 9 * 3600);
+  assert.equal(push.pianificaCancellazione({
+    linea: '25',
+    partenza: adesso + 10 * 60000
+  }, adesso, { anticipoMinuti: 20 }), null);
+});

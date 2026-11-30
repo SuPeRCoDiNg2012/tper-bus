@@ -43,7 +43,7 @@ test('la potatura non cancella i file nuovi ma toglie quelli spariti', () => {
 test('il service worker gestisce push e tocco sulla notifica', () => {
   assert.match(sw, /addEventListener\('push'/);
   assert.match(sw, /addEventListener\('notificationclick'/);
-  assert.match(sw, /renotify: !\/\^ultima-\//);
+  assert.match(sw, /renotify: !\/\^\(ultima\|guardia\)-\//);
 });
 
 test('tutti i moduli dell’app sono in precache e in network-first', () => {
