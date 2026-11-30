@@ -125,6 +125,7 @@ Per lanciarlo in locale servono Node.js 18+, Python 3, PyMuPDF, `unzip` e `pdfto
 
 ```bash
 npm run dati          # oppure: node scripts/aggiorna-dati.js
+npm run busone-linee  # rigenera data/busone-linee.json dai routes.txt BusOne
 npm run verifica-linee # report: linee ufficiali senza corse, linee GTFS fuori elenco
 npm test && npm run bump
 ```

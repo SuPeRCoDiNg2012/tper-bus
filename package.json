@@ -5,6 +5,7 @@
   "description": "PWA dei trasporti pubblici di Bologna: percorsi, orari, zone e biglietto",
   "scripts": {
     "bump": "node scripts/bump-cache.js",
+    "busone-linee": "node scripts/aggiorna-busone-linee.js",
     "dati": "node scripts/aggiorna-dati.js",
     "changelog": "node scripts/genera-changelog.js",
     "minifica": "node scripts/minifica.js",
