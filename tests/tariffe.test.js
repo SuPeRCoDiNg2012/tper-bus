@@ -138,6 +138,7 @@ test('ogni titolo dice cosa comprare e su quale canale', () => {
   assert.equal(urbanoSenza.prodotto, 'Biglietto urbano');
   assert.equal(urbanoSenza.validita, 75);
   assert.equal(urbanoSenza.acquisto.url, 'https://rogerapp.it/');
+  assert.equal(urbanoSenza.acquisto.azione, 'Apri Roger');
 
   const urbanoCon = Tariffe.calcola(urbano, urbano, true);
   assert.equal(urbanoCon.acquisto, null, 'con l’abbonamento non c’è niente da comprare');
@@ -149,11 +150,18 @@ test('ogni titolo dice cosa comprare e su quale canale', () => {
   const treno = Tariffe.calcola(urbano, extraTreno, false, { treno: true });
   assert.equal(treno.prodotto, 'Biglietto regionale 2ª classe');
   assert.equal(treno.validita, null);
-  assert.equal(treno.acquisto.url, 'https://www.trenitaliatper.it/');
+  assert.equal(treno.acquisto.url, 'https://www.trenitaliatper.com/B2CWeb/advancedSearchExternal.do');
 
   const mex = Tariffe.calcolaMex({ id: 'TRN001' }, { id: 'TRN044' });
   assert.equal(mex.prodotto, 'Marconi Express');
-  assert.equal(mex.acquisto.url, 'https://www.marconiexpress.it/');
+  assert.equal(mex.acquisto.url, 'https://ticketweb.tper.it/MEXReservation.aspx?lan=IT');
+
+  // Tratta tra due zone extraurbane: niente prezzo inventato, ma il calcolatore
+  // ufficiale resta raggiungibile dal biglietto.
+  const complessa = Tariffe.calcola(extraBus, { ...extraBus, zona: '571' }, false);
+  assert.equal(complessa.prodotto, 'Tratta complessa');
+  assert.equal(complessa.prezzo, null);
+  assert.equal(complessa.acquisto.url, 'https://solweb.tper.it/web/tools/zone-calculator.aspx');
 });
 
 test('il secondo biglietto serve solo oltre la validità e con un cambio', () => {

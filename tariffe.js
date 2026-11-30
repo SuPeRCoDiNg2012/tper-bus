@@ -7,13 +7,15 @@
   const ZONE_URBANE = new Set(['500', '501', '502', '503', '504', '505', '506', '507', '508', '509']);
   const TARIFFE_BUS = { 1: 2.30, 2: 2.90, 3: 3.70, 4: 4.50, 5: 5.40 };
 
-  /* Dove si compra il titolo. L'app non vende biglietti: dice quale serve e
-   * apre il canale ufficiale. Roger è l'app TPER, il Marconi Express ha una
-   * biglietteria separata e i regionali si comprano su Trenitalia Tper. */
+  /* Dove si compra il titolo. L'app non vende biglietti e non chiede dati di
+   * pagamento: apre il canale ufficiale. Roger è l'app TPER e non ha un
+   * checkout web pubblico per il singolo biglietto; Trenitalia Tper e Marconi
+   * Express hanno invece un checkout online diretto. */
   const ACQUISTO = {
-    roger: { nome: 'Roger', url: 'https://rogerapp.it/', azione: 'Acquista su Roger' },
-    trenitalia: { nome: 'Trenitalia Tper', url: 'https://www.trenitaliatper.it/', azione: 'Acquista su Trenitalia Tper' },
-    mex: { nome: 'Marconi Express', url: 'https://www.marconiexpress.it/', azione: 'Acquista sul sito MEX' }
+    roger: { nome: 'Roger', url: 'https://rogerapp.it/', azione: 'Apri Roger' },
+    trenitalia: { nome: 'Trenitalia Tper', url: 'https://www.trenitaliatper.com/B2CWeb/advancedSearchExternal.do', azione: 'Acquista su Trenitalia Tper' },
+    mex: { nome: 'Marconi Express', url: 'https://ticketweb.tper.it/MEXReservation.aspx?lan=IT', azione: 'Acquista Marconi Express' },
+    calcolatore: { nome: 'TPER', url: 'https://solweb.tper.it/web/tools/zone-calculator.aspx', azione: 'Calcola sul sito TPER' }
   };
 
   /* Tariffa regionale Trenitalia Tper, 2ª classe: il prezzo dipende dai km, a
@@ -127,7 +129,7 @@
         prezzoNota: 'Numero di scatti variabile',
         prodotto: 'Tratta complessa',
         validita: null,
-        acquisto: null,
+        acquisto: ACQUISTO.calcolatore,
         avviso: 'Tratta tra due zone extraurbane: il numero di scatti dipende dal percorso esatto. Usa il calcolatore ufficiale TPER per il prezzo preciso.'
       };
     }

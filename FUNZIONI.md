@@ -403,7 +403,7 @@ Solo HTML: riceve un esito e restituisce stringhe, nessun accesso al DOM.
 | `renderPercorso()` | Unica sorgente del pannello percorso. |
 | `collegaCampi()` | Aggancia i due campi di ricerca. |
 
-## Scheda viaggio e biglietto — 24
+## Scheda viaggio e biglietto — 23
 
 | Funzione | Cosa fa |
 | --- | --- |
@@ -421,11 +421,10 @@ Solo HTML: riceve un esito e restituisce stringhe, nessun accesso al DOM.
 | `htmlAlternative()` | Riga delle altre opzioni. |
 | `htmlPiediAlternativa()` | Opzione «solo a piedi». |
 | `mostraPiedi()` | Mostra il percorso a piedi. |
-| `bigliettoHTML(r)` | Scheda del biglietto: titolo giusto, validità e acquisto sul canale ufficiale. |
+| `bigliettoHTML(r)` | Scheda del biglietto: titolo giusto, validità e acquisto sul checkout ufficiale dell'operatore. |
 | `htmlDettaglio(r)` | Contenitore del dettaglio dell'itinerario. |
 | `htmlStatoPercorso()` | Stato del percorso: attesa, errore, vuoto. |
 | `listaViciniHTML()` | Fermate vicine come alternative. |
-| `aggiornaCardBiglietto()` | Ridisegna la card del biglietto. |
 | `collegaRisultato()` | Aggancia i clic dentro il risultato. |
 | `aggiornaBarra()` | Un solo tasto in alto: freccia o hamburger secondo la vista. |
 | `tornaIndietro()` | Risale di un gradino: orari, pannello, percorso. |

@@ -5572,8 +5572,8 @@
     return '<div class="riepilogo">' +
       '<div class="riep-titolo">' + Utilita.durata(totaleMinuti(e)) + (prezzo ? ' · ' + esc(prezzo) + spunta : '') + htmlAvvisoPiano(e) + '</div>' +
       '<div class="riep-meta">' + esc(meta) + '</div>' +
-      htmlSuggerimenti() +
       bigliettoHTML(r) +
+      htmlSuggerimenti() +
       '<div class="riep-azioni">' +
       '<button type="button" class="btn btn-primario" data-azione="avvia-navigazione">Avvia</button>' +
       '<button type="button" class="btn btn-tenue" data-azione="dettagli">Dettagli</button>' +
@@ -5701,9 +5701,10 @@
       ? ''
       : (r.validita
         ? r.validita + ' min'
-        : (r.prodotto === 'Marconi Express' ? 'tariffa separata' : (r.acquisto ? 'tariffa a km' : '')));
-    const compra = r.acquisto && r.prezzo > 0
-      ? '<a class="btn btn-primario b-compra" href="' + esc(r.acquisto.url) + '" target="_blank" rel="noopener">' +
+        : (r.prodotto === 'Marconi Express' ? 'tariffa separata' : (r.acquisto && r.prezzo != null ? 'tariffa a km' : '')));
+    const compra = r.acquisto && (r.prezzo == null || r.prezzo > 0)
+      ? '<a class="btn btn-primario b-compra" href="' + esc(r.acquisto.url) + '" target="_blank" rel="noopener"' +
+        ' aria-label="' + esc(r.acquisto.azione + ' (canale ufficiale)') + '">' +
         esc(r.acquisto.azione) + '</a>'
       : '';
     const quantita = r.quantita > 1
@@ -5935,22 +5936,6 @@
     const nomi = nomiCompatti(elenco);
     return testa + '<div class="gruppo">' + esc(titolo) + '</div>' +
       elenco.map((f) => voceHTML(f, 'destinazione', '', false, nomi.get(f.id))).join('');
-  }
-
-  // Il pannello si ridisegna quando cambia la tariffa (abbonamento) o la scelta.
-  function aggiornaCardBiglietto() {
-    const card = document.querySelector('.biglietto');
-    if (!card) return;
-    const r = tariffaCorrente();
-    if (!r) return;
-    const stato = card.querySelector('summary .b-stato');
-    const validita = card.querySelector('summary .b-nota');
-    const nota = card.querySelector('.b-corpo .b-nota');
-    if (stato) stato.textContent = r.prezzo === 0 ? 'Coperto dall\'abbonamento' : (r.prodotto || r.titolo);
-    if (validita) {
-      validita.textContent = r.prezzo === 0 ? '' : (r.validita ? r.validita + ' min' : '');
-    }
-    if (nota) nota.textContent = r.prezzo === 0 ? '' : r.prezzoNota;
   }
 
   function collegaRisultato() {
