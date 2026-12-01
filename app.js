@@ -5264,13 +5264,40 @@
           };
         } else {
           const testo = await risposta.text();
-          let valido = true;
-          if (voce.controllo) {
+          let analisiFeed = null;
+          if (voce.feed && StatoServizi && StatoServizi.analizzaFeed) {
+            try {
+              analisiFeed = StatoServizi.analizzaFeed(voce.feed, JSON.parse(testo), Date.now(), {
+                http: risposta.status,
+                date: risposta.headers.get('date'),
+                lastModified: risposta.headers.get('last-modified')
+              });
+            } catch (errore) {
+              analisiFeed = {
+                stato: 'degradato',
+                ok: false,
+                motivo: 'JSON non valido',
+                entita: 0,
+                valide: 0,
+                scartate: 0
+              };
+            }
+          }
+          let valido = !voce.feed;
+          if (!analisiFeed && voce.controllo) {
             try { valido = voce.controllo(testo) !== false; } catch (errore) { valido = false; }
           }
-          esito = valido
-            ? { ok: true, stato: 'ok', nota: '', http: risposta.status }
-            : { ok: false, stato: 'degradato', nota: 'contenuto non valido', http: risposta.status };
+          esito = analisiFeed
+            ? {
+              ok: analisiFeed.ok,
+              stato: analisiFeed.stato,
+              nota: analisiFeed.motivo || '',
+              http: risposta.status,
+              feed: analisiFeed
+            }
+            : (valido
+              ? { ok: true, stato: 'ok', nota: '', http: risposta.status }
+              : { ok: false, stato: 'degradato', nota: 'contenuto non valido', http: risposta.status });
         }
         const quando = Date.now();
         const latenza = quando - inizio;
@@ -5315,8 +5342,9 @@
     const corpo = pannello.querySelector('.impostazioni-corpo');
     const voci = [
       { id: 'hellobus', nome: 'Orari in tempo reale (HelloBus)', url: hellobus, controllo: (t) => /TperHellobus:/i.test(t) },
-      { id: 'busone', nome: 'Posizioni dei bus (BusOne)', url: 'https://proxy.busone.app/tper/gtfs-rt/vehicle-positions.json', controllo: (t) => Array.isArray(JSON.parse(t).entity) },
-      { id: 'treni', nome: 'Ritardi dei treni (BusOne)', url: 'https://proxy.busone.app/trenitalia/gtfs-rt/trip-updates.json', controllo: (t) => Array.isArray(JSON.parse(t).entity) },
+      { id: 'tper', nome: 'Aggiornamenti TPER (BusOne)', url: 'https://proxy.busone.app/tper/gtfs-rt/trip-updates.json', feed: 'tper' },
+      { id: 'busone', nome: 'Posizioni dei bus (BusOne)', url: 'https://proxy.busone.app/tper/gtfs-rt/vehicle-positions.json', feed: 'busone' },
+      { id: 'treni', nome: 'Ritardi dei treni (BusOne)', url: 'https://proxy.busone.app/trenitalia/gtfs-rt/trip-updates.json', feed: 'treni' },
       { id: 'push', nome: 'Notifiche ad app chiusa (Worker)', url: 'https://muovi-bologna-push.zeno-astolfi12.workers.dev/', controllo: (t) => JSON.parse(t).ok === true },
       { id: 'meteo', nome: 'Meteo (Open-Meteo)', url: 'https://api.open-meteo.com/v1/forecast?latitude=44.49&longitude=11.34&current=temperature_2m', controllo: (t) => !!JSON.parse(t).current },
       { id: 'mappa', nome: 'Mappa (OpenFreeMap)', url: stileMappa(), controllo: (t) => !!(JSON.parse(t).sources) },
@@ -5333,6 +5361,13 @@
         const dettagli = [];
         if (esito.latenza != null) dettagli.push(esito.latenza + ' ms');
         if (corrente.eta != null) dettagli.push('ultimo successo ' + Math.round(corrente.eta / 1000) + ' s fa');
+        const feed = esito.feed || corrente.feed;
+        if (feed && feed.entita != null) {
+          dettagli.push(feed.valide + '/' + feed.entita + ' entità valide');
+        }
+        if (feed && feed.etaSec != null) {
+          dettagli.push('feed ' + Math.max(0, Math.round(feed.etaSec)) + ' s fa');
+        }
         if (corrente.prossimo && corrente.prossimo > Date.now()) {
           dettagli.push('nuovo tentativo tra ' + Math.ceil((corrente.prossimo - Date.now()) / 1000) + ' s');
         }
@@ -11333,6 +11368,15 @@
     box.id = 'debug-panel';
     document.body.appendChild(box);
     const ora = (ms) => new Date(ms).toLocaleTimeString('it-IT');
+    const feeds = StatoServizi && Array.isArray(StatoServizi.FEEDS)
+      ? StatoServizi.FEEDS.map((voce) => ({ id: voce.id, nome: voce.nome, url: voce.url, feed: voce.id }))
+      : [];
+    let ultimoControlloFeed = 0;
+    const controllaFeed = () => {
+      if (!feeds.length || Date.now() - ultimoControlloFeed < 60000) return;
+      ultimoControlloFeed = Date.now();
+      feeds.forEach((voce) => { provaServizio(voce); });
+    };
     const aggiorna = () => {
       const storico = diagnostica.storico;
       if (fermate.length && typeof TPERRouting !== 'undefined' && TPERRouting.disponibile &&
@@ -11358,6 +11402,13 @@
             report.fermateGtfs + ' GTFS · ' + report.differenze + ' fermate con differenze'
           : 'report non disponibile' + (salute ? ' · ' + salute.fermateUfficiali + ' ufficiali · ' +
             salute.fermateGtfs + ' GTFS' : '')),
+        'feed: ' + (StatoServizi && registroServizi
+          ? ['tper', 'busone', 'treni'].map((id) => {
+            const stato = StatoServizi.statoCorrente(registroServizi, id, Date.now());
+            return id + ' ' + StatoServizi.etichetta(stato.stato) +
+              (stato.feed && stato.feed.etaSec != null ? ' (' + Math.max(0, Math.round(stato.feed.etaSec)) + ' s)' : '');
+          }).join(' · ')
+          : '—'),
         'fermata: senza corse ' + (salute && salute.lineeSenzaCorse.length ? salute.lineeSenzaCorse.join(', ') : 'nessuna') +
           ' · servizi speciali ' + (salute && salute.lineeSpeciali.length ? salute.lineeSpeciali.length : '0'),
         'da controllare: ' + (report && report.lineeSenzaCorse.length
@@ -11382,6 +11433,8 @@
       .then((risposta) => (risposta.ok ? risposta.json() : null))
       .then((dati) => { diagnostica.saluteReport = dati; aggiorna(); })
       .catch(() => { /* report assente: nessun errore utente */ });
+    controllaFeed();
+    setInterval(controllaFeed, 60000);
     setInterval(aggiorna, 1000);
   }
 

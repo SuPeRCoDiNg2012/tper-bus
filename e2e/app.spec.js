@@ -882,6 +882,7 @@ test('?debug=1 apre la diagnostica di campo senza cambiare la scheda', async ({ 
   await expect(pannello).toBeVisible();
   await expect(pannello).toContainText('relay:');
   await expect(pannello).toContainText('corse lette:');
+  await expect(pannello).toContainText('feed:');
   await expect(pannello).toContainText('storico:');
 });
 

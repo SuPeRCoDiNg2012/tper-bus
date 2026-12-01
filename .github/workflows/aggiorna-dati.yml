@@ -102,6 +102,12 @@ jobs:
       - name: Verifica coerenza delle linee
         run: npm run verifica-linee
 
+      # Come la verifica delle linee, non blocca i dati già costruiti: rende
+      # però rossa la Action se un feed cambia forma o resta fermo.
+      - name: Verifica forma e freschezza dei feed
+        continue-on-error: true
+        run: npm run verifica-feed
+
       - name: Ci sono modifiche da pubblicare?
         id: modifiche
         run: |
