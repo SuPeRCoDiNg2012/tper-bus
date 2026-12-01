@@ -402,6 +402,61 @@ test('una corsa regionale cancellata viene riconosciuta dal feed treni', async (
   }
 });
 
+test('una cancellazione Trenitalia senza fermate si riconosce dall’indice statico', async () => {
+  const { env } = await chiaviProva();
+  env.ORIGIN = 'https://app.test/treni-indice';
+  svuotaCache();
+  const tripId = '0083_10083_0_v_1-16343_v_1-16343';
+  const tripIdFeed = '0083_10083_0_v_1-16343-317A-0083_v_1-16343-317A-0083';
+  const indice = {
+    aggiornato: '2026-11-30',
+    servizi: [[127, 20261121, 20271211]],
+    eccezioni: {},
+    corse: {
+      '05043|05054': [[9 * 3600, 9 * 3600 + 1200, tripId, 0]]
+    }
+  };
+  const fetchOriginale = global.fetch;
+  global.fetch = async (url) => {
+    const testo = String(url);
+    if (testo.indexOf('/data/treni-rt.json') >= 0) {
+      return new Response(JSON.stringify({
+        fermate: { TRN001: { rf: '05043' }, TRN010: { rf: '05054' } }
+      }), { status: 200 });
+    }
+    if (testo.indexOf('/data/treni-corse.json') >= 0) {
+      return new Response(JSON.stringify(indice), { status: 200 });
+    }
+    if (testo.indexOf('trenitalia/gtfs-rt/trip-updates.json') >= 0) {
+      // Struttura reale del feed: nel caso di cancellazione totale manca
+      // interamente stopTimeUpdate; BusOne cambia anche l'hash della
+      // variante, quindi il confronto usa la parte stabile del trip_id.
+      return new Response(JSON.stringify({
+        header: { timestamp: 1764500000 },
+        entity: [{
+          id: 'e-cancel-train',
+          tripUpdate: {
+            trip: { tripId: tripIdFeed, startDate: '20261130', scheduleRelationship: 'CANCELED' }
+          }
+        }]
+      }), { status: 200 });
+    }
+    return new Response('', { status: 201 });
+  };
+  try {
+    assert.equal(await cancellataTreno(env, {
+      tipoCorsa: 'treno',
+      fermata: 'TRN001',
+      a: 'TRN010',
+      partenza: 9 * 3600,
+      arrivo: 9 * 3600 + 1200,
+      giorno: '2026-11-30'
+    }), true);
+  } finally {
+    global.fetch = fetchOriginale;
+  }
+});
+
 test('una cancellazione TPER senza fermate si riconosce dall’inizio corsa', async () => {
   const { env } = await chiaviProva();
   env.ORIGIN = 'https://app.test/tper-cancel';
@@ -603,6 +658,7 @@ test('la guardia rispetta il silenzio notturno e normalizza i campi live', async
     titolo: 'Controllo',
     tipo: 'guardia-cambio',
     linea: '25',
+    arrivo: '65400',
     buffer: '242',
     minimo: '90',
     tipoCorsa: 'treno',
@@ -612,6 +668,7 @@ test('la guardia rispetta il silenzio notturno e normalizza i campi live', async
   }]);
   assert.equal(normalizzati.length, 1);
   assert.equal(normalizzati[0].tipo, 'guardia-cambio');
+  assert.equal(normalizzati[0].arrivo, 65400);
   assert.equal(normalizzati[0].buffer, 242);
   assert.equal(normalizzati[0].minimo, 90);
   assert.equal(normalizzati[0].tipoCorsa, 'treno');

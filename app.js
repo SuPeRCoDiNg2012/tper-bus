@@ -4312,7 +4312,8 @@
       const cancellazione = Push.pianificaCancellazione({
         linea: prima.linea,
         partenza: partenza,
-        orario: prima.partenza
+        orario: prima.partenza,
+        arrivo: arrivo
       }, Date.now(), {
         giorno: guardia.giorno,
         fermata: prima.da,

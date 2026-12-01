@@ -13,6 +13,7 @@ const tracciati = leggi('tracciati.json');
 const fermate = leggi('fermate.json');
 const lineePerFermata = leggi('linee-per-fermata.json');
 const treniRt = leggi('treni-rt.json');
+const treniCorse = leggi('treni-corse.json');
 const Linee = require('../linee');
 
 test('treni in tempo reale: la mappa usa fermate e codici RF validi', () => {
@@ -26,6 +27,34 @@ test('treni in tempo reale: la mappa usa fermate e codici RF validi', () => {
   });
   assert.ok(Object.keys(treniRt.fermate).length >= 20);
   assert.match(treniRt.aggiornato, /^\d{4}-\d{2}-\d{2}$/);
+});
+
+test('indice statico treni: trip_id, coppie e servizi coerenti', () => {
+  assert.match(treniCorse.aggiornato, /^\d{4}-\d{2}-\d{2}$/);
+  assert.ok(Array.isArray(treniCorse.servizi) && treniCorse.servizi.length > 500);
+  assert.ok(treniCorse.corse && typeof treniCorse.corse === 'object');
+  let voci = 0;
+  Object.entries(treniCorse.corse).forEach(([chiave, elenco]) => {
+    assert.match(chiave, /^\d{5}\|\d{5}$/, 'coppia stazioni non valida: ' + chiave);
+    assert.ok(Array.isArray(elenco) && elenco.length, 'coppia senza corse: ' + chiave);
+    elenco.forEach((voce) => {
+      assert.ok(Array.isArray(voce) && voce.length === 4, 'voce indice malformata');
+      assert.ok(Number.isInteger(voce[0]) && voce[0] >= 0 && voce[0] < 48 * 3600);
+      assert.ok(Number.isInteger(voce[1]) && voce[1] >= voce[0] && voce[1] < 48 * 3600);
+      // Il feed rimuove il prefisso IT::VehicleJourney:railTRENITALIA:.
+      assert.match(String(voce[2]), /^\d{4}_\d+_/);
+      assert.ok(Number.isInteger(voce[3]) && voce[3] >= 0 && voce[3] < treniCorse.servizi.length);
+      voci += 1;
+    });
+  });
+  assert.ok(voci >= 4000, 'indice troppo piccolo: ' + voci);
+  assert.ok(treniCorse.corse['05043|05054'], 'manca Bologna–Imola');
+  Object.entries(treniCorse.eccezioni || {}).forEach(([giorno, voce]) => {
+    assert.match(giorno, /^\d{8}$/);
+    ['a', 'r'].forEach((tipo) => (voce[tipo] || []).forEach((indice) => {
+      assert.ok(Number.isInteger(indice) && indice >= 0 && indice < treniCorse.servizi.length);
+    }));
+  });
 });
 
 test('fermata 2: elenco e mappa mostrano le stesse linee', () => {

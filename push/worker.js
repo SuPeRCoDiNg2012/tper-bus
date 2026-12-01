@@ -36,6 +36,10 @@ const GUARDIE_MAX_GIORNO = 3;
 const CAMBIO_MINIMO = 90;
 const TPER_FEED = 'https://proxy.busone.app/tper/gtfs-rt/trip-updates.json';
 const TRENI_FEED = 'https://proxy.busone.app/trenitalia/gtfs-rt/trip-updates.json';
+// Indice statico generato dal GTFS Trenitalia: serve quando il feed pubblica
+// una cancellazione totale senza fermate e l'app non ha ancora visto il trip.
+const TRENI_INDICE = 'data/treni-corse.json';
+const TOLLERANZA_INDICE = 120;
 // Una notifica di prova è utile una volta, non dieci: il limite vive anche sul
 // Worker perché il cooldown dell'interfaccia si aggira ricaricando la pagina.
 const PROVA_MINIMA = 60 * 1000;
@@ -159,6 +163,7 @@ function normalizzaPromemoria(elenco) {
       tipoCorsa: voce.tipoCorsa === 'treno' ? 'treno' : 'bus',
       linea: String(voce.linea || '').slice(0, 8),
       partenza: Number.isFinite(Number(voce.partenza)) ? Number(voce.partenza) : null,
+      arrivo: Number.isFinite(Number(voce.arrivo)) ? Number(voce.arrivo) : null,
       giorno: /^\d{4}-\d{2}-\d{2}$/.test(String(voce.giorno || '')) ? String(voce.giorno) : '',
       luogo: String(voce.luogo || '').slice(0, 60),
       a: String(voce.a || '').slice(0, 24),
@@ -315,6 +320,11 @@ function chiaveLinea(nome) {
     .replace(/[A-Z]$/g, '');
 }
 
+/** Forma stabile del trip_id: BusOne cambia l'hash della variante nel feed. */
+function baseCorsa(id) {
+  return String(id || '').replace(/(\d+-\d+)-[0-9A-Z]+-\d+/g, '$1');
+}
+
 function normalizzaFermata(valore) {
   return String(valore == null ? '' : valore).trim().replace(/^[fb](?=\d)/i, '');
 }
@@ -398,6 +408,79 @@ async function lineeBusOne(env) {
 async function mappaTreni(env) {
   const dati = await jsonApp(env, 'data/treni-rt.json');
   return dati && dati.fermate && typeof dati.fermate === 'object' ? dati.fermate : null;
+}
+
+async function indiceTreni(env) {
+  const dati = await jsonApp(env, TRENI_INDICE);
+  return dati && dati.corse && typeof dati.corse === 'object' ? dati : null;
+}
+
+/** Giorno YYYY-MM-DD su cui verificare il calendario del servizio. */
+function dataGiornoIndice(giorno) {
+  const trovato = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(giorno || ''));
+  if (!trovato) return null;
+  const data = new Date(Date.UTC(Number(trovato[1]), Number(trovato[2]) - 1, Number(trovato[3])));
+  return Number.isNaN(data.getTime()) ? null : data;
+}
+
+/** Un servizio GTFS è attivo nel giorno della guardia? */
+function servizioAttivoIndice(indice, numero, giorno) {
+  const servizio = indice && indice.servizi && indice.servizi[numero];
+  if (!Array.isArray(servizio)) return false;
+  const data = dataGiornoIndice(giorno);
+  // Senza un giorno valido non si scarta il candidato: la guardia esiste già
+  // e il confronto su partenza, arrivo e coppia di stazioni resta stretto.
+  if (!data) return true;
+  const numeroGiorno = Number(String(giorno).replace(/-/g, ''));
+  const settimana = (data.getUTCDay() + 6) % 7; // 0 = lunedì, come il GTFS
+  let attivo = (Number(servizio[0]) & (1 << settimana)) !== 0 &&
+    numeroGiorno >= Number(servizio[1]) && numeroGiorno <= Number(servizio[2]);
+  const eccezioni = indice.eccezioni && indice.eccezioni[String(numeroGiorno)];
+  if (eccezioni) {
+    if (Array.isArray(eccezioni.a) && eccezioni.a.indexOf(numero) !== -1) attivo = true;
+    if (Array.isArray(eccezioni.r) && eccezioni.r.indexOf(numero) !== -1) attivo = false;
+  }
+  return attivo;
+}
+
+/**
+ * Ritrova il trip_id dalla coppia di stazioni e dagli orari programmati.
+ * L'arrivo, quando presente, evita di scegliere un treno diverso partito
+ * nello stesso minuto; senza arrivo si accetta solo un'ipotesi unica.
+ */
+function corsaDaIndice(indice, voce, da, a) {
+  if (!indice || !indice.corse || !da || !a || !voce) return '';
+  const elenco = indice.corse[da + '|' + a];
+  if (!Array.isArray(elenco) || !elenco.length) return '';
+  const partenza = Number(voce.partenza);
+  if (!Number.isFinite(partenza)) return '';
+  const arrivo = voce.arrivo != null && Number.isFinite(Number(voce.arrivo))
+    ? Number(voce.arrivo) : null;
+  const candidati = [];
+  elenco.forEach((riga) => {
+    if (!Array.isArray(riga) || riga.length < 4) return;
+    const quando = Number(riga[0]);
+    const fine = Number(riga[1]);
+    const tripId = String(riga[2] || '');
+    const servizio = Number(riga[3]);
+    if (!Number.isFinite(quando) || !tripId) return;
+    if (!servizioAttivoIndice(indice, servizio, voce.giorno)) return;
+    const scarto = distanzaOraria(quando, partenza);
+    if (scarto > TOLLERANZA_INDICE) return;
+    const scartoArrivo = arrivo != null && Number.isFinite(fine)
+      ? distanzaOraria(fine, arrivo) : null;
+    if (scartoArrivo != null && scartoArrivo > TOLLERANZA_INDICE * 2) return;
+    candidati.push({ tripId: tripId, scarto: scarto, scartoArrivo: scartoArrivo });
+  });
+  if (!candidati.length) return '';
+  candidati.sort((a, b) => a.scarto - b.scarto ||
+    (a.scartoArrivo == null ? 9999 : a.scartoArrivo) -
+    (b.scartoArrivo == null ? 9999 : b.scartoArrivo));
+  if (arrivo == null) {
+    const unici = new Set(candidati.map((voce) => voce.tripId));
+    if (unici.size > 1) return '';
+  }
+  return candidati[0].tripId;
 }
 
 async function datiBus(env) {
@@ -493,9 +576,13 @@ async function ritardoBusFeed(env, voce) {
 }
 
 async function cancellataTreno(env, voce) {
-  const [feed, mappa] = await Promise.all([
+  // L'indice serve solo quando l'app non ha già il trip_id live: evita di
+  // scaricare il file statico per ogni controllo di una corsa già agganciata.
+  const indiceInCorso = voce.a && !voce.corsaId ? indiceTreni(env) : Promise.resolve(null);
+  const [feed, mappa, indice] = await Promise.all([
     feedConCache(TRENI_FEED, 60000),
-    mappaTreni(env)
+    mappaTreni(env),
+    indiceInCorso
   ]);
   if (!feed || !mappa || voce.partenza == null) return false;
   const da = mappa[voce.fermata] && mappa[voce.fermata].rf;
@@ -512,13 +599,14 @@ async function cancellataTreno(env, voce) {
       ? aggiornamento.stopTimeUpdate : [];
     let partenza = -1;
     let arrivo = -1;
-    fermate.forEach((stop, indice) => {
+    fermate.forEach((stop, posizione) => {
       const rf = String(stop.stopId || '').split(':')[0];
-      if (rf === da && partenza < 0) partenza = indice;
-      if (partenza >= 0 && a && rf === a && arrivo < 0) arrivo = indice;
+      if (rf === da && partenza < 0) partenza = posizione;
+      if (partenza >= 0 && a && rf === a && arrivo < 0) arrivo = posizione;
     });
-    const corsaEsatta = !!voce.corsaId && !!trip.tripId &&
-      String(trip.tripId) === String(voce.corsaId);
+    const corsaId = String(voce.corsaId || corsaDaIndice(indice, voce, da, a) || '');
+    const corsaEsatta = !!corsaId && !!trip.tripId &&
+      (String(trip.tripId) === corsaId || baseCorsa(trip.tripId) === baseCorsa(corsaId));
     // Se l'app ha riconosciuto il trip_id, una cancellazione totale non ha
     // bisogno di fermate: il feed Trenitalia le omette proprio in questo caso.
     if (corsaEsatta && trip.scheduleRelationship === 'CANCELED') return true;
@@ -970,5 +1058,6 @@ export default {
 // Esportati per i test Node: il cron resta l'unico ingresso in produzione.
 export {
   controllaGuardia, cancellataBus, cancellataTreno, ritardoBusFeed, ritardoCorsa,
-  ritardoTreno, normalizzaPromemoria, svuotaCache, inSilenzio, secondiDaTesto
+  ritardoTreno, normalizzaPromemoria, svuotaCache, inSilenzio, secondiDaTesto,
+  corsaDaIndice, servizioAttivoIndice, baseCorsa
 };

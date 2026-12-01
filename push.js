@@ -356,6 +356,7 @@
     const scelte = opzioni || {};
     if (!corsa || !corsa.linea || !Number.isFinite(Number(corsa.partenza))) return null;
     const partenza = Number(corsa.partenza);
+    const arrivo = Number.isFinite(Number(corsa.arrivo)) ? Number(corsa.arrivo) : null;
     const adesso = Number(adessoMs) || Date.now();
     const anticipo = Math.max(5, Number(scelte.anticipoMinuti) || 20) * 60000;
     const quando = partenza - anticipo;
@@ -374,6 +375,7 @@
       tipoCorsa: scelte.tipoCorsa === 'treno' ? 'treno' : 'bus',
       linea: String(corsa.linea),
       partenza: secondiDelGiorno(partenza),
+      arrivo: arrivo == null ? null : secondiDelGiorno(arrivo),
       giorno: giorno,
       capolinea: String(scelte.capolinea || ''),
       a: String(scelte.a || ''),

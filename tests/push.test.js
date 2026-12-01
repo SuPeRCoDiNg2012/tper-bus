@@ -269,7 +269,8 @@ test('la cancellazione parte venti minuti prima e porta un’alternativa', () =>
   const voce = push.pianificaCancellazione({
     linea: '25',
     partenza: adesso + 60 * 60000,
-    orario: 9 * 3600
+    orario: 9 * 3600,
+    arrivo: adesso + 80 * 60000
   }, adesso, {
     giorno: '2026-11-29',
     fermata: '10002',
@@ -287,6 +288,7 @@ test('la cancellazione parte venti minuti prima e porta un’alternativa', () =>
   assert.equal(voce.tipo, 'guardia-cancellazione');
   assert.equal(voce.alternativa, 'linea 27 alle 09:18');
   assert.equal(voce.partenza, 9 * 3600);
+  assert.equal(voce.arrivo, 9 * 3600 + 20 * 60);
   assert.equal(voce.inizioCorsa, 8 * 3600);
   assert.equal(voce.corsaId, 'REG 1');
   assert.equal(push.pianificaCancellazione({

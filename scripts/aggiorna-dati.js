@@ -77,7 +77,8 @@ const FILE_DATI = [
   'orari.json.gz',
   'tracciati.json',
   'tracciati.json.gz',
-  'linee-colori.json'
+  'linee-colori.json',
+  'treni-corse.json'
 ];
 
 const SOGLIA_RIDUZIONE = 0.9;
@@ -511,6 +512,15 @@ async function faseTreni() {
     path.join('data', 'tracciati.json')
   ]);
 
+  // Indice statico delle corse ferroviarie: serve al Worker quando una
+  // cancellazione Trenitalia arriva senza fermate e senza trip_id live.
+  esegui('node', [
+    path.join('scripts', 'genera-indice-treni.js'),
+    path.relative(RADICE, cartellaTreni),
+    path.join('data', 'treni-rt.json'),
+    path.join('data', 'treni-corse.json')
+  ]);
+
   const pdf = path.join(TMP, 'treni-locali.pdf');
   await scaricaConTentativi(process.env.URL_PDF_TRENI || PDF_TRENI_PREDEFINITO, pdf, 10000);
   esegui('node', [
@@ -576,6 +586,7 @@ function controlla(vecchieMisure) {
   const fermate = leggiJSON(percorsoData('fermate.json'));
   const orari = leggiJSON(percorsoData('orari.json'));
   const tracciati = leggiJSON(percorsoData('tracciati.json'));
+  const indiceTreni = leggiJSON(percorsoData('treni-corse.json'));
 
   const problemi = [];
   if (!riduzioneAccettabile(vecchieMisure.fermate, fermate.fermate.length)) {
@@ -594,6 +605,9 @@ function controlla(vecchieMisure) {
   }
   if (!orari.linee.some((linea) => linea[0] === 'MEX')) problemi.push('manca la linea MEX');
   if (!fermate.fermate.some((f) => f.id && f.id.startsWith('TRN'))) problemi.push('nessuna stazione ferroviaria nel dataset');
+  if (!indiceTreni.corse || Object.keys(indiceTreni.corse).length < 100) {
+    problemi.push('indice statico dei treni incompleto');
+  }
 
   console.log('  fermate ' + fermate.fermate.length + ' · corse ' + orari.corse.length +
     ' · forme ' + tracciati.forme.length);
