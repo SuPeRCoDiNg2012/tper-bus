@@ -610,6 +610,7 @@ async function percorsoFisso(page, tappeFisse) {
       richiesta: 9 * 3600,
       partenza: tappe[0].partenza,
       arrivo: tappe[tappe.length - 1].arrivo,
+      cambi: Math.max(0, tappe.length - 1),
       tappe: tappe
     };
     let chiamate = 0;
@@ -623,7 +624,7 @@ async function percorsoFisso(page, tappeFisse) {
         // sull'oggetto, e riusare lo stesso inquinerebbe le chiamate dopo.
         valore.calcola = () => {
           chiamate += 1;
-          const copia = JSON.parse(JSON.stringify(Object.assign({ cambi: 1, camminoIniziale: 0, camminoFinale: 0, attesaIniziale: 0 }, base)));
+          const copia = JSON.parse(JSON.stringify(Object.assign({ cambi: 0, camminoIniziale: 0, camminoFinale: 0, attesaIniziale: 0 }, base)));
           if (chiamate > 1) {
             // Le alternative successive arrivano dopo e non vengono scelte:
             // servono solo a far fermare il ciclo di ricerca della scheda.
@@ -759,6 +760,48 @@ test('la guardia programma uscita e controllo del cambio con il pianificatore re
   const salvata = await page.evaluate(() => JSON.parse(localStorage.getItem('tperzc_guardia_v1')));
   assert.equal(salvata.tappe[0].inizioCorsa, 9 * 3600 + 40 * 60);
   assert.equal(cambio.tag.slice(0, 15), 'guardia-cambio-');
+});
+
+test('un percorso a tre gambe programma anche il secondo cambio e le altre cancellazioni', async ({ page }) => {
+  await page.addInitScript(() => {
+    try {
+      localStorage.setItem('tperzc_push_v1', '1');
+      localStorage.setItem('tperzc_lingua_v1', 'it');
+      localStorage.setItem('tperzc_onboarding_visto_v1', '1');
+      Object.defineProperty(window, 'Notification', {
+        configurable: true,
+        value: { permission: 'granted', requestPermission: function () { return Promise.resolve('granted'); } }
+      });
+    } catch (errore) { /* storage negato */ }
+  });
+  await percorsoFisso(page, [
+    { tipo: 3, linea: '25', da: '10002', a: '1', partenza: 9 * 3600 + 30 * 60, arrivo: 9 * 3600 + 50 * 60, inizioCorsa: 9 * 3600 + 25 * 60, fermate: 3, attesa: 0, camminoPrima: null, forma: 0 },
+    { tipo: 3, linea: '27', da: '1', a: '4305', partenza: 10 * 3600, arrivo: 10 * 3600 + 20 * 60, inizioCorsa: 9 * 3600 + 55 * 60, fermate: 2, attesa: 600, camminoPrima: null, forma: 0 },
+    { tipo: 2, linea: 'S1A', da: '4305', a: 'TRN001', partenza: 10 * 3600 + 30 * 60, arrivo: 11 * 3600, inizioCorsa: 10 * 3600 + 25 * 60, fermate: 4, attesa: 900, camminoPrima: null, forma: 0 }
+  ]);
+  await senzaRete(page);
+  await page.route('**/push.js', async (route) => {
+    const risposta = await route.fetch();
+    const corpo = await risposta.text() + '\n' +
+      'window.Push.attivo = function () { return true; };\n' +
+      'window.Push.sincronizza = function (elenco) { window.__promemoriaPush = elenco; return Promise.resolve({ esito: "ok" }); };';
+    await route.fulfill({ status: 200, contentType: 'text/javascript', body: corpo });
+  });
+  await page.goto('/?da=10002&a=4305&g=2026-11-28&o=09:00');
+  await expect(page.locator('.riepilogo')).toBeVisible({ timeout: 20000 });
+  await expect.poll(async () => page.evaluate(() => Array.isArray(window.__promemoriaPush))).toBe(true);
+  const voci = await page.evaluate(() => window.__promemoriaPush || []);
+  const cambi = voci.filter((voce) => voce.tipo === 'guardia-cambio');
+  const cancellazioni = voci.filter((voce) => voce.tipo === 'guardia-cancellazione');
+  const ritardi = voci.filter((voce) => voce.tipo === 'guardia-ritardo');
+  assert.equal(cambi.length, 2);
+  assert.equal(cambi[1].linea, '27');
+  assert.equal(cambi[1].prossimaLinea, 'S1A');
+  assert.equal(cancellazioni.length, 3);
+  assert.equal(cancellazioni[1].linea, '27');
+  assert.equal(cancellazioni[2].linea, 'S1A');
+  assert.equal(ritardi.length, 1);
+  assert.equal(ritardi[0].linea, 'S1A');
 });
 
 test('un ritardo live rende arancione il cambio a rischio, con il motivo', async ({ page }) => {

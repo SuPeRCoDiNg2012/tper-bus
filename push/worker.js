@@ -30,9 +30,12 @@ const RITARDO_MINIMO = 120;
 // Tetto giornaliero per telefono: oltre, l'avviso non è più un servizio.
 const RITARDI_MAX_GIORNO = 3;
 // La guardia del viaggio è più utile di un avviso generico, ma non può
-// diventare una raffica: uscita, cambio e cancellazione condividono lo stesso
-// tetto giornaliero. I vecchi controlli di ritardo restano separati.
-const GUARDIE_MAX_GIORNO = 3;
+// diventare una raffica: uscita, cambi, cancellazioni e ritardo dell'ultima
+// gamba condividono lo stesso tetto giornaliero. Un percorso di sei gambe ha
+// al massimo tredici guardie (una uscita, cinque cambi, sei cancellazioni e un
+// ritardo finale), quindi sedici lascia spazio senza diventare una raffica.
+// I vecchi controlli di ritardo restano separati.
+const GUARDIE_MAX_GIORNO = 16;
 const CAMBIO_MINIMO = 90;
 const TPER_FEED = 'https://proxy.busone.app/tper/gtfs-rt/trip-updates.json';
 const TRENI_FEED = 'https://proxy.busone.app/trenitalia/gtfs-rt/trip-updates.json';
@@ -149,7 +152,10 @@ function troppoTaffrico(richiesta) {
 
 function normalizzaPromemoria(elenco) {
   if (!Array.isArray(elenco)) return [];
-  const tipi = new Set(['ritardo', 'guardia-uscita', 'guardia-cambio', 'guardia-cancellazione']);
+  const tipi = new Set([
+    'ritardo', 'guardia-uscita', 'guardia-cambio', 'guardia-cancellazione',
+    'guardia-ritardo'
+  ]);
   return elenco
     .filter((voce) => voce && Number.isFinite(Number(voce.quando)) && String(voce.titolo || ''))
     .slice(0, LIMITE_PROMEMORIA)
@@ -756,10 +762,10 @@ async function controllaRitardo(env, id, record, voce, vapid, adesso) {
 }
 
 /**
- * Guardia del viaggio: uscita, cambio a rischio e corsa cancellata. I tre tipi
- * condividono tetto giornaliero, tag e silenzio notturno. Il testo del cambio
- * e della cancellazione si compone qui, perché solo il Worker conosce il dato
- * live al momento giusto.
+ * Guardia del viaggio: uscita, cambio a rischio, ritardo dell'ultima gamba e
+ * corsa cancellata. I tipi condividono tetto giornaliero, tag e silenzio
+ * notturno. Il testo del cambio, del ritardo e della cancellazione si compone
+ * qui, perché solo il Worker conosce il dato live al momento giusto.
  */
 async function controllaGuardia(env, id, record, voce, vapid, adesso) {
   const esito = { inviato: false, scaduta: false, ritentare: false };
@@ -792,6 +798,15 @@ async function controllaGuardia(env, id, record, voce, vapid, adesso) {
         : 'Restano ' + Math.ceil(restante / 60) + ' min per la linea ' +
           (voce.prossimaLinea || 'successiva') + '.');
     if (voce.alternativa) corpo += ' Alternativa: ' + voce.alternativa;
+  } else if (voce.tipo === 'guardia-ritardo') {
+    if (!voce.linea || !voce.fermata || voce.partenza == null) return esito;
+    const ritardo = await ritardoCorsa(env, voce);
+    if (ritardo == null || ritardo < RITARDO_MINIMO) return esito;
+    const minuti = Math.round(ritardo / 60);
+    titolo = 'Linea ' + voce.linea + ' in ritardo di ' + minuti + ' min';
+    corpo = (voce.luogo ? 'Da ' + voce.luogo + ' · ' : '') +
+      'corsa delle ' + orarioDaSecondi(voce.partenza) +
+      ' prevista alle ' + orarioDaSecondi(voce.partenza + ritardo) + '.';
   } else if (voce.tipo === 'guardia-cancellazione') {
     if (!voce.linea || voce.partenza == null) return esito;
     const cancellata = await cancellataCorsa(env, voce);

@@ -296,3 +296,65 @@ test('la cancellazione parte venti minuti prima e porta un’alternativa', () =>
     partenza: adesso + 10 * 60000
   }, adesso, { anticipoMinuti: 20 }), null);
 });
+
+test('la guardia copre tutte le gambe e i cambi successivi', () => {
+  const base = new Date(2026, 10, 29, 0, 0, 0).getTime();
+  const adesso = new Date(2026, 10, 29, 8, 0, 0).getTime();
+  const tappe = [
+    {
+      linea: '25', tipo: 3, da: '10002', daNome: 'Idice', a: '1', aNome: 'Centro',
+      partenza: 9 * 3600, arrivo: 9 * 3600 + 20 * 60,
+      inizioCorsa: 8 * 3600 + 50 * 60, corsaId: 'bus-25', capolineaId: '1'
+    },
+    {
+      linea: '27', tipo: 3, da: '1', daNome: 'Centro', a: '4305', aNome: 'Destinazione',
+      partenza: 9 * 3600 + 30 * 60, arrivo: 9 * 3600 + 50 * 60,
+      inizioCorsa: 9 * 3600 + 20 * 60, corsaId: 'bus-27', capolineaId: '4305'
+    },
+    {
+      linea: 'S1A', tipo: 2, da: '4305', daNome: 'Destinazione', a: 'TRN001', aNome: 'Bologna',
+      partenza: 10 * 3600, arrivo: 10 * 3600 + 30 * 60,
+      inizioCorsa: 9 * 3600 + 55 * 60, corsaId: 'treno-S1A', capolineaId: 'TRN001'
+    }
+  ];
+  const voci = push.pianificaGuardiePercorso(tappe, adesso, {
+    baseMs: base,
+    giorno: '2026-11-29',
+    camminoSecondi: 8 * 60,
+    pioggiaProbabilita: 0,
+    alternativa: ''
+  });
+  const uscite = voci.filter((voce) => voce.tipo === 'guardia-uscita');
+  const cambi = voci.filter((voce) => voce.tipo === 'guardia-cambio');
+  const cancellazioni = voci.filter((voce) => voce.tipo === 'guardia-cancellazione');
+  const ritardi = voci.filter((voce) => voce.tipo === 'guardia-ritardo');
+  assert.equal(uscite.length, 1, 'l’uscita resta una sola, sulla prima gamba');
+  assert.equal(cambi.length, 2, 'manca il controllo del secondo cambio');
+  assert.equal(cancellazioni.length, 3, 'manca la cancellazione di una gamba');
+  assert.equal(ritardi.length, 1, 'manca il controllo del ritardo sull’ultima gamba');
+  assert.deepEqual(cambi.map((voce) => voce.linea), ['25', '27']);
+  assert.equal(cambi[1].prossimaLinea, 'S1A');
+  assert.equal(cambi[1].tipoCorsa, 'bus');
+  assert.deepEqual(cancellazioni.map((voce) => voce.linea), ['25', '27', 'S1A']);
+  assert.equal(cancellazioni[1].tipoCorsa, 'bus');
+  assert.equal(cancellazioni[2].tipoCorsa, 'treno');
+  assert.equal(ritardi[0].linea, 'S1A');
+  assert.equal(ritardi[0].tipoCorsa, 'treno');
+  assert.equal(new Set(voci.map((voce) => voce.tag)).size, voci.length, 'tag duplicati');
+  assert.equal(cancellazioni[1].alternativa, '');
+});
+
+test('una prima gamba già partita non spegne le guardie delle gambe dopo', () => {
+  const base = new Date(2026, 10, 29, 0, 0, 0).getTime();
+  const adesso = new Date(2026, 10, 29, 9, 15, 0).getTime();
+  const voci = push.pianificaGuardiePercorso([
+    { linea: '25', tipo: 3, da: '10002', a: '1', partenza: 9 * 3600, arrivo: 9 * 3600 + 20 * 60 },
+    { linea: '27', tipo: 3, da: '1', a: '4305', partenza: 9 * 3600 + 40 * 60, arrivo: 10 * 3600 }
+  ], adesso, { baseMs: base, giorno: '2026-11-29' });
+  assert.equal(voci.filter((voce) => voce.tipo === 'guardia-uscita').length, 0);
+  assert.equal(voci.filter((voce) => voce.tipo === 'guardia-cambio').length, 0);
+  assert.equal(voci.filter((voce) => voce.tipo === 'guardia-cancellazione').length, 1);
+  assert.equal(voci.find((voce) => voce.tipo === 'guardia-cancellazione').linea, '27');
+  assert.equal(voci.filter((voce) => voce.tipo === 'guardia-ritardo').length, 1);
+  assert.equal(voci.find((voce) => voce.tipo === 'guardia-ritardo').linea, '27');
+});

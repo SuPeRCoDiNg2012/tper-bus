@@ -244,7 +244,7 @@ test('la guardia di uscita parte una volta e rispetta il tetto giornaliero', asy
     assert.equal(invii, 1, 'lo stesso tag non deve partire due volte');
 
     const pieno = await recordGuardia(sottoscrizione, {
-      guardie: { giorno: giornoBologna(Date.now()), n: 3 }
+      guardie: { giorno: giornoBologna(Date.now()), n: 16 }
     });
     const bloccata = await controllaGuardia(env, 'test', pieno, {
       tipo: 'guardia-uscita',
@@ -253,7 +253,7 @@ test('la guardia di uscita parte una volta e rispetta il tetto giornaliero', asy
       tag: 'guardia-uscita-tetto'
     }, vapidProva(env), Date.now());
     assert.equal(bloccata.inviato, false);
-    assert.equal(invii, 1, 'il tetto giornaliero deve fermare il quarto avviso');
+    assert.equal(invii, 1, 'il tetto giornaliero deve fermare il diciassettesimo avviso');
   } finally {
     global.fetch = fetchOriginale;
   }
@@ -363,6 +363,56 @@ test('il cambio a rischio usa il ritardo live e il margine reale', async () => {
       prossimaLinea: '27',
       alternativa: 'linea 27 alle 09:18',
       tag: 'guardia-cambio-2026-11-29-25-545'
+    }, vapidProva(env), Date.now());
+    assert.equal(esito.inviato, true);
+    assert.equal(invii, 1);
+    assert.equal(record.guardie.n, 1);
+  } finally {
+    global.fetch = fetchOriginale;
+  }
+});
+
+test('un ritardo sull’ultima gamba produce un avviso anche senza cambio', async () => {
+  const { sottoscrizione, env } = await chiaviProva();
+  env.ORIGIN = 'https://app.test/ritardo-finale';
+  svuotaCache();
+  const record = await recordGuardia(sottoscrizione);
+  const fetchOriginale = global.fetch;
+  let invii = 0;
+  global.fetch = async (url) => {
+    const testo = String(url);
+    if (testo.indexOf('/data/busone-linee.json') >= 0) {
+      return new Response(JSON.stringify({ linee: { r27: '27' } }), {
+        status: 200, headers: { 'content-type': 'application/json' }
+      });
+    }
+    if (testo.indexOf('/tper/gtfs-rt/trip-updates.json') >= 0) {
+      return new Response(JSON.stringify({
+        entity: [{
+          trip_update: {
+            trip: { trip_id: 't27', route_id: 'r27' },
+            stop_time_update: [
+              { stop_id: 'b1', arrival: { time: 9 * 3600 + 47 * 60, delay: 420 } },
+              { stop_id: 'b4305', arrival: { time: 10 * 3600 + 7 * 60, delay: 420 } }
+            ]
+          }
+        }]
+      }), { status: 200, headers: { 'content-type': 'application/json' } });
+    }
+    invii += 1;
+    return new Response('', { status: 201 });
+  };
+  try {
+    const esito = await controllaGuardia(env, 'test', record, {
+      tipo: 'guardia-ritardo',
+      tipoCorsa: 'bus',
+      linea: '27',
+      partenza: 9 * 3600 + 40 * 60,
+      fermata: '1',
+      capolinea: '4305',
+      a: '4305',
+      luogo: 'Centro',
+      tag: 'guardia-ritardo-2026-11-29-27-580-1'
     }, vapidProva(env), Date.now());
     assert.equal(esito.inviato, true);
     assert.equal(invii, 1);

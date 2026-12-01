@@ -4241,13 +4241,9 @@
       capolineaId: idLuogoGuardia(tappa.capolineaId)
     })).filter((tappa) => tappa.linea && Number.isFinite(tappa.partenza) && Number.isFinite(tappa.arrivo));
     if (!tappe.length) return;
-    const prima = tappe[0];
-    const partenza = base.getTime() + prima.partenza * 1000;
-    // Un viaggio già partito non ha una guardia da programmare.
-    if (partenza <= Date.now() + 30000) {
-      try { localStorage.removeItem(K_GUARDIA); } catch (errore) { /* storage negato */ }
-      return;
-    }
+    // Anche se la prima gamba è già partita, le gambe successive possono
+    // ancora avere un cambio o una cancellazione da controllare: il
+    // pianificatore scarta solo le voci che non sono più programmabili.
     const guardia = {
       creato: Date.now(),
       giorno: routing.giorno,
@@ -4261,74 +4257,25 @@
   }
 
   function promemoriaGuardia() {
-    const elenco = [];
-    if (!window.Push || typeof Push.pianificaUscita !== 'function') return elenco;
+    if (!window.Push || typeof Push.pianificaGuardiePercorso !== 'function') return [];
     const guardia = leggiJSON(K_GUARDIA);
-    if (!guardia || !Array.isArray(guardia.tappe) || !guardia.tappe.length) return elenco;
+    if (!guardia || !Array.isArray(guardia.tappe) || !guardia.tappe.length) return [];
     const base = dataDaGiorno(guardia.giorno);
-    if (!base) return elenco;
+    if (!base) return [];
     const tappe = guardia.tappe
       .filter((tappa) => tappa && tappa.linea && Number.isFinite(Number(tappa.partenza)))
       .slice(0, 6);
-    if (!tappe.length) return elenco;
+    if (!tappe.length) return [];
     const prima = tappe[0];
-    const partenza = base.getTime() + Number(prima.partenza) * 1000;
-    const arrivo = base.getTime() + Number(prima.arrivo) * 1000;
-    if (!Number.isFinite(partenza) || partenza <= Date.now()) return elenco;
-    const pioggia = probabilitaPioggia(partenza);
-    const tipoCorsa = prima.tipo === 1 || prima.tipo === 2 ? 'treno' : 'bus';
-    const uscita = Push.pianificaUscita({
-      linea: prima.linea,
-      partenza: partenza,
-      orario: prima.partenza,
-      fermata: prima.da,
-      luogo: prima.daNome
-    }, Date.now(), {
+    const primaPartenza = base.getTime() + Number(prima.partenza) * 1000;
+    const pioggia = probabilitaPioggia(primaPartenza);
+    return Push.pianificaGuardiePercorso(tappe, Date.now(), {
+      baseMs: base.getTime(),
       giorno: guardia.giorno,
       camminoSecondi: guardia.camminoIniziale,
-      pioggiaProbabilita: pioggia
+      pioggiaProbabilita: pioggia,
+      alternativa: guardia.alternativa
     });
-    if (uscita) elenco.push(uscita);
-    if (tappe.length > 1 && typeof Push.pianificaCambio === 'function') {
-      const seconda = tappe[1];
-      const cambio = Push.pianificaCambio({
-        linea: prima.linea,
-        partenza: partenza,
-        arrivo: arrivo,
-        bufferSecondi: Number(seconda.partenza) - Number(prima.arrivo)
-      }, Date.now(), {
-        giorno: guardia.giorno,
-        fermata: prima.da,
-        tipoCorsa: tipoCorsa,
-        capolinea: prima.capolineaId,
-        prossimaLinea: seconda.linea,
-        alternativa: guardia.alternativa,
-        anticipoMinuti: 8,
-        minimoSecondi: 90
-      });
-      if (cambio) elenco.push(cambio);
-    }
-    if (guardia.alternativa && typeof Push.pianificaCancellazione === 'function') {
-      const cancellazione = Push.pianificaCancellazione({
-        linea: prima.linea,
-        partenza: partenza,
-        orario: prima.partenza,
-        arrivo: arrivo
-      }, Date.now(), {
-        giorno: guardia.giorno,
-        fermata: prima.da,
-        a: prima.a,
-        capolinea: prima.capolineaId,
-        tipoCorsa: tipoCorsa,
-        luogo: prima.daNome,
-        inizioCorsa: prima.inizioCorsa,
-        corsaId: prima.corsaId,
-        alternativa: guardia.alternativa,
-        anticipoMinuti: 20
-      });
-      if (cancellazione) elenco.push(cancellazione);
-    }
-    return elenco;
   }
 
   async function promemoriaPush() {

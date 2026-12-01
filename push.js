@@ -326,7 +326,8 @@
     if (quando <= adesso + 1000 || quando >= arrivo) return null;
     const minimo = Math.max(30, Number(scelte.minimoSecondi) || 90);
     const giorno = String(scelte.giorno || '');
-    const chiave = giorno + '-' + String(corsa.linea) + '-' + Math.round(partenza / 60000);
+    const suffisso = scelte.indice != null ? '-' + String(scelte.indice) : '';
+    const chiave = giorno + '-' + String(corsa.linea) + '-' + Math.round(partenza / 60000) + suffisso;
     return {
       id: 'guardia-cambio-' + chiave,
       quando: quando,
@@ -363,7 +364,8 @@
     if (quando <= adesso + 1000) return null;
     const orario = Number.isFinite(Number(corsa.orario)) ? Number(corsa.orario) : secondiDelGiorno(partenza);
     const giorno = String(scelte.giorno || '');
-    const chiave = giorno + '-' + String(corsa.linea) + '-' + Math.round(partenza / 60000);
+    const suffisso = scelte.indice != null ? '-' + String(scelte.indice) : '';
+    const chiave = giorno + '-' + String(corsa.linea) + '-' + Math.round(partenza / 60000) + suffisso;
     return {
       id: 'guardia-cancellazione-' + chiave,
       quando: quando,
@@ -385,6 +387,150 @@
       corsaId: String(scelte.corsaId || '').slice(0, 120),
       alternativa: String(scelte.alternativa || '').slice(0, 120)
     };
+  }
+
+  /**
+   * Controllo del ritardo per una gamba senza cambio successivo. Serve
+   * soprattutto all'ultima corsa del viaggio: le gambe precedenti hanno già
+   * il controllo del cambio, ma senza questa voce un ritardo sull'ultima
+   * corsa non produrrebbe nessun avviso.
+   */
+  function pianificaRitardoGuardia(corsa, adessoMs, opzioni) {
+    const scelte = opzioni || {};
+    if (!corsa || !corsa.linea || !Number.isFinite(Number(corsa.partenza))) return null;
+    const partenza = Number(corsa.partenza);
+    const adesso = Number(adessoMs) || Date.now();
+    const anticipo = Math.max(1, Number(scelte.anticipoMinuti) || 8) * 60000;
+    const quando = partenza - anticipo;
+    if (quando <= adesso + 1000) return null;
+    const orario = Number.isFinite(Number(corsa.orario)) ? Number(corsa.orario) : secondiDelGiorno(partenza);
+    const giorno = String(scelte.giorno || '');
+    const suffisso = scelte.indice != null ? '-' + String(scelte.indice) : '';
+    const chiave = giorno + '-' + String(corsa.linea) + '-' + Math.round(partenza / 60000) + suffisso;
+    const arrivo = Number.isFinite(Number(corsa.arrivo)) ? Number(corsa.arrivo) : null;
+    return {
+      id: 'guardia-ritardo-' + chiave,
+      quando: quando,
+      titolo: 'Controllo ritardo linea ' + corsa.linea,
+      corpo: '',
+      fermata: String(scelte.fermata || ''),
+      tag: 'guardia-ritardo-' + chiave,
+      tipo: 'guardia-ritardo',
+      tipoCorsa: scelte.tipoCorsa === 'treno' ? 'treno' : 'bus',
+      linea: String(corsa.linea),
+      partenza: secondiDelGiorno(partenza),
+      arrivo: arrivo == null ? null : secondiDelGiorno(arrivo),
+      giorno: giorno,
+      capolinea: String(scelte.capolinea || ''),
+      a: String(scelte.a || ''),
+      luogo: String(scelte.luogo || ''),
+      inizioCorsa: scelte.inizioCorsa != null && Number.isFinite(Number(scelte.inizioCorsa))
+        ? Number(scelte.inizioCorsa) : null,
+      corsaId: String(scelte.corsaId || '').slice(0, 120)
+    };
+  }
+
+  /**
+   * Guardie dell'intero percorso: uscita per la prima gamba, un controllo del
+   * cambio per ogni coppia di gambe e una cancellazione per ogni gamba.
+   * `tappe` usa partenza/arrivo in secondi del giorno e `baseMs` è la
+   * mezzanotte del giorno del viaggio; le date vengono ricostruite qui perché
+   * il Worker non deve interpretare la struttura del percorso.
+   */
+  function pianificaGuardiePercorso(tappe, adessoMs, opzioni) {
+    const scelte = opzioni || {};
+    const adesso = Number(adessoMs) || Date.now();
+    const base = Number(scelte.baseMs);
+    if (!Number.isFinite(base) || !Array.isArray(tappe)) return [];
+    const valide = tappe
+      .filter((tappa) => tappa && tappa.linea &&
+        Number.isFinite(Number(tappa.partenza)) && Number.isFinite(Number(tappa.arrivo)))
+      .slice(0, 6);
+    if (!valide.length) return [];
+
+    const giorno = String(scelte.giorno || '');
+    const alternativa = String(scelte.alternativa || '').slice(0, 120);
+    const tipoCorsa = (tappa) => (tappa.tipo === 1 || tappa.tipo === 2 ? 'treno' : 'bus');
+    const elenco = [];
+    const prima = valide[0];
+    const primaPartenza = base + Number(prima.partenza) * 1000;
+    const uscita = pianificaUscita({
+      linea: prima.linea,
+      partenza: primaPartenza,
+      orario: prima.partenza,
+      fermata: prima.da,
+      luogo: prima.daNome
+    }, adesso, {
+      giorno: giorno,
+      camminoSecondi: scelte.camminoSecondi,
+      pioggiaProbabilita: scelte.pioggiaProbabilita
+    });
+    if (uscita) elenco.push(uscita);
+
+    valide.forEach((tappa, indice) => {
+      const partenza = base + Number(tappa.partenza) * 1000;
+      const arrivo = base + Number(tappa.arrivo) * 1000;
+      const successiva = valide[indice + 1];
+      if (successiva) {
+        const cambio = pianificaCambio({
+          linea: tappa.linea,
+          partenza: partenza,
+          arrivo: arrivo,
+          bufferSecondi: Number(successiva.partenza) - Number(tappa.arrivo)
+        }, adesso, {
+          giorno: giorno,
+          fermata: tappa.da,
+          tipoCorsa: tipoCorsa(tappa),
+          capolinea: tappa.capolineaId,
+          prossimaLinea: successiva.linea,
+          alternativa: alternativa,
+          anticipoMinuti: scelte.anticipoCambioMinuti == null ? 8 : scelte.anticipoCambioMinuti,
+          minimoSecondi: scelte.minimoSecondi,
+          indice: indice
+        });
+        if (cambio) elenco.push(cambio);
+      } else {
+        const ritardo = pianificaRitardoGuardia({
+          linea: tappa.linea,
+          partenza: partenza,
+          orario: tappa.partenza,
+          arrivo: arrivo
+        }, adesso, {
+          giorno: giorno,
+          fermata: tappa.da,
+          a: tappa.a,
+          capolinea: tappa.capolineaId,
+          tipoCorsa: tipoCorsa(tappa),
+          luogo: tappa.daNome,
+          inizioCorsa: tappa.inizioCorsa,
+          corsaId: tappa.corsaId,
+          anticipoMinuti: scelte.anticipoCambioMinuti == null ? 8 : scelte.anticipoCambioMinuti,
+          indice: indice
+        });
+        if (ritardo) elenco.push(ritardo);
+      }
+
+      const cancellazione = pianificaCancellazione({
+        linea: tappa.linea,
+        partenza: partenza,
+        orario: tappa.partenza,
+        arrivo: arrivo
+      }, adesso, {
+        giorno: giorno,
+        fermata: tappa.da,
+        a: tappa.a,
+        capolinea: tappa.capolineaId,
+        tipoCorsa: tipoCorsa(tappa),
+        luogo: tappa.daNome,
+        inizioCorsa: tappa.inizioCorsa,
+        corsaId: tappa.corsaId,
+        alternativa: alternativa,
+        anticipoMinuti: scelte.anticipoCancellazioneMinuti == null ? 20 : scelte.anticipoCancellazioneMinuti,
+        indice: indice
+      });
+      if (cancellazione) elenco.push(cancellazione);
+    });
+    return elenco;
   }
 
   // Silenzio notturno: fra le 23 e le 6 non parte niente, perché un avviso
@@ -436,6 +582,8 @@
     pianificaUscita: pianificaUscita,
     pianificaCambio: pianificaCambio,
     pianificaCancellazione: pianificaCancellazione,
+    pianificaRitardoGuardia: pianificaRitardoGuardia,
+    pianificaGuardiePercorso: pianificaGuardiePercorso,
     minutiUscita: minutiUscita,
     inSilenzio: inSilenzio,
     minutiPioggia: minutiPioggia,
