@@ -45,6 +45,11 @@ const TOLLERANZA_INDICE = 120;
 const PROVA_MINIMA = 60 * 1000;
 const HELLOBUS = 'https://hellobuswsweb.tper.it/web-services/hellobus.asmx/QueryHellobus';
 const GIORNO = 24 * 3600 * 1000;
+// Outbox: un errore di rete o un 5xx non deve consumare la guardia. Si
+// ritenta con attese crescenti, senza toccare i tag già inviati.
+const OUTBOX_MAX = 16;
+const OUTBOX_MAX_TENTATIVI = 5;
+const OUTBOX_ATTESE = [60, 120, 300, 600, 1200]; // secondi
 const INDICE = 'indice';
 // Silenzio notturno: un avviso alle 3 fa disattivare tutto. L'ultima corsa è
 // l'eccezione, perché a mezzanotte serve.
@@ -215,14 +220,28 @@ async function scriviIndice(env, indice) {
 }
 
 function prossimaScadenza(record) {
-  const elenco = Array.isArray(record && record.promemoria) ? record.promemoria : [];
   let minore = null;
-  elenco.forEach((voce) => {
-    const quando = Number(voce.quando);
+  const considera = (voce, campo) => {
+    const quando = Number(voce && voce[campo]);
     if (!Number.isFinite(quando)) return;
     if (minore == null || quando < minore) minore = quando;
-  });
+  };
+  (Array.isArray(record && record.promemoria) ? record.promemoria : [])
+    .forEach((voce) => considera(voce, 'quando'));
+  (Array.isArray(record && record.outbox) ? record.outbox : [])
+    .forEach((voce) => considera(voce, 'riprovaA'));
   return minore;
+}
+
+/** Copia un promemoria fallito nell'outbox, con il prossimo tentativo. */
+function preparaOutbox(voce, tentativi, errore, adesso) {
+  if (tentativi >= OUTBOX_MAX_TENTATIVI) return null;
+  const indice = Math.min(Math.max(0, tentativi - 1), OUTBOX_ATTESE.length - 1);
+  return Object.assign({}, voce, {
+    tentativi: tentativi,
+    riprovaA: adesso + OUTBOX_ATTESE[indice] * 1000,
+    ultimoErrore: String(errore || 'rete').slice(0, 40)
+  });
 }
 
 // Giorno locale di Bologna: un controllo rimasto in coda non deve parlare di
@@ -681,7 +700,7 @@ async function ritardoCorsa(env, voce) {
  * HelloBus muto deve consumare il controllo, non bloccare gli altri.
  */
 async function controllaRitardo(env, id, record, voce, vapid, adesso) {
-  const esito = { inviato: false, scaduta: false };
+  const esito = { inviato: false, scaduta: false, ritentare: false };
   if (!voce.fermata || !voce.linea || voce.partenza == null) return esito;
   if (voce.giorno && voce.giorno !== giornoLocale(adesso)) return esito;
   if (inSilenzio(adesso, voce.tag)) return esito;
@@ -693,18 +712,25 @@ async function controllaRitardo(env, id, record, voce, vapid, adesso) {
   const scarto = ritardoDellaCorsa(testo, voce.linea, voce.partenza);
   if (scarto == null || scarto < RITARDO_MINIMO) return esito;
   const minuti = Math.round(scarto / 60);
-  const risposta = await inviaPush({
-    sottoscrizione: record.sottoscrizione,
-    payload: JSON.stringify({
-      titolo: 'Linea ' + voce.linea + ' in ritardo di ' + minuti + ' min',
-      corpo: (voce.luogo ? 'Da ' + voce.luogo + ' · ' : '') +
-        'corsa delle ' + orarioDaSecondi(voce.partenza) +
-        ' prevista alle ' + orarioDaSecondi(voce.partenza + scarto),
-      fermata: voce.fermata,
-      tag: voce.tag
-    }),
-    vapid
-  });
+  let risposta;
+  try {
+    risposta = await inviaPush({
+      sottoscrizione: record.sottoscrizione,
+      payload: JSON.stringify({
+        titolo: 'Linea ' + voce.linea + ' in ritardo di ' + minuti + ' min',
+        corpo: (voce.luogo ? 'Da ' + voce.luogo + ' · ' : '') +
+          'corsa delle ' + orarioDaSecondi(voce.partenza) +
+          ' prevista alle ' + orarioDaSecondi(voce.partenza + scarto),
+        fermata: voce.fermata,
+        tag: voce.tag
+      }),
+      vapid
+    });
+  } catch (errore) {
+    record.ultimoErrore = 'rete';
+    esito.ritentare = true;
+    return esito;
+  }
   if (risposta.status === 404 || risposta.status === 410) {
     // Sottoscrizione revocata: si toglie tutto, come fa il giro normale.
     await env.PUSH_KV.delete('sub:' + id);
@@ -716,7 +742,11 @@ async function controllaRitardo(env, id, record, voce, vapid, adesso) {
     esito.scaduta = true;
     return esito;
   }
-  if (!risposta.ok) return esito;
+  if (!risposta.ok) {
+    record.ultimoErrore = 'http ' + risposta.status;
+    esito.ritentare = true;
+    return esito;
+  }
   record.ritardi = { giorno: giorno, n: stato.n + 1 };
   record.consegne = (Number(record.consegne) || 0) + 1;
   record.ultimoInvio = adesso;
@@ -732,7 +762,7 @@ async function controllaRitardo(env, id, record, voce, vapid, adesso) {
  * live al momento giusto.
  */
 async function controllaGuardia(env, id, record, voce, vapid, adesso) {
-  const esito = { inviato: false, scaduta: false };
+  const esito = { inviato: false, scaduta: false, ritentare: false };
   const giorno = giornoLocale(adesso);
   const stato = record.guardie && record.guardie.giorno === giorno
     ? record.guardie : { giorno: giorno, n: 0 };
@@ -790,6 +820,7 @@ async function controllaGuardia(env, id, record, voce, vapid, adesso) {
     });
   } catch (errore) {
     record.ultimoErrore = 'rete';
+    esito.ritentare = true;
     return esito;
   }
   if (risposta.status === 404 || risposta.status === 410) {
@@ -804,6 +835,7 @@ async function controllaGuardia(env, id, record, voce, vapid, adesso) {
   }
   if (!risposta.ok) {
     record.ultimoErrore = 'http ' + risposta.status;
+    esito.ritentare = true;
     return esito;
   }
   record.guardie = { giorno: giorno, n: stato.n + 1 };
@@ -819,6 +851,49 @@ async function controllaGuardia(env, id, record, voce, vapid, adesso) {
   record.ultimoErrore = null;
   esito.inviato = true;
   return esito;
+}
+
+/** Esegue il tipo giusto di promemoria e distingue un errore temporaneo. */
+async function provaPromemoria(env, id, record, voce, vapid, adesso) {
+  if (voce.tipo === 'ritardo') {
+    return controllaRitardo(env, id, record, voce, vapid, adesso);
+  }
+  if (voce.tipo && voce.tipo.indexOf('guardia-') === 0) {
+    return controllaGuardia(env, id, record, voce, vapid, adesso);
+  }
+  let risposta;
+  try {
+    risposta = await inviaPush({
+      sottoscrizione: record.sottoscrizione,
+      payload: JSON.stringify({
+        titolo: voce.titolo,
+        corpo: voce.corpo,
+        fermata: voce.fermata,
+        tag: voce.tag
+      }),
+      vapid
+    });
+  } catch (errore) {
+    record.ultimoErrore = 'rete';
+    return { inviato: false, scaduta: false, ritentare: true };
+  }
+  if (risposta.status === 404 || risposta.status === 410) {
+    await env.PUSH_KV.delete('sub:' + id);
+    const indice = await leggiIndice(env);
+    if (id in indice) {
+      delete indice[id];
+      await scriviIndice(env, indice);
+    }
+    return { inviato: false, scaduta: true, ritentare: false };
+  }
+  if (!risposta.ok) {
+    record.ultimoErrore = 'http ' + risposta.status;
+    return { inviato: false, scaduta: false, ritentare: true };
+  }
+  record.consegne = (Number(record.consegne) || 0) + 1;
+  record.ultimoInvio = adesso;
+  record.ultimoErrore = null;
+  return { inviato: true, scaduta: false, ritentare: false };
 }
 
 async function consegna(env) {
@@ -839,76 +914,67 @@ async function consegna(env) {
       continue;
     }
     const promemoria = Array.isArray(record.promemoria) ? record.promemoria : [];
-    const dovuti = promemoria.filter((voce) => Number(voce.quando) <= adesso);
-    // I promemoria vecchi di un giorno non interessano più a nessuno.
-    const futuri = promemoria.filter(
-      (voce) => Number(voce.quando) > adesso || adesso - Number(voce.quando) < GIORNO
-    );
+    const validi = promemoria.filter((voce) => {
+      const quando = Number(voce.quando);
+      return Number.isFinite(quando) && (quando > adesso || adesso - quando < GIORNO);
+    });
+    const dovuti = validi.filter((voce) => Number(voce.quando) <= adesso);
+    const futuri = validi.filter((voce) => Number(voce.quando) > adesso);
+    const outbox = Array.isArray(record.outbox) ? record.outbox : [];
+    const outboxValidi = outbox.filter((voce) => {
+      const riprovaA = Number(voce.riprovaA);
+      const quando = Number(voce.quando);
+      return Number.isFinite(riprovaA) &&
+        (!Number.isFinite(quando) || adesso - quando < GIORNO);
+    });
+    const outboxDovuti = outboxValidi.filter((voce) => Number(voce.riprovaA) <= adesso);
+    let outboxFuturi = outboxValidi.filter((voce) => Number(voce.riprovaA) > adesso);
     let spenta = false;
-    let cambiato = dovuti.length > 0 || futuri.length !== promemoria.length;
-    for (const voce of dovuti) {
-      if (spenta) break;
+    let cambiato = dovuti.length > 0 || validi.length !== promemoria.length ||
+      outboxDovuti.length > 0 || outboxValidi.length !== outbox.length ||
+      outbox.length > OUTBOX_MAX;
+
+    const lavora = async (voce, daOutbox) => {
+      if (spenta) return;
       // In silenzio notturno si scarta invece di rimandare: rinviandolo
       // arriverebbe alle 6 un «Bus 13 tra 5 min» di tre ore prima.
       if (inSilenzio(adesso, voce.tag)) {
         scartati += 1;
-        continue;
+        return;
       }
-      if (voce.tipo === 'ritardo') {
-        const controllo = await controllaRitardo(env, id, record, voce, vapid, adesso);
-        if (controllo.inviato) inviati += 1;
-        else scartati += 1;
-        if (controllo.scaduta) spenta = true;
-        continue;
+      const controllo = await provaPromemoria(env, id, record, voce, vapid, adesso);
+      if (controllo.scaduta) {
+        spenta = true;
+        return;
       }
-      if (voce.tipo && voce.tipo.indexOf('guardia-') === 0) {
-        const controllo = await controllaGuardia(env, id, record, voce, vapid, adesso);
-        if (controllo.inviato) inviati += 1;
-        else scartati += 1;
-        if (controllo.scaduta) spenta = true;
-        continue;
+      if (controllo.inviato) {
+        inviati += 1;
+        return;
       }
-      try {
-        const risposta = await inviaPush({
-          sottoscrizione: record.sottoscrizione,
-          payload: JSON.stringify({
-            titolo: voce.titolo,
-            corpo: voce.corpo,
-            fermata: voce.fermata,
-            tag: voce.tag
-          }),
-          vapid
-        });
-        if (risposta.status === 404 || risposta.status === 410) {
-          // Il browser ha revocato il permesso o la sottoscrizione è scaduta.
-          await env.PUSH_KV.delete('sub:' + id);
-          delete indice[id];
-          indiceCambiato = true;
-          spenta = true;
-          scartati += 1;
-        } else if (risposta.ok) {
-          inviati += 1;
-          record.consegne = (Number(record.consegne) || 0) + 1;
-          record.ultimoInvio = adesso;
-          record.ultimoErrore = null;
-        } else {
-          record.ultimoErrore = 'http ' + risposta.status;
-        }
-      } catch (errore) {
-        // Rete o servizio push giù: il promemoria resta e si ritenta al giro
-        // dopo, ma l'errore si annota invece di sparire.
-        record.ultimoErrore = 'rete';
-        cambiato = true;
+      if (!controllo.ritentare) {
+        // Condizione non più vera, tag già inviato o silenzio: il tentativo
+        // è concluso e non va tenuto in outbox.
+        scartati += 1;
+        return;
       }
-    }
+      const tentativi = daOutbox ? Math.max(1, Number(voce.tentativi) || 1) + 1 : 1;
+      const nuovo = preparaOutbox(voce, tentativi, record.ultimoErrore, adesso);
+      if (nuovo) outboxFuturi.push(nuovo);
+      else scartati += 1;
+    };
+
+    for (const voce of dovuti) await lavora(voce, false);
+    for (const voce of outboxDovuti) await lavora(voce, true);
     if (spenta) continue;
     if (cambiato) {
-      const rimasti = futuri.filter((voce) => dovuti.every((fatto) => fatto.id !== voce.id));
-      const prossima = prossimaScadenza({ promemoria: rimasti });
+      outboxFuturi = outboxFuturi
+        .sort((a, b) => Number(a.riprovaA) - Number(b.riprovaA))
+        .slice(-OUTBOX_MAX);
+      const prossima = prossimaScadenza({ promemoria: futuri, outbox: outboxFuturi });
       if (prossima == null) delete indice[id];
       else indice[id] = prossima;
       indiceCambiato = true;
-      await scrivi(env, id, { ...record, promemoria: rimasti });
+      await scrivi(env, id, { ...record, promemoria: futuri, outbox: outboxFuturi });
     }
   }
   if (indiceCambiato) await scriviIndice(env, indice);
@@ -954,6 +1020,9 @@ export default {
       const record = {
         sottoscrizione: corpo.sottoscrizione,
         promemoria,
+        // L'outbox non è un promemoria dell'app: una sincronizzazione mentre
+        // un invio è fallito non deve cancellare il tentativo da ripetere.
+        outbox: precedente && Array.isArray(precedente.outbox) ? precedente.outbox : [],
         creato: precedente ? precedente.creato : Date.now(),
         consegne: precedente ? Number(precedente.consegne) || 0 : 0,
         ultimoInvio: precedente ? precedente.ultimoInvio || null : null,
@@ -1057,7 +1126,7 @@ export default {
 
 // Esportati per i test Node: il cron resta l'unico ingresso in produzione.
 export {
-  controllaGuardia, cancellataBus, cancellataTreno, ritardoBusFeed, ritardoCorsa,
+  consegna, controllaGuardia, cancellataBus, cancellataTreno, ritardoBusFeed, ritardoCorsa,
   ritardoTreno, normalizzaPromemoria, svuotaCache, inSilenzio, secondiDaTesto,
   corsaDaIndice, servizioAttivoIndice, baseCorsa
 };

@@ -7,6 +7,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 
 let Worker;
+let consegna;
 let controllaGuardia;
 let normalizzaPromemoria;
 let svuotaCache;
@@ -90,6 +91,7 @@ function richiesta(corpo, origine) {
 test.before(async () => {
   const modulo = await import('../push/worker.js');
   Worker = modulo.default;
+  consegna = modulo.consegna;
   controllaGuardia = modulo.controllaGuardia;
   normalizzaPromemoria = modulo.normalizzaPromemoria;
   svuotaCache = modulo.svuotaCache;
@@ -252,6 +254,64 @@ test('la guardia di uscita parte una volta e rispetta il tetto giornaliero', asy
     }, vapidProva(env), Date.now());
     assert.equal(bloccata.inviato, false);
     assert.equal(invii, 1, 'il tetto giornaliero deve fermare il quarto avviso');
+  } finally {
+    global.fetch = fetchOriginale;
+  }
+});
+
+test('un errore push temporaneo mette la guardia in outbox e il retry la consegna', async () => {
+  const { sottoscrizione, env } = await chiaviProva();
+  const id = await idDi(sottoscrizione.endpoint);
+  const adesso = Date.now();
+  const voce = {
+    tipo: 'guardia-uscita',
+    quando: adesso - 1000,
+    titolo: 'Esci ora: linea 25 alle 09:05',
+    corpo: 'Linea 25 alle 09:05 da Idice · a piedi 8 min.',
+    fermata: '10002',
+    tag: 'guardia-uscita-outbox'
+  };
+  const record = await recordGuardia(sottoscrizione, { promemoria: [voce] });
+  const kv = kvFinta({
+    ['sub:' + id]: JSON.stringify(record),
+    indice: JSON.stringify({ [id]: adesso - 1000 })
+  });
+  env.PUSH_KV = kv;
+  const fetchOriginale = global.fetch;
+  let invii = 0;
+  global.fetch = async () => {
+    invii += 1;
+    return new Response('', { status: 503 });
+  };
+  try {
+    await consegna(env);
+    assert.equal(invii, 1);
+    const dopoErrore = JSON.parse(kv.mappa.get('sub:' + id));
+    assert.deepEqual(dopoErrore.promemoria, []);
+    assert.equal(dopoErrore.outbox.length, 1);
+    assert.equal(dopoErrore.outbox[0].tentativi, 1);
+    assert.equal(dopoErrore.outbox[0].tag, voce.tag);
+    assert.ok(dopoErrore.outbox[0].riprovaA > adesso + 45000);
+    assert.equal(dopoErrore.guardie, null, 'un fallimento non consuma il tetto');
+    assert.equal(dopoErrore.inviate, null, 'un fallimento non marca il tag come inviato');
+    const indiceDopoErrore = JSON.parse(kv.mappa.get('indice'));
+    assert.equal(indiceDopoErrore[id], dopoErrore.outbox[0].riprovaA);
+
+    // Il cron successivo trova l'outbox scaduto e ritenta lo stesso tag.
+    dopoErrore.outbox[0].riprovaA = Date.now() - 1;
+    kv.mappa.set('sub:' + id, JSON.stringify(dopoErrore));
+    kv.mappa.set('indice', JSON.stringify({ [id]: dopoErrore.outbox[0].riprovaA }));
+    global.fetch = async () => {
+      invii += 1;
+      return new Response('', { status: 201 });
+    };
+    await consegna(env);
+    assert.equal(invii, 2);
+    const dopoRetry = JSON.parse(kv.mappa.get('sub:' + id));
+    assert.deepEqual(dopoRetry.outbox, []);
+    assert.equal(dopoRetry.guardie.n, 1);
+    assert.ok(dopoRetry.inviate.tags[voce.tag]);
+    assert.equal(JSON.parse(kv.mappa.get('indice'))[id], undefined);
   } finally {
     global.fetch = fetchOriginale;
   }
