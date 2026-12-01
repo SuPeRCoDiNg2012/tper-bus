@@ -36,7 +36,25 @@ const RITARDI_MAX_GIORNO = 3;
 // ritardo finale), quindi sedici lascia spazio senza diventare una raffica.
 // I vecchi controlli di ritardo restano separati.
 const GUARDIE_MAX_GIORNO = 16;
+// Un percorso di sei gambe può produrre al massimo undici guardie che
+// richiedono un'azione immediata: cinque cambi a rischio e sei cancellazioni.
+// Quei posti restano riservati: l'uscita e il ritardo dell'ultima gamba non
+// possono consumarli mentre il viaggio è ancora in corso. Le guardie
+// prioritarie possono invece usare l'intero tetto.
+const GUARDIE_RISERVATE = 11;
+const GUARDIE_ORDINARIE_MAX = GUARDIE_MAX_GIORNO - GUARDIE_RISERVATE;
 const CAMBIO_MINIMO = 90;
+
+/** Le guardie che cambiano davvero il viaggio hanno la precedenza. */
+function guardiaPrioritaria(voce) {
+  const tipo = String(voce && voce.tipo || '');
+  return tipo === 'guardia-cancellazione' || tipo === 'guardia-cambio';
+}
+
+/** Posti disponibili per una guardia, tenendo libera la riserva alta. */
+function limiteGuardia(voce) {
+  return guardiaPrioritaria(voce) ? GUARDIE_MAX_GIORNO : GUARDIE_ORDINARIE_MAX;
+}
 const TPER_FEED = 'https://proxy.busone.app/tper/gtfs-rt/trip-updates.json';
 const TRENI_FEED = 'https://proxy.busone.app/trenitalia/gtfs-rt/trip-updates.json';
 // Indice statico generato dal GTFS Trenitalia: serve quando il feed pubblica
@@ -772,7 +790,10 @@ async function controllaGuardia(env, id, record, voce, vapid, adesso) {
   const giorno = giornoLocale(adesso);
   const stato = record.guardie && record.guardie.giorno === giorno
     ? record.guardie : { giorno: giorno, n: 0 };
-  if (stato.n >= GUARDIE_MAX_GIORNO) return esito;
+  const usate = Math.max(0, Number(stato.n) || 0);
+  // Le ordinarie non possono occupare la riserva delle guardie che cambiano
+  // davvero il viaggio, anche se arrivano prima nel calendario.
+  if (usate >= limiteGuardia(voce)) return esito;
   const inviate = record.inviate && record.inviate.giorno === giorno
     ? (record.inviate.tags || {}) : {};
   // La stessa guardia può essere risincronizzata dall'app mentre il cron sta
@@ -853,7 +874,7 @@ async function controllaGuardia(env, id, record, voce, vapid, adesso) {
     esito.ritentare = true;
     return esito;
   }
-  record.guardie = { giorno: giorno, n: stato.n + 1 };
+  record.guardie = { giorno: giorno, n: usate + 1 };
   const tags = Object.assign({}, inviate);
   if (voce.tag) tags[voce.tag] = adesso;
   const recenti = Object.keys(tags).sort((a, b) => Number(tags[b]) - Number(tags[a])).slice(0, 20);
@@ -1143,5 +1164,5 @@ export default {
 export {
   consegna, controllaGuardia, cancellataBus, cancellataTreno, ritardoBusFeed, ritardoCorsa,
   ritardoTreno, normalizzaPromemoria, svuotaCache, inSilenzio, secondiDaTesto,
-  corsaDaIndice, servizioAttivoIndice, baseCorsa
+  corsaDaIndice, servizioAttivoIndice, baseCorsa, guardiaPrioritaria, limiteGuardia
 };

@@ -9,6 +9,8 @@ const assert = require('node:assert/strict');
 let Worker;
 let consegna;
 let controllaGuardia;
+let guardiaPrioritaria;
+let limiteGuardia;
 let normalizzaPromemoria;
 let svuotaCache;
 let cancellataBus;
@@ -93,6 +95,8 @@ test.before(async () => {
   Worker = modulo.default;
   consegna = modulo.consegna;
   controllaGuardia = modulo.controllaGuardia;
+  guardiaPrioritaria = modulo.guardiaPrioritaria;
+  limiteGuardia = modulo.limiteGuardia;
   normalizzaPromemoria = modulo.normalizzaPromemoria;
   svuotaCache = modulo.svuotaCache;
   cancellataBus = modulo.cancellataBus;
@@ -254,6 +258,42 @@ test('la guardia di uscita parte una volta e rispetta il tetto giornaliero', asy
     }, vapidProva(env), Date.now());
     assert.equal(bloccata.inviato, false);
     assert.equal(invii, 1, 'il tetto giornaliero deve fermare il diciassettesimo avviso');
+  } finally {
+    global.fetch = fetchOriginale;
+  }
+});
+
+test('il tetto riserva i posti alle cancellazioni e ai cambi a rischio', async () => {
+  assert.equal(guardiaPrioritaria({ tipo: 'guardia-cancellazione' }), true);
+  assert.equal(guardiaPrioritaria({ tipo: 'guardia-cambio' }), true);
+  assert.equal(guardiaPrioritaria({ tipo: 'guardia-uscita' }), false);
+  assert.equal(guardiaPrioritaria({ tipo: 'guardia-ritardo' }), false);
+  assert.equal(limiteGuardia({ tipo: 'guardia-cancellazione' }), 16);
+  assert.equal(limiteGuardia({ tipo: 'guardia-cambio' }), 16);
+  // Uscita e ritardo finale possono usare solo i posti non riservati.
+  assert.equal(limiteGuardia({ tipo: 'guardia-uscita' }), 5);
+  assert.equal(limiteGuardia({ tipo: 'guardia-ritardo' }), 5);
+});
+
+test('una guardia ordinaria non consuma la riserva delle prioritarie', async () => {
+  const { sottoscrizione, env } = await chiaviProva();
+  const record = await recordGuardia(sottoscrizione, {
+    guardie: { giorno: giornoBologna(Date.now()), n: 5 }
+  });
+  const fetchOriginale = global.fetch;
+  let invii = 0;
+  global.fetch = async () => { invii += 1; return new Response('', { status: 201 }); };
+  try {
+    const esito = await controllaGuardia(env, 'test', record, {
+      tipo: 'guardia-uscita',
+      titolo: 'Esci ora: linea 25 alle 09:05',
+      corpo: 'Linea 25 alle 09:05 da Idice.',
+      fermata: '10002',
+      tag: 'guardia-uscita-riserva'
+    }, vapidProva(env), Date.now());
+    assert.equal(esito.inviato, false);
+    assert.equal(invii, 0);
+    assert.equal(record.guardie.n, 5, 'la guardia bloccata non consuma un posto');
   } finally {
     global.fetch = fetchOriginale;
   }
@@ -426,7 +466,11 @@ test('la corsa cancellata dal feed BusOne produce un avviso con alternativa', as
   const { sottoscrizione, env } = await chiaviProva();
   env.ORIGIN = 'https://app.test/cancellazione';
   svuotaCache();
-  const record = await recordGuardia(sottoscrizione);
+  // Le cinque guardie ordinarie hanno già preso i loro posti: la
+  // cancellazione deve comunque passare grazie alla riserva prioritaria.
+  const record = await recordGuardia(sottoscrizione, {
+    guardie: { giorno: giornoBologna(Date.now()), n: 5 }
+  });
   const fetchOriginale = global.fetch;
   let invii = 0;
   global.fetch = async (url) => {
@@ -467,7 +511,7 @@ test('la corsa cancellata dal feed BusOne produce un avviso con alternativa', as
     }, vapidProva(env), Date.now());
     assert.equal(esito.inviato, true);
     assert.equal(invii, 1);
-    assert.equal(record.guardie.n, 1);
+    assert.equal(record.guardie.n, 6);
   } finally {
     global.fetch = fetchOriginale;
   }
