@@ -1,10 +1,13 @@
 name: Aggiorna dati TPER
 
-# Ogni notte alle 03:17 UTC (04:17/05:17 in Italia) e a richiesta.
+# Aggiornamento quotidiano attorno alla mezzanotte italiana, oltre che a richiesta.
+# GitHub usa UTC: alle 22:00 UTC è mezzanotte con l'ora legale e le 23:00 con
+# l'ora solare, così i dati sono pronti per mezzanotte (l'app ricontrolla comunque
+# all'apertura e con un secondo tentativo dopo mezzanotte).
 # Se i dati sono identici a quelli già in repo, non crea nessun commit.
 on:
   schedule:
-    - cron: '17 3 * * *'
+    - cron: '0 22 * * *'
   workflow_dispatch:
     inputs:
       versione_gtfs:
@@ -82,8 +85,14 @@ jobs:
 
       # Fermate, GTFS, orari, treni e geometrie. Se una fonte non risponde il
       # passo fallisce e i dati precedenti vengono ripristinati: non si pubblica
-      # un dataset a metà.
+      # un dataset a metà. Fanno eccezione le fermate: se nessuna fonte risponde
+      # restano quelle già in data/ e la run prosegue con un avviso.
+      # Il log viene salvato sempre: se il passo fallisce finisce nel riepilogo
+      # della run e come artefatto, così si vede quale fonte ha risposto male
+      # senza dover indovinare dal solo "exit code 1".
       - name: Rigenera i dati
+        id: dati
+        shell: bash
         env:
           VERSIONE_GTFS: ${{ inputs.versione_gtfs }}
           URL_FERMATE: ${{ inputs.url_fermate }}
@@ -92,7 +101,32 @@ jobs:
           URL_PDF_S1: ${{ inputs.url_pdf_s1 }}
           VERSIONE_GTFS_MEX: ${{ inputs.versione_gtfs_mex }}
           URL_GTFS_MEX: ${{ inputs.url_gtfs_mex }}
-        run: node scripts/aggiorna-dati.js
+        run: |
+          set -o pipefail
+          mkdir -p .tmp-dati
+          node scripts/aggiorna-dati.js 2>&1 | tee .tmp-dati/aggiorna-dati.log
+
+      - name: Riepilogo del passo «Rigenera i dati»
+        if: steps.dati.outcome == 'failure'
+        shell: bash
+        run: |
+          {
+            echo '### «Rigenera i dati» fallito'
+            echo "Ultime righe del log; il file completo è l'artefatto log-aggiorna-dati:"
+            echo '```'
+            tail -n 150 .tmp-dati/aggiorna-dati.log 2>/dev/null || echo 'log non disponibile'
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Salva il log del passo fallito
+        if: steps.dati.outcome == 'failure'
+        uses: actions/upload-artifact@v4
+        with:
+          name: log-aggiorna-dati
+          path: .tmp-dati/aggiorna-dati.log
+          retention-days: 14
+          overwrite: true
+          if-no-files-found: warn
 
       - name: Test dei dati
         run: npm test

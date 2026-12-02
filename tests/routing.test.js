@@ -35,6 +35,23 @@ test('percorso diretto e cambio con attesa', async () => {
   assert.equal(esito.tappe[1].fermate, 1);
 });
 
+test('ricarica sostituisce il dataset e ricostruisce gli indici', async () => {
+  const routing = await caricaRouting(dati([
+    [0, 0, 0, 28800, 1, 600]
+  ]));
+  assert.equal(routing.calcola('A', 'B', GIORNO, { maxCambi: 0 }).arrivo, 29400);
+
+  const nuovi = dati([
+    [0, 0, 0, 30000, 1, 600]
+  ]);
+  global.fetch = async () => ({ ok: true, json: async () => nuovi });
+  await routing.ricarica('', 'orari-ricaricati');
+
+  const esito = routing.calcola('A', 'B', GIORNO, { maxCambi: 0 });
+  assert.equal(esito.partenza, 30000);
+  assert.equal(esito.arrivo, 30600);
+});
+
 test('maxCambi rispettato: diretto a zero, cambio a uno', async () => {
   const routing = await caricaRouting(dati([
     [0, 0, 0, 28800, 1, 600],

@@ -91,6 +91,15 @@ test('fermate TPER: il XML fermata+linea diventa la forma piatta attesa', () => 
   assert.deepEqual(API.recordFermateDaXml(''), []);
 });
 
+test('download: si riprova solo per errori passeggeri', () => {
+  const conStato = (stato) => Object.assign(new Error('HTTP ' + stato), { stato: stato });
+  assert.equal(API.erroreTemporaneo(conStato(403)), true, 'blocco temporaneo del WAF');
+  assert.equal(API.erroreTemporaneo(conStato(429)), true, 'troppe richieste');
+  assert.equal(API.erroreTemporaneo(conStato(503)), true, 'servizio non disponibile');
+  assert.equal(API.erroreTemporaneo(conStato(404)), false, 'risorsa inesistente');
+  assert.equal(API.erroreTemporaneo(new Error('fetch failed')), true, 'errore di rete');
+});
+
 test('soglia di riduzione: blocca i cali oltre il 10%', () => {
   assert.equal(API.riduzioneAccettabile(9603, 9603), true);
   assert.equal(API.riduzioneAccettabile(9603, 9000), true);

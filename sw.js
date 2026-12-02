@@ -3,8 +3,8 @@
 // Le richieste verso altri domini (mappa, relay degli orari live) non vengono intercettate:
 // gli orari in tempo reale non devono mai arrivare dalla cache.
 
-const CACHE_STATICA = 'muovi-bologna-static-v316';
-const CACHE_DATI = 'muovi-bologna-data-v316';
+const CACHE_STATICA = 'muovi-bologna-static-v317';
+const CACHE_DATI = 'muovi-bologna-data-v317';
 // Mappa: cache non versionata, così la zona salvata sopravvive agli aggiornamenti
 // dell'app. Non entra in pulisciCacheVecchie (che guarda solo i nomi -vN).
 const CACHE_MAPPA = 'muovi-bologna-mappa';
@@ -171,6 +171,18 @@ function potaMappa(cache) {
   ));
 }
 
+// L'aggiornamento giornaliero chiede gli stessi JSON con un parametro diverso:
+// senza questa potatura la cache conserverebbe una copia intera per ogni
+// giorno. Si tiene solo la richiesta appena salvata, per percorso.
+function potaDati(cache, richiesta) {
+  const percorso = new URL(richiesta.url).pathname;
+  return cache.keys().then((chiavi) => Promise.all(
+    chiavi
+      .filter((voce) => voce.url !== richiesta.url && new URL(voce.url).pathname === percorso)
+      .map((voce) => cache.delete(voce))
+  ));
+}
+
 self.addEventListener('fetch', (event) => {
   const url = new URL(event.request.url);
   if (event.request.method !== 'GET') return;
@@ -209,7 +221,11 @@ self.addEventListener('fetch', (event) => {
             .then((rispostaRete) => {
               // Solo risposte buone in cache: un 404 o un 500 salvato qui
               // restava servito per giorni come se fosse un dato valido.
-              if (rispostaRete && rispostaRete.ok) cache.put(event.request, rispostaRete.clone());
+              if (rispostaRete && rispostaRete.ok) {
+                cache.put(event.request, rispostaRete.clone())
+                  .then(() => potaDati(cache, event.request))
+                  .catch(() => {});
+              }
               return rispostaRete;
             })
             .catch(() => rispostaCache);

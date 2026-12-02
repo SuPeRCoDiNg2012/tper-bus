@@ -111,14 +111,16 @@ In tutti i casi, trattandosi di file statici (nessun server, nessun database), i
 
 ### Aggiornamento automatico (GitHub Actions)
 
-Il workflow `.github/workflows/aggiorna-dati.yml` gira ogni notte alle 03:17 UTC e a richiesta da **Actions → Aggiorna dati TPER → Run workflow**. Esegue `node scripts/aggiorna-dati.js`, cioè l'intero giro qui sotto in un solo comando: fermate bus, GTFS TPER (versione letta da SolWeb), orari, colori, treni nazionali e locali, riparazione delle geometrie, gzip. Poi esegue `npm test`, incrementa la versione delle cache in `sw.js` con `npm run bump` e fa commit e push su `main` solo se i dati sono davvero cambiati: quel push è anche il deploy di GitHub Pages.
+Il workflow `.github/workflows/aggiorna-dati.yml` gira ogni giorno attorno alla mezzanotte italiana (22:00 UTC; in inverno parte alle 23:00 locali, così il dataset è pronto per mezzanotte) e a richiesta da **Actions → Aggiorna dati TPER → Run workflow**. Esegue `node scripts/aggiorna-dati.js`, cioè l'intero giro qui sotto in un solo comando: fermate bus, GTFS TPER (versione letta da SolWeb), orari, colori, treni nazionali e locali, riparazione delle geometrie, gzip. Poi esegue `npm test`, incrementa la versione delle cache in `sw.js` con `npm run bump` e fa commit e push su `main` solo se i dati sono davvero cambiati: quel push è anche il deploy di GitHub Pages.
+
+L'app ricontrolla la versione dei dati all'apertura, quando torna la rete e a ogni mezzanotte locale; se il dataset pubblicato è cambiato lo scarica e aggiorna fermate, orari e percorsi. Nell'APK Android i dati incorporati restano il fallback offline, ma la copia online viene usata appena disponibile, senza dover ripubblicare l'app. GitHub può ritardare l'avvio di un job schedulato: in quel caso l'app recupera il dataset appena viene pubblicato.
 
 Le fonti e i controlli di sicurezza:
 
-- **Fermate**: prima l'API CKAN della Regione, poi l'export Opendatasoft del Comune di Bologna (stessi campi), che è quello usato quando il portale regionale non risponde.
+- **Fermate**: l'export Opendatasoft del Comune di Bologna (v2.1 e v2), poi l'API CKAN della Regione e infine il XML `OpenDataLineeFermate` di TPER. Ogni fonte viene ritentata con attesa crescente (rispettando `Retry-After`); se nessuna risponde restano le fermate già in `data/` e la run prosegue con un avviso, così orari e treni si aggiornano lo stesso.
 - **GTFS TPER**: la versione corrente viene letta dalla pagina SolWeb; nessun numero di versione da aggiornare a mano.
 - **Treni e people mover**: GTFS nazionale (mirror pubblico CC BY 4.0, sostituibile), PDF ufficiali S1/S2A e GTFS TPER `gtfsmex` per il Marconi Express. Le geometrie ferroviarie vengono ricostruite su OpenStreetMap con Overpass; la forma MEX resta quella ufficiale del GTFS.
-- **Niente dati a metà**: prima di scrivere, il dataset attuale viene copiato in `.tmp-dati/prima`. Se una fase fallisce, se manca una stazione o se le fermate, le corse o le forme calano di oltre il 10%, la copia viene ripristinata e il workflow esce in errore senza pubblicare nulla.
+- **Niente dati a metà**: prima di scrivere, il dataset attuale viene copiato in `.tmp-dati/prima`. Se una fase fallisce, se manca una stazione o se le fermate, le corse o le forme calano di oltre il 10%, la copia viene ripristinata e il workflow esce in errore senza pubblicare nulla. Se fallisce solo il passo «Rigenera i dati», il log completo finisce nell'artefatto `log-aggiorna-dati` e le ultime righe nel riepilogo della run.
 - **Niente commit inutili**: se il contenuto è identico a parte il campo `aggiornato`, il workflow non produce modifiche e non fa commit.
 
 Per lanciarlo in locale servono Node.js 18+, Python 3, PyMuPDF, `unzip` e `pdftotext` (`apt-get install -y poppler-utils unzip`, poi `python3 -m pip install pymupdf`), poi:

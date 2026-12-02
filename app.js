@@ -24,6 +24,21 @@
   const URL_FERMATE = './data/fermate.json';
   const URL_LINEE = './data/linee-per-fermata.json';
   const URL_COLORI = './data/linee-colori.json';
+  // L'APK incorpora il dataset: per aggiornarlo senza ripubblicare l'app si
+  // legge la copia online e la si salva in localStorage. La PWA usa la propria
+  // origine, così continua a funzionare anche su un altro dominio.
+  const ORIGINE_DATI_REMOTA = 'https://tper-bus.vercel.app/data/';
+  const APP_NATIVA = (function () {
+    try {
+      if (window.Capacitor && typeof window.Capacitor.isNativePlatform === 'function') {
+        return window.Capacitor.isNativePlatform();
+      }
+      if (window.Capacitor && window.Capacitor.platform) return window.Capacitor.platform !== 'web';
+      return !!window.androidBridge;
+    } catch (errore) {
+      return false;
+    }
+  })();
   // Timeout per tipo di chiamata: i JSON grandi hanno più tempo, Nominatim ne
   // ha meno perché la ricerca deve restare reattiva mentre si scrive.
   const TIMEOUT_FETCH = 10000;
@@ -33,6 +48,7 @@
   const K_FERMATE = 'tperzc_fermate_v2';
   const K_LINEE = 'tperzc_linee_v2';
   const K_COLORI = 'tperzc_colori_v1';
+  const K_VERSIONE_DATI = 'tperzc_versione_dati_v1';
   const K_RECENTI = 'tperzc_recenti_v2';
   const K_TRATTA = 'tperzc_tratta_v2';
   const K_QUANDO = 'tperzc_quando_v1';
@@ -631,7 +647,11 @@
       const controller = new AbortController();
       const id = setTimeout(() => controller.abort(), ms || TIMEOUT_FETCH);
       try {
-        const risposta = await fetch(url, { signal: controller.signal, cache: 'no-cache' });
+        const risposta = await fetch(url, {
+          signal: controller.signal,
+          cache: o.cache || 'no-cache',
+          method: o.method || 'GET'
+        });
         // 4xx non si ritenta: è la richiesta a essere sbagliata.
         if (!risposta.ok && risposta.status >= 500 && i + 1 < tentativi) {
           throw new Error('HTTP ' + risposta.status);
@@ -739,6 +759,21 @@
   async function caricaDati() {
     const inizioCaricamento = performance.now();
     aggiornaAvvio('Carico le fermate…');
+    // La copia salvata è già pronta: si parte subito e l'aggiornamento
+    // controlla la versione pubblicata in sottofondo. Senza questo, un avvio
+    // offline o lento resterebbe fermo sul dataset incorporato nell'APK.
+    const fermateSalvate = leggiJSON(K_FERMATE);
+    if (fermateSalvate && Array.isArray(fermateSalvate.fermate) && fermateSalvate.fermate.length) {
+      const lineeSalvate = leggiJSON(K_LINEE);
+      const coloriSalvati = leggiJSON(K_COLORI);
+      fermate = fermateSalvate.fermate;
+      lineePerFermata = (lineeSalvate && lineeSalvate.linee) || {};
+      aggiornato = fermateSalvate.aggiornato || null;
+      if (coloriSalvati && coloriSalvati.linee) coloriLinee = coloriSalvati.linee;
+      diagnostica.caricamentoMs = Math.round(performance.now() - inizioCaricamento);
+      aggiornaAvvio('Preparo la mappa…');
+      return;
+    }
     try {
       const [rispostaFermate, risposteLinee, rispostaColori] = await Promise.all([
         fetchConTimeout(URL_FERMATE, TIMEOUT_FETCH),
@@ -796,6 +831,173 @@
     } finally {
       diagnostica.caricamentoMs = Math.round(performance.now() - inizioCaricamento);
     }
+  }
+
+  /* ------------------------------------------------------------------ *
+   * Aggiornamento giornaliero dei dati (orari e fermate)
+   * ------------------------------------------------------------------ */
+  // La versione pubblicata cambia quando GitHub aggiorna il dataset. Un HEAD
+  // costa pochi byte e evita di riscaricare diversi megabyte a ogni apertura.
+  let aggiornamentoDatiInCorso = null;
+  let ultimoControlloVersione = 0;
+  let timerMezzanotte = null;
+  let timerRitentativiMezzanotte = [];
+
+  function baseDatiAggiornamento() {
+    return APP_NATIVA ? ORIGINE_DATI_REMOTA : './data/';
+  }
+
+  async function firmaDatiPubblicati() {
+    const base = baseDatiAggiornamento();
+    const controllo = '?controllo=' + Date.now();
+    const testa = (nome) => fetchConTimeout(base + nome + controllo, 8000, {
+      tentativi: 1,
+      method: 'HEAD',
+      cache: 'no-store'
+    }).then((risposta) => {
+      if (!risposta.ok) throw new Error('HTTP ' + risposta.status);
+      return [
+        risposta.headers.get('last-modified') || '',
+        risposta.headers.get('content-length') || ''
+      ].join('|');
+    });
+    const [fermate, orari] = await Promise.all([
+      testa('fermate.json'),
+      testa('orari.json.gz')
+    ]);
+    return fermate + '#' + orari;
+  }
+
+  async function scaricaDatiPubblicati() {
+    const base = baseDatiAggiornamento();
+    const controllo = '?aggiorna=' + Date.now();
+    const [rispostaFermate, rispostaLinee, rispostaColori] = await Promise.all([
+      fetchConTimeout(base + 'fermate.json' + controllo, TIMEOUT_ORARI, { tentativi: 2 }),
+      fetchConTimeout(base + 'linee-per-fermata.json' + controllo, TIMEOUT_ORARI, { tentativi: 2 }),
+      fetchConTimeout(base + 'linee-colori.json' + controllo, TIMEOUT_FETCH, { tentativi: 1 }).catch(() => null)
+    ]);
+    if (!rispostaFermate.ok || !rispostaLinee.ok) throw new Error('Dati non disponibili');
+    const datiFermate = await rispostaFermate.json();
+    const datiLinee = await rispostaLinee.json();
+    const datiColori = rispostaColori && rispostaColori.ok
+      ? await rispostaColori.json().catch(() => null) : null;
+    if (!datiFermate || !Array.isArray(datiFermate.fermate) ||
+        !datiLinee || !datiLinee.linee) {
+      throw new Error('Formato dati inatteso');
+    }
+    return { datiFermate: datiFermate, datiLinee: datiLinee, datiColori: datiColori };
+  }
+
+  function applicaDatiPubblicati(datiFermate, datiLinee, datiColori) {
+    fermate = datiFermate.fermate;
+    lineePerFermata = datiLinee.linee;
+    aggiornato = datiFermate.aggiornato || aggiornato;
+    if (datiColori && datiColori.linee) coloriLinee = datiColori.linee;
+    scrivi(K_FERMATE, JSON.stringify(datiFermate));
+    datiLinee.aggiornato = aggiornato;
+    scrivi(K_LINEE, JSON.stringify(datiLinee));
+    if (datiColori && datiColori.linee) scrivi(K_COLORI, JSON.stringify(datiColori));
+    cacheLineeFermata = { indice: null, mappa: new Map() };
+    camminiRaggio = 0;
+    if (sel.partenza) sel.partenza = fermataPerId(sel.partenza.id) || sel.partenza;
+    if (sel.destinazione) sel.destinazione = fermataPerId(sel.destinazione.id) || sel.destinazione;
+    if (live.fermata) live.fermata = fermataPerId(live.fermata.id) || live.fermata;
+  }
+
+  async function ricaricaMotoreDati() {
+    if (typeof TPERRouting === 'undefined' || !TPERRouting.ricarica) return;
+    try {
+      await TPERRouting.ricarica(URL_ORARI_GZ, URL_ORARI);
+    } catch (errore) {
+      // Nell'APK il primo tentativo è la copia online: senza rete si continua
+      // con il dataset incorporato, invece di lasciare il percorso vuoto.
+      if (!APP_NATIVA) throw errore;
+      await TPERRouting.ricarica(URL_ORARI_LOCALE_GZ, URL_ORARI_LOCALE);
+    }
+  }
+
+  function ridisegnaDopoAggiornamento() {
+    assicuraQuando();
+    if (typeof TPERRouting !== 'undefined' && TPERRouting.disponibile &&
+        TPERRouting.disponibile() && fermate.length) {
+      preparaCammini(true);
+    }
+    aggiornaFermateMappa();
+    aggiornaMarker();
+    if (vistaAttiva === 'orari' && fermataLive()) {
+      renderLive();
+      caricaLive(true);
+    } else if (vistaAttiva === 'linea') {
+      renderLinea();
+      disegnaLineaMappa();
+    } else {
+      renderPercorso();
+      if (sel.partenza && sel.destinazione) calcolaPercorso();
+    }
+    aggiornaBarra();
+  }
+
+  async function aggiornaDatiGiornalieri(forza) {
+    if (aggiornamentoDatiInCorso) return aggiornamentoDatiInCorso;
+    if (!forza && Date.now() - ultimoControlloVersione < 5 * 60 * 1000) return false;
+    ultimoControlloVersione = Date.now();
+    aggiornamentoDatiInCorso = (async () => {
+      try {
+        let versione = null;
+        try {
+          versione = await firmaDatiPubblicati();
+        } catch (errore) {
+          versione = null;
+        }
+        const salvata = leggi(K_VERSIONE_DATI);
+        const cachePresente = leggiJSON(K_FERMATE);
+        // Versione già scaricata: non si tocca la rete né la copia locale. Se
+        // però la cache è stata svuotata per spazio, va ricostruita lo stesso.
+        if (versione && salvata === versione && cachePresente &&
+            Array.isArray(cachePresente.fermate) && cachePresente.fermate.length) {
+          return false;
+        }
+        try {
+          const dati = await scaricaDatiPubblicati();
+          applicaDatiPubblicati(dati.datiFermate, dati.datiLinee, dati.datiColori);
+          await ricaricaMotoreDati();
+          ridisegnaDopoAggiornamento();
+          scrivi(K_VERSIONE_DATI, versione || ('giorno:' + oggiISO()));
+          mostraToast('Orari e fermate aggiornati');
+          return true;
+        } catch (errore) {
+          // Rete assente o file non ancora pubblicati: si tiene la copia locale.
+          return false;
+        }
+      } finally {
+        aggiornamentoDatiInCorso = null;
+      }
+    })();
+    return aggiornamentoDatiInCorso;
+  }
+
+  function programmaAggiornamentoMezzanotte() {
+    clearTimeout(timerMezzanotte);
+    const adesso = new Date();
+    const prossima = new Date(adesso.getFullYear(), adesso.getMonth(),
+      adesso.getDate() + 1, 0, 0, 3, 0);
+    const attesa = Math.max(1000, prossima.getTime() - adesso.getTime());
+    timerMezzanotte = setTimeout(() => {
+      // Il giorno cambia anche se il nuovo dataset non è ancora arrivato.
+      assicuraQuando();
+      if (vistaAttiva === 'percorso') {
+        if (sel.partenza && sel.destinazione) calcolaPercorso();
+        else renderPercorso();
+      }
+      aggiornaDatiGiornalieri(true);
+      // GitHub può impiegare qualche minuto a pubblicare il commit: si
+      // ricontrolla la versione senza riscaricare se non è cambiata.
+      timerRitentativiMezzanotte.forEach(clearTimeout);
+      timerRitentativiMezzanotte = [30 * 60 * 1000, 90 * 60 * 1000].map((ritardo) =>
+        setTimeout(() => aggiornaDatiGiornalieri(true), ritardo)
+      );
+      programmaAggiornamentoMezzanotte();
+    }, attesa);
   }
 
   function fermataPerId(id) {
@@ -6181,7 +6383,7 @@
     if (typeof TPERRouting === 'undefined') return;
     mostraToast('Cerco la prossima corsa…');
     try {
-      if (!TPERRouting.disponibile()) await TPERRouting.carica(URL_ORARI_GZ, URL_ORARI);
+      if (!TPERRouting.disponibile()) await caricaOrari();
       const da = candidatiPercorso(sel.partenza);
       const a = candidatiPercorso(sel.destinazione);
       if (!da.length || !a.length) {
@@ -6424,7 +6626,7 @@
     // si caricano adesso e la vista si ridisegna da sola.
     if (typeof TPERRouting !== 'undefined' && TPERRouting.carica &&
         !(typeof TPERRouting.disponibile === 'function' && TPERRouting.disponibile())) {
-      TPERRouting.carica(URL_ORARI_GZ, URL_ORARI).then(() => {
+      caricaOrari().then(() => {
         if (vistaAttiva === 'orari' && fermataLive() === f) renderLive();
       }).catch(() => { /* resta il tempo reale */ });
     }
@@ -6439,10 +6641,32 @@
   /* ------------------------------------------------------------------ *
    * Percorso con gli orari programmati (GTFS TPER)
    * ------------------------------------------------------------------ */
-  const URL_ORARI_GZ = './data/orari.json.gz';
-  const URL_ORARI = './data/orari.json';
-  const URL_TRACC_GZ = './data/tracciati.json.gz';
-  const URL_TRACC = './data/tracciati.json';
+  // Nell'APK i file locali non cambiano da soli: quando c'è rete il motore
+  // legge la copia pubblicata online, che è quella aggiornata ogni notte.
+  const URL_ORARI_GZ = APP_NATIVA ? ORIGINE_DATI_REMOTA + 'orari.json.gz' : './data/orari.json.gz';
+  const URL_ORARI = APP_NATIVA ? ORIGINE_DATI_REMOTA + 'orari.json' : './data/orari.json';
+  const URL_TRACC_GZ = APP_NATIVA ? ORIGINE_DATI_REMOTA + 'tracciati.json.gz' : './data/tracciati.json.gz';
+  const URL_TRACC = APP_NATIVA ? ORIGINE_DATI_REMOTA + 'tracciati.json' : './data/tracciati.json';
+  const URL_ORARI_LOCALE_GZ = './data/orari.json.gz';
+  const URL_ORARI_LOCALE = './data/orari.json';
+  const URL_TRACC_LOCALE_GZ = './data/tracciati.json.gz';
+  const URL_TRACC_LOCALE = './data/tracciati.json';
+
+  function caricaOrari() {
+    if (typeof TPERRouting === 'undefined' || !TPERRouting.carica) {
+      return Promise.reject(new Error('motore dei percorsi non disponibile'));
+    }
+    return TPERRouting.carica(URL_ORARI_GZ, URL_ORARI)
+      .catch(() => TPERRouting.carica(URL_ORARI_LOCALE_GZ, URL_ORARI_LOCALE));
+  }
+
+  function caricaTracciati() {
+    if (typeof TPERRouting === 'undefined' || !TPERRouting.caricaTracciati) {
+      return Promise.reject(new Error('tracciati non disponibili'));
+    }
+    return TPERRouting.caricaTracciati(URL_TRACC_GZ, URL_TRACC)
+      .catch(() => TPERRouting.caricaTracciati(URL_TRACC_LOCALE_GZ, URL_TRACC_LOCALE));
+  }
   // Giorno e ora scelti sopravvivono al ricaricamento: senza, ogni apertura
   // riparte da "adesso" (e la domenica finisce su "nessun collegamento").
 
@@ -7508,7 +7732,7 @@
     routing.stato = 'caricamento';
     disegnaPercorso();
 
-    TPERRouting.carica(URL_ORARI_GZ, URL_ORARI).then(() => {
+    caricaOrari().then(() => {
       if (richiesta !== routing.richiesta) return null;
       preparaCammini();
       // I candidati di destinazione servono anche al suggerimento "cammina alla
@@ -7562,7 +7786,7 @@
         // Le geometrie arrivano dopo il calcolo: appena pronte il tracciato
         // viene ridisegnato con il percorso reale della linea.
         if (typeof TPERRouting !== 'undefined' && TPERRouting.caricaTracciati) {
-          TPERRouting.caricaTracciati(URL_TRACC_GZ, URL_TRACC).then(() => {
+          caricaTracciati().then(() => {
             if (richiesta !== routing.richiesta || routing.stato !== 'ok' || !routing.opzioni.length) return;
             // Il percorso è già calcolato ma senza geometrie: si rifà una volta
             // sola, così le tratte portano la forma della linea.
@@ -9190,7 +9414,7 @@
     // BusOne non deve ritardare i marker già stimati: si aspetta al massimo
     // 2,5 secondi, poi si disegna e si riaggiorna quando il feed arriva.
     const esiti = await Promise.all([
-      TPERRouting.caricaTracciati(URL_TRACC_GZ, URL_TRACC).then(() => true).catch(() => false),
+      caricaTracciati().then(() => true).catch(() => false),
       Promise.race([
         busOnePronto,
         new Promise((risolvi) => setTimeout(() => risolvi(null), 2500))
@@ -9372,7 +9596,7 @@
     if (typeof TPERRouting === 'undefined' || !TPERRouting.carica) return;
     if (TPERRouting.disponibile() || lineeInCaricamento) return;
     lineeInCaricamento = true;
-    TPERRouting.carica(URL_ORARI_GZ, URL_ORARI).then(() => {
+    caricaOrari().then(() => {
       if (suggerimenti.query) {
         suggerimenti.linee = lineeSuggerite(suggerimenti.query);
         disegnaSuggerimenti();
@@ -9445,7 +9669,7 @@
       return;
     }
     if (TPERRouting.disponibile()) apri();
-    else TPERRouting.carica(URL_ORARI_GZ, URL_ORARI).then(apri)
+    else caricaOrari().then(apri)
       .catch(() => mostraToast('Linee non disponibili offline'));
   }
 
@@ -9598,7 +9822,7 @@
       return;
     }
     const indiceCorsa = Linee.corsaVerso(linea, lineaVista.capolinea);
-    TPERRouting.caricaTracciati(URL_TRACC_GZ, URL_TRACC).then(() => {
+    caricaTracciati().then(() => {
       if (vistaAttiva !== 'linea' || !mappa || !mappa.isStyleLoaded()) {
         setTimeout(() => disegnaLineaMappa((tentativo || 0) + 1), 300);
         return;
@@ -11443,6 +11667,20 @@
       mappa.jumpTo({ center: [11.3426, 44.4949], zoom: 13 });
     }
     chiudiAvvio();
+    // Dati e orari si controllano all'apertura, quando torna la rete e a ogni
+    // mezzanotte locale. Il controllo di versione costa due HEAD; il download
+    // parte solo se il dataset pubblicato è cambiato.
+    programmaAggiornamentoMezzanotte();
+    setTimeout(() => aggiornaDatiGiornalieri(), 1500);
+    window.addEventListener('online', () => aggiornaDatiGiornalieri());
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) return;
+      assicuraQuando();
+      if (vistaAttiva === 'percorso' && routing.adesso && sel.partenza && sel.destinazione) {
+        calcolaPercorso();
+      }
+      aggiornaDatiGiornalieri();
+    });
     mostraOnboarding();
     avviaAvvisi();
     // I font arrivano dopo il primo disegno: cambiano l'altezza delle righe e

@@ -202,7 +202,7 @@ function stessoContenuto(vecchio, nuovo) {
 const API = {
   versioneDaDettaglio, urlGtfs, urlGtfsMex, risorsaJsonCkan, sembraDatasetFermate,
   riduzioneAccettabile, senzaData, stessoContenuto, recordFermateDaXml,
-  fondiFermatePrecedenti
+  fondiFermatePrecedenti, erroreTemporaneo
 };
 module.exports = API;
 
@@ -233,14 +233,50 @@ function esegui(comando, argomenti) {
   if (esito.status !== 0) throw new Error(comando + ' è uscito con codice ' + esito.status);
 }
 
-async function scarica(url, destinazione, minimoByte, timeoutMs) {
+/** Errore HTTP con stato e Retry-After, per decidere se riprovare. */
+function erroreHttp(risposta, url) {
+  const errore = new Error('HTTP ' + risposta.status + ' su ' + url);
+  errore.stato = risposta.status;
+  const dopo = Number(risposta.headers.get('retry-after'));
+  if (Number.isFinite(dopo) && dopo > 0) errore.riprovaDopo = Math.min(dopo, 60);
+  return errore;
+}
+
+/** Un errore passeggero merita un altro tentativo; un 404 no. */
+function erroreTemporaneo(errore) {
+  const stato = Number(errore && errore.stato);
+  if (Number.isFinite(stato) && stato > 0) {
+    return stato === 403 || stato === 408 || stato === 425 || stato === 429 || stato >= 500;
+  }
+  return true;
+}
+
+/** Attesa prima del prossimo tentativo: Retry-After se c'è, altrimenti backoff. */
+function attesaRiprovare(errore, tentativo) {
+  const indicata = Number(errore && errore.riprovaDopo);
+  const base = indicata > 0 ? indicata * 1000 : 2000 * Math.pow(2, tentativo - 1);
+  return Math.min(base, 60000);
+}
+
+/** Avviso visibile anche nelle annotazioni di GitHub Actions. */
+function avviso(titolo, messaggio) {
+  const testo = String(messaggio || '').replace(/\r?\n/g, ' ').replace(/%/g, '%25');
+  console.log('  ATTENZIONE ' + titolo + ': ' + testo);
+  if (process.env.GITHUB_ACTIONS) console.log('::warning title=' + titolo + '::' + testo);
+}
+
+async function scarica(url, destinazione, minimoByte, timeoutMs, intestazioni) {
   if (!url) throw new Error('URL mancante');
   const risposta = await fetch(url, {
-    headers: { 'User-Agent': UA, Accept: '*/*' },
+    headers: Object.assign({
+      'User-Agent': UA,
+      Accept: '*/*',
+      'Accept-Language': 'it-IT,it;q=0.9,en;q=0.5'
+    }, intestazioni),
     redirect: 'follow',
     signal: AbortSignal.timeout(timeoutMs || 180000)
   });
-  if (!risposta.ok) throw new Error('HTTP ' + risposta.status + ' su ' + url);
+  if (!risposta.ok) throw erroreHttp(risposta, url);
   const dati = Buffer.from(await risposta.arrayBuffer());
   const minimo = minimoByte == null ? 1024 : minimoByte;
   if (dati.length < minimo) {
@@ -257,18 +293,19 @@ function pausa(ms) {
 }
 
 /** Riprova un download: un errore di rete o un 5xx non deve fermare la notte. */
-async function scaricaConTentativi(url, destinazione, minimoByte, tentativi, timeoutMs) {
-  const numero = tentativi == null ? 2 : tentativi;
+async function scaricaConTentativi(url, destinazione, minimoByte, tentativi, timeoutMs, intestazioni) {
+  const numero = tentativi == null ? 3 : tentativi;
   let ultimo = null;
   for (let tentativo = 1; tentativo <= numero; tentativo += 1) {
     try {
-      return await scarica(url, destinazione, minimoByte, timeoutMs);
+      return await scarica(url, destinazione, minimoByte, timeoutMs, intestazioni);
     } catch (errore) {
       ultimo = errore;
-      if (tentativo < numero) {
-        console.log('  tentativo ' + tentativo + ' fallito (' + errore.message + '), riprovo');
-        await pausa(1500 * tentativo);
-      }
+      if (tentativo === numero || !erroreTemporaneo(errore)) break;
+      const attesa = attesaRiprovare(errore, tentativo);
+      console.log('  tentativo ' + tentativo + '/' + numero + ' fallito (' + errore.message +
+        '), riprovo tra ' + Math.round(attesa / 1000) + ' s');
+      await pausa(attesa);
     }
   }
   throw ultimo;
@@ -276,7 +313,7 @@ async function scaricaConTentativi(url, destinazione, minimoByte, tentativi, tim
 
 /** Scarica il XML TPER e lo converte nella forma piatta attesa dal convertitore. */
 async function scaricaFermateTper(destinazione) {
-  const xml = await scaricaTestoConTentativi(FERMATE_TPER, 120000);
+  const xml = await scaricaTestoConTentativi(FERMATE_TPER, 90000, 2);
   const record = recordFermateDaXml(xml);
   if (!sembraDatasetFermate(record)) {
     throw new Error('XML TPER senza un elenco fermata+linea utilizzabile');
@@ -289,26 +326,31 @@ async function scaricaFermateTper(destinazione) {
 
 async function scaricaTesto(url, ms) {
   const risposta = await fetch(url, {
-    headers: { 'User-Agent': UA, Accept: 'text/html,application/json' },
+    headers: {
+      'User-Agent': UA,
+      Accept: 'text/html,application/json,text/xml,*/*',
+      'Accept-Language': 'it-IT,it;q=0.9,en;q=0.5'
+    },
     redirect: 'follow',
     signal: AbortSignal.timeout(ms || 45000)
   });
-  if (!risposta.ok) throw new Error('HTTP ' + risposta.status + ' su ' + url);
+  if (!risposta.ok) throw erroreHttp(risposta, url);
   return risposta.text();
 }
 
 async function scaricaTestoConTentativi(url, ms, tentativi) {
-  const numero = tentativi == null ? 2 : tentativi;
+  const numero = tentativi == null ? 3 : tentativi;
   let ultimo = null;
   for (let tentativo = 1; tentativo <= numero; tentativo += 1) {
     try {
       return await scaricaTesto(url, ms);
     } catch (errore) {
       ultimo = errore;
-      if (tentativo < numero) {
-        console.log('  tentativo ' + tentativo + ' fallito (' + errore.message + '), riprovo');
-        await pausa(1500 * tentativo);
-      }
+      if (tentativo === numero || !erroreTemporaneo(errore)) break;
+      const attesa = attesaRiprovare(errore, tentativo);
+      console.log('  tentativo ' + tentativo + '/' + numero + ' fallito (' + errore.message +
+        '), riprovo tra ' + Math.round(attesa / 1000) + ' s');
+      await pausa(attesa);
     }
   }
   throw ultimo;
@@ -396,12 +438,14 @@ async function faseFermate() {
   let grezze = null;
   let usatoTper = false;
   const provati = new Set();
+  const motivi = [];
+  const intestazioniFermate = { Accept: 'application/json, text/plain, */*' };
   for (const candidato of candidati) {
     if (provati.has(candidato.url)) continue;
     provati.add(candidato.url);
     try {
       console.log('  fonte: ' + candidato.nome);
-      await scaricaConTentativi(candidato.url, file, 500000, 2, 90000);
+      await scaricaConTentativi(candidato.url, file, 500000, 3, 90000, intestazioniFermate);
       const letto = leggiJSON(file);
       if (!sembraDatasetFermate(letto)) {
         throw new Error('contenuto inatteso (non è l\'elenco dei record fermata+linea)');
@@ -409,6 +453,7 @@ async function faseFermate() {
       grezze = letto;
       break;
     } catch (errore) {
+      motivi.push(candidato.nome + ': ' + errore.message);
       console.log('  ' + candidato.nome + ' scartato: ' + errore.message);
     }
   }
@@ -426,7 +471,7 @@ async function faseFermate() {
       } else {
         provati.add(url);
         console.log('  fonte: CKAN Regione');
-        await scaricaConTentativi(url, file, 500000, 2, 90000);
+        await scaricaConTentativi(url, file, 500000, 2, 60000, intestazioniFermate);
         const letto = leggiJSON(file);
         if (!sembraDatasetFermate(letto)) {
           throw new Error('contenuto inatteso (non è l\'elenco dei record fermata+linea)');
@@ -434,6 +479,7 @@ async function faseFermate() {
         grezze = letto;
       }
     } catch (errore) {
+      motivi.push('CKAN: ' + errore.message);
       console.log('  CKAN non utilizzabile (' + errore.message + ')');
     }
   }
@@ -446,10 +492,23 @@ async function faseFermate() {
       grezze = await scaricaFermateTper(file);
       usatoTper = true;
     } catch (errore) {
+      motivi.push('TPER: ' + errore.message);
       console.log('  TPER OpenDataLineeFermate scartato: ' + errore.message);
     }
   }
-  if (!grezze) throw new Error('nessuna fonte delle fermate utilizzabile');
+
+  // Nessuna fonte raggiungibile (succede quando un WAF blocca gli IP dei runner):
+  // meglio tenere le fermate già in data/ e aggiornare orari e treni che
+  // perdere l'intera notte. Il dataset viene ripristinato solo se manca del tutto.
+  if (!grezze) {
+    const dettaglio = motivi.join('; ');
+    if (esiste(percorsoData('fermate.json')) && esiste(percorsoData('linee-per-fermata.json'))) {
+      avviso('Fermate non aggiornate',
+        'nessuna fonte disponibile, mantengo le fermate già in data/ (' + dettaglio + ')');
+      return;
+    }
+    throw new Error('nessuna fonte delle fermate utilizzabile (' + dettaglio + ')');
+  }
   console.log('  record fermata+linea: ' + grezze.length);
 
   esegui('python3', [
@@ -638,15 +697,21 @@ async function main() {
   salvaCopia();
   console.log('Copia dei dati attuali in ' + path.relative(RADICE, PRIMA));
 
+  let faseCorrente = 'preparazione';
   try {
+    faseCorrente = 'fermate bus';
     await faseFermate();
+    faseCorrente = 'GTFS TPER';
     await faseGtfs();
+    faseCorrente = 'treni';
     await faseTreni();
+    faseCorrente = 'compressione';
     faseGzip();
+    faseCorrente = 'controlli';
     controlla(vecchieMisure);
   } catch (errore) {
     ripristina();
-    console.error('\nPipeline interrotta: ' + errore.message);
+    console.error('\nPipeline interrotta nella fase "' + faseCorrente + '": ' + errore.message);
     console.error('I dati precedenti sono stati ripristinati: niente da pubblicare.');
     process.exit(1);
   }

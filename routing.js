@@ -112,6 +112,23 @@
     return dati;
   }
 
+  /**
+   * Sostituisce il dataset in memoria con una nuova edizione (aggiornamento
+   * giornaliero). Reti, geometrie e cambi a piedi appartengono al vecchio
+   * dataset: vanno buttati, non riusati con indici diversi.
+   */
+  async function ricarica(urlGz, urlRaw) {
+    dati = null;
+    indiceFermate = null;
+    tracciati = null;
+    cammini = new Map();
+    caricamento = null;
+    caricamentoTracciati = null;
+    formeDecodificate.clear();
+    reti.clear();
+    return carica(urlGz, urlRaw);
+  }
+
   function serviziAttivi(chiave) {
     const data = new Date(
       parseInt(chiave.slice(0, 4), 10),
@@ -965,6 +982,7 @@
 
   const API = {
     carica: carica,
+    ricarica: ricarica,
     // Dati grezzi e servizi del giorno: servono all'indice delle linee (linee.js)
     // e all'ultima corsa, senza duplicare qui la lettura del dataset.
     orari: function () { return dati; },
