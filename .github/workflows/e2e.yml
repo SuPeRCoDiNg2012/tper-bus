@@ -1,0 +1,69 @@
+name: Test automatici
+
+# Test Node e Playwright sull'aggiornamento dati a ogni pull request e sui push
+# su main (compresi i commit automatici dei dati). Gli altri rami passano dalla
+# PR, così un ramo con una PR aperta non lancia due volte la stessa suite.
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+
+permissions:
+  contents: read
+
+# Un push nuovo annulla la run precedente: conta l'esito dell'ultimo commit.
+concurrency:
+  group: e2e-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  e2e:
+    name: Test Node e Playwright
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      # Il progetto non ha un lockfile: le versioni sono fissate in
+      # package.json, quindi qui si usa npm install e non npm ci.
+      - name: Dipendenze
+        run: npm install --no-audit --no-fund
+
+      # I test Node usano solo i file in data/ e nessuna dipendenza: girano
+      # prima di Chromium, così un dataset o un motore rotto si vede subito.
+      - name: Test Node
+        run: npm test
+
+      # I browser cambiano solo quando cambia la versione di Playwright.
+      - name: Cache dei browser Playwright
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('package.json') }}
+          restore-keys: |
+            playwright-${{ runner.os }}-
+
+      - name: Browser Playwright (Chromium)
+        run: npx playwright install --with-deps chromium
+
+      # Solo lo spec dell'aggiornamento, su desktop e telefono (il progetto pwa
+      # ha un testMatch suo). Server statico da webServer, rete esterna finta.
+      - name: Test dell'aggiornamento dati
+        run: npx playwright test e2e/aggiornamento.spec.js
+
+      - name: Salva il contesto dei test falliti
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: risultati-e2e
+          path: test-results/
+          retention-days: 7
+          if-no-files-found: ignore

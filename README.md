@@ -121,6 +121,13 @@ Le fonti e i controlli di sicurezza:
 - **GTFS TPER**: la versione corrente viene letta dalla pagina SolWeb; nessun numero di versione da aggiornare a mano.
 - **Treni e people mover**: GTFS nazionale (mirror pubblico CC BY 4.0, sostituibile), PDF ufficiali S1/S2A e GTFS TPER `gtfsmex` per il Marconi Express. Le geometrie ferroviarie vengono ricostruite su OpenStreetMap con Overpass; la forma MEX resta quella ufficiale del GTFS.
 - **Niente dati a metà**: prima di scrivere, il dataset attuale viene copiato in `.tmp-dati/prima`. Se una fase fallisce, se manca una stazione o se le fermate, le corse o le forme calano di oltre il 10%, la copia viene ripristinata e il workflow esce in errore senza pubblicare nulla. Se fallisce solo il passo «Rigenera i dati», il log completo finisce nell'artefatto `log-aggiorna-dati` e le ultime righe nel riepilogo della run.
+- **Fermate ferme da giorni**: se nessuna fonte delle fermate risponde, la run resta verde solo per i primi giorni. Lo stato dell'ultimo download riuscito viaggia nella cache Actions `fermate-freschezza`: da 2 giorni compare un avviso, oltre 5 la run fallisce (soglie `GIORNI_FERMATE_AVVISO` e `GIORNI_FERMATE_MAX`) invece di restare verde con un dataset sempre più vecchio. Lo stato vive nella cache, quindi non aggiunge commit.
+- **Freschezza delle altre fonti**: anche GTFS TPER, GTFS Trenitalia, PDF S2A/S1, PDF SFM e MEX registrano l'ultimo download riuscito in `.tmp-dati/stato-fonti.json` (stessa cache). Avviso da 2 giorni, errore oltre 5 (`GIORNI_FONTI_AVVISO` e `GIORNI_FONTI_MAX`).
+- **Scadenze**: `scripts/scadenze.js` legge la fine del calendario dei GTFS TPER, Trenitalia e MEX e i periodi di `scripts/periodi-validita.json` per S1, S2A e SFM. Avvisa 14 giorni prima (`GIORNI_SCADENZA_AVVISO`) e fallisce quando un periodo è scaduto; confronta anche la validità dichiarata nei PDF S2A/S1 con quella importata. La tabella finisce nel riepilogo della run anche se la pipeline si è fermata prima.
+- **URL del PDF S2A scoperto**: la cartella `.../orari/20251213treni/` cambia a ogni cambio orario. La pipeline prova il sabato (e poi la domenica) dei cambi di giugno e dicembre e usa il PDF più recente che risponde, senza aggiornare l'URL a mano; `URL_PDF_TRENI` resta l'override esplicito.
+- **Issue automatica**: se la run fallisce, `scripts/issue-guasto.js` apre (o aggiorna) una issue con la fase fallita, le ultime 150 righe del log, la tabella della sonda e lo stato di freschezza; al primo successo la chiude. `verifica-feed` resta `continue-on-error` perché non deve bloccare i dati programmati, ma un feed GTFS-RT fermo apre una issue dedicata, chiusa quando torna valido. Servono `issues: write` e `GH_TOKEN` (il `GITHUB_TOKEN` della Action); se il repository limita il token in sola lettura, va attivata la scrittura in Settings → Actions → General.
+- **Titoli delle issue**: `[Aggiornamento dati] La pipeline notturna fallisce` e `[Aggiornamento dati] Feed GTFS-RT fermo o non valido`. Il titolo è stabile e non serve creare label.
+- **Chi blocca i runner**: prima di rigenerare, `node scripts/prova-fonti.js` misura stato HTTP e tempo alla prima risposta di fermate (ODS, CKAN, TPER), pagina SolWeb e PDF S1/S2A, scrive la tabella nel riepilogo della run e la salva in `.tmp-dati/prova-fonti.md` per la issue. Un 403/429, un timeout o una pagina HTML al posto del file si vedono subito; il passo non blocca la pipeline.
 - **Niente commit inutili**: se il contenuto è identico a parte il campo `aggiornato`, il workflow non produce modifiche e non fa commit.
 
 Per lanciarlo in locale servono Node.js 18+, Python 3, PyMuPDF, `unzip` e `pdftotext` (`apt-get install -y poppler-utils unzip`, poi `python3 -m pip install pymupdf`), poi:
@@ -128,11 +135,14 @@ Per lanciarlo in locale servono Node.js 18+, Python 3, PyMuPDF, `unzip` e `pdfto
 ```bash
 npm run dati          # oppure: node scripts/aggiorna-dati.js
 npm run busone-linee  # rigenera data/busone-linee.json dai routes.txt BusOne
+npm run prova-fonti   # stato HTTP e latenza delle fonti, senza scaricare i file
+npm run scadenze      # periodi di validità e freschezza delle fonti, con tabella
+node scripts/issue-guasto.js --tipo pipeline --stato fallito --dry-run  # anteprima issue
 npm run verifica-linee # report: linee ufficiali senza corse, linee GTFS fuori elenco
 npm test && npm run bump
 ```
 
-Quando una fonte cambia indirizzo si può passare un URL alternativo da **Run workflow** (`versione_gtfs`, `url_fermate`, `url_gtfs_treni`, `url_pdf_treni`, `url_pdf_s1`, `url_gtfs_mex`) o con le stesse variabili d'ambiente in locale (`VERSIONE_GTFS`, `URL_FERMATE`, `URL_GTFS_TPER`, `URL_GTFS_TRENI`, `URL_PDF_TRENI`, `URL_PDF_S1`, `URL_GTFS_MEX`). La versione di `gtfsmex` viene letta da SolWeb; `VERSIONE_GTFS_MEX` la forza solo se serve. Quando TPER pubblica il nuovo orario ferroviario serve invece aggiornare il periodo di validità in `scripts/aggiungi-treni-locali.js` e `scripts/aggiungi-s1.js` (`VALIDITA`) insieme ai PDF: la pipeline si ferma dichiarandolo, non inventa corse.
+Quando una fonte cambia indirizzo si può passare un URL alternativo da **Run workflow** (`versione_gtfs`, `url_fermate`, `url_gtfs_treni`, `url_pdf_treni`, `url_pdf_s1`, `url_gtfs_mex`) o con le stesse variabili d'ambiente in locale (`VERSIONE_GTFS`, `URL_FERMATE`, `URL_GTFS_TPER`, `URL_GTFS_TRENI`, `URL_PDF_TRENI`, `URL_PDF_S1`, `URL_GTFS_MEX`). La versione di `gtfsmex` viene letta da SolWeb; `VERSIONE_GTFS_MEX` la forza solo se serve. Il PDF S2A non ha bisogno di un URL aggiornato: la pipeline scopre la cartella della stagione corrente; `URL_PDF_TRENI` serve solo per forzare un file diverso. Quando TPER pubblica il nuovo orario ferroviario aggiorna `scripts/periodi-validita.json` (S1, S2A, SFM) e le eventuali fasce stagionali negli script: il PDF viene confrontato con quel file e la pipeline si ferma dichiarando la differenza, non inventa corse.
 
 ### A) Fermate bus + linee (metodo consigliato, un solo file)
 
@@ -192,13 +202,13 @@ Lo script ricalcola la proiezione di ogni fermata sulla propria forma (monotona 
 
 ### Orari treni locali TPER (S2A)
 
-La linea **S2A Bologna–Vignola** viene letta dal PDF ufficiale TPER:
+La linea **S2A Bologna–Vignola** viene letta dal PDF ufficiale TPER, che vive in una cartella datata:
 
 ```text
-https://s3.eu-south-1.amazonaws.com/static.tper.it/orari/20251213treni/tper_trbovi.pdf
+https://s3.eu-south-1.amazonaws.com/static.tper.it/orari/<data>treni/tper_trbovi.pdf
 ```
 
-Il PDF è valido dal 14 dicembre 2025 al 12 dicembre 2026: quando TPER pubblica il nuovo orario, sostituisci il file e rilancia lo script. Serve `pdftotext` (Xpdf o Poppler) per l'estrazione; in alternativa estrai il testo con `pdftotext -table -enc UTF-8` e passa `--testo`.
+La pipeline scopre l'URL con `scripts/url-pdf.js`: prova il sabato (e poi la domenica) prima dei cambi orari di giugno e dicembre (per esempio `20251213treni`) e usa il più recente che risponde; `URL_PDF_TRENI` forza un file diverso. Il periodo importato è in `scripts/periodi-validita.json` (`S2A`): lo script legge la validità dichiarata nel PDF e si ferma se non coincide, invece di importare corse con la periodicità sbagliata. Il PDF attuale è valido dal 14 dicembre 2025 al 12 dicembre 2026. Serve `pdftotext` (Xpdf o Poppler) per l'estrazione; in alternativa estrai il testo con `pdftotext -table -enc UTF-8` e passa `--testo` (il confronto con il PDF viene saltato se il testo non contiene l'intestazione).
 
 ```bash
 # prova: non scrive nulla, stampa corse e validazioni
@@ -231,7 +241,7 @@ node scripts/aggiungi-s1.js --pdf .tmp-pdf/s1.pdf
 node scripts/aggiungi-s1.js --pdf .tmp-pdf/s1.pdf --scrivi
 ```
 
-Il periodo di validità è in `VALIDITA` in cima allo script: quando TPER pubblica il nuovo orario, sostituisci il PDF e aggiorna le date. Serve `pdftotext` (Poppler/Xpdf); in alternativa estrai il testo con `pdftotext -table -enc UTF-8` e passa `--testo`.
+Il periodo di validità è in `scripts/periodi-validita.json` (`S1`) e viene confrontato con quello dichiarato nel PDF: quando TPER pubblica il nuovo orario, aggiorna il file (e le fasce stagionali se cambiano) e sostituisci il PDF. Serve `pdftotext` (Poppler/Xpdf); in alternativa estrai il testo con `pdftotext -table -enc UTF-8` e passa `--testo`.
 
 ### Calcolo del percorso (bus e treni)
 
@@ -332,7 +342,7 @@ La logica critica è coperta da oltre 200 test Node.js senza dipendenze esterne:
 node --test tests
 ```
 
-I test non richiedono browser né rete: usano i file in `data/` e un `fetch` simulato per il motore. Vanno eseguiti dopo ogni modifica a `routing.js`, `tariffe.js`, `piedi.js`, `icone.js`, `vista-percorso.js`, agli script di preprocessing o ai dati.
+I test Node non richiedono browser né rete: usano i file in `data/` e un `fetch` simulato per il motore. In più `npm run e2e` esegue Playwright su desktop, telefono e PWA con un server locale e la rete esterna chiusa. `e2e/aggiornamento.spec.js` simula HEAD e JSON dell'aggiornamento: stessa versione senza scaricare fermate e linee, versione nuova applicata e ridisegnata, HEAD della firma non disponibile che scarica e applica comunque il dataset pubblicato, download fallito o JSON malformato che lasciano intatto il dataset, avvio offline dalla cache in localStorage, aggiornamento su `online`, ritorno in primo piano e mezzanotte. Vanno eseguiti dopo ogni modifica a `routing.js`, `tariffe.js`, `piedi.js`, `icone.js`, `vista-percorso.js`, agli script di preprocessing o ai dati. Il workflow `.github/workflows/e2e.yml` esegue `npm test` e `e2e/aggiornamento.spec.js` a ogni pull request e sui push su `main` (Playwright su desktop e telefono): una regressione si vede nella PR, senza aspettare la pipeline notturna.
 
 ## Changelog della pagina
 

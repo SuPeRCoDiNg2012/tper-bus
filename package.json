@@ -7,6 +7,8 @@
     "bump": "node scripts/bump-cache.js",
     "busone-linee": "node scripts/aggiorna-busone-linee.js",
     "dati": "node scripts/aggiorna-dati.js",
+    "prova-fonti": "node scripts/prova-fonti.js",
+    "scadenze": "node scripts/scadenze.js",
     "indice-treni": "node scripts/genera-indice-treni.js",
     "changelog": "node scripts/genera-changelog.js",
     "minifica": "node scripts/minifica.js",

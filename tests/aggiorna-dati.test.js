@@ -126,3 +126,26 @@ test('senzaData: toglie la data anche negli elenchi annidati', () => {
   const pulito = API.senzaData({ aggiornato: '2026-11-25', corse: [{ aggiornato: '2026-11-25', n: 1 }] });
   assert.deepEqual(pulito, { corse: [{ n: 1 }] });
 });
+
+test('freschezza fermate: giorni interi tra due date', () => {
+  assert.equal(API.giorniTra('2026-12-01', '2026-12-02'), 1);
+  assert.equal(API.giorniTra('2026-12-02', '2026-12-02'), 0);
+  assert.equal(API.giorniTra('2026-11-27', '2026-12-02'), 5);
+  assert.equal(API.giorniTra('non-data', '2026-12-02'), null);
+  assert.equal(API.giorniTra('2026-12-02', ''), null);
+});
+
+test('freschezza fermate: avviso dopo due giorni, errore oltre la soglia', () => {
+  const stato = (data) => ({ ultimoSuccesso: data });
+  assert.equal(API.valutaFreschezza(stato('2026-12-02'), '2026-12-02', 2, 5).livello, 'ok');
+  assert.equal(API.valutaFreschezza(stato('2026-12-01'), '2026-12-02', 2, 5).livello, 'ok');
+  assert.equal(API.valutaFreschezza(stato('2026-11-30'), '2026-12-02', 2, 5).livello, 'avviso');
+  assert.equal(API.valutaFreschezza(stato('2026-11-27'), '2026-12-02', 2, 5).livello, 'avviso');
+  assert.equal(API.valutaFreschezza(stato('2026-11-26'), '2026-12-02', 2, 5).livello, 'errore');
+});
+
+test('freschezza fermate: conta anche dal primo fallimento senza successi', () => {
+  assert.equal(API.valutaFreschezza({ primoFallimento: '2026-12-01' }, '2026-12-02', 2, 5).livello, 'ok');
+  assert.equal(API.valutaFreschezza({ primoFallimento: '2026-11-26' }, '2026-12-02', 2, 5).livello, 'errore');
+  assert.deepEqual(API.valutaFreschezza(null, '2026-12-02', 2, 5), { giorni: null, livello: 'nessuno' });
+});

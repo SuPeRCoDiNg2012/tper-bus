@@ -3,9 +3,12 @@
  * aggiungi-treni-locali.js
  *
  * Aggiunge al dataset le corse locali TPER della linea S2A Bologna-Vignola
- * (Bologna Centrale - Casalecchio - Vignola), estratte dal PDF ufficiale:
- *
- *   https://s3.eu-south-1.amazonaws.com/static.tper.it/orari/20251213treni/tper_trbovi.pdf
+ * (Bologna Centrale - Casalecchio - Vignola), estratte dal PDF ufficiale.
+ * L'URL vive in una cartella datata che cambia a ogni cambio orario; la
+ * pipeline lo scopre con scripts/url-pdf.js. Il periodo importato è in
+ * scripts/periodi-validita.json e viene confrontato con quello dichiarato
+ * nel PDF: se non coincidono lo script si ferma invece di importare orari
+ * con la periodicità sbagliata.
  *
  * USO
  *   node scripts/aggiungi-treni-locali.js --pdf .tmp-pdf/vignola.pdf
@@ -24,6 +27,8 @@ const fs = require('fs');
 const path = require('path');
 const zlib = require('zlib');
 const { spawnSync } = require('child_process');
+const periodiValidita = require('./periodi-validita');
+const { estraiValiditaPdf } = require('./scadenze');
 
 const RADICE = path.join(__dirname, '..');
 const FILE_ORARI = path.join(RADICE, 'data', 'orari.json');
@@ -39,7 +44,7 @@ const indiceTesto = ARGS.indexOf('--testo');
 const PDF = indicePdf >= 0 && ARGS[indicePdf + 1] ? ARGS[indicePdf + 1] : PDF_PREDEFINITO;
 const TESTO = indiceTesto >= 0 && ARGS[indiceTesto + 1] ? ARGS[indiceTesto + 1] : null;
 
-const VALIDITA = { inizio: 20251214, fine: 20261212 };
+const VALIDITA = periodiValidita.periodi.S2A;
 const LINEA = 'S2A';
 const FESTIVITA = [
   20251225, 20251226, 20260101, 20260106, 20260405, 20260406,
@@ -361,6 +366,17 @@ function main() {
   }
 
   const testo = estraiTesto();
+  const dichiarata = estraiValiditaPdf(testo);
+  if (!dichiarata) {
+    console.log('  validità PDF    non riconosciuta: confronto con periodi-validita.json saltato');
+  } else if (dichiarata.inizio !== VALIDITA.inizio || dichiarata.fine !== VALIDITA.fine) {
+    errore('il PDF dichiara la validità ' + dichiarata.inizio + '–' + dichiarata.fine +
+      ', ma scripts/periodi-validita.json dice ' + VALIDITA.inizio + '–' + VALIDITA.fine +
+      ': aggiorna il periodo e le fasce stagionali in serviziPer() prima di importare.');
+  } else {
+    console.log('  validità PDF    ' + dichiarata.inizio + '–' + dichiarata.fine + ' (coerente)');
+  }
+
   const sezioni = leggiSezioni(testo);
   if (sezioni.length !== 3) errore('sezioni attese 3 (andata, ritorno, festivi), trovate ' + sezioni.length);
 

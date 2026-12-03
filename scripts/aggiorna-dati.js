@@ -44,6 +44,25 @@
  *   URL_PDF_S1        PDF degli orari ferroviari locali S1 Porretta
  *   URL_GTFS_MEX      zip GTFS Marconi Express (people mover aeroporto)
  *   VERSIONE_GTFS_MEX versione GTFS MEX nel formato YYYYMMDD
+ *   STATO_FERMATE     file con l'ultimo download riuscito delle fermate
+ *   GIORNI_FERMATE_AVVISO / GIORNI_FERMATE_MAX  soglie di freschezza (2 e 5)
+ *   STATO_FONTI       file con l'ultimo download riuscito delle altre fonti
+ *   GIORNI_FONTI_AVVISO / GIORNI_FONTI_MAX      soglie delle altre fonti (2 e 5)
+ *   GIORNI_SCADENZA_AVVISO                      giorni di preavviso (14)
+ *
+ * FRESCHEZZA E SCADENZE
+ * Se nessuna fonte delle fermate risponde, il dataset resta quello vecchio.
+ * Lo stato vive fuori da data/ (di norma nella cache delle Actions), così
+ * `ripristina()` non lo cancella e non serve un commit al giorno: da
+ * GIORNI_FERMATE_AVVISO la run avvisa, oltre GIORNI_FERMATE_MAX fallisce.
+ * Lo stesso vale per GTFS TPER, GTFS Trenitalia, PDF S2A/S1, PDF SFM e MEX,
+ * con stato in `stato-fonti.json`.
+ *
+ * Dopo il download, `scadenze.js` confronta la fine del calendario di ogni
+ * GTFS e la validità dichiarata dai PDF con `scripts/periodi-validita.json`:
+ * avvisa 14 giorni prima e fallisce quando un periodo è scaduto o il PDF non
+ * coincide con quello importato. L'URL del PDF S2A viene scoperto provando i
+ * sabati dei cambi orari, senza aggiornare a mano la cartella datata.
  */
 'use strict';
 
@@ -51,6 +70,10 @@ const fs = require('fs');
 const path = require('path');
 const zlib = require('zlib');
 const { spawnSync } = require('child_process');
+const { dataOggi, giorniTra, valutaFreschezza } = require('./freschezza');
+const statoFontiAPI = require('./stato-fonti');
+const { scopriPdfTreni } = require('./url-pdf');
+const scadenze = require('./scadenze');
 
 const RADICE = path.join(__dirname, '..');
 const DATA = path.join(RADICE, 'data');
@@ -66,7 +89,6 @@ const DETTAGLIO_GTFS = 'https://solweb.tper.it/web/tools/open-data/open-data-det
 const DETTAGLIO_GTFS_MEX = 'https://solweb.tper.it/web/tools/open-data/open-data-detail.aspx?filename=gtfsmex';
 const BASE_DOWNLOAD_GTFS = 'https://solweb.tper.it/web/tools/open-data/open-data-download.aspx';
 const GTFS_TRENI_PREDEFINITO = 'https://github.com/deryclem/trenitalia-gtfs/raw/main/gtfs-trenitalia.zip';
-const PDF_TRENI_PREDEFINITO = 'https://s3.eu-south-1.amazonaws.com/static.tper.it/orari/20251213treni/tper_trbovi.pdf';
 const PDF_S1_PREDEFINITO = 'https://www.sfmbo.it/Engine/RAServeFile.php/f/Orari/Orario_linea_S1_Porretta-Bologna-Pianoro.pdf';
 
 // File che compongono il dataset pubblicato: sono quelli salvati e ripristinati.
@@ -82,6 +104,20 @@ const FILE_DATI = [
 ];
 
 const SOGLIA_RIDUZIONE = 0.9;
+
+// Freschezza delle fermate: lo stato vive fuori da data/ (di norma nella cache
+// delle Actions) perché `ripristina()` non lo cancelli quando il contenuto è
+// identico e perché non serva un commit al giorno solo per il contatore.
+const STATO_FERMATE = process.env.STATO_FERMATE || path.join(TMP, 'stato-fermate.json');
+const GIORNI_FERMATE_AVVISO = 2;
+const GIORNI_FERMATE_MAX = 5;
+
+// Freschezza delle altre fonti (GTFS, PDF, MEX): stesso meccanismo, stato
+// separato per non mescolare le fermate, che hanno una tolleranza propria.
+const STATO_FONTI = process.env.STATO_FONTI || path.join(TMP, 'stato-fonti.json');
+const GIORNI_FONTI_AVVISO = 2;
+const GIORNI_FONTI_MAX = 5;
+let statoFonti = {};
 
 /* ------------------------------------------------------------------ *
  * Funzioni pure (coperte da tests/aggiorna-dati.test.js)
@@ -202,7 +238,7 @@ function stessoContenuto(vecchio, nuovo) {
 const API = {
   versioneDaDettaglio, urlGtfs, urlGtfsMex, risorsaJsonCkan, sembraDatasetFermate,
   riduzioneAccettabile, senzaData, stessoContenuto, recordFermateDaXml,
-  fondiFermatePrecedenti, erroreTemporaneo
+  fondiFermatePrecedenti, erroreTemporaneo, dataOggi, giorniTra, valutaFreschezza
 };
 module.exports = API;
 
@@ -418,11 +454,108 @@ function fondiFermatePrecedenti(percorsoFermate, percorsoLinee) {
 }
 
 /* ------------------------------------------------------------------ *
+ * Freschezza delle fermate
+ * ------------------------------------------------------------------ */
+
+function numeroAmbiente(valore, predefinito) {
+  const numero = Number(valore);
+  return Number.isFinite(numero) && numero >= 0 ? numero : predefinito;
+}
+
+function leggiStatoFermate(percorso) {
+  try {
+    return JSON.parse(fs.readFileSync(percorso || STATO_FERMATE, 'utf8'));
+  } catch (errore) {
+    return null;
+  }
+}
+
+function scriviStatoFermate(stato, percorso) {
+  const file = percorso || STATO_FERMATE;
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, JSON.stringify(stato, null, 2) + '\n');
+}
+
+/** Registra un download riuscito di una fonte non-fermate nello stato in cache. */
+function registraFonte(chiave, dettaglio) {
+  statoFonti = statoFontiAPI.registraDownload(statoFonti, chiave, dataOggi(), dettaglio);
+  statoFontiAPI.scrivi(statoFonti, STATO_FONTI);
+  console.log('  stato fonti: ' + chiave + ' aggiornato al ' + dataOggi());
+}
+
+/**
+ * Come per le fermate, una fonte che non viene più scaricata non deve restare
+ * invisibile: avviso da GIORNI_FONTI_AVVISO, errore oltre GIORNI_FONTI_MAX.
+ */
+function controllaFreschezzaFonti(oggi) {
+  const avvisoGiorni = numeroAmbiente(process.env.GIORNI_FONTI_AVVISO, GIORNI_FONTI_AVVISO);
+  const massimo = numeroAmbiente(process.env.GIORNI_FONTI_MAX, GIORNI_FONTI_MAX);
+  const esiti = statoFontiAPI.valutaTutte(
+    statoFonti, oggi, statoFontiAPI.CHIAVI, avvisoGiorni, massimo
+  );
+  esiti.forEach((esito) => {
+    if (esito.livello === 'errore') {
+      console.error('  FONTE FERMA ' + esito.nome + ': ultimo download ' +
+        (esito.ultimoSuccesso || 'mai') + ' (' + esito.giorni + ' giorni fa)');
+    } else if (esito.livello === 'avviso') {
+      avviso('Fonte ' + esito.nome + ' non aggiornata da ' + esito.giorni + ' giorni',
+        'ultimo download ' + esito.ultimoSuccesso);
+    }
+  });
+  const ferme = esiti.filter((esito) => esito.livello === 'errore');
+  if (ferme.length) {
+    throw new Error('fonti non aggiornate da più di ' + massimo + ' giorni: ' +
+      ferme.map((esito) => esito.nome + ' (' + (esito.ultimoSuccesso || 'mai') + ')').join(', '));
+  }
+}
+
+/**
+ * Se nessuna fonte delle fermate risponde, il dataset resta quello vecchio:
+ * dopo qualche giorno non è più un guasto passeggero e la run deve diventare
+ * rossa invece di restare verde con dati sempre più vecchi.
+ */
+function controllaFreschezzaFermate(oggi, dettaglio, percorso) {
+  const precedente = leggiStatoFermate(percorso);
+  const stato = Object.assign({}, precedente);
+  if (!stato.ultimoSuccesso && !stato.primoFallimento) stato.primoFallimento = oggi;
+
+  const giorniMax = numeroAmbiente(process.env.GIORNI_FERMATE_MAX, GIORNI_FERMATE_MAX);
+  const esito = valutaFreschezza(
+    stato,
+    oggi,
+    numeroAmbiente(process.env.GIORNI_FERMATE_AVVISO, GIORNI_FERMATE_AVVISO),
+    giorniMax
+  );
+  const riferimento = stato.ultimoSuccesso
+    ? 'ultimo download riuscito il ' + stato.ultimoSuccesso
+    : 'primo tentativo fallito il ' + stato.primoFallimento;
+
+  scriviStatoFermate(Object.assign({}, stato, {
+    ultimoTentativo: oggi,
+    ultimoErrore: dettaglio,
+    giorniSenzaAggiornamento: esito.giorni
+  }), percorso);
+
+  if (esito.livello === 'errore') {
+    throw new Error('fermate non aggiornate da ' + esito.giorni + ' giorni (' +
+      riferimento + ', soglia ' + giorniMax + '): ' + dettaglio);
+  }
+  if (esito.livello === 'avviso') {
+    avviso('Fermate non aggiornate da ' + esito.giorni + ' giorni',
+      riferimento + '; mantengo le fermate in data/ (' + dettaglio + ')');
+    return;
+  }
+  avviso('Fermate non aggiornate',
+    'nessuna fonte disponibile, mantengo le fermate già in data/ (' + dettaglio + ')');
+}
+
+/* ------------------------------------------------------------------ *
  * Fasi
  * ------------------------------------------------------------------ */
 
 async function faseFermate() {
   passo('Fermate bus');
+  const oggi = dataOggi();
   const file = path.join(TMP, 'fermate-grezze.json');
 
   // Candidati in ordine: URL esplicito, export Opendatasoft (v2.1 e v2),
@@ -437,6 +570,7 @@ async function faseFermate() {
 
   let grezze = null;
   let usatoTper = false;
+  let fonteUsata = null;
   const provati = new Set();
   const motivi = [];
   const intestazioniFermate = { Accept: 'application/json, text/plain, */*' };
@@ -451,6 +585,7 @@ async function faseFermate() {
         throw new Error('contenuto inatteso (non è l\'elenco dei record fermata+linea)');
       }
       grezze = letto;
+      fonteUsata = candidato.nome;
       break;
     } catch (errore) {
       motivi.push(candidato.nome + ': ' + errore.message);
@@ -477,6 +612,7 @@ async function faseFermate() {
           throw new Error('contenuto inatteso (non è l\'elenco dei record fermata+linea)');
         }
         grezze = letto;
+        fonteUsata = 'CKAN Regione';
       }
     } catch (errore) {
       motivi.push('CKAN: ' + errore.message);
@@ -491,6 +627,7 @@ async function faseFermate() {
       console.log('  fonte: TPER OpenDataLineeFermate');
       grezze = await scaricaFermateTper(file);
       usatoTper = true;
+      fonteUsata = 'TPER OpenDataLineeFermate';
     } catch (errore) {
       motivi.push('TPER: ' + errore.message);
       console.log('  TPER OpenDataLineeFermate scartato: ' + errore.message);
@@ -503,8 +640,7 @@ async function faseFermate() {
   if (!grezze) {
     const dettaglio = motivi.join('; ');
     if (esiste(percorsoData('fermate.json')) && esiste(percorsoData('linee-per-fermata.json'))) {
-      avviso('Fermate non aggiornate',
-        'nessuna fonte disponibile, mantengo le fermate già in data/ (' + dettaglio + ')');
+      controllaFreschezzaFermate(oggi, dettaglio);
       return;
     }
     throw new Error('nessuna fonte delle fermate utilizzabile (' + dettaglio + ')');
@@ -518,6 +654,14 @@ async function faseFermate() {
     path.join('data', 'linee-per-fermata.json')
   ]);
   if (usatoTper) fondiFermatePrecedenti(percorsoData('fermate.json'), percorsoData('linee-per-fermata.json'));
+
+  // Download e conversione riusciti: la prossima notte senza fonti riparte da
+  // questa data, non da un contatore vecchio rimasto nella cache.
+  scriviStatoFermate({
+    ultimoSuccesso: oggi,
+    ultimoTentativo: oggi,
+    fonte: fonteUsata
+  });
 }
 
 async function faseGtfs() {
@@ -525,10 +669,11 @@ async function faseGtfs() {
   const zip = path.join(TMP, 'gtfs-tper.zip');
   const cartella = path.join(TMP, 'gtfs-tper');
 
+  let versione = (process.env.VERSIONE_GTFS || '').trim();
   if (process.env.URL_GTFS_TPER) {
     await scaricaConTentativi(process.env.URL_GTFS_TPER, zip, 1000000);
+    if (!versione) versione = 'URL_GTFS_TPER';
   } else {
-    let versione = (process.env.VERSIONE_GTFS || '').trim();
     if (versione && !/^\d{8}$/.test(versione)) throw new Error('VERSIONE_GTFS non valida: ' + versione);
     if (!versione) {
       const html = await scaricaTestoConTentativi(DETTAGLIO_GTFS, 45000);
@@ -553,6 +698,8 @@ async function faseGtfs() {
     path.join(path.relative(RADICE, cartella), 'routes.txt'),
     path.join('data', 'linee-colori.json')
   ]);
+
+  registraFonte('gtfs-tper', versione ? 'versione ' + versione : null);
 }
 
 async function faseTreni() {
@@ -579,27 +726,41 @@ async function faseTreni() {
     path.join('data', 'treni-rt.json'),
     path.join('data', 'treni-corse.json')
   ]);
+  registraFonte('gtfs-treni', urlTreni);
 
+  // Il PDF S2A cambia cartella a ogni cambio orario: l'URL viene scoperto
+  // provando i sabati dei cambi di giugno/dicembre, invece di aggiornare a
+  // mano la cartella datata. URL_PDF_TRENI resta l'override esplicito.
+  const scopertaS2A = await scopriPdfTreni({
+    oggi: dataOggi(),
+    urlEsplicito: process.env.URL_PDF_TRENI
+  });
+  const urlPdfTreni = scopertaS2A.url;
+  console.log('  PDF S2A: ' + urlPdfTreni + (scopertaS2A.scoperto ? ' (scoperto)' : ''));
   const pdf = path.join(TMP, 'treni-locali.pdf');
-  await scaricaConTentativi(process.env.URL_PDF_TRENI || PDF_TRENI_PREDEFINITO, pdf, 10000);
+  await scaricaConTentativi(urlPdfTreni, pdf, 10000);
   esegui('node', [
     path.join('scripts', 'aggiungi-treni-locali.js'),
     '--pdf', path.relative(RADICE, pdf),
     '--scrivi'
   ]);
+  registraFonte('pdf-s2a', urlPdfTreni);
 
+  const urlPdfS1 = process.env.URL_PDF_S1 || PDF_S1_PREDEFINITO;
   const pdfS1 = path.join(TMP, 'treni-s1.pdf');
-  await scaricaConTentativi(process.env.URL_PDF_S1 || PDF_S1_PREDEFINITO, pdfS1, 10000);
+  await scaricaConTentativi(urlPdfS1, pdfS1, 10000);
   esegui('node', [
     path.join('scripts', 'aggiungi-s1.js'),
     '--pdf', path.relative(RADICE, pdfS1),
     '--scrivi'
   ]);
+  registraFonte('pdf-s1', urlPdfS1);
 
   // Linee SFM S1A, S1B, S2B, S3, S4A, S4B e S5: gli orari sono nei PDF
   // ufficiali SFMBO, non in un GTFS ferroviario completo. Lo script scarica i
   // PDF, estrae le tabelle con PyMuPDF e aggiunge fermate, corse e geometrie.
   esegui('python3', [path.join('scripts', 'aggiungi-sfm.py')]);
+  registraFonte('sfm-pdf', 'PDF SFMBO');
 
   // Marconi Express: GTFS ufficiale TPER separato (filename=gtfsmex).
   const versioneMex = process.env.VERSIONE_GTFS_MEX ||
@@ -617,6 +778,18 @@ async function faseTreni() {
     path.join('data', 'tracciati.json'),
     path.join('data', 'fermate.json')
   ]);
+  registraFonte('mex-gtfs', 'versione ' + versioneMex);
+
+  // Prima di rifare le geometrie (la fase più lenta): se un orario è scaduto
+  // o un PDF non coincide con periodi-validita.json, meglio fermarsi ora con
+  // un messaggio esplicito che pubblicare un dataset che finisce domani.
+  passo('Scadenze delle fonti');
+  scadenze.controllaScadenze({
+    cartella: TMP,
+    oggi: dataOggi(),
+    avvisoGiorni: numeroAmbiente(process.env.GIORNI_SCADENZA_AVVISO, 14)
+  });
+  controllaFreschezzaFonti(dataOggi());
 
   esegui('node', [path.join('scripts', 'ricostruisci-tracciati.js'), '--scrivi']);
 }
@@ -695,6 +868,7 @@ async function main() {
   if (vecchi['tracciati.json']) vecchieMisure.forme = vecchi['tracciati.json'].forme.length;
 
   salvaCopia();
+  statoFonti = statoFontiAPI.leggi(STATO_FONTI);
   console.log('Copia dei dati attuali in ' + path.relative(RADICE, PRIMA));
 
   let faseCorrente = 'preparazione';

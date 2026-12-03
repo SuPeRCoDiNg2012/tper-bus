@@ -28,6 +28,8 @@ const fs = require('fs');
 const path = require('path');
 const zlib = require('zlib');
 const { spawnSync } = require('child_process');
+const periodiValidita = require('./periodi-validita');
+const { estraiValiditaPdf } = require('./scadenze');
 
 const RADICE = path.join(__dirname, '..');
 const FILE_ORARI = path.join(RADICE, 'data', 'orari.json');
@@ -43,7 +45,7 @@ const indiceTesto = ARGS.indexOf('--testo');
 const PDF = indicePdf >= 0 && ARGS[indicePdf + 1] ? ARGS[indicePdf + 1] : PDF_PREDEFINITO;
 const TESTO = indiceTesto >= 0 && ARGS[indiceTesto + 1] ? ARGS[indiceTesto + 1] : null;
 
-const VALIDITA = { inizio: 20260614, fine: 20261212 };
+const VALIDITA = periodiValidita.periodi.S1;
 const MASCHERA_TUTTI_I_GIORNI = 127;
 const LINEA = 'REG';
 
@@ -336,6 +338,17 @@ function polilinea(punti) {
 
 function main() {
   const testo = estraiTesto();
+  const dichiarata = estraiValiditaPdf(testo);
+  if (!dichiarata) {
+    console.log('  validità PDF    non riconosciuta: confronto con periodi-validita.json saltato');
+  } else if (dichiarata.inizio !== VALIDITA.inizio || dichiarata.fine !== VALIDITA.fine) {
+    errore('il PDF dichiara la validità ' + dichiarata.inizio + '–' + dichiarata.fine +
+      ', ma scripts/periodi-validita.json dice ' + VALIDITA.inizio + '–' + VALIDITA.fine +
+      ': aggiorna il periodo prima di importare (e le fasce stagionali se sono cambiate).');
+  } else {
+    console.log('  validità PDF    ' + dichiarata.inizio + '–' + dichiarata.fine + ' (coerente)');
+  }
+
   const { corse, lette, scartate } = estraiCorse(testo);
   if (!corse.length) errore('nessuna corsa S1 valida estratta.');
 

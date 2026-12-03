@@ -191,7 +191,14 @@ LINEE = [
     },
 ]
 
-SERVIZIO = [127, 20260614, 20261212]
+PERIODI_FILE = os.path.join(RADICE, "scripts", "periodi-validita.json")
+try:
+    with open(PERIODI_FILE, encoding="utf-8") as file:
+        PERIODI = json.load(file)
+    SFM = PERIODI["SFM"]
+    SERVIZIO = [127, int(SFM["inizio"]), int(SFM["fine"])]
+except (OSError, ValueError, KeyError) as errore:
+    sys.exit("Errore: scripts/periodi-validita.json non leggibile: " + str(errore))
 
 
 def normalizza(testo):
@@ -341,6 +348,14 @@ def forma_dritta(sequenza, coordinate):
 
 
 def main():
+    fine = datetime.datetime.strptime(str(SERVIZIO[2]), "%Y%m%d").date()
+    giorni = (fine - datetime.date.today()).days
+    if giorni < 0:
+        sys.exit("Errore: gli orari SFM di scripts/periodi-validita.json sono scaduti il " +
+                 fine.isoformat() + ". Aggiorna il periodo e i PDF SFMBO prima di importare.")
+    if giorni <= 14:
+        print("ATTENZIONE: gli orari SFM scadono tra " + str(giorni) + " giorni (" + fine.isoformat() + ").")
+
     with open(FILE_ORARI, encoding="utf-8") as file:
         orari = json.load(file)
     with open(FILE_TRACCIATI, encoding="utf-8") as file:

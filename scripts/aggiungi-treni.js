@@ -26,6 +26,7 @@
 const fs = require('fs');
 const path = require('path');
 const zlib = require('zlib');
+const { dataOggi, giorniTra, isoDaNumero } = require('./freschezza');
 
 const STAZIONI = [
   { codice: '830005043', id: 'TRN001' }, // Bologna C.le
@@ -314,6 +315,26 @@ function main() {
     indiceServizio.set(serviceId, servizi.length);
     servizi.push([mask, inizio, fine]);
   });
+
+  // Il feed può scaricarsi benissimo ogni notte restando fermo a una stagione
+  // finita: senza questo controllo la run resterebbe verde con orari che non
+  // coprono più il servizio. Il calendario deve arrivare almeno a domani.
+  const fineCalendario = servizi.reduce((massimo, servizio) => (
+    massimo === null || servizio[2] > massimo ? servizio[2] : massimo
+  ), null);
+  if (fineCalendario) {
+    const fine = isoDaNumero(fineCalendario);
+    const giorni = giorniTra(dataOggi(), fine);
+    if (giorni != null && giorni < 0) {
+      console.error('Errore: il GTFS Trenitalia copre il servizio solo fino al ' + fine +
+        ' (scaduto da ' + Math.abs(giorni) + ' giorni). Aggiorna il feed con URL_GTFS_TRENI.');
+      process.exit(1);
+    }
+    if (giorni != null && giorni <= 14) {
+      console.log('ATTENZIONE: il GTFS Trenitalia copre il servizio solo fino al ' + fine +
+        ' (mancano ' + giorni + ' giorni).');
+    }
+  }
 
   const corseUtili = valide.filter((v) => indiceServizio.has(v.trip.service_id));
   if (!corseUtili.length) {

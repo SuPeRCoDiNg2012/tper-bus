@@ -38,6 +38,54 @@ test('la PWA installata riapre l’app senza rete', async ({ page, context }) =>
   await expect(page.locator('body')).not.toContainText('ERR_INTERNET_DISCONNECTED');
 });
 
+test('offline la fermata salvata in localStorage compare all’avvio', async ({ page, context }) => {
+  const fermate = {
+    fermate: [{ id: 'TEST1', nome: 'Fermata Solo Locale', tipo: 'bus', zona: '500', lat: 44.49, lon: 11.34 }],
+    aggiornato: '2026-12-01'
+  };
+  const linee = { linee: { TEST1: ['20'] }, aggiornato: '2026-12-01' };
+  const colori = { linee: { '20': ['#112233', '#ffffff'] } };
+  // Gira a ogni caricamento: dopo il primo avvio online l'aggiornamento dati
+  // può aver riscritto la cache, e prima del caricamento offline la copia
+  // seminata deve tornare al suo posto.
+  await page.addInitScript(({ fermate, linee, colori }) => {
+    try {
+      localStorage.setItem('tperzc_lingua_v1', 'it');
+      localStorage.setItem('tperzc_onboarding_visto_v1', '1');
+      localStorage.setItem('tperzc_fermate_v2', JSON.stringify(fermate));
+      localStorage.setItem('tperzc_linee_v2', JSON.stringify(linee));
+      localStorage.setItem('tperzc_colori_v1', JSON.stringify(colori));
+    } catch (errore) { /* storage negato */ }
+  }, { fermate, linee, colori });
+  await page.route('**/*', (route) => {
+    if (route.request().url().startsWith(ORIGINE)) return route.continue();
+    return route.abort();
+  });
+
+  // Primo avvio online: installa il worker e mette in cache app e index.
+  await page.goto('/?fermata=TEST1');
+  await page.evaluate(async () => { await navigator.serviceWorker.ready; });
+  await page.waitForFunction(async () => {
+    const nomi = await caches.keys();
+    return nomi.some((nome) => nome.indexOf('muovi-bologna-static-v') === 0);
+  });
+  if (!await page.evaluate(() => !!navigator.serviceWorker.controller)) {
+    await page.reload();
+    await page.evaluate(async () => { await navigator.serviceWorker.ready; });
+  }
+  await expect(page.locator('#vista-orari .orari-nome')).toHaveText('Fermata Solo Locale');
+
+  // Vera assenza di rete: la pagina deve tornare dal service worker e la
+  // fermata dalla copia in localStorage. Il nome non esiste in
+  // data/fermate.json, quindi se compare è quella seminata.
+  await context.setOffline(true);
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await expect(page.locator('#vista-orari')).toBeVisible({ timeout: 15000 });
+  await expect(page.locator('#vista-orari .orari-nome'))
+    .toHaveText('Fermata Solo Locale', { timeout: 15000 });
+  await expect(page.locator('#pill-offline')).toBeVisible();
+});
+
 test('un aggiornamento resta in attesa senza ricaricare a metà', async ({ page }) => {
   await page.addInitScript(() => {
     try {

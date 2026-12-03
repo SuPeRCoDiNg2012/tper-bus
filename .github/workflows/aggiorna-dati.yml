@@ -41,6 +41,7 @@ on:
 
 permissions:
   contents: write
+  issues: write
 
 concurrency:
   group: aggiorna-dati
@@ -83,10 +84,41 @@ jobs:
           path: .tmp-binari/binari.json
           key: binari-osm-v2
 
+      # L'ultimo download riuscito delle fonti vive nella cache, non in data/:
+      # la run può così accorgersi se una fonte non viene più scaricata senza
+      # aggiungere un commit al giorno solo per il contatore. La chiave cambia a
+      # ogni run, restore-keys riprende l'istantanea più recente e il salvataggio
+      # avviene a fine job anche se la pipeline fallisce. Il nome della chiave
+      # resta «fermate-freschezza» per non perdere lo stato già accumulato.
+      - name: Stato di freschezza delle fonti
+        uses: actions/cache@v4
+        with:
+          path: |
+            .tmp-dati/stato-fermate.json
+            .tmp-dati/stato-fonti.json
+          key: fermate-freschezza-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: |
+            fermate-freschezza-
+
+      # Prima di rigenerare: chi risponde e quanto ci mette. Un 403/429 di un
+      # WAF, un timeout o una pagina HTML al posto del file si vedono subito nel
+      # riepilogo, senza doverli dedurre dal fallimento della pipeline. Il corpo
+      # non viene scaricato e il passo non blocca la run.
+      - name: Prova le fonti (HTTP e latenza)
+        continue-on-error: true
+        env:
+          URL_FERMATE: ${{ inputs.url_fermate }}
+          URL_PDF_TRENI: ${{ inputs.url_pdf_treni }}
+          URL_PDF_S1: ${{ inputs.url_pdf_s1 }}
+          # La tabella viene allegata alla issue se la pipeline fallisce.
+          PROVA_FONTI_FILE: .tmp-dati/prova-fonti.md
+        run: node scripts/prova-fonti.js
+
       # Fermate, GTFS, orari, treni e geometrie. Se una fonte non risponde il
       # passo fallisce e i dati precedenti vengono ripristinati: non si pubblica
       # un dataset a metà. Fanno eccezione le fermate: se nessuna fonte risponde
-      # restano quelle già in data/ e la run prosegue con un avviso.
+      # restano quelle già in data/ e la run prosegue, ma solo per pochi giorni:
+      # oltre GIORNI_FERMATE_MAX (5) il controllo di freschezza la fa fallire.
       # Il log viene salvato sempre: se il passo fallisce finisce nel riepilogo
       # della run e come artefatto, così si vede quale fonte ha risposto male
       # senza dover indovinare dal solo "exit code 1".
@@ -101,13 +133,37 @@ jobs:
           URL_PDF_S1: ${{ inputs.url_pdf_s1 }}
           VERSIONE_GTFS_MEX: ${{ inputs.versione_gtfs_mex }}
           URL_GTFS_MEX: ${{ inputs.url_gtfs_mex }}
+          # Freschezza: avviso da 2 giorni, run rossa oltre 5. Le fermate
+          # hanno uno stato proprio; GTFS, PDF e MEX stanno in STATO_FONTI.
+          STATO_FERMATE: .tmp-dati/stato-fermate.json
+          GIORNI_FERMATE_AVVISO: '2'
+          GIORNI_FERMATE_MAX: '5'
+          STATO_FONTI: .tmp-dati/stato-fonti.json
+          GIORNI_FONTI_AVVISO: '2'
+          GIORNI_FONTI_MAX: '5'
+          # Preavviso sulle scadenze dei periodi di validità (PDF e GTFS).
+          GIORNI_SCADENZA_AVVISO: '14'
         run: |
           set -o pipefail
           mkdir -p .tmp-dati
           node scripts/aggiorna-dati.js 2>&1 | tee .tmp-dati/aggiorna-dati.log
 
+      # Gira anche se la pipeline si è fermata prima: la tabella nel riepilogo
+      # dice subito quale periodo è scaduto o sta per scadere. Fallisce quando
+      # una fonte è scaduta o quando il PDF dichiara date diverse da
+      # scripts/periodi-validita.json (segno che va aggiornato il periodo
+      # importato prima del prossimo cambio orario).
+      - name: Scadenze e freschezza delle fonti
+        if: always()
+        env:
+          STATO_FONTI: .tmp-dati/stato-fonti.json
+          GIORNI_FONTI_AVVISO: '2'
+          GIORNI_FONTI_MAX: '5'
+          GIORNI_SCADENZA_AVVISO: '14'
+        run: node scripts/scadenze.js
+
       - name: Riepilogo del passo «Rigenera i dati»
-        if: steps.dati.outcome == 'failure'
+        if: always() && steps.dati.outcome == 'failure'
         shell: bash
         run: |
           {
@@ -119,7 +175,7 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Salva il log del passo fallito
-        if: steps.dati.outcome == 'failure'
+        if: always() && steps.dati.outcome == 'failure'
         uses: actions/upload-artifact@v4
         with:
           name: log-aggiorna-dati
@@ -136,11 +192,19 @@ jobs:
       - name: Verifica coerenza delle linee
         run: npm run verifica-linee
 
-      # Come la verifica delle linee, non blocca i dati già costruiti: rende
-      # però rossa la Action se un feed cambia forma o resta fermo.
+      # Come la verifica delle linee, non blocca i dati già costruiti: se un
+      # feed cambia forma o resta fermo il passo ha esito failure, ma la run
+      # resta verde. Il guasto non passa inosservato perché apre una issue
+      # dedicata (e la chiude quando il feed torna valido).
       - name: Verifica forma e freschezza dei feed
+        id: feed
+        if: always()
         continue-on-error: true
-        run: npm run verifica-feed
+        shell: bash
+        run: |
+          set -o pipefail
+          mkdir -p .tmp-dati
+          npm run verifica-feed 2>&1 | tee .tmp-dati/verifica-feed.log
 
       - name: Ci sono modifiche da pubblicare?
         id: modifiche
@@ -166,3 +230,37 @@ jobs:
           git add data sw.js
           git commit -m "Aggiorna i dati TPER ($(date -u +%Y-%m-%d))"
           git push
+
+      # La issue dura più del log (14 giorni) e del riepilogo della run: chi non
+      # guarda la Action vede comunque il guasto. Se una issue è già aperta
+      # riceve un commento con il nuovo guasto, invece di crearne una copia.
+      - name: Issue per la pipeline fallita
+        if: failure()
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: node scripts/issue-guasto.js --tipo pipeline --stato fallito
+
+      # Canale separato: la verifica dei feed non blocca la run, ma un feed
+      # fermo non deve restare invisibile. La issue si chiude quando il feed
+      # torna valido, anche se la pipeline ha altri problemi.
+      - name: Issue per il feed fermo
+        if: always() && steps.feed.outcome == 'failure'
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: node scripts/issue-guasto.js --tipo feed --stato fallito
+
+      - name: Chiudi la issue della pipeline al primo successo
+        if: success()
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: node scripts/issue-guasto.js --tipo pipeline --stato riuscito
+
+      - name: Chiudi la issue del feed quando torna valido
+        if: always() && steps.feed.outcome == 'success'
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: node scripts/issue-guasto.js --tipo feed --stato riuscito
