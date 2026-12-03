@@ -57,10 +57,12 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
+      # Node 24 (LTS supportato fino al 2028): Node 20 è fuori manutenzione
+      # dal 30 aprile 2026.
       - name: Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: '20'
+          node-version: '24'
 
       - name: Python
         uses: actions/setup-python@v5
