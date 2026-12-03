@@ -1,0 +1,22 @@
+# Dipendenze e build
+node_modules/
+.toolchain/
+www/
+dist/
+build-*.log
+build-*.exit
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+android/.idea/
+*.iml
+
+# Chiavi di firma: non vanno mai committate
+keystore.properties
+keystore/*.jks
+keystore/*.keystore
+
+# Asset web copiati dentro Android: si rigenerano con `npm run sync`
+android/app/src/main/assets/public/
+__pycache__/

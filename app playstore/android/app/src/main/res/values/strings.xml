@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Muovi Bologna</string>
+    <string name="title_activity_main">Muovi Bologna</string>
+    <string name="package_name">it.muovibologna.app</string>
+    <string name="custom_url_scheme">it.muovibologna.app</string>
+</resources>

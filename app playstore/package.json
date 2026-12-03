@@ -1,0 +1,21 @@
+{
+  "name": "muovi-bologna-android",
+  "version": "1.0.1",
+  "private": true,
+  "description": "Muovi Bologna per Android: app Capacitor con gli asset incorporati",
+  "scripts": {
+    "sincronizza-web": "node scripts/sincronizza-web.js",
+    "sync": "npm run sincronizza-web && cap sync android",
+    "open": "cap open android",
+    "build:debug": "npm run sync && node scripts/build-android.js assembleDebug",
+    "build:release-apk": "npm run sync && node scripts/build-android.js assembleRelease",
+    "build:aab": "npm run sync && node scripts/build-android.js bundleRelease"
+  },
+  "dependencies": {
+    "@capacitor/android": "^9.0.0",
+    "@capacitor/core": "^9.0.0"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^9.0.0"
+  }
+}
