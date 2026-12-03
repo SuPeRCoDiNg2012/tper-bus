@@ -12,6 +12,9 @@ const ORIGINE = 'http://127.0.0.1:' + PORTA;
 module.exports = defineConfig({
   testDir: './e2e',
   timeout: 45000,
+  // In CI un test.only rimasto per sbaglio non deve far passare la suite
+  // saltando tutti gli altri.
+  forbidOnly: !!process.env.CI,
   expect: { timeout: 10000 },
   fullyParallel: false,
   workers: 1,

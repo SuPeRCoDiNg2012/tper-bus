@@ -27,15 +27,18 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
+      # Node 24 (LTS supportato fino al 2028): Node 20 è fuori manutenzione
+      # dal 30 aprile 2026.
       - name: Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: '20'
+          node-version: '24'
 
-      # Il progetto non ha un lockfile: le versioni sono fissate in
-      # package.json, quindi qui si usa npm install e non npm ci.
+      # package-lock.json è versionato e allineato a package.json: npm ci
+      # installa esattamente le versioni del lock e fallisce se i due file
+      # divergono, così le dipendenze della CI sono riproducibili.
       - name: Dipendenze
-        run: npm install --no-audit --no-fund
+        run: npm ci --no-audit --no-fund
 
       # I test Node usano solo i file in data/ e nessuna dipendenza: girano
       # prima di Chromium, così un dataset o un motore rotto si vede subito.
@@ -58,6 +61,11 @@ jobs:
       # ha un testMatch suo). Server statico da webServer, rete esterna finta.
       - name: Test dell'aggiornamento dati
         run: npx playwright test e2e/aggiornamento.spec.js
+
+      # Il progetto pwa accende davvero il service worker: verifica che l'app
+      # installata riapra senza rete con il dataset già in localStorage.
+      - name: Test PWA (service worker e avvio offline)
+        run: npx playwright test --project=pwa
 
       - name: Salva il contesto dei test falliti
         if: failure()
