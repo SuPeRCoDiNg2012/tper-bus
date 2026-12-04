@@ -286,6 +286,38 @@ test('tratta taglia la geometria tra le fermate, in [lon, lat]', async () => {
   assert.equal(routing.tratta(1, 'A', 'C'), null);
 });
 
+test('le fermate escluse non sono salita, discesa o cambio', async () => {
+  const routing = await caricaRouting({
+    fermate: ['A', 'B', 'C', 'D', 'E'],
+    linee: [['L1', 3], ['L2', 3], ['L3', 3], ['L4', 3]],
+    servizi: TUTTI,
+    eccezioni: {},
+    corse: [
+      [0, 0, 0, 28800, 1, 300],       // A 08:00 → B 08:05
+      [1, 0, 1, 29400, 1, 300],       // B 08:10 → C 08:15
+      [2, 0, 0, 28800, 3, 600],       // A 08:00 → D 08:10
+      [3, 0, 3, 29700, -1, 300]       // D 08:15 → C 08:20
+    ]
+  });
+
+  const normale = routing.calcola('A', 'C', GIORNO, { maxCambi: 3 });
+  assert.deepEqual(normale.tappe.map((t) => t.linea), ['L1', 'L2']);
+  assert.equal(normale.arrivo, 29700);
+
+  const senzaB = routing.calcola('A', 'C', GIORNO, {
+    maxCambi: 3, escludiFermate: ['B']
+  });
+  assert.ok(senzaB, 'la fermata B esclusa deve lasciare il percorso via D');
+  assert.deepEqual(senzaB.tappe.map((t) => t.linea), ['L3', 'L4']);
+  assert.equal(senzaB.arrivo, 30000);
+  assert.equal(senzaB.tappe.some((t) => t.da === 'B' || t.a === 'B'), false);
+
+  // Se anche l'unica alternativa è esclusa, non si inventa un percorso.
+  assert.equal(routing.calcola('A', 'C', GIORNO, {
+    maxCambi: 3, escludiFermate: ['B', 'D']
+  }), null);
+});
+
 test('fermate disponibili e disponibilità del motore', async () => {
   const routing = await caricaRouting(dati([]));
   assert.equal(routing.disponibile(), true);
@@ -546,4 +578,12 @@ test('senza il modulo dell’intelligenza il criterio combinato non inventa pesi
   assert.equal(misure.costoCombinato, misure.costoOttimizzato);
   assert.equal(misure.ritardoCascata, 0);
   assert.equal(routing.migliore([uno, due], { criterio: 'combinato' }), due);
+});
+
+test('il criterio «meno cammino» usa i metri a piedi, non il costo combinato', () => {
+  const corto = { punteggio: { tempoTotale: 900, metriCammino: 120, costoOttimizzato: 500, costoCombinato: 480 } };
+  const lungo = { punteggio: { tempoTotale: 880, metriCammino: 900, costoOttimizzato: 450, costoCombinato: 430 } };
+  assert.equal(TPERRouting.costoDi(corto, 'cammino'), 120);
+  assert.equal(TPERRouting.costoDi(lungo, 'cammino'), 900);
+  assert.ok(TPERRouting.costoDi(corto, 'cammino') < TPERRouting.costoDi(lungo, 'cammino'));
 });

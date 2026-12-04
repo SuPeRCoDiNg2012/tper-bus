@@ -1,0 +1,5 @@
+{
+  "schema": 1,
+  "nota": "Avvisi inseriti o corretti a mano. Devono avere id, titolo, url, fonte, validFrom e validTo. verificato: true solo dopo un controllo umano.",
+  "avvisi": []
+}

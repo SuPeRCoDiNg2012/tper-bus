@@ -27,8 +27,8 @@
  * cresce a vuoto.
  *
  * REQUISITI
- *   Node.js 18+, Python 3, PyMuPDF, `unzip`, `pdftotext` (pacchetto
- *   poppler-utils) e rete. Su Ubuntu:
+ *   Node.js 24 (la stessa versione della CI), Python 3, PyMuPDF, `unzip`,
+ *   `pdftotext` (pacchetto poppler-utils) e rete. Su Ubuntu:
  *   `sudo apt-get install -y poppler-utils unzip && python3 -m pip install pymupdf`.
  *
  * USO
@@ -74,6 +74,8 @@ const { dataOggi, giorniTra, valutaFreschezza } = require('./freschezza');
 const statoFontiAPI = require('./stato-fonti');
 const { scopriPdfTreni } = require('./url-pdf');
 const scadenze = require('./scadenze');
+const versioneAPI = require('./genera-versione');
+const storicoAPI = require('./storico-conteggi');
 
 const RADICE = path.join(__dirname, '..');
 const DATA = path.join(RADICE, 'data');
@@ -100,7 +102,10 @@ const FILE_DATI = [
   'tracciati.json',
   'tracciati.json.gz',
   'linee-colori.json',
-  'treni-corse.json'
+  'treni-corse.json',
+  'avvisi.json',
+  'indirizzi.json',
+  'versione.json'
 ];
 
 const SOGLIA_RIDUZIONE = 0.9;
@@ -416,7 +421,13 @@ function ripristina() {
   if (!esiste(PRIMA)) return false;
   FILE_DATI.forEach((nome) => {
     const copia = path.join(PRIMA, nome);
-    if (esiste(copia)) fs.copyFileSync(copia, percorsoData(nome));
+    if (esiste(copia)) {
+      fs.copyFileSync(copia, percorsoData(nome));
+    } else {
+      // Un file creato da questa run (per esempio il primo versione.json)
+      // non deve restare se i test o i controlli falliscono.
+      fs.rmSync(percorsoData(nome), { force: true });
+    }
   });
   return true;
 }
@@ -794,6 +805,19 @@ async function faseTreni() {
   esegui('node', [path.join('scripts', 'ricostruisci-tracciati.js'), '--scrivi']);
 }
 
+function faseAvvisi() {
+  passo('Avvisi di servizio');
+  // Il feed GTFS-RT alerts ufficiale non esiste ancora: lo script usa l'RSS
+  // TPER e i dati manuali, e in caso di rete assente lascia il file com'è.
+  // Un guasto degli avvisi non deve fermare orari e fermate: si tiene
+  // l'ultimo avviso valido, come chiede la roadmap.
+  try {
+    esegui(process.execPath, [path.join('scripts', 'aggiorna-avvisi.js')]);
+  } catch (errore) {
+    console.warn('  avvisi non aggiornati: ' + errore.message + ' · resta il file precedente');
+  }
+}
+
 function faseTest() {
   passo('Test dei dati');
   // Stesso comando di `npm test`, senza dipendere da npm (che su Windows è un .cmd).
@@ -807,6 +831,23 @@ function faseGzip() {
     fs.writeFileSync(percorsoData(nome + '.gz'), zlib.gzipSync(contenuto, { level: 9 }));
     console.log('  ' + nome + '.gz: ' + Math.round(fs.statSync(percorsoData(nome + '.gz')).size / 1024) + ' KB');
   });
+}
+
+function generaManifesto() {
+  passo('Manifesto del dataset');
+  const manifesto = versioneAPI.scrivi(DATA);
+  console.log('  versione ' + manifesto.versione + ' · fermate ' + manifesto.conteggi.fermate +
+    ' · corse ' + manifesto.conteggi.corse + ' · forme ' + manifesto.conteggi.forme);
+}
+
+/** Una voce al giorno nella cache Actions: serve a vedere i cali lenti. */
+function registraStorico() {
+  try {
+    const percorso = process.env.STORICO_CONTEGGI || path.join(TMP, 'storico-conteggi.json');
+    storicoAPI.registra(percorso, storicoAPI.voceDaData(DATA, dataOggi()));
+  } catch (errore) {
+    console.log('  storico dei conteggi non scritto: ' + errore.message);
+  }
 }
 
 /* ------------------------------------------------------------------ *
@@ -879,6 +920,8 @@ async function main() {
     await faseGtfs();
     faseCorrente = 'treni';
     await faseTreni();
+    faseCorrente = 'avvisi';
+    faseAvvisi();
     faseCorrente = 'compressione';
     faseGzip();
     faseCorrente = 'controlli';
@@ -891,13 +934,45 @@ async function main() {
   }
 
   const uguali = FILE_DATI
-    .filter((nome) => !nome.endsWith('.gz'))
-    .every((nome) => !vecchi[nome] || stessoContenuto(vecchi[nome], leggiJSON(percorsoData(nome))));
+    .filter((nome) => !nome.endsWith('.gz') && nome !== 'versione.json')
+    .every((nome) => {
+      if (!vecchi[nome]) return nome !== 'avvisi.json';
+      const nuovo = leggiJSON(percorsoData(nome));
+      // L'aggiornamento quotidiano cambia solo `aggiornato`: non deve produrre
+      // un commit al giorno né far riscaricare il dataset. Contano gli avvisi.
+      if (nome === 'avvisi.json') {
+        return JSON.stringify({
+          schema: vecchi[nome].schema,
+          fonte: vecchi[nome].fonte,
+          avvisi: vecchi[nome].avvisi || []
+        }) === JSON.stringify({
+          schema: nuovo.schema,
+          fonte: nuovo.fonte,
+          avvisi: nuovo.avvisi || []
+        });
+      }
+      return stessoContenuto(vecchi[nome], nuovo);
+    });
 
   if (uguali) {
     ripristina();
+    // Un checkout precedente al manifesto non deve far fallire i test: il
+    // manifesto si crea anche quando il dataset non è cambiato.
+    if (!esiste(percorsoData('versione.json'))) generaManifesto();
+    registraStorico();
     console.log('\nNessuna modifica reale ai dati (cambia solo la data): non scrivo nulla.');
     return;
+  }
+
+  // Il manifesto deve descrivere esattamente i file che i test stanno per
+  // leggere; se i test falliscono, ripristina() rimette anche quello vecchio.
+  try {
+    generaManifesto();
+  } catch (errore) {
+    ripristina();
+    console.error('\nManifesto non generato: ' + errore.message);
+    console.error('I dati precedenti sono stati ripristinati: niente da pubblicare.');
+    process.exit(1);
   }
 
   // I test leggono il dataset nuovo: se qualcosa non torna si torna indietro,
@@ -910,6 +985,7 @@ async function main() {
     process.exit(1);
   }
 
+  registraStorico();
   console.log('\nDati aggiornati in data/. Ora: npm run bump e commit.');
 }
 

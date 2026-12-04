@@ -50,9 +50,9 @@
 
   <h2>Dati che restano sul telefono</h2>
   <ul>
-    <li><b>Preferenze</b>: abbonamento urbano, linee da evitare, soglia a piedi.</li>
+    <li><b>Preferenze</b>: abbonamento urbano, linee da evitare, soglia a piedi, massimo cambi, preferenza per meno cammino e fermate da evitare.</li>
     <li><b>Tratta e luoghi</b>: ultimo percorso, fermate recenti, preferiti (casa, lavoro). Solo nomi e identificativi delle fermate.</li>
-    <li><b>Cache</b>: orari, elenco fermate e tempi a piedi, per non riscaricarli ogni volta.</li>
+    <li><b>Cache</b>: orari, elenco fermate, indice degli indirizzi di Bologna e tempi a piedi, per non riscaricarli ogni volta.</li>
     <li><b>Segnalazioni</b>: un identificativo casuale del browser, usato solo per non far inviare due volte la stessa segnalazione.</li>
     <li><b>Log errori</b>: gli ultimi errori tecnici dell'app, visibili solo a te nel pannello «admin».</li>
   </ul>
@@ -70,7 +70,7 @@
     <tr><th>Fornitore</th><th>Cosa riceve</th><th>Perché</th></tr>
     <tr><td>TPER — HelloBus, via relay pubblico</td><td>Fermata, linea, orario richiesto</td><td>Arrivi in tempo reale</td></tr>
     <tr><td>BusOne — GTFS-RT TPER e Trenitalia</td><td>Richiesta del feed, indirizzo IP</td><td>Posizioni GPS e ritardi dei bus; ritardi dei treni</td></tr>
-    <tr><td>Nominatim (OpenStreetMap)</td><td>Il testo cercato</td><td>Indirizzi e luoghi</td></tr>
+    <tr><td>Nominatim (OpenStreetMap)</td><td>Il testo cercato, solo se l'indice locale non trova l'indirizzo</td><td>Luoghi e indirizzi fuori Bologna o non presenti nell'indice locale; un indirizzo di Bologna trovato nell'indice resta sul telefono</td></tr>
     <tr><td>OSRM (OpenStreetMap)</td><td>Coordinate dei punti</td><td>Percorsi a piedi</td></tr>
     <tr><td>OpenFreeMap</td><td>Coordinate della porzione di mappa</td><td>Cartografia</td></tr>
     <tr><td>Open-Meteo</td><td>Coordinate della zona</td><td>Meteo per i tempi a piedi</td></tr>
@@ -132,9 +132,9 @@
 
   <h2>Data that stays on your phone</h2>
   <ul>
-    <li><b>Preferences</b>: urban pass, lines to avoid, walking threshold.</li>
+    <li><b>Preferences</b>: urban pass, lines to avoid, walking threshold, maximum changes, walk-less preference and stops to avoid.</li>
     <li><b>Route and places</b>: last route, recent stops, favourites (home, work). Only stop names and identifiers.</li>
-    <li><b>Cache</b>: times, stop list and walking times, so they don't have to be re-downloaded.</li>
+    <li><b>Cache</b>: times, stop list, Bologna address index and walking times, so they don't have to be re-downloaded.</li>
     <li><b>Reports</b>: a random browser id, used only to avoid sending the same report twice.</li>
     <li><b>Error log</b>: the app's last technical errors, visible only to you in the "admin" panel.</li>
   </ul>
@@ -152,7 +152,7 @@
     <tr><th>Provider</th><th>What it receives</th><th>Why</th></tr>
     <tr><td>TPER — HelloBus, via public relay</td><td>Stop, line, requested time</td><td>Live arrivals</td></tr>
     <tr><td>BusOne — TPER and Trenitalia GTFS-RT</td><td>Feed request, IP address</td><td>Bus GPS positions and delays; train delays</td></tr>
-    <tr><td>Nominatim (OpenStreetMap)</td><td>The searched text</td><td>Addresses and places</td></tr>
+    <tr><td>Nominatim (OpenStreetMap)</td><td>The searched text, only when the local index has no match</td><td>Places and addresses outside Bologna or not in the local index; a Bologna address found in the index stays on your phone</td></tr>
     <tr><td>OSRM (OpenStreetMap)</td><td>Point coordinates</td><td>Walking routes</td></tr>
     <tr><td>OpenFreeMap</td><td>Coordinates of the map portion</td><td>Cartography</td></tr>
     <tr><td>Open-Meteo</td><td>Zone coordinates</td><td>Weather for walking times</td></tr>

@@ -1,0 +1,83 @@
+{
+  "schema": 1,
+  "versione": "242a9d8d4a90be556e004120c1b260f0",
+  "data": "2026-11-27",
+  "file": {
+    "fermate.json": {
+      "sha256": "86c617f4217b17fb62934dbf6401d509d2266be53789e2656121b6f0ea1275f7",
+      "byte": 2137121
+    },
+    "linee-per-fermata.json": {
+      "sha256": "cf6b6e79af5a45855101a4de96ab441d944a49a5f620987edc429436ccfa5a3a",
+      "byte": 493671
+    },
+    "linee-colori.json": {
+      "sha256": "cbfcff6b0aa87787e96edb0c33e965f4d64820f1c0893c5b9333c6daaa42e99f",
+      "byte": 6547
+    },
+    "orari.json": {
+      "sha256": "4ab5e68ee06d5acd5657a3bc7f6b77e05455a6443bc045fda07088a730f112d3",
+      "byte": 6284195
+    },
+    "orari.json.gz": {
+      "sha256": "1f67fa4ce0c7698ec6e833c199c6782faff77d8542c0be517fcfa914767bd5d2",
+      "byte": 296548
+    },
+    "tracciati.json": {
+      "sha256": "54cdda9e945d42c93df2ba22dafcce0cbd063c99406c864c96f558ae678a7788",
+      "byte": 2105121
+    },
+    "tracciati.json.gz": {
+      "sha256": "20016b051b8c9ae242d241756cb90133ee85b319307610b1df48fc5f3d779ef8",
+      "byte": 432070
+    },
+    "treni-corse.json": {
+      "sha256": "76ce5d90e6f4ccfe7715e71f054f9849ae1c0e259fb1a22c6a54f7290afe3656",
+      "byte": 562687
+    },
+    "treni-rt.json": {
+      "sha256": "15400985b9b1bd9cc3430a8adbca132113ec775ee0d8ef0cd74cc731f49e6a06",
+      "byte": 2022
+    },
+    "avvisi.json": {
+      "sha256": "6aec46e4270d57b11c86d0d94bb58f53cd1683eb8cfe02818f5d69fb59bf901a",
+      "byte": 1355
+    },
+    "accessibilita.json": {
+      "sha256": "6ac7c1e5908b9e9138b8803db9f860a3094dc9159b39787afa780b42e26a0472",
+      "byte": 457
+    },
+    "indirizzi.json": {
+      "sha256": "fb466f5b431d4395aca5d620ea3eb02e042acb6d6d20035efe341bb1f7eaaafb",
+      "byte": 1542803
+    }
+  },
+  "conteggi": {
+    "fermate": 9713,
+    "fermateConLinee": 9055,
+    "linee": 248,
+    "corse": 32458,
+    "servizi": 520,
+    "forme": 1721,
+    "avvisi": 1,
+    "accessibilita": 0,
+    "vie": 1881,
+    "indirizzi": 77619
+  },
+  "avvisi": {
+    "versione": "6aec46e4270d57b1",
+    "aggiornato": "2026-12-04",
+    "conteggi": 1
+  },
+  "accessibilita": {
+    "versione": "6ac7c1e5908b9e91",
+    "aggiornato": "2026-12-04",
+    "conteggi": 0
+  },
+  "indirizzi": {
+    "versione": "fb466f5b431d4395",
+    "aggiornato": "2026-12-04",
+    "vie": 1881,
+    "civici": 77619
+  }
+}

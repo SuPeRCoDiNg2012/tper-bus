@@ -3,8 +3,8 @@
 // Le richieste verso altri domini (mappa, relay degli orari live) non vengono intercettate:
 // gli orari in tempo reale non devono mai arrivare dalla cache.
 
-const CACHE_STATICA = 'muovi-bologna-static-v317';
-const CACHE_DATI = 'muovi-bologna-data-v317';
+const CACHE_STATICA = 'muovi-bologna-static-v329';
+const CACHE_DATI = 'muovi-bologna-data-v329';
 // Mappa: cache non versionata, così la zona salvata sopravvive agli aggiornamenti
 // dell'app. Non entra in pulisciCacheVecchie (che guarda solo i nomi -vN).
 const CACHE_MAPPA = 'muovi-bologna-mappa';
@@ -16,6 +16,12 @@ const ASSET_STATICI = [
   './index.html',
   './app.min.js',
   './utilita.js',
+  './hellobus.js',
+  './avvisi.js',
+  './accessibilita.js',
+  './indirizzi.js',
+  './pluscode.js',
+  './voce.js',
   './stato-servizi.js',
   './mappa-cache.js',
   './routing.js',
@@ -49,6 +55,8 @@ const ASSET_STATICI = [
   './icons/apple-touch-icon.png'
 ];
 
+const ASSET_INDICE = ['./data/indirizzi.json'];
+
 const ASSET_DATI = [
   './data/fermate.json',
   './data/linee-per-fermata.json',
@@ -58,7 +66,10 @@ const ASSET_DATI = [
   './data/orari.json',
   './data/orari.json.gz',
   './data/tracciati.json',
-  './data/tracciati.json.gz'
+  './data/tracciati.json.gz',
+  './data/avvisi.json',
+  './data/accessibilita.json',
+  './data/indirizzi.json'
 ];
 
 // Le cache si accumulavano una per versione finché nessuno premeva "Aggiorna":
@@ -104,6 +115,12 @@ self.addEventListener('install', (event) => {
         const falliti = esiti.filter((esito) => esito.status === 'rejected');
         if (falliti.length) console.warn('[sw] asset non in cache:', falliti.length);
       })
+    ).then(() =>
+      // L'indice indirizzi è piccolo rispetto agli orari ma serve alla ricerca
+      // offline: si scarica già all'installazione, non al primo tasto.
+      caches.open(CACHE_DATI).then((cache) => Promise.allSettled(ASSET_INDICE.map((url) =>
+        cache.add(new Request(url, { cache: 'reload' }))
+      )))
     ).then(pulisciCacheVecchie)
   );
   // La nuova versione resta in attesa finché l'utente non tocca "Aggiorna":
@@ -131,14 +148,19 @@ self.addEventListener('activate', (event) => {
 // `tag`: se sono tutte e due in viaggio, la seconda sostituisce la prima.
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
-  const fermata = (event.notification.data && event.notification.data.fermata) || '';
-  const destinazione = './' + (fermata ? '?fermata=' + encodeURIComponent(fermata) : '');
+  const dati = event.notification.data || {};
+  const fermata = dati.fermata || '';
+  const linea = dati.linea || '';
+  const destinazione = './' + (fermata
+    ? '?fermata=' + encodeURIComponent(fermata)
+    : (linea ? '?linea=' + encodeURIComponent(linea) : ''));
   event.waitUntil(
     self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clienti) => {
       const aperto = clienti.find((c) => c.url.indexOf(self.location.origin) === 0);
       if (aperto) {
         aperto.focus();
         if (fermata) aperto.postMessage({ tipo: 'fermata', id: fermata });
+        else if (linea) aperto.postMessage({ tipo: 'linea', nome: linea });
         return null;
       }
       return self.clients.openWindow(destinazione);
@@ -156,10 +178,13 @@ self.addEventListener('push', (event) => {
     icon: './icons/icon-192.png',
     badge: './icons/icon-192.png',
     tag: dati.tag || 'muovi-bologna-push',
+    data: {
+      fermata: dati.fermata || '',
+      linea: dati.linea || ''
+    },
     // La corsa «ultima» può arrivare anche dalla notifica locale: stesso tag,
     // sostituzione silenziosa invece di due avvisi per la stessa corsa.
-    renotify: !/^(ultima|guardia)-/.test(String(dati.tag || '')),
-    data: { fermata: dati.fermata || '' }
+    renotify: !/^(ultima|guardia)-/.test(String(dati.tag || ''))
   }));
 });
 
@@ -209,6 +234,14 @@ self.addEventListener('fetch', (event) => {
 
   if (url.origin !== self.location.origin) return;
 
+  // Il manifesto decide se scaricare il dataset: deve arrivare sempre dalla
+  // rete. Una copia in cache, anche di pochi minuti, farebbe sembrare vecchio
+  // un aggiornamento appena pubblicato (o nuovo un dataset ancora vecchio).
+  if (url.pathname.endsWith('/data/versione.json')) {
+    event.respondWith(fetch(event.request, { cache: 'no-store' }));
+    return;
+  }
+
   const isDato = ASSET_DATI.some((p) => url.pathname.endsWith(p.replace('./', '/')));
 
   if (isDato) {
@@ -243,7 +276,10 @@ self.addEventListener('fetch', (event) => {
   const isApp = url.pathname.endsWith('/') || url.pathname.endsWith('/index.html') ||
           url.pathname.endsWith('/app.js') || url.pathname.endsWith('/app.min.js') || url.pathname.endsWith('/routing.js') ||
       url.pathname.endsWith('/posizioni.js') || url.pathname.endsWith('/busone.js') ||
-    url.pathname.endsWith('/utilita.js') || url.pathname.endsWith('/stato-servizi.js') ||
+    url.pathname.endsWith('/utilita.js') || url.pathname.endsWith('/hellobus.js') ||
+    url.pathname.endsWith('/avvisi.js') || url.pathname.endsWith('/accessibilita.js') ||
+    url.pathname.endsWith('/indirizzi.js') || url.pathname.endsWith('/pluscode.js') ||
+    url.pathname.endsWith('/voce.js') || url.pathname.endsWith('/stato-servizi.js') ||
     url.pathname.endsWith('/mappa-cache.js') || url.pathname.endsWith('/vista-percorso.js') ||
     url.pathname.endsWith('/icone.js') || url.pathname.endsWith('/push.js') ||
     url.pathname.endsWith('/vendor/maplibre-gl.js') || url.pathname.endsWith('/vendor/maplibre-gl.css') ||

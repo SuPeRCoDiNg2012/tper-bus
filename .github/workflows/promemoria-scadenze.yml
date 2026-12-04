@@ -1,0 +1,62 @@
+name: Promemoria scadenze orari
+
+# Il primo e il decimo del mese, con 21 giorni di preavviso: la pipeline apre
+# una issue solo quando è già rossa, questo controllo sposta il problema da
+# «pipeline rotta» a «attività pianificata». Se tutti i periodi sono lontani,
+# la issue eventualmente aperta viene chiusa.
+on:
+  schedule:
+    - cron: '0 7 1,10 * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: promemoria-scadenze
+  cancel-in-progress: false
+
+jobs:
+  promemoria:
+    name: Periodi di validità e scadenze
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      # Node 24 (LTS supportato fino al 2028): Node 20 è fuori manutenzione
+      # dal 30 aprile 2026.
+      - name: Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+
+      # --promemoria considera problema anche il solo avviso: a differenza
+      # della pipeline, qui basta essere dentro i 21 giorni per aprire la issue.
+      - name: Controlla le scadenze con preavviso
+        id: scadenze
+        continue-on-error: true
+        shell: bash
+        env:
+          GIORNI_SCADENZA_AVVISO: '21'
+        run: |
+          set -o pipefail
+          mkdir -p .tmp-dati
+          node scripts/scadenze.js --promemoria 2>&1 | tee .tmp-dati/scadenze.log
+
+      - name: Apri o aggiorna il promemoria
+        if: always() && steps.scadenze.outcome == 'failure'
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: node scripts/issue-guasto.js --tipo scadenze --stato fallito
+
+      - name: Chiudi il promemoria quando i periodi sono stati rinnovati
+        if: always() && steps.scadenze.outcome == 'success'
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: node scripts/issue-guasto.js --tipo scadenze --stato riuscito

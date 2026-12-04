@@ -90,18 +90,41 @@ function elencoFonti(ambiente, pdfTreni) {
   const fonti = [];
 
   if (env.URL_FERMATE) {
-    fonti.push({ fonte: 'Fermate (URL_FERMATE)', url: env.URL_FERMATE, atteso: 'json' });
+    fonti.push({ fonte: 'Fermate (URL_FERMATE)', url: env.URL_FERMATE, atteso: 'json', gruppo: 'fermate' });
   } else {
-    fonti.push({ fonte: 'Fermate ODS v2.1', url: ODS_FERMATE, atteso: 'json' });
-    fonti.push({ fonte: 'Fermate ODS v2', url: ODS_FERMATE_V2, atteso: 'json' });
-    fonti.push({ fonte: 'Fermate CKAN', url: CKAN_FERMATE, atteso: 'json' });
-    fonti.push({ fonte: 'Fermate TPER XML', url: FERMATE_TPER, atteso: 'xml' });
+    fonti.push({ fonte: 'Fermate ODS v2.1', url: ODS_FERMATE, atteso: 'json', gruppo: 'fermate' });
+    fonti.push({ fonte: 'Fermate ODS v2', url: ODS_FERMATE_V2, atteso: 'json', gruppo: 'fermate' });
+    fonti.push({ fonte: 'Fermate CKAN', url: CKAN_FERMATE, atteso: 'json', gruppo: 'fermate' });
+    fonti.push({ fonte: 'Fermate TPER XML', url: FERMATE_TPER, atteso: 'xml', gruppo: 'fermate' });
   }
 
-  fonti.push({ fonte: 'SolWeb dettaglio GTFS', url: DETTAGLIO_GTFS, atteso: 'html' });
-  fonti.push({ fonte: 'PDF treni S2A', url: pdfTreni || env.URL_PDF_TRENI || PDF_TRENI, atteso: 'pdf' });
-  fonti.push({ fonte: 'PDF S1 Porretta', url: env.URL_PDF_S1 || PDF_S1, atteso: 'pdf' });
+  fonti.push({ fonte: 'SolWeb dettaglio GTFS', url: DETTAGLIO_GTFS, atteso: 'html', gruppo: 'solweb' });
+  fonti.push({ fonte: 'PDF treni S2A', url: pdfTreni || env.URL_PDF_TRENI || PDF_TRENI, atteso: 'pdf', gruppo: 'pdf-s2a' });
+  fonti.push({ fonte: 'PDF S1 Porretta', url: env.URL_PDF_S1 || PDF_S1, atteso: 'pdf', gruppo: 'pdf-s1' });
   return fonti;
+}
+
+/**
+ * Gruppi indipendenti senza nessuna fonte ok. Le alternative delle fermate
+ * (ODS, CKAN, XML TPER) sono un solo gruppo: se una risponde, il gruppo è
+ * coperto e un 403 sulle altre non deve aprire una issue.
+ */
+function gruppiFalliti(esiti) {
+  const perGruppo = new Map();
+  (esiti || []).forEach((esito) => {
+    const gruppo = esito.gruppo || esito.fonte;
+    if (!perGruppo.has(gruppo)) perGruppo.set(gruppo, []);
+    perGruppo.get(gruppo).push(esito);
+  });
+  const falliti = [];
+  perGruppo.forEach((voci, gruppo) => {
+    if (voci.every((voce) => voce.esito !== 'ok')) falliti.push(gruppo);
+  });
+  return falliti;
+}
+
+function superaSoglia(esiti, soglia) {
+  return gruppiFalliti(esiti).length >= (soglia == null ? 2 : soglia);
 }
 
 /** Tabella Markdown con una riga per fonte. */
@@ -218,6 +241,19 @@ async function main() {
   const md = tabella(esiti);
   console.log('\n' + md);
 
+  // Un solo gruppo giù è spesso un'alternativa che risponde 403 mentre le
+  // altre fonti dello stesso gruppo funzionano. Da due gruppi indipendenti in
+  // giù il guasto non è più locale e la issue deve aprirsi.
+  const soglia = Number(process.env.SOGLIA_FONTI_KO || 2);
+  const gruppi = gruppiFalliti(esiti);
+  if (gruppi.length >= soglia) {
+    const messaggio = 'gruppi senza fonti valide: ' + gruppi.join(', ');
+    console.log('::error title=Fonti non raggiungibili::' + messaggio);
+    process.exitCode = 1;
+  } else if (gruppi.length) {
+    console.log('  gruppi con problemi sotto soglia: ' + gruppi.join(', '));
+  }
+
   // La stessa tabella serve alla issue aperta da issue-guasto.js: il riepilogo
   // della run sparisce, il file nella cache/artifact del job no.
   const file = process.env.PROVA_FONTI_FILE || path.join(__dirname, '..', '.tmp-dati', 'prova-fonti.md');
@@ -242,7 +278,8 @@ async function main() {
 }
 
 module.exports = {
-  hostDi, tipoCompatibile, classifica, motivoErrore, elencoFonti, tabella, prova
+  hostDi, tipoCompatibile, classifica, motivoErrore, elencoFonti, gruppiFalliti,
+  superaSoglia, tabella, prova
 };
 
 if (require.main === module) {

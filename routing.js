@@ -243,6 +243,17 @@
     return { linea: linea[0], tipo: linea[1] };
   }
 
+  function idFermata(indice) {
+    const fermata = dati && dati.fermate ? dati.fermate[indice] : null;
+    return fermata && typeof fermata === 'object' ? String(fermata.id) : String(fermata);
+  }
+
+  function insiemeEsclusi(opzioni) {
+    const elenco = opzioni && (opzioni.escludiFermate || opzioni.fermateEscluse);
+    if (!Array.isArray(elenco) || !elenco.length) return null;
+    return new Set(elenco.map((voce) => String(voce)));
+  }
+
   // I treni si chiamano per categoria, non per linea: RV per i regionali
   // veloci, REG per tutti gli altri. Anche le SFM (S1A, S2A…) sono regionali:
   // il badge dice REG, non la sigla del ramo. MEX è un people mover, non un
@@ -260,8 +271,9 @@
    * in quel giro. Le tratte stanno per giro (e non per fermata), così la
    * ricostruzione non può entrare in loop quando una fermata migliora due volte.
    */
-  function pianifica(chiave, origini, destinazioni, oraPartenza, maxCambi, vietate, camminoMax) {
+  function pianifica(chiave, origini, destinazioni, oraPartenza, maxCambi, vietate, camminoMax, esclusi) {
     const limitePiedi = camminoMax != null ? camminoMax : CAMMINO_CAMBIO_MASSIMO;
+    const esclusa = (indice) => !!(esclusi && esclusi.has(idFermata(indice)));
     const rete = costruisciRete(chiave);
     const numeroFermate = dati.fermate.length;
     let orario = new Int32Array(numeroFermate).fill(INF);
@@ -286,6 +298,7 @@
 
     let marcate = [];
     origini.forEach((origine) => {
+      if (esclusa(origine.indice)) return;
       const etichetta = oraPartenza + (origine.cammino || 0);
       if (etichetta < orario[origine.indice]) {
         orario[origine.indice] = etichetta;
@@ -322,6 +335,7 @@
           for (let v = 0; v < vicini.length; v += 1) {
             const altra = vicini[v][0];
             const secondi = vicini[v][1];
+            if (esclusa(altra)) continue;
             if (piediTotali[fermata] + secondi > limitePiedi) continue;
             const arrivo = orario[fermata] + secondi;
             if (arrivo >= orario[altra]) continue;
@@ -346,6 +360,7 @@
 
       for (let m = 0; m < marcate.length; m += 1) {
         const fermata = marcate[m];
+        if (esclusa(fermata)) continue;
         for (let k = rete.offset[fermata]; k < rete.offset[fermata + 1]; k += 1) {
           const indiceCorsa = rete.perCorsa[k];
           const posizione = rete.perPosizione[k];
@@ -363,6 +378,9 @@
           migliorCorsa.set(indiceCorsa, pronto);
           for (let p = posizione + 1; p < corsa.fermate.length; p += 1) {
             const prossima = corsa.fermate[p];
+            // Una fermata esclusa non può essere né discesa né cambio: la corsa
+            // si può prendere solo se si scende a una fermata ammessa.
+            if (esclusa(prossima)) continue;
             const arrivo = corsa.orari[p];
             if (arrivo < nuovo[prossima]) {
               nuovo[prossima] = arrivo;
@@ -386,6 +404,7 @@
     let miglioreTotale = INF;
     let giroDestinazione = -1;
     destinazioni.forEach((dest) => {
+      if (esclusa(dest.indice)) return;
       if (orario[dest.indice] === INF) return;
       const totale = orario[dest.indice] + (dest.cammino || 0);
       if (totale < miglioreTotale) {
@@ -545,6 +564,7 @@
     // Quanto si è disposti a camminare (secondi) per un cambio a piedi tra
     // fermate: lo decide l'utente dalla scheda (3–25 minuti).
     const camminoMax = opzioni && opzioni.camminoMax != null ? Number(opzioni.camminoMax) : null;
+    const esclusi = insiemeEsclusi(opzioni);
     const origini = normalizzaElenco(daId);
     const destinazioni = normalizzaElenco(aId);
     if (!origini.length || !destinazioni.length) return { errore: 'senza-orari' };
@@ -556,7 +576,7 @@
     // Dopo mezzanotte le corse serali appartengono al giorno precedente e
     // hanno orari oltre 24:00: pianificaQuando confronta entrambi i giorni
     // sullo stesso asse temporale (mezzanotte del giorno prima).
-    const esito = pianificaQuando(data, ora, origini, destinazioni, maxCambi, vietate, camminoMax) || null;
+    const esito = pianificaQuando(data, ora, origini, destinazioni, maxCambi, vietate, camminoMax, esclusi) || null;
     if (esito) punteggio(esito);
     return esito;
   }
@@ -611,11 +631,12 @@
     const vietate = opzioni && Array.isArray(opzioni.vietate) && opzioni.vietate.length
       ? opzioni.vietate.map((nome) => String(nome).toUpperCase()) : [];
     const camminoMax = opzioni && opzioni.camminoMax != null ? Number(opzioni.camminoMax) : null;
+    const esclusi = insiemeEsclusi(opzioni);
     const origini = normalizzaElenco(daId);
     const destinazioni = normalizzaElenco(aId);
     if (!origini.length || !destinazioni.length) return [];
     if (origini.length === 1 && destinazioni.length === 1 && origini[0].indice === destinazioni[0].indice) return [];
-    return soluzioni(data, origini, destinazioni, maxCambi, camminoMax, vietate);
+    return soluzioni(data, origini, destinazioni, maxCambi, camminoMax, vietate, esclusi);
   }
 
   /* ------------------------------------------------------------------ *
@@ -767,6 +788,11 @@
     if (criterio === 'combinato' && Number.isFinite(Number(misure.costoCombinato))) {
       return Number(misure.costoCombinato);
     }
+    // Preferenza «meno cammino»: dentro la soglia del 15% si sceglie il
+    // percorso con meno metri a piedi, non quello col costo combinato minore.
+    if (criterio === 'cammino' && Number.isFinite(Number(misure.metriCammino))) {
+      return Number(misure.metriCammino);
+    }
     return Number(misure.costoOttimizzato);
   }
 
@@ -802,16 +828,16 @@
 
   // Come `calcola`, ma per la data scelta: dopo mezzanotte le corse serali
   // appartengono al giorno precedente e vanno confrontate sullo stesso asse.
-  function pianificaQuando(data, ora, origini, destinazioni, maxCambi, vietate, camminoMax) {
+  function pianificaQuando(data, ora, origini, destinazioni, maxCambi, vietate, camminoMax, esclusi) {
     if (data.getHours() < 4) {
       const ieri = new Date(data.getTime() - 86400000);
-      const diIeri = pianifica(chiaveDi(ieri), origini, destinazioni, ora + 86400, maxCambi, vietate, camminoMax);
-      const diOggi = pianifica(chiaveDi(data), origini, destinazioni, ora, maxCambi, vietate, camminoMax);
+      const diIeri = pianifica(chiaveDi(ieri), origini, destinazioni, ora + 86400, maxCambi, vietate, camminoMax, esclusi);
+      const diOggi = pianifica(chiaveDi(data), origini, destinazioni, ora, maxCambi, vietate, camminoMax, esclusi);
       if (!diIeri) return diOggi || null;
       if (!diOggi) return diIeri;
       return diIeri.arrivo <= diOggi.arrivo + 86400 ? diIeri : diOggi;
     }
-    return pianifica(chiaveDi(data), origini, destinazioni, ora, maxCambi, vietate, camminoMax) || null;
+    return pianifica(chiaveDi(data), origini, destinazioni, ora, maxCambi, vietate, camminoMax, esclusi) || null;
   }
 
   /**
@@ -819,12 +845,12 @@
    * ottenute vietando a turno le prime due linee. È lo stesso spazio di
    * ricerca che l'app esplora con i suoi tentativi, in piccolo.
    */
-  function soluzioni(data, origini, destinazioni, maxCambi, camminoMax, vietateBase) {
+  function soluzioni(data, origini, destinazioni, maxCambi, camminoMax, vietateBase, esclusi) {
     const ora = secondiDa(data);
     const pool = [];
     const firme = new Set();
     const raccogli = (vietate) => {
-      const esito = pianificaQuando(data, ora, origini, destinazioni, maxCambi, vietate, camminoMax);
+      const esito = pianificaQuando(data, ora, origini, destinazioni, maxCambi, vietate, camminoMax, esclusi);
       if (!esito) return null;
       const firma = firmaEsito(esito);
       if (!firme.has(firma)) { firme.add(firma); pool.push(esito); }
@@ -998,6 +1024,7 @@
     punteggio: punteggio,
     migliore: migliore,
     graduatoria: graduatoria,
+    costoDi: costoDi,
     PESI_MIGLIORE: PESI_MIGLIORE,
     /** Inietta intelligenza.js: da quel momento il criterio "combinato" ha i pesi. */
     impostaIntelligenza: function (modulo) {

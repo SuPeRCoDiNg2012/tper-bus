@@ -4,6 +4,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
+const crypto = require('node:crypto');
 
 const cartella = path.join(__dirname, '..', 'data');
 const leggi = (nome) => JSON.parse(fs.readFileSync(path.join(cartella, nome), 'utf8'));
@@ -14,7 +15,25 @@ const fermate = leggi('fermate.json');
 const lineePerFermata = leggi('linee-per-fermata.json');
 const treniRt = leggi('treni-rt.json');
 const treniCorse = leggi('treni-corse.json');
+const versione = leggi('versione.json');
 const Linee = require('../linee');
+
+test('manifesto: hash, byte e conteggi corrispondono ai file pubblicati', () => {
+  assert.equal(versione.schema, 1);
+  assert.match(versione.versione, /^[0-9a-f]{32}$/);
+  assert.equal(versione.data, orari.aggiornato);
+  Object.entries(versione.file).forEach(([nome, voce]) => {
+    const contenuto = fs.readFileSync(path.join(cartella, nome));
+    assert.equal(voce.byte, contenuto.length, 'byte diversi per ' + nome);
+    assert.equal(voce.sha256, crypto.createHash('sha256').update(contenuto).digest('hex'),
+      'sha256 diverso per ' + nome);
+  });
+  assert.equal(versione.conteggi.fermate, fermate.fermate.length);
+  assert.equal(versione.conteggi.fermateConLinee, Object.keys(lineePerFermata.linee).length);
+  assert.equal(versione.conteggi.corse, orari.corse.length);
+  assert.equal(versione.conteggi.servizi, orari.servizi.length);
+  assert.equal(versione.conteggi.forme, tracciati.forme.length);
+});
 
 test('treni in tempo reale: la mappa usa fermate e codici RF validi', () => {
   const ids = new Set(fermate.fermate.map((f) => f.id));

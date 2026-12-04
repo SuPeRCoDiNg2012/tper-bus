@@ -21,7 +21,8 @@
  * USO
  *   node scripts/scadenze.js
  *   node scripts/scadenze.js --oggi 2026-12-03
- *   GIORNI_SCADENZA_AVVISO=21 node scripts/scadenze.js
+ *   node scripts/scadenze.js --promemoria
+ *   GIORNI_SCADENZA_AVVISO=21 node scripts/scadenze.js --promemoria
  */
 
 const fs = require('fs');
@@ -400,6 +401,27 @@ function problemiDi(risultato) {
     .concat((risultato.controlli || []).filter((controllo) => controllo.livello === 'errore'));
 }
 
+/**
+ * Problemi usati dal promemoria periodico: a differenza della pipeline, che
+ * diventa rossa solo a periodo scaduto, qui basta l'avviso per aprire una
+ * issue con 15-20 giorni di anticipo.
+ */
+function problemiPromemoria(risultato) {
+  const elenco = [];
+  (risultato.esiti || []).forEach((esito) => {
+    if (esito.livello !== 'avviso' && esito.livello !== 'errore') return;
+    elenco.push({
+      fonte: esito.fonte,
+      messaggio: 'valido fino al ' + (esito.fine || '?') +
+        (esito.giorni == null ? '' : ' (' + esito.giorni + ' giorni)')
+    });
+  });
+  (risultato.controlli || [])
+    .filter((controllo) => controllo.livello === 'errore')
+    .forEach((controllo) => elenco.push(controllo));
+  return elenco;
+}
+
 /** Problemi solo di freschezza dei download (per il riepilogo della CLI). */
 function problemiFreschezzaDi(risultato) {
   return (risultato.freschezza || [])
@@ -500,7 +522,16 @@ function main() {
     }
   }
 
-  const problemi = problemiDi(risultato).concat(problemiFreschezzaDi(risultato));
+  let problemi = problemiDi(risultato).concat(problemiFreschezzaDi(risultato));
+  if (argomenti.includes('--promemoria')) {
+    const visti = new Set(problemi.map((problema) => problema.fonte + '|' + problema.messaggio));
+    problemiPromemoria(risultato).forEach((problema) => {
+      const chiave = problema.fonte + '|' + problema.messaggio;
+      if (visti.has(chiave)) return;
+      visti.add(chiave);
+      problemi.push(problema);
+    });
+  }
   if (problemi.length) {
     console.error('\nScadenze non rispettate: ' + problemi.map((problema) => problema.fonte).join(', '));
     process.exitCode = 1;
@@ -519,6 +550,7 @@ module.exports = {
   raccogliScadenze,
   riepilogo,
   problemiDi,
+  problemiPromemoria,
   problemiFreschezzaDi,
   controllaScadenze
 };

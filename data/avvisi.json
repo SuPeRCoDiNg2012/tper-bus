@@ -1,0 +1,28 @@
+{
+  "schema": 1,
+  "aggiornato": "2026-12-04",
+  "fonte": "TPER RSS + redazione",
+  "feed": "https://www.tper.it/taxonomy/term/33/all/rss.xml",
+  "avvisi": [
+    {
+      "id": "tper-0d4c7e44e677",
+      "titolo": "Sciopero generale nazionale di venerdì 4 dicembre: modalità per i servizi Tper",
+      "testo": "SERVIZI DI BUS TPER DI BOLOGNA E FERRARA NON GARANTITI DALLE ORE 8.30 ALLE ORE 16.30 E DALLE ORE 19.30 A FINE SERVIZIO Per l’intera giornata di venerdì 4 dicembre le organizzazioni sindacali Confederazione Unitaria di Base (CUB), Sindacato Generale di Base (SGB), Associazione Difesa Lavoratrici e Lavoratori Varese (ADL Varese), Sindacato Intercategoriale Cobas (SI-Cobas) Confederazione Italiana di Base Unicobas (CIB Unicobas), Sindacato Generale di Classe (S.G.C.), Sindacato di Base Multicategoriale (S.B.M.), … LEGGI TUTTO",
+      "url": "https://www.tper.it/sciopero4dicembre2026",
+      "fonte": "TPER",
+      "fonteUrl": "https://www.tper.it/taxonomy/term/33/all/rss.xml",
+      "categorie": [],
+      "tipo": "sciopero",
+      "gravita": "alta",
+      "linee": [],
+      "fermate": [],
+      "validFrom": "2026-12-04",
+      "validTo": "2026-12-04",
+      "pubblicato": "2026-11-24",
+      "aggiornato": "2026-11-24",
+      "verificato": false,
+      "certezza": "media",
+      "nota": "Date dichiarate nel testo."
+    }
+  ]
+}

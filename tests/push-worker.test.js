@@ -8,6 +8,8 @@ const assert = require('node:assert/strict');
 
 let Worker;
 let consegna;
+let controllaAvvisi;
+let normalizzaPreferiti;
 let controllaGuardia;
 let guardiaPrioritaria;
 let limiteGuardia;
@@ -79,8 +81,8 @@ function kvFinta(iniziale) {
   };
 }
 
-function richiesta(corpo, origine) {
-  return new Request('https://worker.example/prova', {
+function richiesta(corpo, origine, percorso) {
+  return new Request('https://worker.example/' + (percorso || 'prova'), {
     method: 'POST',
     headers: Object.assign(
       { 'content-type': 'application/json' },
@@ -94,6 +96,8 @@ test.before(async () => {
   const modulo = await import('../push/worker.js');
   Worker = modulo.default;
   consegna = modulo.consegna;
+  controllaAvvisi = modulo.controllaAvvisi;
+  normalizzaPreferiti = modulo.normalizzaPreferiti;
   controllaGuardia = modulo.controllaGuardia;
   guardiaPrioritaria = modulo.guardiaPrioritaria;
   limiteGuardia = modulo.limiteGuardia;
@@ -801,6 +805,164 @@ test('una cancellazione totale Trenitalia si riconosce dal trip_id già noto', a
   } finally {
     global.fetch = fetchOriginale;
   }
+});
+
+test('gli avvisi gravi e verificati raggiungono solo i preferiti che li riguardano', async () => {
+  const { sottoscrizione, env } = await chiaviProva();
+  const record = await recordGuardia(sottoscrizione, {
+    preferiti: { linee: ['20', '21'], fermate: ['10002'] }
+  });
+  const adesso = new Date(2026, 11, 4, 9, 0, 0).getTime();
+  const avviso = {
+    id: 'a1',
+    titolo: 'Deviazione linee 20 e 21',
+    testo: 'Le linee 20 e 21 sono deviate.',
+    fonte: 'TPER',
+    url: 'https://www.tper.it/a1',
+    validFrom: '2026-12-04',
+    validTo: '2026-12-04',
+    gravita: 'alta',
+    tipo: 'deviazione',
+    verificato: true,
+    linee: ['20'],
+    fermate: []
+  };
+  const fetchOriginale = global.fetch;
+  let invii = 0;
+  global.fetch = async () => { invii += 1; return new Response('', { status: 201 }); };
+  try {
+    const primo = await controllaAvvisi(env, 'test', record, adesso, vapidProva(env), { avvisi: [avviso] });
+    assert.equal(primo.inviati, 1);
+    assert.equal(invii, 1);
+    assert.ok(record.avvisiInviate.tags['avviso-a1']);
+    // Lo stesso avviso non riparte al controllo successivo.
+    const secondo = await controllaAvvisi(env, 'test', record, adesso + 15 * 60000, vapidProva(env), { avvisi: [avviso] });
+    assert.equal(secondo.inviati, 0);
+    assert.equal(invii, 1);
+    // Un avviso non verificato, scaduto o di gravità bassa non parte.
+    const nonVerificato = Object.assign({}, avviso, { id: 'a2', verificato: false });
+    const scaduto = Object.assign({}, avviso, { id: 'a3', validTo: '2026-12-03' });
+    const lieve = Object.assign({}, avviso, { id: 'a4', gravita: 'media' });
+    const terzo = await controllaAvvisi(env, 'test', record, adesso + 30 * 60000, vapidProva(env), {
+      avvisi: [nonVerificato, scaduto, lieve]
+    });
+    assert.equal(terzo.inviati, 0);
+    assert.equal(invii, 1);
+  } finally {
+    global.fetch = fetchOriginale;
+  }
+});
+
+test('gli avvisi globali arrivano a tutti e il tetto giornaliero li ferma', async () => {
+  const { sottoscrizione, env } = await chiaviProva();
+  const record = await recordGuardia(sottoscrizione, {
+    preferiti: { linee: [], fermate: ['10002'] }
+  });
+  const adesso = new Date(2026, 11, 4, 9, 0, 0).getTime();
+  const globale = {
+    id: 'sciopero',
+    titolo: 'Sciopero generale',
+    testo: 'Servizio non garantito.',
+    fonte: 'TPER',
+    url: 'https://www.tper.it/sciopero',
+    validFrom: '2026-12-04',
+    validTo: '2026-12-04',
+    gravita: 'alta',
+    tipo: 'sciopero',
+    verificato: true,
+    linee: [],
+    fermate: []
+  };
+  const fetchOriginale = global.fetch;
+  let invii = 0;
+  global.fetch = async () => { invii += 1; return new Response('', { status: 201 }); };
+  try {
+    const esito = await controllaAvvisi(env, 'test', record, adesso, vapidProva(env), { avvisi: [globale] });
+    assert.equal(esito.inviati, 1);
+    assert.equal(invii, 1);
+    const pieno = Object.assign({}, record, {
+      avvisiInviate: {
+        giorno: giornoBologna(adesso),
+        tags: { 'avviso-uno': adesso, 'avviso-due': adesso }
+      }
+    });
+    const bloccato = await controllaAvvisi(env, 'test', pieno, adesso, vapidProva(env), {
+      avvisi: [Object.assign({}, globale, { id: 'terzo' })]
+    });
+    assert.equal(bloccato.inviati, 0);
+    assert.equal(invii, 1);
+  } finally {
+    global.fetch = fetchOriginale;
+  }
+});
+
+test('un avviso inviato riprogramma il controllo anche senza promemoria', async () => {
+  const { sottoscrizione, env } = await chiaviProva();
+  const id = await idDi(sottoscrizione.endpoint);
+  const adesso = Date.now();
+  const record = await recordGuardia(sottoscrizione, {
+    preferiti: { linee: ['20'], fermate: [] },
+    prossimoAvvisi: adesso - 1,
+    avvisiInviate: { giorno: giornoBologna(adesso), tags: {} }
+  });
+  const kv = kvFinta({
+    ['sub:' + id]: JSON.stringify(record),
+    indice: JSON.stringify({ [id]: adesso - 1 })
+  });
+  env.PUSH_KV = kv;
+  env.ORIGIN = 'https://app.test/avvisi-cron';
+  svuotaCache();
+  const fetchOriginale = global.fetch;
+  global.fetch = async (url) => {
+    if (String(url).indexOf('/data/avvisi.json') >= 0) {
+      return new Response(JSON.stringify({
+        avvisi: [{
+          id: 'a-cron',
+          titolo: 'Deviazione linea 20',
+          testo: 'Deviazione.',
+          fonte: 'TPER',
+          url: 'https://www.tper.it/a-cron',
+          validFrom: giornoBologna(adesso),
+          validTo: giornoBologna(adesso),
+          gravita: 'alta',
+          tipo: 'deviazione',
+          verificato: true,
+          linee: ['20'],
+          fermate: []
+        }]
+      }), { status: 200, headers: { 'content-type': 'application/json' } });
+    }
+    return new Response('', { status: 201 });
+  };
+  try {
+    await consegna(env);
+    const indiceDopo = JSON.parse(kv.mappa.get('indice'));
+    assert.ok(indiceDopo[id] > adesso + 14 * 60000, 'il prossimo controllo avvisi deve restare in indice');
+    const recordDopo = JSON.parse(kv.mappa.get('sub:' + id));
+    assert.ok(recordDopo.avvisiInviate.tags['avviso-a-cron']);
+  } finally {
+    global.fetch = fetchOriginale;
+  }
+});
+
+test('una sincronizzazione senza promemoria non resta appesa nell’indice', async () => {
+  const { sottoscrizione } = await chiaviProva();
+  const id = await idDi(sottoscrizione.endpoint);
+  const kv = kvFinta({});
+  const risposta = await Worker.fetch(
+    richiesta({ sottoscrizione: sottoscrizione, promemoria: [], preferiti: { linee: [], fermate: [] } }, 'https://app.test', 'promemoria'),
+    { PUSH_KV: kv, ORIGIN: 'https://app.test' }
+  );
+  assert.equal(risposta.status, 200);
+  const indice = kv.mappa.has('indice') ? JSON.parse(kv.mappa.get('indice')) : {};
+  assert.equal(indice[id], undefined, 'senza promemoria e senza preferiti non c’è una sveglia da tenere');
+});
+
+test('normalizzaPreferiti toglie duplicati e valori non validi', () => {
+  assert.deepEqual(normalizzaPreferiti({
+    linee: ['20', '20', '13A', '!!', 'N3'],
+    fermate: ['10002', '10002', '']
+  }), { linee: ['20', '13A', 'N3'], fermate: ['10002'] });
 });
 
 test('la guardia rispetta il silenzio notturno e normalizza i campi live', async () => {

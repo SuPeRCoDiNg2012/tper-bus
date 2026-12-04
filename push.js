@@ -20,6 +20,21 @@
 
   let chiaveCache = null;
   let promemoriaInCoda = [];
+  let preferitiInCoda = { linee: [], fermate: [] };
+
+  function normalizzaPreferiti(preferiti) {
+    const p = preferiti || {};
+    return {
+      linee: Array.isArray(p.linee)
+        ? Array.from(new Set(p.linee.map((voce) => String(voce).trim().toUpperCase())
+          .filter((voce) => /^[A-Z0-9]{1,5}$/.test(voce)))).slice(0, 24)
+        : [],
+      fermate: Array.isArray(p.fermate)
+        ? Array.from(new Set(p.fermate.map((voce) => String(voce).trim())
+          .filter(Boolean))).slice(0, 24)
+        : []
+    };
+  }
 
   function base() {
     return String(ENDPOINT).replace(/\/+$/, '');
@@ -120,7 +135,11 @@
           applicationServerKey: chiave
         });
       }
-      await chiama('/iscrizione', { sottoscrizione: sotto.toJSON(), promemoria: promemoriaInCoda });
+      await chiama('/iscrizione', {
+        sottoscrizione: sotto.toJSON(),
+        promemoria: promemoriaInCoda,
+        preferiti: preferitiInCoda
+      });
     } catch (errore) {
       return { esito: 'errore', dettaglio: String(errore && errore.message ? errore.message : errore) };
     }
@@ -150,7 +169,7 @@
    * l'elenco viene sincronizzato subito, così quello che l'app sa (l'ultima
    * corsa di stasera) arriva anche se poi l'app viene chiusa.
    */
-  async function sincronizza(elenco) {
+  async function sincronizza(elenco, preferiti) {
     // Si tengono i promemoria più vicini, non i primi arrivati: con i controlli
     // di ritardo in coda, un taglio per ordine di inserimento poteva lasciare
     // fuori proprio quelli di oggi.
@@ -160,15 +179,24 @@
         .sort((a, b) => Number(a.quando) - Number(b.quando))
         .slice(0, LIMITE_PROMEMORIA)
       : [];
+    preferitiInCoda = normalizzaPreferiti(preferiti || preferitiInCoda);
     if (!attivo()) return { esito: 'spento' };
     const sotto = await sottoscrizione();
     if (!sotto) return { esito: 'senza-sottoscrizione' };
     try {
-      await chiama('/promemoria', { sottoscrizione: sotto.toJSON(), promemoria: promemoriaInCoda });
+      await chiama('/promemoria', {
+        sottoscrizione: sotto.toJSON(),
+        promemoria: promemoriaInCoda,
+        preferiti: preferitiInCoda
+      });
       return { esito: 'ok', quanti: promemoriaInCoda.length };
     } catch (errore) {
       return { esito: 'errore' };
     }
+  }
+
+  function preferiti() {
+    return { linee: preferitiInCoda.linee.slice(), fermate: preferitiInCoda.fermate.slice() };
   }
 
   /**
@@ -577,6 +605,7 @@
     attiva: attiva,
     spegni: spegni,
     sincronizza: sincronizza,
+    preferiti: preferiti,
     pianificaPartenze: pianificaPartenze,
     pianificaControlloRitardo: pianificaControlloRitardo,
     pianificaUscita: pianificaUscita,

@@ -2,12 +2,12 @@
 
 /* Aggiornamento del dataset senza ripubblicare l'app.
  *
- * L'app nativa aggiorna fermate e linee leggendo la copia pubblicata: due HEAD
- * per la firma, un GET solo se la firma è cambiata. Qui la rete è tutta finta:
- * HEAD e JSON arrivano da `route.fulfill`, e il resto delle richieste esterne
- * viene annullato. L'orologio è fermo e si fa avanzare a mano, così online,
- * ritorno in primo piano e mezzanotte non dipendono dal momento in cui gira il
- * test.
+ * L'app nativa aggiorna fermate e linee leggendo la copia pubblicata: una sola
+ * richiesta a data/versione.json per la firma e i conteggi, un GET solo se la
+ * firma è cambiata. Qui la rete è tutta finta: manifest e JSON arrivano da
+ * `route.fulfill`, e il resto delle richieste esterne viene annullato.
+ * L'orologio è fermo e si fa avanzare a mano, così online, ritorno in primo
+ * piano e mezzanotte non dipendono dal momento in cui gira il test.
  *
  * Il caso che conta davvero è quello che non produce errori: una regressione
  * qui non rompe la schermata, lascia solo i dati vecchi. Per questo ogni test
@@ -26,6 +26,9 @@ const K_LINEE = 'tperzc_linee_v2';
 const K_COLORI = 'tperzc_colori_v1';
 const K_VERSIONE = 'tperzc_versione_dati_v1';
 
+const VERSIONE_VECCHIA = 'versione-vecchia-2026-12-01';
+const VERSIONE_NUOVA = 'versione-nuova-2026-12-03';
+
 const FERMATE_VECCHIE = {
   fermate: [{ id: 'TEST1', nome: 'Fermata Vecchia', tipo: 'bus', zona: '500', lat: 44.49, lon: 11.34 }],
   aggiornato: '2026-12-01'
@@ -37,8 +40,28 @@ const FERMATE_NUOVE = {
 };
 const LINEE_NUOVE = { linee: { TEST1: ['21'] }, aggiornato: '2026-12-03' };
 const COLORI = { linee: { '20': ['#112233', '#ffffff'], '21': ['#445566', '#ffffff'] } };
-const MODIFICA_VECCHIA = 'Mon, 01 Dec 2026 08:00:00 GMT';
-const MODIFICA_NUOVA = 'Tue, 02 Dec 2026 09:00:00 GMT';
+
+function fermateFinte(quante, prefisso) {
+  return {
+    fermate: Array.from({ length: quante }, (_, indice) => ({
+      id: (prefisso || 'TEST') + indice,
+      nome: 'Fermata ' + indice,
+      tipo: 'bus',
+      zona: '500',
+      lat: 44.49,
+      lon: 11.34
+    })),
+    aggiornato: '2026-12-03'
+  };
+}
+
+function lineeFinte(quante, prefisso) {
+  const linee = {};
+  for (let indice = 0; indice < quante; indice += 1) {
+    linee[(prefisso || 'TEST') + indice] = ['21'];
+  }
+  return { linee: linee, aggiornato: '2026-12-03' };
+}
 
 function leggiCache(page, chiave) {
   return page.evaluate((k) => JSON.parse(localStorage.getItem(k) || 'null'), chiave);
@@ -48,35 +71,33 @@ function impostaVersione(page, valore) {
   return page.evaluate(([k, v]) => localStorage.setItem(k, v), [K_VERSIONE, valore]);
 }
 
-// La stessa firma che calcola firmaDatiPubblicati: headers visti dal browser,
-// non quelli scritti nel test. Così non si dipende da come Playwright
-// normalizza content-length su una HEAD.
+// La stessa firma che calcola firmaDatiPubblicati: una GET al manifesto, non
+// due HEAD. Così il test non dipende da come Playwright normalizza gli header.
 function firma(page) {
   return page.evaluate(async (base) => {
-    const testa = async (nome) => {
-      const r = await fetch(base + nome + '?controllo=' + Date.now(), {
-        method: 'HEAD',
-        cache: 'no-store'
-      });
-      return [r.headers.get('last-modified') || '', r.headers.get('content-length') || ''].join('|');
-    };
-    return (await testa('fermate.json')) + '#' + (await testa('orari.json.gz'));
+    const r = await fetch(base + 'versione.json?controllo=' + Date.now(), { cache: 'no-store' });
+    const dati = await r.json();
+    return dati.versione;
   }, DATI);
 }
 
-/* Un telefono con la copia locale già piena. Le tre opzioni coprono solo ciò
- * che cambia il flusso: l'ora di partenza (mezzanotte), l'assenza di rete
- * (`offline`) e i file che rispondono male (`errore`: 404, JSON rotto oppure
- * HEAD della firma). I contatori dicono quante HEAD e quante GET sono partite
- * davvero. */
+/* Un telefono con la copia locale già piena. Le opzioni coprono solo ciò che
+ * cambia il flusso: l'ora di partenza (mezzanotte), l'assenza di rete, i file
+ * che rispondono male e le dimensioni dei dataset (per le guardie sui cali).
+ * I contatori dicono quante richieste sono partite davvero. */
 async function prepara(page, opzioni = {}) {
   const stato = {
-    ultimaModifica: MODIFICA_VECCHIA,
+    versione: VERSIONE_VECCHIA,
+    conteggi: Object.assign({ fermate: 1, fermateConLinee: 1 }, opzioni.conteggi || {}),
     offline: opzioni.offline === true,
     errore: opzioni.errore || null,
-    richieste: { head: 0, fermate: 0, linee: 0 }
+    richieste: { versione: 0, fermate: 0, linee: 0 }
   };
   const ora = opzioni.ora || new Date(2026, 11, 3, 12, 0, 0);
+  const fermateVecchie = opzioni.vecchie || FERMATE_VECCHIE;
+  const lineeVecchie = opzioni.lineeVecchie || LINEE_VECCHIE;
+  const fermateNuove = opzioni.nuove || FERMATE_NUOVE;
+  const lineeNuove = opzioni.lineeNuove || LINEE_NUOVE;
 
   await page.clock.install({ time: ora });
   await page.addInitScript(({ fermate, linee, colori }) => {
@@ -90,7 +111,7 @@ async function prepara(page, opzioni = {}) {
       // usa l'origine pubblicata invece dei file locali.
       window.androidBridge = {};
     } catch (errore) { /* storage negato */ }
-  }, { fermate: FERMATE_VECCHIE, linee: LINEE_VECCHIE, colori: COLORI });
+  }, { fermate: fermateVecchie, linee: lineeVecchie, colori: COLORI });
 
   if (stato.offline) {
     await page.addInitScript(() => {
@@ -107,12 +128,24 @@ async function prepara(page, opzioni = {}) {
 
     const nome = url.pathname.split('/').pop();
     const cors = { 'access-control-allow-origin': '*' };
-    if (route.request().method() === 'HEAD') {
-      stato.richieste.head += 1;
+    if (nome === 'versione.json') {
+      stato.richieste.versione += 1;
       if (stato.errore === 'head') return route.fulfill({ status: 500, headers: cors });
       return route.fulfill({
         status: 200,
-        headers: Object.assign({ 'last-modified': stato.ultimaModifica }, cors)
+        headers: Object.assign({ 'content-type': 'application/json' }, cors),
+        body: JSON.stringify({
+          schema: 1,
+          versione: stato.versione,
+          data: '2026-12-03',
+          conteggi: Object.assign({
+            fermate: 1,
+            fermateConLinee: 1,
+            corse: 100,
+            servizi: 10,
+            forme: 20
+          }, stato.conteggi)
+        })
       });
     }
     if (nome === 'fermate.json') {
@@ -121,7 +154,7 @@ async function prepara(page, opzioni = {}) {
       return route.fulfill({
         status: 200,
         headers: Object.assign({ 'content-type': 'application/json' }, cors),
-        body: stato.errore === 'json' ? '{ fermate: ' : JSON.stringify(FERMATE_NUOVE)
+        body: stato.errore === 'json' ? '{ fermate: ' : JSON.stringify(fermateNuove)
       });
     }
     if (nome === 'linee-per-fermata.json') {
@@ -130,7 +163,7 @@ async function prepara(page, opzioni = {}) {
       return route.fulfill({
         status: 200,
         headers: Object.assign({ 'content-type': 'application/json' }, cors),
-        body: JSON.stringify(LINEE_NUOVE)
+        body: JSON.stringify(lineeNuove)
       });
     }
     if (nome === 'linee-colori.json') {
@@ -148,7 +181,7 @@ async function prepara(page, opzioni = {}) {
   await page.goto('/?fermata=TEST1');
   await expect(page.locator('#vista-orari')).toBeVisible({ timeout: 15000 });
   await expect(page.locator('#vista-orari .orari-nome'))
-    .toHaveText('Fermata Vecchia', { timeout: 15000 });
+    .toHaveText(opzioni.nomeAtteso || 'Fermata Vecchia', { timeout: 15000 });
   return stato;
 }
 
@@ -156,10 +189,10 @@ test('stessa versione: nessun download e resta la cache', async ({ page }) => {
   const stato = await prepara(page);
   const versione = await firma(page);
   await impostaVersione(page, versione);
-  stato.richieste.head = 0;
+  stato.richieste.versione = 0;
 
   await page.clock.fastForward(2000);
-  await expect.poll(() => stato.richieste.head, { timeout: 10000 }).toBeGreaterThanOrEqual(2);
+  await expect.poll(() => stato.richieste.versione, { timeout: 10000 }).toBeGreaterThanOrEqual(1);
   await page.waitForTimeout(400);
 
   assert.equal(stato.richieste.fermate, 0, 'fermate.json non deve essere scaricato');
@@ -173,7 +206,7 @@ test('versione nuova: scarica, applica e ridisegna', async ({ page }) => {
   const stato = await prepara(page);
   const vecchia = await firma(page);
   await impostaVersione(page, vecchia);
-  stato.ultimaModifica = MODIFICA_NUOVA;
+  stato.versione = VERSIONE_NUOVA;
 
   await page.clock.fastForward(2000);
   await expect(page.locator('#vista-orari .orari-nome'))
@@ -190,19 +223,17 @@ test('versione nuova: scarica, applica e ridisegna', async ({ page }) => {
 
 // Senza firma la versione pubblicata resta sconosciuta: l'app non può dire
 // «è la stessa», quindi deve scaricare e applicare il dataset. Se smettesse di
-// farlo, una HEAD rotta (proxy, WAF, file non servito in HEAD) bloccherebbe
-// gli aggiornamenti per sempre.
+// farlo, un manifesto rotto (proxy, WAF, file non servito) bloccherebbe gli
+// aggiornamenti per sempre.
 test('firma non disponibile: scarica e applica comunque', async ({ page }) => {
   const stato = await prepara(page, { errore: 'head' });
-  // La firma non si può calcolare: in cache resta una versione vecchia
-  // qualsiasi, come quella lasciata da un aggiornamento precedente.
   await impostaVersione(page, 'versione-vecchia');
 
   await page.clock.fastForward(2000);
   await expect(page.locator('#vista-orari .orari-nome'))
     .toHaveText('Fermata Nuova', { timeout: 15000 });
 
-  assert.ok(stato.richieste.head >= 2, 'la firma va tentata su fermate e orari');
+  assert.ok(stato.richieste.versione >= 1, 'il manifesto va tentato');
   assert.ok(stato.richieste.fermate > 0, 'senza firma il dataset va scaricato');
   assert.ok(stato.richieste.linee > 0);
   const cache = await leggiCache(page, K_FERMATE);
@@ -222,7 +253,7 @@ for (const [titolo, errore] of [
     const stato = await prepara(page, { errore });
     const vecchia = await firma(page);
     await impostaVersione(page, vecchia);
-    stato.ultimaModifica = MODIFICA_NUOVA;
+    stato.versione = VERSIONE_NUOVA;
 
     await page.clock.fastForward(2000);
     await expect.poll(() => stato.richieste.fermate, { timeout: 10000 }).toBeGreaterThan(0);
@@ -235,6 +266,45 @@ for (const [titolo, errore] of [
     await expect(page.locator('#vista-orari .orari-nome')).toHaveText('Fermata Vecchia');
   });
 }
+
+test('dataset troncato: i conteggi del manifesto non tornano e non viene applicato', async ({ page }) => {
+  const stato = await prepara(page, {
+    conteggi: { fermate: 10, fermateConLinee: 1 }
+  });
+  const vecchia = await firma(page);
+  await impostaVersione(page, vecchia);
+  stato.versione = VERSIONE_NUOVA;
+
+  await page.clock.fastForward(2000);
+  await expect.poll(() => stato.richieste.fermate, { timeout: 10000 }).toBeGreaterThan(0);
+  await page.waitForTimeout(600);
+
+  assert.equal((await leggiCache(page, K_FERMATE)).fermate[0].nome, 'Fermata Vecchia',
+    'un dataset con meno fermate del manifesto non deve sostituire la copia locale');
+  assert.equal(await page.evaluate((k) => localStorage.getItem(k), K_VERSIONE), vecchia);
+});
+
+test('calo oltre il 10%: la copia locale resta anche se il manifesto è coerente', async ({ page }) => {
+  const stato = await prepara(page, {
+    vecchie: fermateFinte(100),
+    lineeVecchie: lineeFinte(100),
+    nuove: fermateFinte(50),
+    lineeNuove: lineeFinte(50),
+    conteggi: { fermate: 50, fermateConLinee: 50 },
+    nomeAtteso: 'Fermata 1'
+  });
+  const vecchia = await firma(page);
+  await impostaVersione(page, vecchia);
+  stato.versione = VERSIONE_NUOVA;
+
+  await page.clock.fastForward(2000);
+  await expect.poll(() => stato.richieste.fermate, { timeout: 10000 }).toBeGreaterThan(0);
+  await page.waitForTimeout(600);
+
+  assert.equal((await leggiCache(page, K_FERMATE)).fermate.length, 100);
+  assert.equal((await leggiCache(page, K_FERMATE)).fermate[1].nome, 'Fermata 1');
+  assert.equal(await page.evaluate((k) => localStorage.getItem(k), K_VERSIONE), vecchia);
+});
 
 test('avvio offline: usa il dataset in localStorage', async ({ page }) => {
   const stato = await prepara(page, { offline: true });
@@ -255,15 +325,15 @@ test('evento online: ricontrolla e applica', async ({ page }) => {
   const stato = await prepara(page);
   const vecchia = await firma(page);
   await impostaVersione(page, vecchia);
-  stato.richieste.head = 0;
+  stato.richieste.versione = 0;
 
   await page.clock.fastForward(2000);
-  await expect.poll(() => stato.richieste.head, { timeout: 10000 }).toBeGreaterThanOrEqual(2);
+  await expect.poll(() => stato.richieste.versione, { timeout: 10000 }).toBeGreaterThanOrEqual(1);
   await page.waitForTimeout(300);
 
-  stato.ultimaModifica = MODIFICA_NUOVA;
+  stato.versione = VERSIONE_NUOVA;
   // Il controllo è limitato a uno ogni 5 minuti: senza il salto l'evento non
-  // farebbe partire nessuna HEAD e il test non proverebbe il listener.
+  // farebbe partire nessuna richiesta e il test non proverebbe il listener.
   await page.clock.fastForward(5 * 60 * 1000 + 1000);
   await page.evaluate(() => window.dispatchEvent(new Event('online')));
 
@@ -276,13 +346,13 @@ test('tornando in primo piano ricontrolla e applica', async ({ page }) => {
   const stato = await prepara(page);
   const vecchia = await firma(page);
   await impostaVersione(page, vecchia);
-  stato.richieste.head = 0;
+  stato.richieste.versione = 0;
 
   await page.clock.fastForward(2000);
-  await expect.poll(() => stato.richieste.head, { timeout: 10000 }).toBeGreaterThanOrEqual(2);
+  await expect.poll(() => stato.richieste.versione, { timeout: 10000 }).toBeGreaterThanOrEqual(1);
   await page.waitForTimeout(300);
 
-  stato.ultimaModifica = MODIFICA_NUOVA;
+  stato.versione = VERSIONE_NUOVA;
   await page.clock.fastForward(5 * 60 * 1000 + 1000);
   await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
 
@@ -295,13 +365,13 @@ test('a mezzanotte ricontrolla e applica', async ({ page }) => {
   const stato = await prepara(page, { ora: new Date(2026, 11, 3, 23, 59, 50) });
   const vecchia = await firma(page);
   await impostaVersione(page, vecchia);
-  stato.richieste.head = 0;
+  stato.richieste.versione = 0;
 
   await page.clock.fastForward(2000);
-  await expect.poll(() => stato.richieste.head, { timeout: 10000 }).toBeGreaterThanOrEqual(2);
+  await expect.poll(() => stato.richieste.versione, { timeout: 10000 }).toBeGreaterThanOrEqual(1);
   await page.waitForTimeout(300);
 
-  stato.ultimaModifica = MODIFICA_NUOVA;
+  stato.versione = VERSIONE_NUOVA;
   // Il timer è alle 00:00:03: da 23:59:52 bastano 11 secondi.
   await page.clock.fastForward(11000);
 

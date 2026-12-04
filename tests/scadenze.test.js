@@ -105,6 +105,21 @@ test('scadenze: un download fermo oltre soglia è un problema a parte', () => {
   assert.match(API.riepilogo(risultato), /Download delle fonti/);
 });
 
+test('scadenze: il promemoria considera problema anche il solo avviso', () => {
+  const risultato = {
+    oggi: '2026-12-03',
+    esiti: [
+      { fonte: 'PDF S2A', fine: '2026-12-12', giorni: 9, livello: 'avviso' },
+      { fonte: 'GTFS TPER', fine: '2027-06-05', giorni: 184, livello: 'ok' }
+    ],
+    controlli: []
+  };
+  const problemi = API.problemiPromemoria(risultato);
+  assert.equal(problemi.length, 1);
+  assert.match(problemi[0].messaggio, /9 giorni/);
+  assert.equal(API.problemiDi(risultato).length, 0, 'la pipeline resta verde finché non è scaduto');
+});
+
 test('scadenze: un PDF incoerente con periodi-validita.json è un problema', () => {
   const risultato = {
     oggi: '2026-12-03',

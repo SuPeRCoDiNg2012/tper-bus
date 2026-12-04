@@ -31,6 +31,7 @@ test('prova fonti: una pagina HTML al posto del file è sospetta', () => {
 test('prova fonti: elenco predefinito e override da ambiente', () => {
   const predefinite = API.elencoFonti({});
   assert.equal(predefinite.length, 7);
+  assert.equal(new Set(predefinite.map((voce) => voce.gruppo)).size, 4);
   const host = predefinite.map((voce) => API.hostDi(voce.url));
   assert.ok(host.includes('opendata.comune.bologna.it'));
   assert.ok(host.includes('dati.emilia-romagna.it'));
@@ -47,6 +48,25 @@ test('prova fonti: elenco predefinito e override da ambiente', () => {
   assert.equal(conOverride[0].url, 'https://esempio.test/fermate.json');
   assert.equal(conOverride[2].url, 'https://esempio.test/s2a.pdf');
   assert.equal(conOverride[3].url, 'https://esempio.test/s1.pdf');
+});
+
+test('prova fonti: le alternative delle fermate contano come un solo gruppo', () => {
+  const esiti = [
+    { fonte: 'ODS v2.1', gruppo: 'fermate', esito: 'bloccato' },
+    { fonte: 'ODS v2', gruppo: 'fermate', esito: 'bloccato' },
+    { fonte: 'CKAN', gruppo: 'fermate', esito: 'errore' },
+    { fonte: 'TPER XML', gruppo: 'fermate', esito: 'ok' },
+    { fonte: 'SolWeb', gruppo: 'solweb', esito: 'ok' },
+    { fonte: 'PDF S2A', gruppo: 'pdf-s2a', esito: 'ok' },
+    { fonte: 'PDF S1', gruppo: 'pdf-s1', esito: 'ok' }
+  ];
+  assert.deepEqual(API.gruppiFalliti(esiti), []);
+  assert.equal(API.superaSoglia(esiti, 2), false);
+
+  esiti[4].esito = 'bloccato';
+  esiti[5].esito = 'bloccato';
+  assert.deepEqual(API.gruppiFalliti(esiti), ['solweb', 'pdf-s2a']);
+  assert.equal(API.superaSoglia(esiti, 2), true);
 });
 
 test('prova fonti: la tabella riporta HTTP e latenza', () => {

@@ -37,13 +37,18 @@ const LIMITE_CARATTERI = 60000;
 
 const TITOLI = {
   pipeline: '[Aggiornamento dati] La pipeline notturna fallisce',
-  feed: '[Aggiornamento dati] Feed GTFS-RT fermo o non valido'
+  feed: '[Aggiornamento dati] Feed GTFS-RT fermo o non valido',
+  scadenze: '[Aggiornamento dati] Periodi di validità in scadenza',
+  fonti: '[Aggiornamento dati] Più fonti non raggiungibili'
 };
 
 const MARCATORI = {
   pipeline: '<!-- muovi-bologna-guasto-pipeline -->',
-  feed: '<!-- muovi-bologna-guasto-feed -->'
+  feed: '<!-- muovi-bologna-guasto-feed -->',
+  scadenze: '<!-- muovi-bologna-guasto-scadenze -->',
+  fonti: '<!-- muovi-bologna-guasto-fonti -->'
 };
+const TIPI = ['pipeline', 'feed', 'scadenze', 'fonti'];
 
 const NOMI_FONTI = {
   'gtfs-tper': 'GTFS TPER',
@@ -101,7 +106,7 @@ function tabellaFreschezza(statoFermate, statoFonti, oggi) {
 /** Corpo Markdown della issue di guasto. */
 function corpoGuasto(opzioni) {
   const scelte = opzioni || {};
-  const tipo = scelte.tipo === 'feed' ? 'feed' : 'pipeline';
+  const tipo = TIPI.includes(scelte.tipo) ? scelte.tipo : 'pipeline';
   const oggi = scelte.oggi || dataOggi();
   const runUrl = scelte.runUrl || '';
   const fase = scelte.fase || estraiFase(scelte.log);
@@ -120,7 +125,7 @@ function corpoGuasto(opzioni) {
     righe.push(String(scelte.probe || '').trim() || 'tabella non disponibile', '');
     righe.push('### Freschezza delle fonti', '');
     righe.push(tabellaFreschezza(scelte.statoFermate, scelte.statoFonti, oggi), '');
-  } else {
+  } else if (tipo === 'feed') {
     righe.push('La verifica dei feed GTFS-RT è fallita: un feed è fermo, irraggiungibile o ha cambiato forma.', '');
     righe.push('- **Data:** ' + oggi);
     if (runUrl) righe.push('- **Run:** ' + runUrl);
@@ -128,17 +133,44 @@ function corpoGuasto(opzioni) {
     righe.push('### Ultime righe della verifica', '', '```text');
     righe.push(ultimeRighe(scelte.log, 80) || 'log non disponibile');
     righe.push('```', '');
+  } else if (tipo === 'scadenze') {
+    righe.push('Uno o più periodi di validità degli orari sono scaduti o stanno per scadere.', '');
+    righe.push('- **Data:** ' + oggi);
+    if (runUrl) righe.push('- **Run:** ' + runUrl);
+    righe.push('', 'La pipeline notturna diventa rossa quando un periodo è scaduto. Per rinnovarlo:', '');
+    righe.push('1. `npm run periodo-pdf` legge i PDF S2A/S1 e propone il nuovo periodo;');
+    righe.push('2. `npm run periodo-pdf -- --scrivi` aggiorna `scripts/periodi-validita.json`;');
+    righe.push('3. rivedi le fasce stagionali indicate da `aggiungi-treni-locali.js` e `aggiungi-s1.js`;');
+    righe.push('4. rilancia la pipeline e verifica `npm run scadenze`.', '');
+    righe.push('### Tabella delle scadenze', '', '```text');
+    righe.push(ultimeRighe(scelte.log, 120) || 'tabella non disponibile');
+    righe.push('```', '');
+  } else {
+    righe.push('Più gruppi di fonti non rispondono o rispondono con un contenuto sbagliato.', '');
+    righe.push('- **Data:** ' + oggi);
+    if (runUrl) righe.push('- **Run:** ' + runUrl);
+    righe.push('', 'La sonda non blocca la pipeline, ma due gruppi indipendenti giù rendono probabile un guasto nei prossimi giorni.', '');
+    righe.push('### Prova delle fonti', '');
+    righe.push(String(scelte.probe || '').trim() || 'tabella non disponibile', '');
+    if (String(scelte.log || '').trim()) {
+      righe.push('### Ultime righe della sonda', '', '```text');
+      righe.push(ultimeRighe(scelte.log, 80));
+      righe.push('```', '');
+    }
   }
   return limita(righe.join('\n'));
 }
 
 /** Commento di chiusura quando la fonte torna a posto. */
 function corpoRientro(tipo, runUrl, oggi) {
-  const chiave = tipo === 'feed' ? 'feed' : 'pipeline';
-  const cosa = chiave === 'feed'
-    ? 'la verifica dei feed GTFS-RT è tornata valida'
-    : 'la pipeline notturna è tornata verde';
-  return MARCATORI[chiave] + '\n\nRientrato: ' + cosa + ' il ' + (oggi || dataOggi()) + '.' +
+  const chiave = TIPI.includes(tipo) ? tipo : 'pipeline';
+  const cose = {
+    pipeline: 'la pipeline notturna è tornata verde',
+    feed: 'la verifica dei feed GTFS-RT è tornata valida',
+    scadenze: 'i periodi di validità sono stati rinnovati',
+    fonti: 'tutte le fonti della sonda rispondono di nuovo'
+  };
+  return MARCATORI[chiave] + '\n\nRientrato: ' + cose[chiave] + ' il ' + (oggi || dataOggi()) + '.' +
     (runUrl ? '\n\nRun: ' + runUrl : '');
 }
 
@@ -276,12 +308,17 @@ function gestisciErrore(errore) {
 
 function main() {
   const args = argomenti(process.argv.slice(2));
-  const tipo = args.tipo === 'feed' ? 'feed' : 'pipeline';
+  const tipo = TIPI.includes(args.tipo) ? args.tipo : 'pipeline';
   const riuscito = args.stato === 'riuscito';
   const oggi = args.oggi || dataOggi();
   const runUrl = args['run-url'] || urlRun();
-  const log = leggiTesto(args.log || path.join(TMP,
-    tipo === 'feed' ? 'verifica-feed.log' : 'aggiorna-dati.log'));
+  const nomiLog = {
+    pipeline: 'aggiorna-dati.log',
+    feed: 'verifica-feed.log',
+    scadenze: 'scadenze.log',
+    fonti: 'prova-fonti.log'
+  };
+  const log = leggiTesto(args.log || path.join(TMP, nomiLog[tipo]));
 
   const corpo = riuscito
     ? corpoRientro(tipo, runUrl, oggi)
@@ -315,6 +352,7 @@ function main() {
 module.exports = {
   TITOLI,
   MARCATORI,
+  TIPI,
   NOMI_FONTI,
   LIMITE_CARATTERI,
   ultimeRighe,

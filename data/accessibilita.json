@@ -1,0 +1,8 @@
+{
+  "schema": 2,
+  "aggiornato": "2026-12-04",
+  "fonte": "",
+  "nota": "Nessun dato verificato è ancora disponibile. Il default è «sconosciuto»: l'app non deduce l'accessibilità di una fermata dal tipo di linea, dalla presenza della pedana sul mezzo o da OpenStreetMap. Ogni record verificato deve avere livello, fonte, fonteUrl, data di verifica e note.",
+  "livelli": ["accessibile", "parziale", "non-accessibile", "sconosciuto"],
+  "fermate": []
+}

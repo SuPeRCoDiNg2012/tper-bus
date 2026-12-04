@@ -144,7 +144,7 @@ async function apriImpostazioni(page) {
   await expect(page.locator('#impostazioni')).toBeVisible();
 }
 
-test('il primo avvio mostra una sola schermata e «Inizia» la chiude', async ({ page }) => {
+test('il primo avvio mostra una sola schermata e «Inizia» la chiude @smoke', async ({ page }) => {
   await senzaRete(page);
   await page.addInitScript(() => {
     try {
@@ -159,7 +159,7 @@ test('il primo avvio mostra una sola schermata e «Inizia» la chiude', async ({
   await expect(page.locator('#onboarding')).toBeHidden();
 });
 
-test('gli orari di una fermata mostrano le corse, senza etichette ripetute', async ({ page }) => {
+test('gli orari di una fermata mostrano le corse, senza etichette ripetute @smoke', async ({ page }) => {
   await senzaRete(page, { hellobus: true });
   await page.goto('/?fermata=100');
   const vista = page.locator('#vista-orari');
@@ -173,7 +173,7 @@ test('gli orari di una fermata mostrano le corse, senza etichette ripetute', asy
   await expect(vista).not.toContainText('Direzione non disponibile');
 });
 
-test('la freccia da una fermata aperta da link torna al percorso', async ({ page }) => {
+test('la freccia da una fermata aperta da link torna al percorso @smoke', async ({ page }) => {
   await senzaRete(page);
   await page.goto('/?fermata=100');
   await expect(page.locator('#vista-orari')).toBeVisible();
@@ -201,7 +201,7 @@ test('la direzione della linea resta dopo una fermata e il ritorno', async ({ pa
   await expect(page.locator('[data-fermata-linea]').first()).toHaveText(nome);
 });
 
-test('la mappa offline mostra lo stato della cache nelle impostazioni', async ({ page }) => {
+test('la mappa offline mostra lo stato della cache nelle impostazioni @smoke', async ({ page }) => {
   await senzaRete(page);
   await page.goto('/');
   await chiudiOnboarding(page);
@@ -327,7 +327,7 @@ test('la zona di casa salva davvero stile e tasselli nella Cache API', async ({ 
   assert.equal(offline, true);
 });
 
-test('la fermata filtra per linea e non mostra pannelli superflui', async ({ page }) => {
+test('la fermata filtra per linea e non mostra pannelli superflui @smoke', async ({ page }) => {
   await senzaRete(page, { hellobus: true });
   await page.goto('/?fermata=2');
   await expect(page.locator('#vista-orari')).toBeVisible();
@@ -391,7 +391,7 @@ test('la segnalazione si fa dalle impostazioni, con la fermata già dentro', asy
   expect(href).toContain('| Giorno |');
 });
 
-test('il tema scuro resta dopo il ricaricamento', async ({ page }) => {
+test('il tema scuro resta dopo il ricaricamento @smoke', async ({ page }) => {
   await senzaRete(page);
   await page.goto('/');
   await chiudiOnboarding(page);
@@ -405,7 +405,7 @@ test('il tema scuro resta dopo il ricaricamento', async ({ page }) => {
   await expect(page.locator('html')).toHaveAttribute('data-tema', 'scuro');
 });
 
-test('esporta e reimporta i dati locali', async ({ page }) => {
+test('esporta e reimporta i dati locali @smoke', async ({ page }) => {
   await senzaRete(page);
   await page.goto('/');
   await chiudiOnboarding(page);
@@ -430,7 +430,7 @@ test('esporta e reimporta i dati locali', async ({ page }) => {
   await expect(page.locator('html')).toHaveAttribute('data-tema', 'scuro', { timeout: 8000 });
 });
 
-test('il testo grande ingrandisce il pannello', async ({ page }) => {
+test('il testo grande ingrandisce il pannello @smoke', async ({ page }) => {
   await senzaRete(page, { hellobus: true });
   await page.goto('/?fermata=100');
   const riga = page.locator('#vista-orari .arrivo-item').first();

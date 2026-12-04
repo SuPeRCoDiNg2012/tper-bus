@@ -98,6 +98,7 @@ jobs:
           path: |
             .tmp-dati/stato-fermate.json
             .tmp-dati/stato-fonti.json
+            .tmp-dati/storico-conteggi.json
           key: fermate-freschezza-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: |
             fermate-freschezza-
@@ -107,14 +108,36 @@ jobs:
       # riepilogo, senza doverli dedurre dal fallimento della pipeline. Il corpo
       # non viene scaricato e il passo non blocca la run.
       - name: Prova le fonti (HTTP e latenza)
+        id: fonti
         continue-on-error: true
+        shell: bash
         env:
           URL_FERMATE: ${{ inputs.url_fermate }}
           URL_PDF_TRENI: ${{ inputs.url_pdf_treni }}
           URL_PDF_S1: ${{ inputs.url_pdf_s1 }}
           # La tabella viene allegata alla issue se la pipeline fallisce.
           PROVA_FONTI_FILE: .tmp-dati/prova-fonti.md
-        run: node scripts/prova-fonti.js
+          SOGLIA_FONTI_KO: '2'
+        run: |
+          set -o pipefail
+          mkdir -p .tmp-dati
+          node scripts/prova-fonti.js 2>&1 | tee .tmp-dati/prova-fonti.log
+
+      # La sonda non blocca la run, ma da due gruppi indipendenti giù apre una
+      # issue: un WAF nuovo non deve restare invisibile fino al primo guasto.
+      - name: Issue per le fonti non raggiungibili
+        if: always() && steps.fonti.outcome == 'failure'
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: node scripts/issue-guasto.js --tipo fonti --stato fallito
+
+      - name: Chiudi la issue delle fonti quando tornano
+        if: always() && steps.fonti.outcome == 'success'
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: node scripts/issue-guasto.js --tipo fonti --stato riuscito
 
       # Fermate, GTFS, orari, treni e geometrie. Se una fonte non risponde il
       # passo fallisce e i dati precedenti vengono ripristinati: non si pubblica
@@ -163,6 +186,12 @@ jobs:
           GIORNI_FONTI_MAX: '5'
           GIORNI_SCADENZA_AVVISO: '14'
         run: node scripts/scadenze.js
+
+      # Lo storico vive nella cache: la tabella mostra i cali lenti che non
+      # hanno ancora superato la soglia del −10% della pipeline.
+      - name: Storico dei conteggi
+        if: always()
+        run: node scripts/storico-conteggi.js --riepilogo
 
       - name: Riepilogo del passo «Rigenera i dati»
         if: always() && steps.dati.outcome == 'failure'
@@ -232,6 +261,16 @@ jobs:
           git add data sw.js
           git commit -m "Aggiorna i dati TPER ($(date -u +%Y-%m-%d))"
           git push
+
+      # Il commit è su main, ma il CDN può impiegare qualche minuto. Il
+      # confronto del manifesto dice se gli utenti stanno già ricevendo il
+      # dataset nuovo; un fallimento resta un avviso, non un guasto dei dati.
+      - name: Verifica che il CDN serva i dati nuovi
+        if: steps.modifiche.outputs.esito == 'si'
+        continue-on-error: true
+        env:
+          URL_CDN_DATI: https://tper-bus.vercel.app/data/
+        run: node scripts/verifica-cdn.js
 
       # La issue dura più del log (14 giorni) e del riepilogo della run: chi non
       # guarda la Action vede comunque il guasto. Se una issue è già aperta

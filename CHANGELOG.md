@@ -4,6 +4,14 @@ Tutte le modifiche importanti dell'app. Formato basato su [Keep a Changelog](htt
 
 ## [Non pubblicato]
 
+- **Coordinate e Plus Code nella ricerca**: la ricerca accetta una coppia `lat,lon` e un Plus Code completo (`8FPHF8VQ+GG`), li converte sul dispositivo e li mostra come punto con zona e distanza. Nessuna richiesta a Nominatim, quindi funzionano anche senza rete; i codici abbreviati restano fuori perché richiedono una località di riferimento. Nuovo modulo puro `pluscode.js` con test.
+
+- **Controlli mappa e ricerca nell'area**: un unico gruppo compatto con zoom +/−, bussola contestuale e pulsante 3D; la scala metrica compare durante il movimento e poi si ritira. La ricerca ha **In area** (limita fermate e luoghi al riquadro visibile, con chiave di cache separata) e **Ovunque** per togliere il vincolo. La navigazione spegne il 3D e riporta la mappa a nord.
+
+- **Salva l'area visibile**: dal menu Mappa offline è l'azione principale; zona di casa, corridoio dei viaggi e cancellazione stanno sotto **Altre zone offline**, senza aggiungere altre righe sempre visibili. Usa la stessa cache a tasselli; sotto lo zoom 12 l'app chiede di ingrandire invece di salvare un'area troppo grande.
+
+- **Indirizzi di Bologna offline**: `data/indirizzi.json` raccoglie 77.619 numeri civici di 1.881 vie dal dataset ufficiale del Comune (CC BY 4.0). L'app lo precarica con il Service Worker e lo interroga sul dispositivo: un indirizzo di Bologna compare subito, anche senza rete, e solo se l'indice non trova nulla la ricerca passa a Nominatim. Aggiunti anche il massimo cambi (0–3), la preferenza per il percorso con meno cammino e le fermate da evitare, applicati a percorso principale, alternative, prossima corsa e recupero dopo un cambio perso. Aggiornamento dell'indice con `npm run indirizzi`.
+
 - **Dati aggiornati ogni notte a mezzanotte**: il workflow parte nella finestra attorno alla mezzanotte italiana e l'app controlla la versione pubblicata all'apertura, al ritorno in primo piano e a mezzanotte, scaricando fermate e orari solo se sono cambiati. Nell'APK la copia incorporata resta il fallback offline, mentre la copia online aggiornata viene salvata sul telefono: non serve ripubblicare l'app a ogni aggiornamento TPER.
 
 - **Biglietto e acquisto nel flusso**: il titolo giusto resta nel riepilogo del percorso scelto, subito sotto l'orario e prima dei suggerimenti. Il pulsante apre sempre il canale ufficiale dell'operatore e non raccoglie dati di pagamento: Roger per i titoli TPER (l'app non ha un checkout web pubblico per il singolo biglietto), il checkout Trenitalia Tper per i regionali e la biglietteria Marconi Express per il people mover. Nessun server, nessun OIDC e nessun pagamento in-app; WZB e ZAPP non risultano canali TPER ufficiali e restano fuori.

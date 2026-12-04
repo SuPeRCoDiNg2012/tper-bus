@@ -59,6 +59,14 @@ Dopo ogni modifica all'app web:
 npm run sync
 ```
 
+Per sapere se la copia incorporata è indietro rispetto a `../data/`, da questa
+cartella:
+
+```bash
+npm run verifica-apk          # elenca soltanto
+npm run verifica-apk -- --strict   # esce 1 se la copia è vecchia
+```
+
 `www/` e `android/app/src/main/assets/public/` sono generati e ignorati da Git:
 la sorgente resta la cartella superiore (`tper-zone-calc/`). Se sposti la
 cartella, indica il percorso con `APP_WEB_DIR`:

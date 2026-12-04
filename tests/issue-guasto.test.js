@@ -58,11 +58,38 @@ test('issue: il corpo del feed non parla della fase della pipeline', () => {
   assert.match(corpo, /muovi-bologna-guasto-feed/);
 });
 
+test('issue: il promemoria delle scadenze spiega come rinnovare i periodi', () => {
+  const corpo = API.corpoGuasto({
+    tipo: 'scadenze',
+    oggi: '2026-12-03',
+    log: '| PDF S2A | 2026-12-12 | +9 | avviso |'
+  });
+  assert.match(corpo, /periodi di validità/);
+  assert.match(corpo, /periodo-pdf/);
+  assert.match(corpo, /fasce stagionali/);
+  assert.match(corpo, /muovi-bologna-guasto-scadenze/);
+});
+
+test('issue: la sonda delle fonti allega la tabella e non parla di pipeline', () => {
+  const corpo = API.corpoGuasto({
+    tipo: 'fonti',
+    oggi: '2026-12-03',
+    probe: '| Fonte | HTTP |\n| PDF S2A | 403 |',
+    log: 'PDF S2A: 403'
+  });
+  assert.match(corpo, /Più gruppi di fonti/);
+  assert.match(corpo, /PDF S2A \| 403/);
+  assert.doesNotMatch(corpo, /Pipeline interrotta/);
+  assert.match(corpo, /muovi-bologna-guasto-fonti/);
+});
+
 test('issue: il rientro spiega cosa si è chiuso', () => {
   const testo = API.corpoRientro('pipeline', 'https://github.test/owner/repo/actions/runs/2', '2026-12-04');
   assert.match(testo, /pipeline notturna è tornata verde/);
   assert.match(testo, /2026-12-04/);
   assert.match(testo, /actions\/runs\/2/);
+  assert.match(API.corpoRientro('scadenze'), /periodi di validità sono stati rinnovati/);
+  assert.match(API.corpoRientro('fonti'), /tutte le fonti della sonda/);
 });
 
 test('issue: la tabella di freschezza segna le fonti mai viste', () => {

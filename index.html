@@ -307,6 +307,10 @@
   .camminata .eti{font-size:13px;font-weight:500;color:var(--testo-2);white-space:nowrap;}
   .camminata input[type="range"]{flex:1;min-width:0;height:28px;accent-color:var(--rosso-testo);}
   .camminata output{font-size:13px;font-weight:600;min-width:48px;text-align:right;font-variant-numeric:tabular-nums;}
+  .pref-riga{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:38px;font-size:13px;font-weight:500;color:var(--testo-2);}
+  .pref-riga select{border:1px solid var(--bordo-2);background:var(--sup);border-radius:8px;padding:7px 9px;font:inherit;font-size:13px;color:var(--testo);}
+  .pref-toggle{display:flex;align-items:center;gap:9px;min-height:40px;font-size:13px;font-weight:500;color:var(--testo);cursor:pointer;}
+  .pref-toggle input{width:17px;height:17px;accent-color:var(--rosso-testo);flex:0 0 auto;}
 
   /* ---------- Riepilogo percorso (HALF) ---------- */
   .riepilogo{display:flex;flex-direction:column;gap:6px;padding-top:4px;}
@@ -506,6 +510,13 @@
   .voce-menu:active{background:var(--sup-2);}
   .menu-nota-notifiche{margin:0;padding:2px 16px 10px 48px;font-size:12px;line-height:1.45;color:var(--testo-2);}
   .menu-sezione{font-size:11px;font-weight:600;color:var(--testo-2);padding:16px 16px 6px;}
+  .menu-pieghevole summary{list-style:none;}
+  .menu-pieghevole summary::-webkit-details-marker{display:none;}
+  .menu-pieghevole summary .freccia{color:var(--testo-2);transition:transform .18s ease;}
+  .menu-pieghevole[open] summary .freccia{transform:rotate(180deg);}
+  .menu-pieghevole:not([open]) > .voce-menu:not(summary){display:none;}
+  .menu-pieghevole .voce-menu:not(summary){padding-left:32px;}
+  .menu-pieghevole .voce-menu:not(summary) svg{width:18px;height:18px;}
   .menu-recente{display:block;width:100%;border:0;background:transparent;text-align:left;padding:8px 16px;cursor:pointer;font-size:14px;}
   .menu-recente small{display:block;font-size:12px;color:var(--testo-2);margin-top:2px;}
   /* Preferiti: una riga per posto, con la X accanto alla voce da cambiare. */
@@ -627,6 +638,10 @@
   .cerca-testa input::placeholder{color:var(--testo-2);}
   .cerca-testa input:focus{background:var(--campo);}
   .cerca-lista{flex:1;overflow-y:auto;padding:4px 16px calc(20px + env(safe-area-inset-bottom,0px));}
+  .cerca-area-riga{display:flex;justify-content:flex-start;padding:6px 16px 0;}
+  .cerca-area-btn{display:inline-flex;align-items:center;gap:6px;min-height:28px;padding:0 8px;border:1px solid transparent;border-radius:999px;background:transparent;font-size:11px;font-weight:600;color:var(--testo-2);cursor:pointer;}
+  .cerca-area-btn svg{width:14px;height:14px;flex:0 0 auto;}
+  .cerca-area-btn.attiva{border-color:var(--bordo);color:var(--rosso-testo);background:var(--campo);}
   .cerca-lista .gruppo-titolo,.gruppo-titolo{font-size:11px;font-weight:600;color:var(--testo-2);margin:14px 0 2px;}
 
   /* ---------- Impostazioni tecniche (porta di servizio: «admin») ---------- */
@@ -676,6 +691,17 @@
   body.in-navigazione .mappa-comandi{opacity:0;pointer-events:none;}
   .mappa-comandi .mappa-btn{position:static;bottom:auto;border-radius:0;box-shadow:none;background:transparent;}
   .mappa-comandi .mappa-btn + .mappa-btn{border-top:1px solid var(--bordo);}
+  .mappa-strumenti{position:fixed;right:12px;top:calc(var(--barra) + env(safe-area-inset-top,0px) + 10px);z-index:900;display:flex;flex-direction:column;background:var(--vetro);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);border-radius:12px;box-shadow:var(--ombra);overflow:hidden;}
+  .mappa-strumenti .mappa-btn{position:static;width:38px;height:38px;background:transparent;border-radius:0;box-shadow:none;}
+  .mappa-strumenti .mappa-btn + .mappa-btn{border-top:1px solid var(--bordo);}
+  .mappa-strumenti .mappa-btn.attivo{background:var(--campo);color:var(--rosso-testo);}
+  .mappa-3d{font-size:10px;font-weight:800;letter-spacing:-.2px;}
+  .mappa-scala{position:fixed;left:12px;bottom:calc(var(--h-sheet,168px) + 30px);z-index:900;display:flex;align-items:flex-end;gap:5px;color:var(--testo-2);font-size:10px;font-weight:600;line-height:1;opacity:0;text-shadow:0 1px 2px var(--sup),0 0 4px var(--sup);pointer-events:none;transition:opacity .25s ease;}
+  .mappa-scala.visibile{opacity:.9;}
+  .mappa-scala i{display:block;height:4px;border-left:2px solid currentColor;border-right:2px solid currentColor;border-bottom:2px solid currentColor;}
+  .mappa-scala b{font-weight:700;white-space:nowrap;}
+  body.pannello-alto .mappa-scala{opacity:0;}
+  body.in-navigazione .mappa-strumenti,body.in-navigazione .mappa-scala{display:none !important;}
 
   /* Alternative: card orizzontali che scorrono, non un elenco verticale. */
   .opzioni{flex-direction:row;gap:8px;overflow-x:auto;padding:10px 2px 6px;scroll-snap-type:x proximity;scrollbar-width:none;}
@@ -805,6 +831,76 @@
     .campo:hover .val{text-decoration:underline;text-underline-offset:3px;}
     .link:hover{color:var(--rosso-testo);}
   }
+  /* ---------- Avvisi di servizio ---------- */
+  .avvisi-banner{margin:0 0 10px;}
+  .avviso-banner{display:flex;align-items:flex-start;gap:9px;width:100%;text-align:left;border:1px solid var(--bordo);border-left:4px solid var(--testo-2);border-radius:var(--r-card);background:var(--sup);color:var(--testo);padding:11px 12px;cursor:pointer;box-shadow:none;}
+  .avviso-banner.grave{border-left-color:var(--rosso-testo);}
+  .avviso-banner > svg{flex:0 0 auto;margin-top:1px;color:var(--testo-2);}
+  .avviso-banner.grave > svg{color:var(--rosso-testo);}
+  .avviso-banner-testo{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1;}
+  .avviso-banner-testo b{font-size:13.5px;line-height:1.35;font-weight:600;}
+  .avviso-banner-testo small{font-size:11.5px;line-height:1.35;color:var(--testo-2);}
+  .avviso-banner-errore{border-left-color:var(--bordo-2);}
+  .avvisi-elenco{display:flex;flex-direction:column;gap:12px;}
+  .avviso-dettaglio{border:1px solid var(--bordo);border-left:4px solid var(--bordo-2);border-radius:var(--r-card);padding:12px 13px;background:var(--sup);}
+  .avviso-dettaglio.grave{border-left-color:var(--rosso-testo);}
+  .avviso-dettaglio-testa{display:flex;align-items:flex-start;justify-content:space-between;gap:8px;}
+  .avviso-dettaglio h3{margin:0;font-size:15px;line-height:1.3;letter-spacing:-.2px;}
+  .avviso-dettaglio p{margin:7px 0 0;font-size:13px;line-height:1.45;}
+  .avviso-verifica{flex:0 0 auto;font-size:10.5px;font-weight:700;letter-spacing:.02em;text-transform:uppercase;color:var(--testo-2);border:1px solid var(--bordo-2);border-radius:999px;padding:3px 7px;}
+  .avviso-linee,.avviso-meta,.avviso-nota{color:var(--testo-2);}
+  .avviso-meta{font-size:11.5px !important;}
+  .avviso-nota{font-size:11.5px !important;font-style:italic;}
+  .avviso-link{display:inline-flex;align-items:center;min-height:44px;margin-top:4px;font-size:13px;font-weight:600;color:var(--rosso-testo);text-decoration:underline;text-underline-offset:3px;}
+  .arrivo-pedana{display:inline-flex;align-items:center;gap:3px;flex:0 0 auto;font-size:10.5px;font-weight:600;color:var(--testo-2);}
+  .live-pedana{display:inline-flex;align-items:center;gap:3px;font-weight:600;}
+  .pedana-assente{color:var(--rosso-testo);font-weight:600;}
+  .pedana-ignota{color:var(--testo-2);font-style:italic;}
+  .nota-pedana{margin:6px 2px 0;font-size:11.5px;line-height:1.4;color:var(--testo-2);}
+
+  /* ---------- Accessibilità verificata ---------- */
+  .access-opzione{margin-top:10px;padding-top:10px;border-top:1px solid var(--bordo);}
+  .access-opzione-riga{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:44px;font-size:13.5px;font-weight:500;cursor:pointer;}
+  .access-step-free{display:flex;flex-direction:column;gap:2px;padding:8px 10px;margin-top:4px;border:1px dashed var(--bordo-2);border-radius:10px;}
+  .access-step-free label{display:flex;align-items:center;gap:7px;font-size:12.5px;font-weight:500;color:var(--testo-2);}
+  .access-step-free input{cursor:not-allowed;}
+  .access-card{border:1px solid var(--bordo);border-left:4px solid var(--bordo-2);border-radius:var(--r-card);background:var(--sup);padding:11px 12px;display:flex;flex-direction:column;gap:5px;}
+  .access-card.access-accessibile{border-left-color:#2E7D32;}
+  .access-card.access-parziale{border-left-color:#A15C00;}
+  .access-card.access-non-accessibile{border-left-color:var(--rosso-testo);}
+  .access-testa{display:flex;align-items:center;gap:8px;flex-wrap:wrap;}
+  .access-badge{display:inline-flex;align-items:center;gap:5px;border-radius:999px;border:1px solid var(--bordo-2);padding:3px 9px;font-size:11.5px;font-weight:700;letter-spacing:.01em;color:var(--testo);}
+  .access-accessibile .access-badge{color:#1B5E20;border-color:#2E7D32;}
+  .access-parziale .access-badge{color:#7A4500;border-color:#A15C00;}
+  .access-non-accessibile .access-badge{color:var(--rosso-testo);border-color:var(--rosso-testo);}
+  .access-mancante{font-size:10.5px;font-weight:700;text-transform:uppercase;letter-spacing:.03em;color:var(--testo-2);}
+  .access-desc{margin:0;font-size:12.5px;line-height:1.45;}
+  .access-fonte{margin:0;font-size:11px;line-height:1.4;color:var(--testo-2);}
+  .access-fonte a,.access-segnala{color:var(--testo);text-decoration:underline;text-underline-offset:2px;}
+  .access-dettagli,.access-stazione{border-top:1px solid var(--bordo);padding-top:4px;margin-top:2px;}
+  .access-dettagli summary,.access-stazione summary{min-height:36px;display:flex;align-items:center;font-size:12px;font-weight:600;cursor:pointer;}
+  .access-griglia{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:4px 12px;margin:2px 0 4px;}
+  .access-caratteristica{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12px;padding:3px 0;border-bottom:1px dotted var(--bordo);}
+  .access-caratteristica b{font-weight:600;}
+  .access-gruppo{margin:5px 0;font-size:12px;}
+  .access-gruppo-titolo{font-weight:600;}
+  .access-gruppo ul{margin:2px 0 0;padding-left:18px;line-height:1.45;}
+  .access-pedana{margin:2px 0 0;font-size:10.5px;line-height:1.4;color:var(--testo-2);}
+  .access-segnala{display:inline-flex;align-items:center;min-height:32px;font-size:11.5px;font-weight:600;width:fit-content;}
+  .access-riepilogo{display:flex;align-items:flex-start;gap:7px;margin:8px 0 0;padding:8px 9px;border:1px solid var(--bordo);border-radius:10px;background:var(--campo);font-size:11.5px;line-height:1.4;}
+  .access-riepilogo svg{flex:0 0 auto;margin-top:1px;}
+  .linea-stato{display:flex;flex-direction:column;gap:5px;margin:0 2px;}
+  .linea-stato-riga{display:flex;align-items:center;gap:6px;min-height:28px;font-size:12px;line-height:1.35;color:var(--testo-2);text-align:left;}
+  .linea-stato-riga.ok{color:#1B5E20;}
+  .linea-stato-riga.unknown{color:var(--testo-2);}
+  .linea-stato-riga.avviso{width:100%;border:1px solid var(--bordo);border-left:3px solid var(--testo-2);border-radius:10px;background:var(--campo);padding:6px 8px;color:var(--testo);cursor:pointer;}
+  .linea-stato-riga.avviso.grave{border-left-color:var(--rosso-testo);}
+  .linea-stato-riga.avviso span{display:flex;flex-direction:column;gap:1px;min-width:0;flex:1;}
+  .linea-stato-riga.avviso b{font-size:12px;font-weight:600;}
+  .linea-stato-riga.avviso small{font-size:10.5px;color:var(--testo-2);}
+  .recupero-azioni{display:flex;gap:6px;flex-wrap:wrap;margin-top:2px;}
+  .live-azione.primaria{background:var(--rosso);color:#fff;border-color:var(--rosso);}
+  .riep-azioni .btn-icona{flex:0 0 44px;width:44px;padding:0;}
 </style>
 </head>
 <body>
@@ -840,6 +936,20 @@
 <button type="button" class="zona-indicatore" id="zona-indicatore" aria-label="Zona tariffaria al centro della mappa" hidden></button>
 <p class="avviso-servizi" id="avviso-servizi" role="status" aria-live="polite" hidden></p>
 
+<div class="mappa-strumenti" id="mappa-strumenti" role="group" aria-label="Controlli della mappa">
+  <button class="mappa-btn" id="btn-zoom-piu" aria-label="Ingrandisci la mappa">
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+  </button>
+  <button class="mappa-btn" id="btn-zoom-meno" aria-label="Riduci la mappa">
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14"/></svg>
+  </button>
+  <button class="mappa-btn mappa-3d" id="btn-3d" aria-label="Attiva la vista 3D" aria-pressed="false">3D</button>
+  <button class="mappa-btn" id="btn-bussola" aria-label="Riporta la mappa a nord" hidden>
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m15.5 8.5-2 5-5 2 2-5z"/></svg>
+  </button>
+</div>
+<div class="mappa-scala" id="mappa-scala" aria-hidden="true" hidden><i id="mappa-scala-barra"></i><b id="mappa-scala-testo"></b></div>
+
 <div class="mappa-comandi" id="mappa-comandi">
 <button class="mappa-btn" id="btn-geo" aria-label="Centra la mappa sulla mia posizione">
   <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>
@@ -864,6 +974,7 @@
 <section class="sheet" id="sheet" aria-label="Percorso e orari">
   <div class="grab" id="grab" role="button" tabindex="0" aria-label="Espandi o riduci il pannello"><span></span></div>
   <div class="sheet-corpo" id="sheet-corpo">
+    <div class="avvisi-banner" id="avvisi-banner" hidden></div>
     <div class="vista" id="vista-percorso"></div>
     <div class="vista" id="vista-orari" hidden></div>
     <div class="vista" id="vista-linea" hidden></div>
@@ -890,6 +1001,12 @@
   </div>
   <button type="button" class="btn btn-tenue btn-icona" id="nav-centra" data-azione="centra-navigazione" aria-label="Centra la mappa sulla tua posizione" hidden>
     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>
+  </button>
+  <button type="button" class="btn btn-tenue btn-icona" id="nav-voce" data-azione="voce-navigazione" aria-label="Attiva la voce" aria-pressed="false">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 4.7a.7.7 0 0 0-1.2-.5L6.5 7.5H3a1 1 0 0 0-1 1v7a1 1 0 0 0 1 1h3.5l3.3 3.3a.7.7 0 0 0 1.2-.5z"/><line x1="22" x2="16" y1="9" y2="15"/><line x1="16" x2="22" y1="9" y2="15"/></svg>
+  </button>
+  <button type="button" class="btn btn-tenue btn-icona" id="nav-condividi" data-azione="condividi-eta" aria-label="Condividi arrivo previsto, data e ora">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.6" x2="15.4" y1="13.5" y2="17.5"/><line x1="15.4" x2="8.6" y1="6.5" y2="10.5"/></svg>
   </button>
   <button type="button" class="btn btn-tenue" data-azione="ferma-navigazione">Termina</button>
 </div>
@@ -1008,6 +1125,16 @@
       <span class="spazio">Schermo acceso sugli orari</span>
       <span class="interruttore"><input type="checkbox" id="menu-schermo"><span class="binario"></span></span>
     </label>
+    <label class="voce-menu" for="menu-accessibilita">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="16" cy="4" r="1"/><path d="m18 19 1-7-6 1"/><path d="m5 8 3-3 5.5 3-2.36 3.5"/><path d="M4.24 14.5a5 5 0 0 0 6.88 6"/><path d="M13.76 17.5a5 5 0 0 0-6.88-6"/></svg>
+      <span class="spazio">Evita fermate non accessibili</span>
+      <span class="interruttore"><input type="checkbox" id="menu-accessibilita"><span class="binario"></span></span>
+    </label>
+    <label class="voce-menu" for="menu-voce">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 4.7a.7.7 0 0 0-1.2-.5L6.5 7.5H3a1 1 0 0 0-1 1v7a1 1 0 0 0 1 1h3.5l3.3 3.3a.7.7 0 0 0 1.2-.5z"/><path d="M16 9a5 5 0 0 1 0 6"/><path d="M19.4 18.4a9 9 0 0 0 0-12.8"/></svg>
+      <span class="spazio">Voce durante la navigazione</span>
+      <span class="interruttore"><input type="checkbox" id="menu-voce"><span class="binario"></span></span>
+    </label>
 
     <div class="menu-sezione">Aspetto</div>
     <label class="voce-menu" for="menu-testo-livello">
@@ -1067,19 +1194,30 @@
     </label>
 
     <div class="menu-sezione">Mappa offline</div>
-    <button class="voce-menu" id="menu-mappa-salva">
-      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.106 5.553a2 2 0 0 0 1.788 0l3.659-1.83A1 1 0 0 1 21 4.619v12.764a1 1 0 0 1-.553.894l-4.553 2.277a2 2 0 0 1-1.788 0l-4.212-2.106a2 2 0 0 0-1.788 0l-3.659 1.83A1 1 0 0 1 3 19.381V6.618a1 1 0 0 1 .553-.894l4.553-2.277a2 2 0 0 1 1.788 0z"/><path d="M15 5.764v15"/><path d="M9 3.236v15"/></svg>
-      <span class="spazio">Salva la zona di casa</span>
-    </button>
-    <button class="voce-menu" id="menu-mappa-corridoio">
-      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19 9 5l6 14 5-14"/></svg>
-      <span class="spazio">Salva il corridoio dei viaggi</span>
-    </button>
-    <button class="voce-menu" id="menu-mappa-svuota">
-      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><line x1="10" x2="10" y1="11" y2="17"/><line x1="14" x2="14" y1="11" y2="17"/></svg>
-      <span class="spazio">Svuota la mappa salvata</span>
+    <button class="voce-menu" id="menu-mappa-area">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 3v18M15 3v18M3 9h18M3 15h18"/></svg>
+      <span class="spazio">Salva l'area visibile</span>
     </button>
     <p class="menu-nota-notifiche" id="menu-mappa-nota"></p>
+    <details class="menu-pieghevole">
+      <summary class="voce-menu menu-pieghevole-testa">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.106 5.553a2 2 0 0 0 1.788 0l3.659-1.83A1 1 0 0 1 21 4.619v12.764a1 1 0 0 1-.553.894l-4.553 2.277a2 2 0 0 1-1.788 0l-4.212-2.106a2 2 0 0 0-1.788 0l-3.659 1.83A1 1 0 0 1 3 19.381V6.618a1 1 0 0 1 .553-.894l4.553-2.277a2 2 0 0 1 1.788 0z"/><path d="M15 5.764v15"/><path d="M9 3.236v15"/></svg>
+        <span class="spazio">Altre zone offline</span>
+        <svg class="freccia" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+      </summary>
+      <button class="voce-menu" id="menu-mappa-salva">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10.2 12 3l9 7.2"/><path d="M5 9v11h14V9"/><path d="M10 20v-6h4v6"/></svg>
+        <span class="spazio">Zona di casa</span>
+      </button>
+      <button class="voce-menu" id="menu-mappa-corridoio">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19 9 5l6 14 5-14"/></svg>
+        <span class="spazio">Corridoio dei viaggi</span>
+      </button>
+      <button class="voce-menu" id="menu-mappa-svuota">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><line x1="10" x2="10" y1="11" y2="17"/><line x1="14" x2="14" y1="11" y2="17"/></svg>
+        <span class="spazio">Svuota la mappa</span>
+      </button>
+    </details>
 
     <div class="menu-sezione">Backup</div>
     <button class="voce-menu" id="menu-esporta">
@@ -1133,6 +1271,13 @@
           </div>
         </div>
       </details>
+      <details id="menu-fermate-evitate">
+        <summary><span class="spazio">Fermate da evitare</span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary>
+        <div class="info">
+          <div class="pref-chips" id="menu-fermate-evitate-lista"></div>
+          <p class="nota-piccola" style="margin:8px 0 0">Apri una fermata e tocca «Evita questa fermata nei percorsi»: non verr&agrave; usata come cambio, ma rester&agrave; scegliibile come partenza o arrivo.</p>
+        </div>
+      </details>
       <details id="admin-relay">
         <summary><span class="spazio">Relay HelloBus</span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary>
         <div class="info">
@@ -1166,6 +1311,12 @@
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" x2="12" y1="19" y2="22"/></svg>
     </button>
   </div>
+  <div class="cerca-area-riga" id="cerca-area-riga" hidden>
+    <button type="button" class="cerca-area-btn" id="cerca-area" aria-pressed="false">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>
+      <span>In area</span>
+    </button>
+  </div>
   <div class="cerca-lista" id="overlay-lista" role="listbox" aria-label="Fermate, luoghi e indirizzi suggeriti" aria-live="polite" aria-busy="false"></div>
 </div>
 
@@ -1182,6 +1333,12 @@
 
 <script src="./vendor/maplibre-gl.js" defer></script>
 <script src="./utilita.js" defer></script>
+<script src="./hellobus.js" defer></script>
+<script src="./avvisi.js" defer></script>
+<script src="./accessibilita.js" defer></script>
+<script src="./indirizzi.js" defer></script>
+<script src="./pluscode.js" defer></script>
+<script src="./voce.js" defer></script>
   <script src="./intelligenza.js" defer></script>
   <script src="./routing.js" defer></script>
 <script src="./posizioni.js" defer></script>

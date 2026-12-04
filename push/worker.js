@@ -44,6 +44,11 @@ const GUARDIE_MAX_GIORNO = 16;
 const GUARDIE_RISERVATE = 11;
 const GUARDIE_ORDINARIE_MAX = GUARDIE_MAX_GIORNO - GUARDIE_RISERVATE;
 const CAMBIO_MINIMO = 90;
+// Avvisi di servizio: solo quelli gravi e verificati. Il controllo gira ogni
+// quarto d'ora; due notifiche al giorno per telefono sono il tetto, perché un
+// avviso che arriva dopo il viaggio è solo rumore.
+const AVVISI_OGNI = 15 * 60 * 1000;
+const AVVISI_MAX_GIORNO = 2;
 
 /** Le guardie che cambiano davvero il viaggio hanno la precedenza. */
 function guardiaPrioritaria(voce) {
@@ -168,6 +173,18 @@ function troppoTaffrico(richiesta) {
   return voce.n > LIMITE_RICHIESTE;
 }
 
+function normalizzaPreferiti(preferiti) {
+  const linee = Array.isArray(preferiti && preferiti.linee)
+    ? Array.from(new Set(preferiti.linee.map((voce) => String(voce).trim().toUpperCase())
+      .filter((voce) => /^[A-Z0-9]{1,5}$/.test(voce)))).slice(0, 24)
+    : [];
+  const fermate = Array.isArray(preferiti && preferiti.fermate)
+    ? Array.from(new Set(preferiti.fermate.map((voce) => String(voce).trim())
+      .filter(Boolean))).slice(0, 24)
+    : [];
+  return { linee: linee, fermate: fermate };
+}
+
 function normalizzaPromemoria(elenco) {
   if (!Array.isArray(elenco)) return [];
   const tipi = new Set([
@@ -254,6 +271,11 @@ function prossimaScadenza(record) {
     .forEach((voce) => considera(voce, 'quando'));
   (Array.isArray(record && record.outbox) ? record.outbox : [])
     .forEach((voce) => considera(voce, 'riprovaA'));
+  // Number(null) è 0: senza il controllo esplicito un record senza avvisi
+  // resterebbe "scaduto" per sempre e il cron lo leggerebbe ogni minuto.
+  const avvisi = record && record.prossimoAvvisi != null
+    ? Number(record.prossimoAvvisi) : NaN;
+  if (Number.isFinite(avvisi) && avvisi > 0 && (minore == null || avvisi < minore)) minore = avvisi;
   return minore;
 }
 
@@ -932,6 +954,84 @@ async function provaPromemoria(env, id, record, voce, vapid, adesso) {
   return { inviato: true, scaduta: false, ritentare: false };
 }
 
+function baseLinea(nome) {
+  const testo = String(nome == null ? '' : nome).trim().toUpperCase();
+  const variante = /^(\d+)[A-Z]+$/.exec(testo);
+  return variante ? variante[1] : testo;
+}
+
+/**
+ * Confronta gli avvisi attivi con le linee/fermate dei preferiti e spedisce
+ * solo gli avvisi gravi e verificati. Una notifica sola per avviso: il tag è
+ * l'id dell'avviso, quindi un secondo controllo non la ripete.
+ */
+async function controllaAvvisi(env, id, record, adesso, vapid, datiAvvisi) {
+  const preferiti = normalizzaPreferiti(record && record.preferiti);
+  if (!preferiti.linee.length && !preferiti.fermate.length) {
+    return { cambiato: false, inviati: 0, scaduta: false };
+  }
+  const dati = datiAvvisi || await jsonApp(env, 'data/avvisi.json');
+  const elenco = dati && Array.isArray(dati.avvisi) ? dati.avvisi : [];
+  const oggi = giornoLocale(adesso);
+  const inviate = record.avvisiInviate && record.avvisiInviate.giorno === oggi
+    ? record.avvisiInviate : { giorno: oggi, tags: {} };
+  const tags = inviate.tags && typeof inviate.tags === 'object' ? inviate.tags : {};
+  const giaInviate = Object.keys(tags).length;
+  let inviati = 0;
+  for (const avviso of elenco) { // eslint-disable-line no-restricted-syntax
+    if (giaInviate + inviati >= AVVISI_MAX_GIORNO) break;
+    if (!avviso || avviso.verificato !== true || avviso.gravita !== 'alta') continue;
+    if (String(avviso.validFrom || '') > oggi || String(avviso.validTo || '') < oggi) continue;
+    const linee = Array.isArray(avviso.linee) ? avviso.linee : [];
+    const fermate = Array.isArray(avviso.fermate) ? avviso.fermate : [];
+    const globale = !linee.length && !fermate.length;
+    const linea = linee.find((voce) => preferiti.linee.some((scelta) => baseLinea(scelta) === baseLinea(voce)));
+    const fermata = fermate.find((voce) => preferiti.fermate.indexOf(String(voce)) !== -1);
+    if (!globale && !linea && !fermata) continue;
+    const tag = 'avviso-' + String(avviso.id || impronta(avviso.titolo || '')).slice(0, 48);
+    if (tags[tag]) continue;
+    if (inSilenzio(adesso, tag)) continue;
+    let risposta;
+    try {
+      risposta = await inviaPush({
+        sottoscrizione: record.sottoscrizione,
+        payload: JSON.stringify({
+          titolo: ('Avviso: ' + String(avviso.titolo || 'servizio TPER')).slice(0, 120),
+          corpo: String(avviso.testo || avviso.titolo || '').slice(0, 220),
+          fermata: fermata ? String(fermata) : '',
+          linea: linea ? String(linea) : '',
+          tag: tag
+        }),
+        vapid
+      });
+    } catch (errore) {
+      record.ultimoErrore = 'rete-avvisi';
+      continue;
+    }
+    if (risposta.status === 404 || risposta.status === 410) {
+      await env.PUSH_KV.delete('sub:' + id);
+      const indice = await leggiIndice(env);
+      if (id in indice) {
+        delete indice[id];
+        await scriviIndice(env, indice);
+      }
+      return { cambiato: false, inviati: inviati, scaduta: true };
+    }
+    if (!risposta.ok) {
+      record.ultimoErrore = 'avvisi http ' + risposta.status;
+      continue;
+    }
+    tags[tag] = adesso;
+    inviati += 1;
+    record.consegne = (Number(record.consegne) || 0) + 1;
+    record.ultimoInvio = adesso;
+    record.ultimoErrore = null;
+  }
+  record.avvisiInviate = { giorno: oggi, tags: tags };
+  record.prossimoAvvisi = adesso + AVVISI_OGNI;
+  return { cambiato: true, inviati: inviati, scaduta: false };
+}
+
 async function consegna(env) {
   const vapid = vapidDi(env);
   if (!vapid) return { inviati: 0, scartati: 0, motivo: 'vapid-non-configurato' };
@@ -942,6 +1042,8 @@ async function consegna(env) {
   let inviati = 0;
   let scartati = 0;
   let indiceCambiato = false;
+  let avvisiDati;
+  let avvisiCaricati = false;
   for (const id of idDovuti) {
     const record = await leggi(env, id);
     if (!record) {
@@ -1002,11 +1104,28 @@ async function consegna(env) {
     for (const voce of dovuti) await lavora(voce, false);
     for (const voce of outboxDovuti) await lavora(voce, true);
     if (spenta) continue;
+    // Lo stesso indice fa da sveglia per gli avvisi: il controllo costa una
+    // lettura ogni quarto d'ora, non un polling al minuto.
+    const preferiti = normalizzaPreferiti(record.preferiti);
+    if (preferiti.linee.length || preferiti.fermate.length) {
+      if (!avvisiCaricati) {
+        avvisiDati = await jsonApp(env, 'data/avvisi.json');
+        avvisiCaricati = true;
+      }
+      const esitoAvvisi = await controllaAvvisi(env, id, record, adesso, vapid, avvisiDati);
+      if (esitoAvvisi.scaduta) continue;
+      if (esitoAvvisi.inviati) inviati += esitoAvvisi.inviati;
+      if (esitoAvvisi.cambiato) cambiato = true;
+    }
     if (cambiato) {
       outboxFuturi = outboxFuturi
         .sort((a, b) => Number(a.riprovaA) - Number(b.riprovaA))
         .slice(-OUTBOX_MAX);
-      const prossima = prossimaScadenza({ promemoria: futuri, outbox: outboxFuturi });
+      const prossima = prossimaScadenza({
+        promemoria: futuri,
+        outbox: outboxFuturi,
+        prossimoAvvisi: record.prossimoAvvisi
+      });
       if (prossima == null) delete indice[id];
       else indice[id] = prossima;
       indiceCambiato = true;
@@ -1047,8 +1166,10 @@ export default {
       // L'app sincronizza ogni minuto mentre è aperta: senza questo confronto
       // le scritture (1.000 al giorno sul piano gratuito) finirebbero in poche
       // ore di app aperta.
+      const preferiti = normalizzaPreferiti(corpo.preferiti || (precedente && precedente.preferiti));
       const uguale = precedente &&
         JSON.stringify(precedente.promemoria || []) === JSON.stringify(promemoria) &&
+        JSON.stringify(precedente.preferiti || { linee: [], fermate: [] }) === JSON.stringify(preferiti) &&
         JSON.stringify(precedente.sottoscrizione) === JSON.stringify(corpo.sottoscrizione);
       if (uguale) {
         return json({ id, promemoria: promemoria.length, invariato: true }, 200, env);
@@ -1069,8 +1190,14 @@ export default {
         // esisterebbe più.
         ritardi: precedente ? precedente.ritardi || null : null,
         guardie: precedente ? precedente.guardie || null : null,
-        inviate: precedente ? precedente.inviate || null : null
+        inviate: precedente ? precedente.inviate || null : null,
+        // Preferiti per gli avvisi di servizio: linee e fermate, mai coordinate.
+        preferiti: normalizzaPreferiti(corpo.preferiti || (precedente && precedente.preferiti)),
+        avvisiInviate: precedente ? precedente.avvisiInviate || null : null,
+        prossimoAvvisi: null
       };
+      record.prossimoAvvisi = preferiti.linee.length || preferiti.fermate.length
+        ? Date.now() + AVVISI_OGNI : null;
       await scrivi(env, id, record);
       const indice = await leggiIndice(env);
       const prossima = prossimaScadenza(record);
@@ -1092,6 +1219,7 @@ export default {
         inviateOggi: record.inviate && record.inviate.giorno === giornoLocale(Date.now())
           ? Object.keys(record.inviate.tags || {}).length : 0,
         promemoria: (record.promemoria || []).length,
+        preferiti: normalizzaPreferiti(record.preferiti),
         prossimo: prossimaScadenza(record)
       }, 200, env);
     }
@@ -1162,7 +1290,8 @@ export default {
 
 // Esportati per i test Node: il cron resta l'unico ingresso in produzione.
 export {
-  consegna, controllaGuardia, cancellataBus, cancellataTreno, ritardoBusFeed, ritardoCorsa,
+  consegna, controllaGuardia, controllaAvvisi, normalizzaPreferiti,
+  cancellataBus, cancellataTreno, ritardoBusFeed, ritardoCorsa,
   ritardoTreno, normalizzaPromemoria, svuotaCache, inSilenzio, secondiDaTesto,
   corsaDaIndice, servizioAttivoIndice, baseCorsa, guardiaPrioritaria, limiteGuardia
 };

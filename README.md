@@ -23,7 +23,8 @@ Web app mobile-first (PWA) per calcolare zone tariffarie, costo del biglietto e 
 | Tracciato dei bus sulla mappa | Shapes GTFS TPER disegnate così come sono | 0 € — nessuna API key, nessun servizio esterno | La linea è quella reale della linea: nessun map matching stradale, che su queste shape restituiva una strada più corta del percorso del bus | https://developers.google.com/transit/gtfs |
 | Geometria dei binari | OpenStreetMap (`railway=rail`) via Overpass, usata solo per rigenerare `data/tracciati.json` | 0 € — ODbL | Le shapes del GTFS nazionale hanno solo 5–8 punti e tagliavano fuori dai binari; la geometria viene ricostruita una volta e salvata nel dataset, non interrogata a runtime | https://www.openstreetmap.org |
 | Mappa | MapLibre GL + OpenFreeMap (stile Liberty) | 0 € — nessuna API key, nessun limite | Richiede connessione per stile e tile vettoriali; ricerca fermate, zone e prezzi restano offline | https://openfreemap.org |
-| Ricerca luoghi e indirizzi | Nominatim (OpenStreetMap) | 0 € — nessuna API key | Solo online e con limite di 1 richiesta al secondo; il testo cercato viene inviato a OpenStreetMap. Cerca prima nell'area locale e poi nel bacino TPER; risultati ordinati per pertinenza e distanza, con deduplica. Senza connessione restano le fermate | https://nominatim.org |
+| Indice indirizzi offline | Numeri civici del Comune di Bologna (CC BY 4.0) | 0 € — licenza aperta | `data/indirizzi.json` contiene 77.619 civici di 1.881 vie, con coordinate compatte e quartiere; viene precaricato dal Service Worker e cercato sul dispositivo. Copre il solo Comune di Bologna | https://opendata.comune.bologna.it/explore/dataset/rifter_civici_pt/ |
+| Ricerca luoghi e indirizzi | Nominatim (OpenStreetMap) | 0 € — nessuna API key | Solo online e con limite di 1 richiesta al secondo; il testo cercato viene inviato a OpenStreetMap. Cerca prima nell'area locale e poi nel bacino TPER; risultati ordinati per pertinenza e distanza, con deduplica. Gli indirizzi di Bologna arrivano subito dall'indice locale; senza connessione restano indirizzi locali e fermate. Coordinate `lat,lon` e Plus Code completi diventano un punto sul dispositivo, senza rete | https://nominatim.org |
 | PWA (installabilità + offline) | `manifest.json` completo + icone PNG/maskable + Service Worker nativo del browser | 0 € — standard web nativo | Nessuno | https://developer.mozilla.org/docs/Web/Progressive_web_apps |
 | Icone app | PNG 192/512, maskable 192/512 e apple-touch 180, con sorgenti SVG incluse | 0 € | PNG generati localmente, nessun servizio esterno | — |
 | Icone interfaccia | Lucide (ISC), SVG inline in `icone.js` | 0 € | Nessuna CDN o font di icone: restano disponibili offline | https://lucide.dev |
@@ -39,6 +40,8 @@ tper-zone-calc/
 ├── index.html                    # Struttura e stili dell'app (mappa, ricerca, bottom sheet)
 ├── app.js                        # Logica: fermate, calcolo zone, orari live, mappa
 ├── routing.js                    # Calcolo del percorso (linee, orari, cambi) sugli orari GTFS
+├── indirizzi.js                  # Indice indirizzi offline di Bologna: ricerca pura, senza DOM
+├── pluscode.js                   # Plus Code / Open Location Code: codifica e decodifica locali
 ├── intelligenza.js               # Pesi, ritardi, storico locale, meteo e suggerimenti
 ├── treni-live.js                 # GTFS-RT Trenitalia via BusOne: ritardo del treno per tappa
 ├── busone.js                     # GTFS-RT TPER via BusOne: GPS e ritardi dei bus, incrociati con HelloBus
@@ -64,7 +67,8 @@ tper-zone-calc/
 │   ├── orari.json                  # Orari di tutte le corse bus + 3.815 corse treno/people mover (~6,0 MB)
 │   ├── orari.json.gz               # Stessa cosa in gzip (~280 KB): è questo che l'app scarica
 │   ├── tracciati.json              # Geometrie reali di bus e treni/people mover (1.681 forme, ~1,9 MB)
-│   └── tracciati.json.gz           # Stessa cosa in gzip (~415 KB): scaricata solo quando serve il percorso
+│   ├── tracciati.json.gz           # Stessa cosa in gzip (~415 KB): scaricata solo quando serve il percorso
+│   └── indirizzi.json              # 77.619 civici di Bologna in forma compatta (~1,5 MB)
 ├── scripts/
 │   ├── converti-fermate-autobus.py # Converte il dataset ufficiale TPER (bus) nei due file dati sopra
 │   ├── estrai-colori-linee.py      # Estrae i colori ufficiali delle linee da routes.txt del GTFS
@@ -74,6 +78,7 @@ tper-zone-calc/
 │   ├── aggiungi-s1.js              # Aggiunge le corse S1 Bologna–Porretta dai PDF TPER, con validazione
 │   ├── aggiungi-mex.js             # Aggiunge il people mover Marconi Express dal GTFS TPER gtfsmex
 │   ├── ricostruisci-tracciati.js   # Riproietta le fermate sulle forme e ricostruisce i binari da OSM
+│   ├── aggiorna-indirizzi.js       # Scarica e compatta i numeri civici del Comune di Bologna
 │   ├── verifica-linee.js           # Confronta elenco ufficiale, GTFS e dati grezzi: segnala la deriva
 │   └── preprocess-gtfs.js          # (opzionale) elabora il GTFS completo, utile solo per dati extra
 ├── tests/
@@ -81,6 +86,8 @@ tper-zone-calc/
 │   ├── busone.test.js              # Incrocio dei feed BusOne con gli arrivi TPER
 │   ├── treni-live.test.js          # Aggancio del feed treni per stazione e orario
 │   ├── routing.test.js             # Percorsi, cambi, cammini, calendari e mezzanotte
+│   ├── indirizzi.test.js           # Indice offline, civici, normalizzazione e manifesto
+│   ├── pluscode.test.js            # Plus Code completo, precisione e casi invalidi
 │   ├── tariffe.test.js             # Zone e prezzi bus/treno
 │   ├── piedi.test.js               # Coordinate, chiave e risposta OSRM pedonale
 │   ├── icone.test.js               # Set Lucide unico, dimensioni e semantica
@@ -123,20 +130,28 @@ Le fonti e i controlli di sicurezza:
 - **Niente dati a metà**: prima di scrivere, il dataset attuale viene copiato in `.tmp-dati/prima`. Se una fase fallisce, se manca una stazione o se le fermate, le corse o le forme calano di oltre il 10%, la copia viene ripristinata e il workflow esce in errore senza pubblicare nulla. Se fallisce solo il passo «Rigenera i dati», il log completo finisce nell'artefatto `log-aggiorna-dati` e le ultime righe nel riepilogo della run.
 - **Fermate ferme da giorni**: se nessuna fonte delle fermate risponde, la run resta verde solo per i primi giorni. Lo stato dell'ultimo download riuscito viaggia nella cache Actions `fermate-freschezza`: da 2 giorni compare un avviso, oltre 5 la run fallisce (soglie `GIORNI_FERMATE_AVVISO` e `GIORNI_FERMATE_MAX`) invece di restare verde con un dataset sempre più vecchio. Lo stato vive nella cache, quindi non aggiunge commit.
 - **Freschezza delle altre fonti**: anche GTFS TPER, GTFS Trenitalia, PDF S2A/S1, PDF SFM e MEX registrano l'ultimo download riuscito in `.tmp-dati/stato-fonti.json` (stessa cache). Avviso da 2 giorni, errore oltre 5 (`GIORNI_FONTI_AVVISO` e `GIORNI_FONTI_MAX`).
-- **Scadenze**: `scripts/scadenze.js` legge la fine del calendario dei GTFS TPER, Trenitalia e MEX e i periodi di `scripts/periodi-validita.json` per S1, S2A e SFM. Avvisa 14 giorni prima (`GIORNI_SCADENZA_AVVISO`) e fallisce quando un periodo è scaduto; confronta anche la validità dichiarata nei PDF S2A/S1 con quella importata. La tabella finisce nel riepilogo della run anche se la pipeline si è fermata prima.
+- **Scadenze**: `scripts/scadenze.js` legge la fine del calendario dei GTFS TPER, Trenitalia e MEX e i periodi di `scripts/periodi-validita.json` per S1, S2A e SFM. Avvisa 14 giorni prima (`GIORNI_SCADENZA_AVVISO`) e fallisce quando un periodo è scaduto; confronta anche la validità dichiarata nei PDF S2A/S1 con quella importata. La tabella finisce nel riepilogo della run anche se la pipeline si è fermata prima. Il workflow `promemoria-scadenze.yml` esegue lo stesso controllo il 1° e il 10° del mese con 21 giorni di preavviso (`--promemoria`) e apre una issue dedicata, chiusa quando i periodi vengono rinnovati. `npm run periodo-pdf` legge i PDF e propone il nuovo periodo; con `--scrivi` aggiorna il JSON e segnala le fasce stagionali da rivedere.
 - **URL del PDF S2A scoperto**: la cartella `.../orari/20251213treni/` cambia a ogni cambio orario. La pipeline prova il sabato (e poi la domenica) dei cambi di giugno e dicembre e usa il PDF più recente che risponde, senza aggiornare l'URL a mano; `URL_PDF_TRENI` resta l'override esplicito.
 - **Issue automatica**: se la run fallisce, `scripts/issue-guasto.js` apre (o aggiorna) una issue con la fase fallita, le ultime 150 righe del log, la tabella della sonda e lo stato di freschezza; al primo successo la chiude. `verifica-feed` resta `continue-on-error` perché non deve bloccare i dati programmati, ma un feed GTFS-RT fermo apre una issue dedicata, chiusa quando torna valido. Servono `issues: write` e `GH_TOKEN` (il `GITHUB_TOKEN` della Action); se il repository limita il token in sola lettura, va attivata la scrittura in Settings → Actions → General.
-- **Titoli delle issue**: `[Aggiornamento dati] La pipeline notturna fallisce` e `[Aggiornamento dati] Feed GTFS-RT fermo o non valido`. Il titolo è stabile e non serve creare label.
-- **Chi blocca i runner**: prima di rigenerare, `node scripts/prova-fonti.js` misura stato HTTP e tempo alla prima risposta di fermate (ODS, CKAN, TPER), pagina SolWeb e PDF S1/S2A, scrive la tabella nel riepilogo della run e la salva in `.tmp-dati/prova-fonti.md` per la issue. Un 403/429, un timeout o una pagina HTML al posto del file si vedono subito; il passo non blocca la pipeline.
+- **Titoli delle issue**: `[Aggiornamento dati] La pipeline notturna fallisce`, `[Aggiornamento dati] Feed GTFS-RT fermo o non valido`, `[Aggiornamento dati] Periodi di validità in scadenza` e `[Aggiornamento dati] Più fonti non raggiungibili`. I titoli sono stabili e non serve creare label.
+- **Chi blocca i runner**: prima di rigenerare, `node scripts/prova-fonti.js` misura stato HTTP e tempo alla prima risposta di fermate (ODS, CKAN, TPER), pagina SolWeb e PDF S1/S2A, scrive la tabella nel riepilogo della run e la salva in `.tmp-dati/prova-fonti.md` per la issue. Un 403/429, un timeout o una pagina HTML al posto del file si vedono subito; il passo non blocca la pipeline, ma se due gruppi indipendenti restano senza nessuna fonte valida apre una issue dedicata (`SOGLIA_FONTI_KO`, default 2).
+- **Manifesto e guardia lato app**: la pipeline scrive `data/versione.json` con versione, data, SHA-256 e byte di ogni file e i conteggi di fermate, corse, servizi e forme. L'app fa una sola richiesta invece di due HEAD e, prima di applicare un download, rifiuta un dataset i cui conteggi si scostano di oltre il 10% dal manifesto o che perde più del 10% rispetto alla copia locale. Stessa regola della pipeline, applicata sul telefono.
+- **Storico dei conteggi**: `npm run storico -- --registra` aggiunge una voce al giorno in `.tmp-dati/storico-conteggi.json` (cache Actions, nessun commit); `npm run storico -- --riepilogo` mostra la tabella e segnala un calo superiore all'1% in una settimana, prima che scatti la soglia del −10%.
+- **Verifica post-deploy**: dopo il push `npm run verifica-cdn` confronta il manifesto locale con quello pubblico (default `https://tper-bus.vercel.app/data/`, override `URL_CDN_DATI`) e riprova per qualche minuto: così una cache CDN ferma non resta invisibile.
 - **Niente commit inutili**: se il contenuto è identico a parte il campo `aggiornato`, il workflow non produce modifiche e non fa commit.
 
-Per lanciarlo in locale servono Node.js 18+, Python 3, PyMuPDF, `unzip` e `pdftotext` (`apt-get install -y poppler-utils unzip`, poi `python3 -m pip install pymupdf`), poi:
+Per lanciarlo in locale servono Node.js 24 (la stessa versione usata dalla CI), Python 3, PyMuPDF, `unzip` e `pdftotext` (`apt-get install -y poppler-utils unzip`, poi `python3 -m pip install pymupdf`), poi:
 
 ```bash
 npm run dati          # oppure: node scripts/aggiorna-dati.js
 npm run busone-linee  # rigenera data/busone-linee.json dai routes.txt BusOne
 npm run prova-fonti   # stato HTTP e latenza delle fonti, senza scaricare i file
 npm run scadenze      # periodi di validità e freschezza delle fonti, con tabella
+npm run periodo-pdf   # legge i PDF S2A/S1 e propone il nuovo periodo
+npm run versione      # rigenera data/versione.json (checksum e conteggi)
+npm run storico -- --riepilogo   # storico dei conteggi e cali lenti
+npm run verifica-cdn  # confronta il manifesto locale con quello pubblico
+npm run verifica-apk  # dice se la copia Android è indietro rispetto a data/
 node scripts/issue-guasto.js --tipo pipeline --stato fallito --dry-run  # anteprima issue
 npm run verifica-linee # report: linee ufficiali senza corse, linee GTFS fuori elenco
 npm test && npm run bump
@@ -251,9 +266,11 @@ Il criterio è l'arrivo più presto a destinazione, non il minor numero di corse
 
 Dal menu → **Linee da evitare** si esclude una linea da ogni ricerca (alternative e treno+bus compresi): l'elenco resta in `localStorage` (`tperzc_linee_evitate_v1`) e si toglie toccando il chip. Se tutte le linee utili sono escluse, la scheda lo dice invece di mostrare un errore generico.
 
+Nella scheda del percorso, sotto il cursore **A piedi**, si scelgono il **massimo cambi** (0–3) e la preferenza **meno cammino**: la prima limita davvero le ricerche, la seconda sceglie, tra i percorsi entro il 15% dal più veloce, quello con meno metri a piedi. Le fermate da evitare si aggiungono dalla scheda della fermata con **Evita questa fermata nei percorsi** e restano in `tperzc_fermate_evitate_v1`; non vengono usate come cambio, ma restano scegliibili come partenza o arrivo. Le preferenze sono salvate sul dispositivo e vengono applicate anche alle alternative e al recupero dopo un cambio perso.
+
 Sopra le opzioni c'è il cursore **A piedi**: da 3 a 25 minuti (default 10) di cammino che l'utente è disposto ad accettare. Il valore resta salvato in `localStorage` (`tperzc_camminata_v1`) e diventa il raggio entro cui il pianificatore cerca le fermate di partenza e di arrivo e entro cui può proporre un cambio a piedi tra due fermate, oltre al limite di cammino di ogni singolo tratto (`camminoMax` passato a `TPERRouting.calcola`). Con 3 minuti il raggio è di circa 225 m, con 25 minuti di circa 1900 m. Le coppie di fermate raggiungibili a piedi si calcolano con un k-d tree sulle 9603 fermate (le 12 più vicine per fermata), così anche la soglia massima resta sotto il decimo di secondo.
 
-Dentro la soglia del 15% di tempo in più rispetto alla soluzione più veloce, l'algoritmo sceglie il percorso con meno attrito (cambi, cammino, attese) e lo mostra come unico consiglio; non ci sono criteri da selezionare. Con pioggia, neve o vento forte il cammino pesa il doppio, quindi risalgono le proposte con meno tratti a piedi. Il meteo viene letto da Open-Meteo sulla fermata di partenza, resta in memoria un quarto d'ora e non blocca mai il calcolo del percorso; nessuna nota lo segnala in scheda.
+Dentro la soglia del 15% di tempo in più rispetto alla soluzione più veloce, l'algoritmo sceglie il percorso con meno attrito (cambi, cammino, attese) e lo mostra come unico consiglio; con **Preferisci meno cammino** il criterio diventa il minor numero di metri a piedi, sempre dentro la stessa soglia. Con pioggia, neve o vento forte il cammino pesa il doppio, quindi risalgono le proposte con meno tratti a piedi. Il meteo viene letto da Open-Meteo sulla fermata di partenza, resta in memoria un quarto d'ora e non blocca mai il calcolo del percorso; nessuna nota lo segnala in scheda.
 
 La scheda mostra fino a sei **opzioni** in una fila che scorre: ognuna riporta orari, durata, cambi, minuti a piedi e le linee con il loro colore; toccandone una si apre l'itinerario completo e la mappa passa a disegnare quel percorso. Con "Parti alle" le alternative sono le partenze successive, con "Arriva entro" sono i viaggi che arrivano entro la scadenza con almeno 5 minuti di margine (il primo è quello che parte più tardi; sotto i 2 minuti il margine è segnalato come «poco margine»). In modalità "Parti alle / Adesso" l'ora segue il tempo reale: ogni 30 secondi, al cambio di minuto, il percorso viene ricalcolato da solo.
 
@@ -287,7 +304,7 @@ I **tratti a piedi** seguono le strade: l'app chiede la geometria a OSRM pedonal
 
 Ogni linea ha il suo colore, preso dal campo `route_color` del GTFS TPER (`data/linee-colori.json`): lo stesso compare nel badge della scheda viaggio, nei badge degli arrivi della vista orari e sul tracciato della mappa, così un cambio di linea si vede a colpo d'occhio. I colori ufficiali molto chiari vengono scuriti appena solo sulla mappa, per restare leggibili sul basemap chiaro; le linee senza colore nel GTFS restano rosso TPER. I treni hanno il badge rosso TPER; i regionali senza sigla SFM si chiamano **REG**, i regionali veloci **RV**, le linee suburbane mantengono la sigla **S1A**, **S1B**, **S2A**, **S3**, **S4A**, **S4B**, **S5** e il people mover è **MEX**. Anche sulla mappa la tratta ferroviaria è rossa.
 
-Oltre alle fermate si possono cercare **luoghi e indirizzi**: i suggerimenti arrivano da Nominatim (OpenStreetMap), con debounce e una richiesta al secondo come da policy d'uso. La ricerca parte da un riquadro attorno alla partenza, al GPS o al centro della mappa e, solo se non trova nulla, si allarga all'area TPER (Bologna, Porretta, Vignola, Imola, Ferrara): così «farmacia» trova quelle vicine e «Porretta Terme» funziona anche cercando da Bologna. I risultati sono deduplicati, riordinati per pertinenza e distanza e mostrano metri o chilometri; per una categoria («farmacia», «bar», «parco») valgono prima i più vicini. Si può scrivere direttamente il nome di un posto (per esempio "Mercato di Mezzo", "Farmacia Marco Polo", "Parco di Villa Spada") senza conoscerne l'indirizzo; i risultati sono divisi in **Luoghi** e **Indirizzi** e per i luoghi è indicata la categoria (mercato, farmacia, negozio, parco…). Il luogo o indirizzo scelto viene usato con le sue coordinate esatte: il percorso parte e arriva dalla fermata più comoda entro 500 m, mentre la zona per il prezzo è quella della fermata più vicina (quindi fuori dall'area urbana la stima può essere approssimativa).
+Oltre alle fermate si possono cercare **luoghi e indirizzi**: per Bologna gli indirizzi arrivano dall'indice locale (`data/indirizzi.json`, numeri civici del Comune, CC BY 4.0), quindi compaiono anche senza rete e senza inviare il testo a un servizio esterno; i luoghi e gli indirizzi che l'indice locale non copre arrivano da Nominatim (OpenStreetMap), con debounce e una richiesta al secondo come da policy d'uso. La ricerca parte da un riquadro attorno alla partenza, al GPS o al centro della mappa e, solo se non trova nulla, si allarga all'area TPER (Bologna, Porretta, Vignola, Imola, Ferrara): così «farmacia» trova quelle vicine e «Porretta Terme» funziona anche cercando da Bologna. I risultati sono deduplicati, riordinati per pertinenza e distanza e mostrano metri o chilometri; per una categoria («farmacia», «bar», «parco») valgono prima i più vicini. Si può scrivere direttamente il nome di un posto (per esempio "Mercato di Mezzo", "Farmacia Marco Polo", "Parco di Villa Spada") senza conoscerne l'indirizzo; i risultati sono divisi in **Luoghi** e **Indirizzi** e per i luoghi è indicata la categoria (mercato, farmacia, negozio, parco…). Il luogo o indirizzo scelto viene usato con le sue coordinate esatte: il percorso parte e arriva dalla fermata più comoda entro 500 m, mentre la zona per il prezzo è quella della fermata più vicina (quindi fuori dall'area urbana la stima può essere approssimativa).
 
 Il calcolo usa anche le fermate a pochi passi da quella scelta (pali opposti, fermate della stessa via) e mostra i tratti a piedi stimati, sia nei cambi sia all'arrivo; sulla mappa sono tratteggiati. Gli orari sono quelli programmati nel GTFS: non tengono conto dei ritardi reali (per quelli c.è la vista orari della fermata). Quando OSRM non ha ancora restituito la geometria di un tratto a piedi, la scheda lo dichiara con la nota «tempi a piedi stimati»: in quel caso il tempo viene dalla distanza in linea d'aria, non dal percorso reale.
 
@@ -316,6 +333,12 @@ Nella scheda del percorso il biglietto è quello giusto per l'itinerario scelto:
 
 **Verifica sempre il prezzo esatto su tper.it, trenitaliatper.it o sul calcolatore ufficiale** (https://solweb.tper.it/web/tools/zone-calculator.aspx): questa app fornisce una stima rapida, non un biglietto valido.
 
+## Ricerca, coordinate e mappa
+
+La ricerca unica accetta fermate, indirizzi, luoghi OpenStreetMap, linee, una coppia di coordinate (`44.49381, 11.33875`) e un Plus Code completo (`8FPHF8VQ+GG`). Coordinate e Plus Code vengono convertiti sul dispositivo: non passano da Nominatim e funzionano anche offline. I Plus Code abbreviati restano fuori perché richiedono una località di riferimento che l'app non può indovinare.
+
+Sulla mappa c'è un unico gruppo compatto con zoom, vista 3D e bussola contestuale; la scala appare mentre si muove la mappa e poi si ritira. Il 3D si spegne da solo quando termina la navigazione. Durante la ricerca il pulsante **In area** limita fermate e luoghi al riquadro visibile e **Ovunque** lo toglie. Dal menu → **Mappa offline** il salvataggio principale è **Salva l'area visibile**; sotto **Altre zone offline** restano la zona di casa, il corridoio dei viaggi e la cancellazione. Il salvataggio dell'area richiede almeno lo zoom 12, così la stima resta utile invece di coprire mezza provincia.
+
 ## Provare l'app in locale (prima del deploy)
 
 **Non aprire `index.html` con un doppio click.** I browser bloccano per sicurezza il caricamento di file JSON locali via `fetch()` quando la pagina è aperta con il protocollo `file://` (errore CORS). In quel caso l'app passa a un elenco di fermate molto ridotto e il calcolo può sembrare "non funzionare" se non selezioni una fermata presente in quell'elenco ridotto.
@@ -336,13 +359,13 @@ Una volta pubblicata su GitHub Pages/Netlify/Vercel/Cloudflare Pages (vedi sopra
 
 ## Test automatici
 
-La logica critica è coperta da oltre 200 test Node.js senza dipendenze esterne: dati e invarianti dei JSON, RAPTOR (diretto, cambi, cammini, calendari, dopo mezzanotte), tariffe MEX comprese, coordinate e risposta OSRM pedonale, icone Lucide, scheda percorso e percorsi reali Bologna C.le–Imola e Bologna C.le–Aeroporto con le loro geometrie.
+La logica critica è coperta da oltre 400 test Node.js senza dipendenze esterne: dati e invarianti dei JSON, RAPTOR (diretto, cambi, cammini, calendari, dopo mezzanotte), tariffe MEX comprese, coordinate e risposta OSRM pedonale, icone Lucide, scheda percorso e percorsi reali Bologna C.le–Imola e Bologna C.le–Aeroporto con le loro geometrie.
 
 ```bash
 node --test tests
 ```
 
-I test Node non richiedono browser né rete: usano i file in `data/` e un `fetch` simulato per il motore. In più `npm run e2e` esegue Playwright su desktop, telefono e PWA con un server locale e la rete esterna chiusa. `e2e/aggiornamento.spec.js` simula HEAD e JSON dell'aggiornamento: stessa versione senza scaricare fermate e linee, versione nuova applicata e ridisegnata, HEAD della firma non disponibile che scarica e applica comunque il dataset pubblicato, download fallito o JSON malformato che lasciano intatto il dataset, avvio offline dalla cache in localStorage, aggiornamento su `online`, ritorno in primo piano e mezzanotte. Vanno eseguiti dopo ogni modifica a `routing.js`, `tariffe.js`, `piedi.js`, `icone.js`, `vista-percorso.js`, agli script di preprocessing o ai dati. Il workflow `.github/workflows/e2e.yml` esegue, con Node 24, `npm test` e `e2e/aggiornamento.spec.js` (Playwright su desktop e telefono) più il progetto `pwa` (service worker e avvio offline) a ogni pull request e sui push su `main`: con `CI` impostata Playwright rifiuta i `test.only`. Una regressione si vede nella PR, senza aspettare la pipeline notturna.
+I test Node non richiedono browser né rete: usano i file in `data/` e un `fetch` simulato per il motore. In più `npm run e2e` esegue Playwright su desktop, telefono e PWA con un server locale e la rete esterna chiusa. `e2e/aggiornamento.spec.js` simula il manifesto `versione.json` e i JSON dell'aggiornamento: stessa versione senza scaricare fermate e linee, versione nuova applicata e ridisegnata, manifesto non disponibile che scarica e applica comunque il dataset pubblicato, download fallito o JSON malformato che lasciano intatto il dataset, dataset troncato o calo oltre il 10% rifiutati dalla guardia sui conteggi, avvio offline dalla cache in localStorage, aggiornamento su `online`, ritorno in primo piano e mezzanotte. Vanno eseguiti dopo ogni modifica a `routing.js`, `tariffe.js`, `piedi.js`, `icone.js`, `vista-percorso.js`, agli script di preprocessing o ai dati. Il workflow `.github/workflows/e2e.yml` esegue `npm test` sulla matrice Node 24 e 26, `e2e/aggiornamento.spec.js` (desktop e telefono), il sottoinsieme `@smoke` di `app.spec.js` e il progetto `pwa` (service worker e avvio offline) a ogni pull request e sui push su `main`: con `CI` impostata Playwright rifiuta i `test.only`. Una regressione si vede nella PR, senza aspettare la pipeline notturna.
 
 ## Changelog della pagina
 

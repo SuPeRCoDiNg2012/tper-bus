@@ -71,6 +71,16 @@
   }
 
   /**
+   * «Solo con pedana» è l'unico filtro che nasconde il dato sconosciuto. Senza
+   * il filtro, una corsa con `pedana: null` resta nell'elenco: non si può
+   * escludere un bus solo perché TPER non ha detto niente.
+   */
+  function filtraPedana(elenco, soloPedana) {
+    const righe = elenco || [];
+    return soloPedana ? righe.filter((voce) => voce && voce.pedana === true) : righe.slice();
+  }
+
+  /**
    * Minuti al prossimo passaggio, senza l'ambiguità delle 12 ore: a mezzogiorno
    * esatto il calcolo circolare darebbe -720 (dodici ore fa) anche per una
    * corsa che deve ancora partire.
@@ -191,6 +201,9 @@
         ora: arrivo.ora,
         tipo: arrivo.tipo === 'live' ? 'live' : 'orario',
         bus: arrivo.bus || null,
+        // Tre stati: true solo se HelloBus dice «CON PEDANA», false solo se
+        // dice esplicitamente «senza», null quando il dato non c'è.
+        pedana: arrivo.pedana === true ? true : (arrivo.pedana === false ? false : null),
         destinazione: arrivo.destinazione || ''
       });
     });
@@ -215,7 +228,14 @@
       // Stessa corsa già mostrata dal tempo reale: l'orario di tabella sparisce
       // invece di comparire come un secondo bus a pochi minuti di distanza.
       if (nascoste.has(base + '|' + p.ora)) return;
-      aggiungi({ linea: String(p.linea), ora: p.ora, tipo: 'orario', bus: null, destinazione: p.destinazione || '' });
+      aggiungi({
+        linea: String(p.linea),
+        ora: p.ora,
+        tipo: 'orario',
+        bus: null,
+        pedana: null,
+        destinazione: p.destinazione || ''
+      });
     });
     elenco.forEach((voce) => {
       voce.minuti = minutiVerso(voce.ora, adessoMinuti);
@@ -295,6 +315,18 @@
     return pezzi.slice(0, 9).join('');
   }
 
+  // Pedana del mezzo, non della fermata. `undefined` = dato non richiesto,
+  // `null` = HelloBus non lo dichiara: nessuno dei due è un «no».
+  function pedanaHTML(tappa) {
+    if (!tappa || tappa.tipo === 1 || tappa.tipo === 2) return '';
+    if (tappa.pedana === true) {
+      return ' · <span class="live-pedana">' + Icone.svg('accessibility', 14) + ' pedana</span>';
+    }
+    if (tappa.pedana === false) return ' · <span class="pedana-assente">senza pedana</span>';
+    if (tappa.pedana === null) return ' · <span class="pedana-ignota">pedana non dichiarata</span>';
+    return '';
+  }
+
   // Ritardo live della singola corsa (secondi, calcolato dall'app). Sotto i due
   // minuti non si scrive niente: è rumore, non informazione.
   function ritardoHTML(e, indice) {
@@ -340,12 +372,17 @@
         '<div class="corsa-corpo">' +
         '<div class="corsa-riga"><span class="corsa-ora">' + hhmm(tappa.partenza) + '</span><span class="corsa-fermata">' + esc(etichetta(tappa.da)) + '</span></div>' +
         '<div class="corsa-info">' + (peopleMover ? 'People mover' : treno ? 'Treno' : tappa.fermate + ' ' + (tappa.fermate === 1 ? 'fermata' : 'fermate')) + ' · ' + Utilita.durata(durata) +
-        ritardoHTML(e, indice) + (tappa.ultimaCorsa ? ' · <b class="ultima-corsa">ultima corsa</b>' : '') + '</div>' +
+        ritardoHTML(e, indice) + pedanaHTML(tappa) + (tappa.ultimaCorsa ? ' · <b class="ultima-corsa">ultima corsa</b>' : '') + '</div>' +
         '<div class="corsa-riga"><span class="corsa-ora">' + hhmm(tappa.arrivo) + '</span><span class="corsa-fermata">' + esc(etichetta(tappa.a)) + '</span></div>' +
         '</div></div>';
     });
     if (e.camminoFinale > 0) {
       html += piediHTML('A piedi <b>' + minuti(e.camminoFinale) + ' min</b> fino a destinazione');
+    }
+    // Una nota sola per tutto l'itinerario: il badge sulla singola corsa dice
+    // il dato, questa riga dice che riguarda il mezzo.
+    if (e.tappe.some((tappa) => tappa.tipo !== 1 && tappa.tipo !== 2 && tappa.pedana !== undefined)) {
+      html += '<p class="nota-pedana">La pedana è del mezzo, non della fermata: «non dichiarata» non significa assente.</p>';
     }
     html += '</div>';
     return html;
@@ -431,6 +468,7 @@
     chiaveLinea: chiaveLinea,
     lineeElenco: lineeElenco,
     filtraLinea: filtraLinea,
+    filtraPedana: filtraPedana,
     minutiA: minutiA,
     ICONA_PEDANA: ICONA_PEDANA
   };

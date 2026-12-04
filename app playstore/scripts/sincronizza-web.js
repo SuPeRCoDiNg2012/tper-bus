@@ -30,6 +30,8 @@ const FILE = [
   'treni-live.js',
   'busone.js',
   'routing.js',
+  'indirizzi.js',
+  'pluscode.js',
   'intelligenza.js',
   'linee.js',
   'posizioni.js',

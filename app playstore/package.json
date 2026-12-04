@@ -6,6 +6,7 @@
   "scripts": {
     "sincronizza-web": "node scripts/sincronizza-web.js",
     "sync": "npm run sincronizza-web && cap sync android",
+    "verifica-apk": "node ../scripts/verifica-apk.js",
     "open": "cap open android",
     "build:debug": "npm run sync && node scripts/build-android.js assembleDebug",
     "build:release-apk": "npm run sync && node scripts/build-android.js assembleRelease",
