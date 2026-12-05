@@ -35,16 +35,17 @@
     'Profilo predefinito e minimale. Configura più tardi: nessuna funzione di accessibilità in più.':
       'Default, minimal profile. Set it up later: no extra accessibility features.',
     'Personalizza': 'Customise',
-    'Ti chiediamo passo passo cosa ti serve per vista, udito e accessibilità.':
-      'We ask step by step what you need for sight, hearing and accessibility.',
+    'Ti chiediamo passo passo cosa ti serve per vista e accessibilità, e se vuoi la voce.':
+      'We ask step by step what you need for sight and accessibility, and whether you want voice.',
     '«Inizia subito» equivale a configura più tardi.': '“Start now” means set it up later.',
     'Di cosa hai bisogno?': 'What do you need?',
     "Seleziona tutte le voci che ti riguardano. Se non ne hai, tocca Avanti: l'app resta minimale.":
       'Select every item that applies. If none do, tap Next: the app stays minimal.',
     'Vista': 'Sight',
     'Testo più grande, contrasto e caratteri leggibili.': 'Larger text, contrast and readable fonts.',
-    'Udito': 'Hearing',
-    'Indicazioni a voce e informazioni sempre leggibili.': 'Spoken directions and information always on screen.',
+    'Voce facoltativa': 'Optional voice',
+    'Legge ad alta voce i prossimi passi, se la attivi. Le informazioni restano sempre scritte.':
+      'Reads the next steps aloud if you turn it on. Information is always written.',
     'Accessibilità': 'Accessibility',
     'Fermate accessibili e percorsi con meno cammino.': 'Accessible stops and routes with less walking.',
     'Concentrazione': 'Focus',
@@ -64,14 +65,13 @@
     'Lettere più distinte, utili in caso di dislessia.': 'More distinct letters, helpful for dyslexia.',
     'Sfondo scuro per ridurre il bagliore.': 'A dark background to reduce glare.',
     'Le scelte si applicano quando tocchi Inizia.': 'Your choices apply when you tap Start.',
-    'Sentire meglio': 'Hear better',
-    'La voce legge le indicazioni durante la navigazione, senza guardare lo schermo.':
-      'Voice reads directions while navigating, without looking at the screen.',
+    'La voce legge i prossimi passi. È un\'opzione separata e facoltativa; non è pensata come soluzione per chi non sente.':
+      'Voice reads the next steps. It is a separate, optional extra; it is not intended as a solution for deaf people.',
     'Voce durante la navigazione': 'Voice during navigation',
-    'Legge a voce i prossimi passi del viaggio.': 'Reads the next steps of your trip aloud.',
+    'Legge a voce i prossimi passi del viaggio, se la attivi.': 'Reads the next steps of your trip aloud if you turn it on.',
     'Questo browser non supporta la sintesi vocale.': 'This browser does not support speech synthesis.',
-    'Orari, fermate e avvisi restano sempre scritti: la voce è in più.':
-      'Times, stops and alerts are always written: voice is extra.',
+    'Orari, fermate e avvisi restano sempre scritti e leggibili sullo schermo: la voce è in più.':
+      'Times, stops and alerts are always written and readable on screen: voice is extra.',
     'Muoversi meglio': 'Get around better',
     'Scegli come calcolare i percorsi quando ci sono fermate o tratti a piedi.':
       'Choose how routes are calculated when stops or walking are involved.',
@@ -90,7 +90,8 @@
       'Check the summary and tap Start. You can change everything in Settings.',
     'Profilo': 'Profile',
     'Personalizzato': 'Customised',
-    'Necessità': 'Needs',
+    'Minimale': 'Minimal',
+    'Scelte': 'Choices',
     'Nessuna': 'None',
     'Testo: Normale': 'Text: Normal',
     'Testo: Grande': 'Text: Large',
@@ -109,6 +110,7 @@
     'Modalità semplice attiva': 'Simple mode on',
     'Modalità semplice spenta': 'Simple mode off',
     'Nessuna modifica: profilo minimale.': 'No changes: minimal profile.',
+    'Profilo minimale: testo normale, voce spenta.': 'Minimal profile: normal text, voice off.',
     'Configurazione salvata': 'Setup saved',
     'Profilo predefinito attivo': 'Default profile on',
     'Annulla': 'Cancel',

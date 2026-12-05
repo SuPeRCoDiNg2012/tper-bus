@@ -176,7 +176,7 @@ test('il primo avvio propone profilo predefinito o personalizzato e «Inizia sub
   });
 });
 
-test('«Personalizza» chiede vista, udito, accessibilità e concentrazione e applica le scelte @smoke', async ({ page }) => {
+test('«Personalizza» chiede vista, voce facoltativa, accessibilità e concentrazione e applica le scelte @smoke', async ({ page }) => {
   await senzaRete(page);
   await page.addInitScript(() => {
     try {
@@ -189,7 +189,8 @@ test('«Personalizza» chiede vista, udito, accessibilità e concentrazione e ap
   await page.getByRole('button', { name: 'Personalizza' }).click();
   await expect(page.getByRole('heading', { name: 'Di cosa hai bisogno?' })).toBeVisible();
   await expect(page.getByRole('checkbox', { name: /^Vista/ })).toBeVisible();
-  await expect(page.getByRole('checkbox', { name: /^Udito/ })).toBeVisible();
+  await expect(page.getByRole('checkbox', { name: /^Voce facoltativa/ })).toBeVisible();
+  await expect(page.getByText('Legge ad alta voce i prossimi passi, se la attivi. Le informazioni restano sempre scritte.', { exact: true })).toBeVisible();
   await expect(page.getByRole('checkbox', { name: /^Accessibilità/ })).toBeVisible();
   await expect(page.getByRole('checkbox', { name: /^Concentrazione/ })).toBeVisible();
   await page.getByRole('checkbox', { name: /^Vista/ }).check();
@@ -225,6 +226,65 @@ test('«Personalizza» chiede vista, udito, accessibilità e concentrazione e ap
   });
   await expect(page.locator('html')).toHaveAttribute('data-testo', 'grande');
   await expect(page.locator('html')).toHaveAttribute('data-contrasto', 'alto');
+});
+
+test('il passo della voce è facoltativo e chiarisce che i testi restano scritti', async ({ page }) => {
+  await senzaRete(page);
+  await page.addInitScript(() => {
+    try {
+      localStorage.clear();
+      localStorage.setItem('tperzc_lingua_v1', 'it');
+    } catch (errore) { /* storage negato */ }
+  });
+  await page.goto('/');
+  await expect(page.locator('#onboarding')).toBeVisible({ timeout: 15000 });
+  await page.getByRole('button', { name: 'Personalizza' }).click();
+  await page.getByRole('checkbox', { name: /^Voce facoltativa/ }).check();
+  await page.getByRole('button', { name: 'Avanti' }).click();
+  await expect(page.getByRole('heading', { name: 'Voce facoltativa' })).toBeVisible();
+  await expect(page.getByText("La voce legge i prossimi passi. È un'opzione separata e facoltativa; non è pensata come soluzione per chi non sente.", { exact: true })).toBeVisible();
+  await expect(page.getByText('Orari, fermate e avvisi restano sempre scritti e leggibili sullo schermo: la voce è in più.', { exact: true })).toBeVisible();
+});
+
+test('«Personalizza» senza necessità applica il profilo minimale e spegne la voce', async ({ page }) => {
+  await senzaRete(page);
+  await page.addInitScript(() => {
+    try {
+      localStorage.clear();
+      localStorage.setItem('tperzc_lingua_v1', 'it');
+      localStorage.setItem('tperzc_voce_navigazione_v1', '1');
+    } catch (errore) { /* storage negato */ }
+  });
+  await page.goto('/');
+  await expect(page.locator('#onboarding')).toBeVisible({ timeout: 15000 });
+  await page.getByRole('button', { name: 'Personalizza' }).click();
+  await expect(page.getByRole('heading', { name: 'Di cosa hai bisogno?' })).toBeVisible();
+  // Nessuna necessità: si prosegue fino al riepilogo senza selezionare nulla.
+  await page.getByRole('button', { name: 'Avanti' }).click();
+  await expect(page.getByRole('heading', { name: 'Tutto pronto' })).toBeVisible();
+  await expect(page.getByText('Minimale', { exact: true })).toBeVisible();
+  await expect(page.getByText('Nessuna', { exact: true })).toBeVisible();
+  await expect(page.getByText('Profilo minimale: testo normale, voce spenta.', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Inizia', exact: true }).click();
+  await expect(page.locator('#onboarding')).toBeHidden();
+  const stato = await page.evaluate(() => ({
+    onboarding: localStorage.getItem('tperzc_onboarding_visto_v1'),
+    testo: localStorage.getItem('tperzc_testo_v1'),
+    voce: localStorage.getItem('tperzc_voce_navigazione_v1'),
+    accessibilita: localStorage.getItem('tperzc_accessibilita_v1'),
+    menoCammino: localStorage.getItem('tperzc_meno_cammino_v1'),
+    semplice: localStorage.getItem('tperzc_semplice_v1')
+  }));
+  assert.deepEqual(stato, {
+    onboarding: '1',
+    testo: 'normale',
+    voce: '0',
+    accessibilita: '0',
+    menoCammino: '0',
+    semplice: 'no'
+  });
+  await expect(page.locator('html')).toHaveAttribute('data-testo', 'normale');
+  await expect(page.locator('html')).toHaveAttribute('data-semplice', '0');
 });
 
 test('gli orari di una fermata mostrano le corse, senza etichette ripetute @smoke', async ({ page }) => {
@@ -671,8 +731,9 @@ test('le pagine legali seguono la lingua scelta', async ({ page }) => {
 // una risposta fissa a due corse con 242 secondi di cambio. Tutto il resto è
 // quello di produzione: HelloBus (intercettato), il motore dell'intelligenza
 // e il rendering della scheda. Serve a vedere la riga che nessun test toccava.
-async function percorsoFisso(page, tappeFisse) {
-  await page.addInitScript((tappeFisse) => {
+async function percorsoFisso(page, tappeFisse, opzioni) {
+  const stesseLinee = !!(opzioni && opzioni.stesseLinee);
+  await page.addInitScript(({ tappeFisse, stesseLinee }) => {
     // L'ora è fissata alle 09:00: l'arrivo live dichiarato da HelloBus viene
     // confrontato con `new Date()`, e senza un orologio fermo il test
     // dipenderebbe dall'ora in cui gira.
@@ -710,7 +771,7 @@ async function percorsoFisso(page, tappeFisse) {
         valore.calcola = () => {
           chiamate += 1;
           const copia = JSON.parse(JSON.stringify(Object.assign({ cambi: 0, camminoIniziale: 0, camminoFinale: 0, attesaIniziale: 0 }, base)));
-          if (chiamate > 1) {
+          if (chiamate > 1 && !stesseLinee) {
             // Le alternative successive arrivano dopo e non vengono scelte:
             // servono solo a far fermare il ciclo di ricerca della scheda.
             copia.tappe.forEach((tappa) => { tappa.linea = '9' + chiamate; });
@@ -730,7 +791,7 @@ async function percorsoFisso(page, tappeFisse) {
         valore.caricaTracciati = () => Promise.resolve();
       }
     });
-  }, tappeFisse);
+  }, { tappeFisse, stesseLinee });
 }
 
 test('cambiare modalità aggiorna segmento, etichetta e campo ora', async ({ page }) => {
@@ -842,7 +903,7 @@ test('i pulsanti principali restano toccabili e dentro lo schermo', async ({ pag
   expect(menu.height).toBeGreaterThanOrEqual(43.9);
 });
 
-test('la barra riassume il percorso e riapre il pannello', async ({ page }) => {
+test('la barra riassume il percorso e apre la ricerca', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 720 });
   await percorsoFisso(page);
   await senzaRete(page);
@@ -851,8 +912,8 @@ test('la barra riassume il percorso e riapre il pannello', async ({ page }) => {
 
   const riassunto = page.locator('#barra-percorso');
   await expect(riassunto).toBeVisible();
-  await expect(riassunto).toContainText('Idice');
-  await expect(riassunto).toContainText('Casaralta');
+  await expect(riassunto).toContainText('Da Idice');
+  await expect(riassunto).toContainText('a Casaralta');
   const boxRiassunto = await riassunto.boundingBox();
   const boxMenu = await page.locator('#btn-menu-destra').boundingBox();
   expect(boxRiassunto.x).toBeGreaterThanOrEqual(0);
@@ -861,11 +922,90 @@ test('la barra riassume il percorso e riapre il pannello', async ({ page }) => {
   const sheet = page.locator('#sheet');
   await expect(sheet).toHaveAttribute('data-stato', 'meta');
   await riassunto.click();
-  await expect(sheet).toHaveAttribute('data-stato', 'piena');
-  await riassunto.click();
-  await expect(sheet).toHaveAttribute('data-stato', 'peek');
-  await riassunto.click();
+  await expect(page.locator('#cerca')).toBeVisible();
+  await expect(page.locator('#cerca-partenza')).toHaveValue(/Idice/);
+  await expect(page.locator('#cerca-input')).toHaveValue(/Casaralta/);
+  await page.locator('#cerca-indietro').click();
+  await expect(page.locator('#cerca')).toBeHidden();
   await expect(sheet).toHaveAttribute('data-stato', 'meta');
+});
+
+test('il riepilogo non duplica la ricerca: la modifica passa dalla barra', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await percorsoFisso(page);
+  await senzaRete(page);
+  await page.goto('/?da=10002&a=4305&g=2026-11-28&o=09:00');
+  await expect(page.locator('.riepilogo')).toBeVisible({ timeout: 20000 });
+
+  await expect(page.locator('.riep-modifica')).toHaveCount(0);
+  await expect(page.locator('#vista-percorso .campi')).toHaveCount(0);
+  await expect(page.locator('.riep-orari')).toBeVisible();
+  await expect(page.locator('.opzioni')).toBeVisible();
+
+  await page.locator('#barra-percorso').click();
+  await expect(page.locator('#cerca')).toBeVisible();
+  await expect(page.locator('#cerca-partenza')).toHaveValue(/Idice/);
+  await expect(page.locator('#cerca-input')).toHaveValue(/Casaralta/);
+  await page.locator('#cerca-scambia').click();
+  await expect(page.locator('#cerca-partenza')).toHaveValue(/Casaralta/);
+  await expect(page.locator('#cerca-input')).toHaveValue(/Idice/);
+});
+
+test('la home contestuale propone Casa, Lavoro, Altro e nessun prezzo', async ({ page }) => {
+  await senzaRete(page);
+  await page.goto('/');
+  await chiudiOnboarding(page);
+  const sheet = page.locator('#sheet');
+  await expect(sheet).toHaveAttribute('data-contesto', 'ricerca');
+  await expect(page.locator('#barra-percorso')).toContainText('Dove vuoi andare?');
+  await expect(page.getByRole('button', { name: 'Casa' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Lavoro' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Altro' })).toBeVisible();
+  await expect(page.locator('.riep-titolo')).toHaveCount(0);
+  await expect(page.locator('.mini')).toBeHidden();
+});
+
+test('la fermata mostra i passaggi e il tab Linee apre la linea', async ({ page }) => {
+  await senzaRete(page);
+  await page.goto('/?fermata=100');
+  await expect(page.locator('#vista-orari')).toBeVisible({ timeout: 20000 });
+  await expect(page.locator('#sheet')).toHaveAttribute('data-contesto', 'fermata');
+  await expect(page.getByRole('tab', { name: 'Orari' })).toHaveAttribute('aria-selected', 'true');
+  await page.getByRole('tab', { name: 'Linee' }).click();
+  await expect(page.locator('.linee-fermata')).toBeVisible();
+  await page.locator('.linee-fermata .linea-riga').first().click();
+  await expect(page.locator('#vista-linea')).toBeVisible();
+  await expect(page.locator('#sheet')).toHaveAttribute('data-contesto', 'linea');
+});
+
+test('a 320 px la barra e i tre chip restano leggibili', async ({ page }) => {
+  await senzaRete(page);
+  await page.setViewportSize({ width: 320, height: 720 });
+  await page.goto('/');
+  await chiudiOnboarding(page);
+  const barra = await page.locator('#barra').boundingBox();
+  const ricerca = await page.locator('#barra-percorso').boundingBox();
+  const chips = await page.locator('.chip-ricerca').evaluateAll((nodi) => nodi.map((n) => {
+    const r = n.getBoundingClientRect();
+    return { left: r.left, right: r.right, top: r.top };
+  }));
+  expect(barra.height).toBe(56);
+  expect(ricerca.height).toBe(44);
+  expect(chips).toHaveLength(3);
+  expect(chips.every((c) => c.right <= 320 && c.left >= 0)).toBe(true);
+  expect(new Set(chips.map((c) => Math.round(c.top))).size).toBe(1);
+});
+
+test('il tasto indietro chiude la ricerca prima del viaggio', async ({ page }) => {
+  await percorsoFisso(page);
+  await senzaRete(page);
+  await page.goto('/?da=10002&a=4305&g=2026-11-28&o=09:00');
+  await expect(page.locator('.riepilogo')).toBeVisible({ timeout: 20000 });
+  await page.locator('#barra-percorso').click();
+  await expect(page.locator('#cerca')).toBeVisible();
+  await page.goBack();
+  await expect(page.locator('#cerca')).toBeHidden();
+  await expect(page.locator('.riepilogo')).toBeVisible();
 });
 
 test('un percorso con cambio lascia una guardia pronta per il Worker', async ({ page }) => {
@@ -970,7 +1110,9 @@ test('un percorso a tre gambe programma anche il secondo cambio e le altre cance
 });
 
 test('un ritardo live rende arancione il cambio a rischio, con il motivo', async ({ page }) => {
-  await percorsoFisso(page);
+  // Qui conta la corsa 25 con il suo ritardo, non le alternative del fixture:
+  // le chiamate successive restituiscono la stessa linea, senza varianti finte.
+  await percorsoFisso(page, null, { stesseLinee: true });
   await senzaRete(page, {
     hellobusRisposta: (url) => {
       const target = decodeURIComponent(url);
@@ -986,13 +1128,12 @@ test('un ritardo live rende arancione il cambio a rischio, con il motivo', async
     }
   });
   await page.goto('/?da=10002&a=4305&g=2026-11-28&o=09:00');
-  // Aspetta che il pannello abbia portato il risultato in vista: un clic
-  // mentre lo scorrimento iniziale è ancora in corso può finire su una card.
-  await expect.poll(async () => page.evaluate(() => {
-    const corpo = document.querySelector('#sheet-corpo');
-    return corpo ? corpo.scrollTop : 0;
-  }), { timeout: 20000 }).toBeGreaterThan(0);
-  await page.waitForTimeout(80);
+  // Il pannello contestuale può stare tutto in HALF: si aspetta l'azione,
+  // non uno scorrimento che non serve più.
+  await expect(page.locator('[data-azione="dettagli"]')).toBeVisible({ timeout: 20000 });
+  // Il dato live arriva dopo il primo risultato: il dettaglio si apre quando
+  // il rischio è già nello stato, non mentre il pannello sta ancora cambiando.
+  await expect(page.locator('.riep-meta')).toContainText('dato parziale: 1 di 2 corse', { timeout: 20000 });
   // Il dettaglio sta sotto il riepilogo: si apre come farebbe una persona.
   await page.locator('[data-azione="dettagli"]').click();
   const cambio = page.locator('.cambio.cambio-rischio').first();
@@ -1022,7 +1163,7 @@ test('il ritardo del treno arriva in scheda e pesa su tutto il viaggio', async (
 });
 
 test('senza risposta live il ritardo arriva dallo storico ed è dichiarato stimato', async ({ page }) => {
-  await percorsoFisso(page);
+  await percorsoFisso(page, null, { stesseLinee: true });
   await page.addInitScript(() => {
     const osservazioni = [];
     for (let i = 0; i < 5; i += 1) {
@@ -1032,11 +1173,11 @@ test('senza risposta live il ritardo arriva dallo storico ed è dichiarato stima
   });
   await senzaRete(page, { hellobusRisposta: () => 'TperHellobus: NESSUNA ALTRA CORSA' });
   await page.goto('/?da=10002&a=4305&g=2026-11-28&o=09:00');
-  await expect.poll(async () => page.evaluate(() => {
-    const corpo = document.querySelector('#sheet-corpo');
-    return corpo ? corpo.scrollTop : 0;
-  }), { timeout: 20000 }).toBeGreaterThan(0);
-  await page.waitForTimeout(80);
+  // Lo storico arriva dopo il primo risultato: si apre il dettaglio quando la
+  // stima è già nello stato, non mentre il pannello sta ancora ricalcolando.
+  await expect(page.locator('.riep-meta')).toContainText('ritardo stimato', { timeout: 20000 });
+  await page.waitForTimeout(300);
+  await expect(page.locator('[data-azione="dettagli"]')).toBeVisible({ timeout: 20000 });
   await page.locator('[data-azione="dettagli"]').click();
   const prima = page.locator('.dettaglio .corsa').first();
   // La mediana dello storico è 3 minuti: compare, ma come stima, non come live.

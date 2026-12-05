@@ -335,7 +335,12 @@
   let timerScala = null;
   const marker = { partenza: null, destinazione: null, fermata: null };
   let statoSheet = 'meta';
+  let contestoSheet = 'ricerca';
   let vistaAttiva = 'percorso';
+  // L'overlay di ricerca è un livello vero: il tasto indietro lo chiude prima
+  // di toccare il viaggio o uscire dall'app.
+  let overlayStoria = false;
+  let overlayTorna = false;
   let campoAttivo = null;
   let stopLiveRuolo = 'partenza';
   let miniFermata = null;
@@ -3435,12 +3440,13 @@
 
   function aggiornaControlliVoce() {
     const attivo = vocePreferita();
-    const nav = $('nav-voce');
-    if (nav) {
+    ['nav-voce', 'nav-volume'].forEach((id) => {
+      const nav = $(id);
+      if (!nav) return;
       nav.setAttribute('aria-pressed', attivo ? 'true' : 'false');
       nav.setAttribute('aria-label', attivo ? 'Disattiva la voce' : 'Attiva la voce');
       nav.innerHTML = iconaSicura(attivo ? 'volume-2' : 'volume-x', 18);
-    }
+    });
     const menu = $('menu-voce');
     if (menu) menu.checked = attivo;
   }
@@ -3665,6 +3671,7 @@
     navigazione.arrivo = arrivoPrevisto(passi);
     chiudiOverlay();
     document.body.classList.add('in-navigazione');
+    impostaContesto('navigazione');
     // La scheda è nascosta: FAB, sfumatura e attribution seguono il pannello.
     document.documentElement.style.setProperty('--h-sheet', '128px');
     $('nav').hidden = false;
@@ -3699,6 +3706,7 @@
     navigazione.arrivato = false;
     navigazione.inquadrato = false;
     document.body.classList.remove('in-navigazione');
+    impostaContesto(sel.partenza && sel.destinazione ? 'viaggio' : 'ricerca');
     $('nav').hidden = true;
     $('nav-fondo').hidden = true;
     segmentiProgresso();
@@ -4339,22 +4347,42 @@
     voci[prossimo].focus();
   }
 
-  // La ricerca è una schermata intera: il campo ha il focus e la lista usa
-  // tutto lo spazio, invece di un pannello che copre il testo mentre si scrive.
+  function campoRicerca(ruolo) {
+    return $(ruolo === 'partenza' ? 'cerca-partenza' : 'cerca-input');
+  }
+
+  function sincronizzaCampiRicerca() {
+    const partenza = campoRicerca('partenza');
+    const destinazione = campoRicerca('destinazione');
+    if (partenza) partenza.value = sel.partenza ? nomeLuogo(sel.partenza) : '';
+    if (destinazione) destinazione.value = sel.destinazione ? nomeLuogo(sel.destinazione) : '';
+  }
+
+  // La ricerca è una schermata intera: due campi, uno attivo alla volta. Non
+  // duplica il pannello, lo sostituisce mentre si sceglie.
   function apriCerca(ruolo) {
     campoAttivo = ruolo;
     const schermo = $('cerca');
-    const input = $('cerca-input');
+    const input = campoRicerca(ruolo);
     if (!schermo || !input) return;
+    const eraChiuso = schermo.hidden;
     // Ogni nuova ricerca parte senza il vincolo dell'area: l'utente lo
     // riattiva quando vuole, non se lo ritrova da una ricerca precedente.
     suggerimenti.area = null;
-    input.value = sel[ruolo] ? sel[ruolo].nome : '';
+    sincronizzaCampiRicerca();
     input.placeholder = ruolo === 'partenza' ? 'Da dove parti?' : 'Dove vai?';
     // L'indice locale si scalda appena si apre la ricerca, non al primo tasto:
     // quando la query arriva è già pronto e non serve aspettare il download.
     if (Indirizzi && !Indirizzi.pronto()) Indirizzi.carica().catch(() => {});
     schermo.hidden = false;
+    // Una voce di storia per l'overlay: il back lo chiude, non porta via dalla
+    // schermata che c'era sotto.
+    if (eraChiuso && window.history && history.pushState) {
+      try {
+        history.pushState({ overlay: true }, '', location.href);
+        overlayStoria = true;
+      } catch (errore) { /* la ricerca funziona anche senza storia */ }
+    }
     aggiornaPulisci();
     apriSuggerimenti(ruolo, input.value);
     preparaLinee();
@@ -4390,7 +4418,10 @@
     }
   }
 
-  function chiudiOverlay() {
+  function chiudiOverlay(opzioni) {
+    const daStoria = !!(opzioni && opzioni.daStoria === true);
+    const gestisciStoria = overlayStoria && !daStoria;
+    overlayStoria = false;
     preferitoInCorso = null;
     suggerimenti.area = null;
     aggiornaCercaArea();
@@ -4404,6 +4435,12 @@
     if (schermo) schermo.hidden = true;
     const input = $('cerca-input');
     if (input) input.blur();
+    const partenza = $('cerca-partenza');
+    if (partenza) partenza.blur();
+    if (gestisciStoria && window.history && history.back) {
+      overlayTorna = true;
+      history.back();
+    }
   }
 
   /* --- Impostazioni tecniche ---------------------------------------------
@@ -4459,8 +4496,8 @@
 
   function aggiornaPulisci() {
     const pulsante = $('cerca-pulisci');
-    const input = $('cerca-input');
-    if (pulsante && input) pulsante.hidden = !input.value;
+    const input = campoRicerca(campoAttivo) || $('cerca-input');
+    if (pulsante && input) pulsante.hidden = !input.value || campoAttivo === 'partenza';
     if (input && !input.value.trim()) suggerimenti.area = null;
     aggiornaCercaArea();
   }
@@ -4468,7 +4505,7 @@
   function aggiornaCercaArea() {
     const riga = $('cerca-area-riga');
     const pulsante = $('cerca-area');
-    const input = $('cerca-input');
+    const input = campoRicerca(campoAttivo) || $('cerca-input');
     if (!riga || !pulsante || !input) return;
     const disponibile = !!(mappa && mappa.getBounds) && input.value.trim().length >= 2;
     riga.hidden = !disponibile;
@@ -4502,18 +4539,24 @@
     // quando arriva il risultato, anche se la chiave coincide con la precedente.
     ultimaChiaveRiepilogo = '';
     if (navigazione.attiva) fermaNavigazione(true);
+    // Una scelta dal PEEK della fermata diventa un viaggio: il PEEK non deve
+    // restare sopra il pannello appena appare il percorso.
+    if (miniFermata) chiudiMini();
     // Se si sceglie una fermata dagli orari o dalla linea, si torna al
     // percorso: l'URL non deve portarsi dietro la vista precedente.
     if (vistaAttiva !== 'percorso') mostraVista('percorso');
     sel[ruolo] = f;
     impostaInput(ruolo);
     if (!eIndirizzo(f)) aggiungiRecente(f);
-    chiudiOverlay();
+    // Scelta fatta nella ricerca: la voce dell'overlay diventa la voce del
+    // viaggio, senza lasciare un livello vuoto nella cronologia.
+    const daOverlay = overlayStoria;
+    chiudiOverlay(daOverlay ? { daStoria: true } : undefined);
     aggiornaMarker();
     salvaTratta();
     // Una voce di cronologia per ogni scelta: il tasto indietro ripristina la
     // ricerca di prima (solo partenza, oppure il viaggio precedente).
-    aggiornaUrl('push');
+    aggiornaUrl(daOverlay ? 'replace' : 'push');
     live.fermata = null;
     live.items = [];
     live.ts = 0;
@@ -6728,6 +6771,7 @@
     apriCerca('destinazione');
     const input = $('cerca-input');
     if (!input) return;
+    sincronizzaCampiRicerca();
     input.value = '';
     input.placeholder = voce.domanda;
     aggiornaPulisci();
@@ -6826,7 +6870,7 @@
   // «Personalizza» accompagna passo passo tra le necessità scelte.
   const BISOGNI_ONBOARDING = [
     { id: 'vista', titolo: 'Vista', testo: 'Testo più grande, contrasto e caratteri leggibili.', icona: 'eye' },
-    { id: 'udito', titolo: 'Udito', testo: 'Indicazioni a voce e informazioni sempre leggibili.', icona: 'ear' },
+    { id: 'udito', titolo: 'Voce facoltativa', testo: 'Legge ad alta voce i prossimi passi, se la attivi. Le informazioni restano sempre scritte.', icona: 'ear' },
     { id: 'accessibilita', titolo: 'Accessibilità', testo: 'Fermate accessibili e percorsi con meno cammino.', icona: 'accessibility' },
     { id: 'concentrazione', titolo: 'Concentrazione', testo: 'Interfaccia semplice, con meno opzioni intorno.', icona: 'sparkles' }
   ];
@@ -6904,7 +6948,7 @@
           '</button>' +
           '<button type="button" class="ob-scelta ob-scelta-primaria" data-ob-profilo="personalizza">' +
             '<span class="ob-scelta-testo"><strong>Personalizza</strong>' +
-            '<small>Ti chiediamo passo passo cosa ti serve per vista, udito e accessibilità.</small></span>' +
+            '<small>Ti chiediamo passo passo cosa ti serve per vista e accessibilità, e se vuoi la voce.</small></span>' +
             '<span class="ob-scelta-freccia">' + iconaSicura('chevron-right', 18) + '</span>' +
           '</button>' +
         '</div>' +
@@ -6914,7 +6958,7 @@
     if (id === 'bisogni') {
       return testataOnboarding('accessibility', 'Di cosa hai bisogno?',
         'Seleziona tutte le voci che ti riguardano. Se non ne hai, tocca Avanti: l\'app resta minimale.') +
-        '<div class="ob-bisogni" role="group" aria-label="Necessità">' +
+        '<div class="ob-bisogni" role="group" aria-label="Scelte">' +
         BISOGNI_ONBOARDING.map((bisogno) => {
           const scelto = onboarding.bisogni.indexOf(bisogno.id) !== -1;
           return '<label class="ob-bisogno' + (scelto ? ' scelto' : '') + '">' +
@@ -6948,14 +6992,14 @@
 
     if (id === 'udito') {
       const supportata = !!window.speechSynthesis;
-      return testataOnboarding('ear', 'Sentire meglio',
-        'La voce legge le indicazioni durante la navigazione, senza guardare lo schermo.') +
+      return testataOnboarding('ear', 'Voce facoltativa',
+        'La voce legge i prossimi passi. È un\'opzione separata e facoltativa; non è pensata come soluzione per chi non sente.') +
         '<div class="ob-campi">' +
         rigaInterruttoreOnboarding('voce', 'Voce durante la navigazione',
-          supportata ? 'Legge a voce i prossimi passi del viaggio.' : 'Questo browser non supporta la sintesi vocale.',
+          supportata ? 'Legge a voce i prossimi passi del viaggio, se la attivi.' : 'Questo browser non supporta la sintesi vocale.',
           scelte.voce, !supportata) +
         '</div>' +
-        '<p class="ob-nota">Orari, fermate e avvisi restano sempre scritti: la voce è in più.</p>';
+        '<p class="ob-nota">Orari, fermate e avvisi restano sempre scritti e leggibili sullo schermo: la voce è in più.</p>';
     }
 
     if (id === 'accessibilita') {
@@ -6996,7 +7040,10 @@
       voci.push(scelte.menoCammino ? 'Meno cammino attivo' : 'Percorso più rapido');
     }
     if (ha('concentrazione')) voci.push(scelte.semplice ? 'Modalità semplice attiva' : 'Modalità semplice spenta');
-    if (!voci.length) voci.push('Nessuna modifica: profilo minimale.');
+    // Senza necessità il profilo applicato è quello minimale: il riepilogo
+    // deve dirlo, compresa la voce spenta, e non chiamarlo «personalizzato».
+    if (!voci.length) voci.push('Profilo minimale: testo normale, voce spenta.');
+    const minimale = onboarding.bisogni.length === 0;
     const necessita = onboarding.bisogni.length
       ? onboarding.bisogni.map((idBisogno) => {
         const trovato = BISOGNI_ONBOARDING.filter((bisogno) => bisogno.id === idBisogno)[0];
@@ -7006,8 +7053,8 @@
     return testataOnboarding('circle-check', 'Tutto pronto',
       'Controlla il riepilogo e tocca Inizia. Potrai modificare tutto dalle Impostazioni.') +
       '<div class="ob-riepilogo">' +
-      '<div class="ob-riep-riga"><b>Profilo</b><span>Personalizzato</span></div>' +
-      '<div class="ob-riep-riga"><b>Necessità</b><span>' + necessita + '</span></div>' +
+      '<div class="ob-riep-riga"><b>Profilo</b><span>' + (minimale ? 'Minimale' : 'Personalizzato') + '</span></div>' +
+      '<div class="ob-riep-riga"><b>Scelte</b><span>' + necessita + '</span></div>' +
       '<div class="ob-riep-riga"><b>Impostazioni</b><ul class="ob-riep-lista">' +
       voci.map((voce) => '<li>' + voce + '</li>').join('') + '</ul></div>' +
       '</div>';
@@ -7041,8 +7088,9 @@
   // Il profilo classico non accende nulla: niente filtro accessibilità,
   // niente modalità semplice, niente testo grande e voce spenta. Il contrasto
   // resta quello di sistema: è una preferenza del dispositivo, non una nostra
-  // funzione aggiuntiva.
-  function avviaProfiloPredefinito() {
+  // funzione aggiuntiva. È lo stesso profilo quando si tocca «Inizia subito»
+  // o si arriva al riepilogo di «Personalizza» senza aver scelto necessità.
+  function applicaProfiloMinimale() {
     applicaTesto('normale', true);
     applicaFontLeggibile(false, true);
     applicaSemplice(false, true);
@@ -7055,6 +7103,10 @@
     scrivi(K_VOCE, '0');
     spegniVoce();
     aggiornaControlliVoce();
+  }
+
+  function avviaProfiloPredefinito() {
+    applicaProfiloMinimale();
     chiudiOnboarding();
     mostraToast('Profilo predefinito attivo');
   }
@@ -7062,6 +7114,15 @@
   function applicaScelteOnboarding() {
     const scelte = onboarding.scelte;
     const ha = (bisogno) => onboarding.bisogni.indexOf(bisogno) !== -1;
+    // «Personalizza» senza necessità non deve lasciare acceso ciò che c'era
+    // prima (per esempio la voce): equivale al profilo minimale di «Inizia
+    // subito».
+    if (!onboarding.bisogni.length) {
+      applicaProfiloMinimale();
+      chiudiOnboarding();
+      mostraToast('Profilo predefinito attivo');
+      return;
+    }
     if (ha('vista')) {
       applicaTesto(scelte.testo, true);
       applicaContrasto(scelte.contrasto, true);
@@ -7133,6 +7194,13 @@
   }
 
   function indietroBrowser() {
+    // La voce consumata era quella dell'overlay (chiuso dal suo X): niente
+    // secondo livello da chiudere.
+    if (overlayTorna) { overlayTorna = false; return; }
+    if (!$('cerca').hidden) {
+      chiudiOverlay({ daStoria: true });
+      return;
+    }
     // Voce nostra con i parametri: si ripristina la ricerca precedente (solo
     // partenza, viaggio prima, linea o orari), non solo un livello di pannello.
     if (window.history && history.state && history.state.tper) {
@@ -7156,13 +7224,38 @@
     if ($('impostazioni') && !$('impostazioni').hidden) { chiudiImpostazioni(); apriMenu(); return; }
     if (!$('cerca').hidden) { chiudiOverlay(); return; }
     if ($('drawer').classList.contains('aperto')) { chiudiMenu(); return; }
+    if (miniFermata) { chiudiMini(); return; }
     if (statoSheet === 'piena') { impostaSheet('meta'); return; }
     if (statoSheet === 'meta' && (sel.partenza || sel.destinazione)) { impostaSheet('peek'); return; }
     if (sel.destinazione) { azzeraNavigazione(); return; }
-    if (miniFermata) chiudiMini();
   }
 
-  // Unica sorgente del pannello: campi, data/ora e risultato.
+  // Home contestuale: niente modulo di ricerca nel pannello (la ricerca sta
+  // nella barra), solo le tre scorciatoie che si usano davvero.
+  function renderContestoRicercaHTML() {
+    const validi = preferitiValidi();
+    const perSlot = (slot) => validi.find((voce) => voce.slot === slot);
+    const chip = (slot, etichetta, icona) => {
+      const voce = perSlot(slot);
+      return '<button type="button" class="chip-ricerca" data-azione="cerca-preferito" data-slot="' + slot + '"' +
+        (voce ? ' aria-label="Cerca verso ' + esc(voce.etichetta) + ': ' + esc(nomeLuogo(voce.luogo)) + '"' : '') + '>' +
+        Icone.svg(icona, 20) + '<span>' + esc(etichetta) + '</span></button>';
+    };
+    return '<div class="contesto-ricerca">' +
+      '<h2>Cosa vuoi fare?</h2>' +
+      '<div class="chip-ricerca-riga">' +
+      chip('casa', 'Casa', 'house') +
+      chip('lavoro', 'Lavoro', 'briefcase') +
+      '<button type="button" class="chip-ricerca" data-azione="cerca-altro">' +
+      Icone.svg('map-pin', 20) + '<span>Altro</span></button>' +
+      '</div>' +
+      '<button type="button" class="contesto-link" data-azione="vicinanze">' +
+      Icone.svg('locate-fixed', 16) + 'Cerca nelle vicinanze</button>' +
+      '</div>';
+  }
+
+  // Unica sorgente del pannello: ricerca in home, riepilogo quando c'è un
+  // viaggio, e gli strumenti del quando subito sotto il risultato.
   function renderPercorso() {
     const vista = $('vista-percorso');
     if (!vista) return;
@@ -7175,24 +7268,16 @@
     preparaScrollPannello(corpo);
     const scrollCorpo = scrollPannelloVoluto;
     if (scrollCorpo) bloccoScrollPannello = true;
-    // Una sola superficie: partenza, destinazione e quando nella stessa
-    // scheda. La riga del quando separata aggiungeva un blocco e uno stacco
-    // inutili tra i campi e l'orario.
-    vista.innerHTML =
-      '<div class="campi">' + rigaCampoHTML('partenza') + rigaCampoHTML('destinazione') +
-      '<div class="campo-riga campo-quando">' +
-      '<button type="button" class="quando-btn" id="btn-quando" aria-expanded="' + (quandoAperto ? 'true' : 'false') + '">' +
-      ICONA_OROLOGIO + '<span>' + esc(quandoEtichetta()) + '</span>' + ICONA_GIU + '</button>' +
-      (sel.partenza && sel.destinazione
-        ? '<button type="button" class="icona" data-azione="inverti" aria-label="Inverti e pianifica il ritorno">' + ICONA_SCAMBIA + '</button>'
-        : '') +
-      '</div>' +
-      '</div>' +
-      (quandoAperto ? pannelloQuandoHTML() : '') +
-      (tratta ? '' : bloccoVuotoHTML()) +
-      // Niente pulsante "Cerca percorso" senza destinazione: sarebbe un vicolo
-      // cieco, e copriva le fermate vicine che sono il vero punto di partenza.
-      '<div id="vista-risultato"></div>';
+    impostaContesto(tratta ? 'viaggio' : 'ricerca');
+    vista.innerHTML = tratta
+      ? '<div class="viaggio-quando">' +
+        '<button type="button" class="quando-btn" id="btn-quando" aria-expanded="' + (quandoAperto ? 'true' : 'false') + '">' +
+        ICONA_OROLOGIO + '<span>' + esc(quandoEtichetta()) + '</span>' + ICONA_GIU + '</button>' +
+        '<button type="button" class="icona" data-azione="inverti" aria-label="Inverti e pianifica il ritorno">' + ICONA_SCAMBIA + '</button>' +
+        '</div>' +
+        (quandoAperto ? pannelloQuandoHTML() : '') +
+        '<div id="vista-risultato"></div>'
+      : renderContestoRicercaHTML() + '<div id="vista-risultato"></div>';
     // Il parziale viene sostituito a ogni aggiornamento: conservare la
     // posizione evita che il pannello torni in cima mentre si leggono le
     // soluzioni (o mentre si aspetta un dato live). Il ripristino avviene
@@ -7349,6 +7434,17 @@
         : '';
       return '<span class="linea' + (treno ? ' treno' : '') + '"' + stile + '>' + esc(tappa.linea) + '</span>';
     }).join('');
+  }
+
+  // Il riepilogo prende il posto dei campi, ma la tratta deve restare
+  // modificabile con un tocco: una riga sola con i due estremi e «Modifica».
+  function htmlModificaPercorso() {
+    if (!sel.partenza || !sel.destinazione) return '';
+    return '<button type="button" class="riep-modifica" data-azione="modifica-percorso">' +
+      '<span class="riep-modifica-tratta">' + esc(nomeLuogo(sel.partenza)) +
+      ' → ' + esc(nomeLuogo(sel.destinazione)) + '</span>' +
+      '<span class="riep-modifica-azione">' + iconaSicura('pencil', 13) + 'Modifica</span>' +
+      '</button>';
   }
 
   function htmlRiepilogo(r) {
@@ -7778,6 +7874,25 @@
   // In alto a sinistra c'è un tasto solo: indietro quando c'è qualcosa da
   // chiudere (percorso o orari di una fermata), avatar e menu nella schermata
   // iniziale. Con la freccia il menu si sposta a destra.
+  // Ogni pannello dichiara cosa sta mostrando: il CSS e la barra leggono lo
+  // stesso attributo, così non ci sono due idee di "contesto" da tenere allineate.
+  function impostaContesto(nome) {
+    contestoSheet = nome || 'ricerca';
+    const pannello = $('sheet');
+    if (pannello) {
+      pannello.setAttribute('data-contesto', contestoSheet);
+      const etichette = {
+        ricerca: 'Cosa vuoi fare',
+        fermata: 'Fermata',
+        linea: 'Linea',
+        viaggio: 'Viaggio',
+        navigazione: 'Navigazione'
+      };
+      pannello.setAttribute('aria-label', etichette[contestoSheet] || 'Percorso e orari');
+    }
+    aggiornaBarra();
+  }
+
   function aggiornaBarra() {
     const haPercorso = !!(sel.partenza && sel.destinazione);
     // Anche una scelta incompleta deve poter essere annullata: con la sola
@@ -7788,6 +7903,10 @@
     const torna = haScelta || vistaAttiva !== 'percorso';
     const barra = $('barra');
     if (!barra) return;
+    // PEEK e HALF restano la barra di ricerca; solo il dettaglio a tutto
+    // schermo diventa una testata con indietro e titolo.
+    const dettaglio = statoSheet === 'piena' && contestoSheet !== 'ricerca' && !navigazione.attiva;
+    barra.dataset.stato = dettaglio ? 'dettaglio' : 'normale';
     barra.classList.toggle('torna', torna);
     // Il tasto sinistro cambia mestiere con la barra; quello destro lo mostra
     // il CSS solo quando a sinistra c'è la freccia.
@@ -7803,23 +7922,34 @@
       const drawer = $('drawer');
       tasto.setAttribute('aria-expanded', drawer && drawer.classList.contains('aperto') ? 'true' : 'false');
     }
-    // Con il percorso aperto la barra riassume la tratta: è il modo più veloce
-    // per riaprire il pannello quando è stato abbassato.
+    // La ricerca sta sempre nella barra: cambia solo il testo. Con il percorso
+    // aperto mostra i due capi su due righe, come una rotta già scelta.
     const riassunto = $('barra-percorso');
     if (riassunto) {
-      const testo = vistaAttiva === 'percorso' && haPercorso
-        ? nomeLuogo(sel.partenza) + ' → ' + nomeLuogo(sel.destinazione)
-        : '';
-      riassunto.hidden = !testo;
-      if (testo) {
-        const etichetta = $('barra-percorso-testo');
-        if (etichetta) etichetta.textContent = testo;
-        riassunto.title = testo;
-        const descrizione = 'Apri o riduci il pannello del percorso';
-        riassunto.setAttribute('aria-label',
-          (typeof Lingua !== 'undefined' && Lingua.traduci ? Lingua.traduci(descrizione) : descrizione) + ': ' + testo);
-        riassunto.setAttribute('aria-expanded', statoSheet === 'peek' ? 'false' : 'true');
+      const conPercorso = vistaAttiva === 'percorso' && haPercorso;
+      const primo = conPercorso ? 'Da ' + nomeLuogo(sel.partenza) : 'Dove vuoi andare?';
+      const secondo = conPercorso ? 'a ' + nomeLuogo(sel.destinazione) : '';
+      riassunto.hidden = false;
+      riassunto.classList.toggle('con-percorso', conPercorso);
+      const etichettaPrimo = $('barra-percorso-testo');
+      const etichettaSecondo = $('barra-percorso-sotto');
+      if (etichettaPrimo) etichettaPrimo.textContent = primo;
+      if (etichettaSecondo) {
+        etichettaSecondo.textContent = secondo;
+        etichettaSecondo.hidden = !secondo;
       }
+      riassunto.title = conPercorso ? primo + ' ' + secondo : 'Cerca dove vuoi andare';
+      riassunto.setAttribute('aria-label', conPercorso
+        ? 'Modifica il percorso: ' + primo + ' ' + secondo
+        : 'Cerca dove vuoi andare');
+      riassunto.removeAttribute('aria-expanded');
+      riassunto.setAttribute('aria-controls', 'cerca');
+    }
+    const titolo = $('topbar-titolo');
+    if (titolo) {
+      const nomi = { percorso: 'Percorso', orari: 'Fermata', linea: 'Linea' };
+      titolo.textContent = dettaglio ? (nomi[vistaAttiva] || 'Dettaglio') : '';
+      titolo.hidden = !dettaglio;
     }
     const inquadra = $('btn-inquadra');
     if (inquadra) inquadra.hidden = !(haPercorso && routing.stato === 'ok');
@@ -7841,31 +7971,60 @@
     aggiornaVisibilitaFermate();
   }
 
-  /* Mini-card della fermata: orari e impostazione come partenza o arrivo. */
+  // Piccolo elenco di arrivi per il PEEK della fermata: le stesse partenze
+  // del pannello orari, ma solo le prossime tre.
+  function prossimiPassaggiHTML(f) {
+    const adesso = secondiAdesso();
+    const elenco = prossimeAllaFermata(f.id, 3, adesso);
+    if (!elenco.length) return '<span class="mini-arrivo">Orari non disponibili</span>';
+    return elenco.map((voce) => {
+      const minuti = Math.max(0, Math.round((voce.secondi - adesso) / 60));
+      const quando = minuti <= 0 ? 'ora' : minuti + ' min';
+      return '<span class="mini-arrivo"><b>' + esc(voce.linea) + '</b>' +
+        '<span class="min">· ' + esc(quando) + '</span></span>';
+    }).join('');
+  }
+
+  /* PEEK della fermata: la scheda contestuale, non una seconda schermata. */
   function apriMini(f) {
     if (!f) return;
     miniFermata = f;
     const box = $('mini-fermata');
     if (!box) return;
-    $('mini-nome').textContent = nomeLuogo(f);
+    const nome = $('mini-nome');
+    if (nome) {
+      nome.textContent = nomeLuogo(f);
+      nome.setAttribute('aria-label', 'Apri gli orari di ' + nomeLuogo(f));
+    }
+    const meta = $('mini-meta');
+    if (meta) meta.textContent = metaFermata(f);
+    const arrivi = $('mini-arrivi');
+    if (arrivi) arrivi.innerHTML = prossimiPassaggiHTML(f);
     box.hidden = false;
+    document.body.classList.add('contesto-fermata');
+    impostaContesto('fermata');
     // La mini-card occupa il bordo inferiore: i comandi mappa si tolgono.
     const comandi = $('mappa-comandi');
     if (comandi) comandi.hidden = true;
   }
 
   function chiudiMini() {
+    const eraAperta = !!miniFermata;
     miniFermata = null;
     const box = $('mini-fermata');
     if (box) box.hidden = true;
+    document.body.classList.remove('contesto-fermata');
     const comandi = $('mappa-comandi');
     if (comandi) comandi.hidden = false;
+    if (eraAperta) impostaContesto(sel.partenza && sel.destinazione ? 'viaggio' : 'ricerca');
   }
 
   function apriOrari(f, opzioni) {
     if (!f) return;
     sospendiStatoPercorso();
     chiudiMini();
+    document.body.classList.remove('contesto-fermata');
+    orariGiorno.tab = 'orari';
     // La stessa fermata che torna tre volte è il segnale giusto per proporre il
     // push: l'utente l'ha già dimostrato di usarla, non glielo si chiede a caso.
     contaApertura(f.id);
@@ -7887,6 +8046,7 @@
       }).catch(() => { /* resta il tempo reale */ });
     }
     mostraVista('orari');
+    impostaContesto('fermata');
     // A metà schermo, non a tutto schermo: le linee della fermata stanno
     // sulla mappa e con il pannello alto resterebbero coperte, soprattutto
     // sul telefono. Chi vuole l'elenco completo trascina il pannello su.
@@ -9037,6 +9197,12 @@
     // risultato deve comunque essere già nella posizione giusta.
     corpo.scrollTop = top;
     scrollPannelloVoluto = top;
+  }
+
+  // Modificare la tratta è un tocco sulla ricerca in barra: si apre l'overlay
+  // già compilato, senza duplicare i campi dentro il pannello.
+  function modificaTrattaPercorso() {
+    apriCerca(sel.partenza ? 'destinazione' : 'partenza');
   }
 
   // La tastiera cambia solo l'altezza: il campo su cui si sta scrivendo deve
@@ -10649,7 +10815,7 @@
   /* ------------------------------------------------------------------ *
    * Orari programmati della giornata (GTFS)
    * ------------------------------------------------------------------ */
-  const orariGiorno = { chiave: null, elenco: [], linea: null, pedana: false };
+  const orariGiorno = { chiave: null, elenco: [], linea: null, pedana: false, tab: 'orari' };
 
   function partenzeDelGiorno(f) {
     if (!f || eIndirizzo(f)) return [];
@@ -10695,6 +10861,38 @@
     const nuovo = base && orariGiorno.linea !== base ? base : null;
     orariGiorno.linea = nuovo;
     renderLive();
+  }
+
+  function tabFermataHTML() {
+    return '<div class="segmento-contesto" role="tablist" aria-label="Orari e linee della fermata">' +
+      '<button type="button" role="tab" data-tab-fermata="orari" aria-selected="' +
+      (orariGiorno.tab === 'orari' ? 'true' : 'false') + '"' +
+      ' class="' + (orariGiorno.tab === 'orari' ? 'attivo' : '') + '">Orari</button>' +
+      '<button type="button" role="tab" data-tab-fermata="linee" aria-selected="' +
+      (orariGiorno.tab === 'linee' ? 'true' : 'false') + '"' +
+      ' class="' + (orariGiorno.tab === 'linee' ? 'attivo' : '') + '">Linee</button>' +
+      '</div>';
+  }
+
+  // Il secondo tab non è un secondo elenco di arrivi: sono le linee che
+  // passano da qui, ognuna con la prossima corsa e il capolinea.
+  function lineeFermataHTML(fermata) {
+    const linee = lineeDellaFermata(fermata);
+    if (!linee.length) return '<div class="box">Nessuna linea con orari per questa fermata.</div>';
+    return '<div class="linee-fermata">' + linee.map((voce) => {
+      const info = infoLineaFermata(fermata, voce.base);
+      const colore = coloreLinea(voce.nome);
+      const stile = colore ? ' style="background:' + esc(colore[0]) + ';color:' + esc(colore[1] || '#fff') + '"' : '';
+      const capolinea = info && info.direzioni.length ? info.direzioni[0].nome : '';
+      const quando = info && info.attesa != null
+        ? (info.attesa <= 0 ? 'in arrivo' : info.attesa + ' min')
+        : 'orario non disponibile';
+      return '<button type="button" class="linea-riga" data-linea-arrivo="' + esc(voce.nome) + '">' +
+        '<span class="badge-linea linea-badge"' + stile + '>' + esc(voce.nome) + '</span>' +
+        '<span class="linea-riga-testo"><b>' + esc(capolinea ? '→ ' + capolinea : voce.nome) + '</b>' +
+        '<small>Prossima corsa: ' + esc(quando) + '</small></span>' +
+        Icone.svg('chevron-right', 16) + '</button>';
+    }).join('') + '</div>';
   }
 
   // Vista orari: arrivi della fermata scelta, aggiornati ogni 30 secondi.
@@ -10801,8 +10999,21 @@
       '" data-azione="aggiorna" aria-label="Aggiorna gli arrivi"' + (fermata ? '' : ' disabled') + '>' +
       ICONA_REFRESH + '</button></div>' +
       (fermata ? bloccoAccessibilitaHTML(fermata) : '');
+    // Le due azioni che servono davvero in fermata: usarla per il viaggio e
+    // aprire la ricerca con questa come punto di partenza.
+    if (fermata) {
+      const ruolo = sel.partenza ? 'destinazione' : 'partenza';
+      html += '<div class="orari-azioni">' +
+        '<button type="button" class="btn btn-primario" data-azione="fermata-usa" data-ruolo="' + ruolo + '">' +
+        (ruolo === 'partenza' ? 'Imposta come partenza' : 'Imposta come destinazione') + '</button>' +
+        '<button type="button" class="btn btn-tenue" data-azione="fermata-indicazioni">Indicazioni</button>' +
+        '</div>';
+      html += tabFermataHTML();
+    }
     if (!fermata) {
       html += '<div class="box">Scegli una fermata.</div>';
+    } else if (orariGiorno.tab === 'linee') {
+      html += lineeFermataHTML(fermata);
     } else if (live.stato === 'senza-linee' || live.stato === 'non-gestita') {
       html += '<div class="box">Solo orari programmati.</div>';
       html += arriviHTML();
@@ -11215,11 +11426,12 @@
       lineaVista.capolinea = verso ? verso.capolinea : (versi.length ? versi[0].capolinea : null);
       sospendiStatoPercorso();
       vistaRitorno = null;
-      chiudiOverlay();
+      const daOverlay = overlayStoria;
+      chiudiOverlay(daOverlay ? { daStoria: true } : undefined);
       mostraVista('linea');
       impostaSheet('meta');
       disegnaLineaMappa();
-      aggiornaUrl(!opzioni || opzioni.storia !== false ? 'push' : 'replace');
+      aggiornaUrl(daOverlay ? 'replace' : (!opzioni || opzioni.storia !== false ? 'push' : 'replace'));
     };
     if (typeof TPERRouting === 'undefined' || !TPERRouting.carica) {
       mostraToast('Linee non disponibili');
@@ -11328,11 +11540,30 @@
     const ultima = Linee.ultima(linea, lineaVista.capolinea, attive);
     const treno = linea.tipo === 1 || linea.tipo === 2;
     const peopleMover = String(linea.nome).toUpperCase() === 'MEX';
+    // La frequenza si vede dai passaggi del giorno: niente dato inventato,
+    // solo la distanza tra le corse già presenti nel dataset.
+    const corseGiorno = Linee.partenze(linea, lineaVista.capolinea, attive, 0);
+    const scarti = [];
+    for (let i = 1; i < corseGiorno.length && scarti.length < 12; i += 1) {
+      const scarto = Math.round((corseGiorno[i].secondi - corseGiorno[i - 1].secondi) / 60);
+      if (scarto >= 2 && scarto <= 90) scarti.push(scarto);
+    }
+    const frequenza = scarti.length
+      ? 'Ogni ' + Math.min.apply(null, scarti) + (Math.max.apply(null, scarti) > Math.min.apply(null, scarti)
+        ? '–' + Math.max.apply(null, scarti) : '') + ' min'
+      : '';
+    const coloreLineaVista = coloreLinea(linea.nome);
+    const stileLineaVista = coloreLineaVista
+      ? ' style="background:' + esc(coloreLineaVista[0]) + ';color:' + esc(coloreLineaVista[1] || '#fff') + '"'
+      : '';
     let html = '<div class="linea-testa"><div>' +
-      '<h2 class="linea-nome">' + esc(etichettaLinea(linea.nome, linea.tipo)) + '</h2>' +
+      '<div class="linea-titolo-riga"><h2 class="linea-nome">Linea ' +
+      '<span class="linea-titolo-badge"' + stileLineaVista + '>' +
+      esc(etichettaLinea(linea.nome, linea.tipo)) + '</span></h2></div>' +
       '<p class="linea-pos">' + (peopleMover ? 'People mover' : treno ? 'Treno' : 'Bus') + ' · ' +
       (ultima ? 'ultima corsa ' + esc(hhmm(ultima.secondi)) : 'nessun orario oggi') +
-      '</p></div></div>';
+      '</p>' + (frequenza ? '<p class="linea-frequenza">' + esc(frequenza) + '</p>' : '') +
+      '</div></div>';
     if (peopleMover) {
       html += '<div class="linea-live" id="mex-live" aria-live="polite">Tempo reale MEX…</div>';
     }
@@ -11354,7 +11585,10 @@
       html += '<ol class="linea-fermate">' + fermate.map((id, indice) => {
         const f = fermataPerId(id);
         const capolinea = indice === fermate.length - 1;
-        return '<li' + (capolinea ? ' class="capolinea"' : '') + '><button type="button" class="linea-fermata" data-fermata-linea="' +
+        const corrente = !!(live.fermata && String(live.fermata.id) === String(id));
+        const classi = [capolinea ? 'capolinea' : '', corrente ? 'corrente' : ''].filter(Boolean).join(' ');
+        return '<li' + (classi ? ' class="' + classi + '"' : '') + '><button type="button" class="linea-fermata"' +
+          (corrente ? ' aria-current="true"' : '') + ' data-fermata-linea="' +
           esc(id) + '"><span class="linea-testo"><span class="linea-stop">' +
           esc(f ? nomeFermataBreve(f.nome, f.tipo) : id) + '</span>' +
           '</span></button></li>';
@@ -11362,6 +11596,12 @@
     } else {
       html += '<div class="box">Nessuna fermata.</div>';
     }
+    html += '<div class="linea-azioni">' +
+      '<button type="button" class="btn btn-primario" data-azione="linea-mappa">Mostra sulla mappa</button>' +
+      (fermate.length
+        ? '<button type="button" class="btn btn-tenue" data-linea-orari="' + esc(fermate[0]) + '">Orari</button>'
+        : '') +
+      '</div>';
     box.innerHTML = html;
     if (peopleMover) aggiornaTempoRealeMex();
     aggiornaBannerAvvisi();
@@ -11485,6 +11725,8 @@
   function mostraVista(nome) {
     const cambiata = vistaAttiva !== nome;
     vistaAttiva = nome;
+    impostaContesto(nome === 'linea' ? 'linea' : nome === 'orari' ? 'fermata'
+      : (sel.partenza && sel.destinazione ? 'viaggio' : 'ricerca'));
     $('vista-percorso').hidden = nome !== 'percorso';
     $('vista-orari').hidden = nome !== 'orari';
     $('vista-linea').hidden = nome !== 'linea';
@@ -11548,6 +11790,7 @@
   function tornaIndietro() {
     // Dentro linea e orari il tasto dell'app fa lo stesso del browser: torna
     // alla voce precedente vera, non solo a una vista ricostruita.
+    if (miniFermata) { chiudiMini(); return; }
     const profondita = history.state && history.state.tper ? history.state.profondita || 0 : 0;
     if (vistaAttiva !== 'percorso' && profondita > 0) { history.back(); return; }
     // Aperta da un link diretto non c'è una voce precedente nella cronologia:
@@ -11630,7 +11873,12 @@
     // scheda proprio di quella misura.
     let contenuto = PEEK_VISIBILE - 28;
     if (vista && !vista.hidden) {
-      const ultimo = vista.querySelector('[data-azione="cerca"]') || $('btn-quando');
+      // In viaggio il PEEK finisce dopo tempo/prezzo e linee: il resto della
+      // scheda (orari, alternative, azioni) arriva trascinando.
+      const ultimo = contestoSheet === 'viaggio'
+        ? (vista.querySelector('.riep-linee') || vista.querySelector('.riep-titolo'))
+        : (vista.querySelector('[data-azione="cerca"]') ||
+          vista.querySelector('.contesto-ricerca') || $('btn-quando'));
       if (ultimo) contenuto = Math.max(0, ultimo.getBoundingClientRect().bottom - sheet.getBoundingClientRect().top);
     }
     const peekVisibile = Math.max(120, Math.min(altezza - 96, contenuto + 28));
@@ -11699,7 +11947,7 @@
     scrim.hidden = corpo.scrollTop + visibile >= corpo.scrollHeight - 4;
   }
 
-  // FULL = 85% dello schermo: sopra il pannello resta sempre un pezzo di mappa.
+  // FULL = 90% dello schermo: sopra il pannello resta sempre un pezzo di mappa.
   function adattaAltezzaSheet() {
     const sheet = $('sheet');
     if (!sheet) return;
@@ -12451,7 +12699,9 @@
       else inquadra();
     });
     $('btn-menu-destra').addEventListener('click', apriMenu);
-    $('barra-percorso').addEventListener('click', cicloSheet);
+    $('barra-percorso').addEventListener('click', () => {
+      apriCerca(sel.partenza ? 'destinazione' : 'partenza');
+    });
     // Notifiche ad app chiusa: la riga compare solo con il Worker configurato.
     const pushMenu = $('menu-push');
     if (pushMenu) {
@@ -12501,6 +12751,10 @@
     // ---- Mini-card fermata ----
     $('mini-chiudi').addEventListener('click', chiudiMini);
     $('mini-fermata').addEventListener('click', (evento) => {
+      if (miniFermata && evento.target.closest('#mini-nome, .mini-arrivi')) {
+        apriOrari(miniFermata);
+        return;
+      }
       const bottone = evento.target.closest('[data-mini]');
       if (!bottone || !miniFermata) return;
       const azione = bottone.getAttribute('data-mini');
@@ -12708,39 +12962,53 @@
       if (miniFermata) { chiudiMini(); return; }
     });
 
-    // ---- Ricerca a tutto schermo ----
+    // ---- Ricerca a tutto schermo: due campi, stesso elenco ----
     const inputCerca = $('cerca-input');
+    const inputPartenza = $('cerca-partenza');
     const cercaTesto = debounce(() => {
       if (!campoAttivo) return;
-      apriSuggerimenti(campoAttivo, inputCerca.value);
+      const campo = campoRicerca(campoAttivo);
+      if (campo) apriSuggerimenti(campoAttivo, campo.value);
     }, 260);
-    inputCerca.addEventListener('input', () => {
-      aggiornaPulisci();
-      // Porta di servizio: «admin» apre le impostazioni tecniche, sia dal
-      // campo della partenza sia da quello della destinazione.
-      if (inputCerca.value.trim().toLowerCase() === 'admin') {
-        inputCerca.value = '';
+    const collegaCampoRicerca = (campo, ruolo) => {
+      if (!campo) return;
+      campo.addEventListener('focus', () => {
+        if (campoAttivo === ruolo) return;
+        campoAttivo = ruolo;
         aggiornaPulisci();
-        chiudiOverlay();
-        apriAdmin();
-        return;
-      }
-      cercaTesto();
-    });
-    inputCerca.addEventListener('keydown', (evento) => {
-      if (evento.key === 'Enter') {
-        evento.preventDefault();
-        const primo = $('overlay-lista').querySelector('[data-voce], [data-linea], [data-indirizzo], [data-posizione]');
-        if (primo) primo.click();
-      } else if (evento.key === 'ArrowDown' || evento.key === 'ArrowUp') {
-        // Le frecce portano il focus dalla tastiera ai suggerimenti: senza,
-        // chi non usa il mouse deve tabulare per ogni voce.
-        evento.preventDefault();
-        muoviFocusSuggerimenti(evento.key === 'ArrowDown' ? 1 : -1);
-      } else if (evento.key === 'Escape') {
-        chiudiOverlay();
-      }
-    });
+        apriSuggerimenti(ruolo, campo.value);
+      });
+      campo.addEventListener('input', () => {
+        campoAttivo = ruolo;
+        aggiornaPulisci();
+        // Porta di servizio: «admin» apre le impostazioni tecniche, sia dal
+        // campo della partenza sia da quello della destinazione.
+        if (campo.value.trim().toLowerCase() === 'admin') {
+          campo.value = '';
+          aggiornaPulisci();
+          chiudiOverlay();
+          apriAdmin();
+          return;
+        }
+        cercaTesto();
+      });
+      campo.addEventListener('keydown', (evento) => {
+        if (evento.key === 'Enter') {
+          evento.preventDefault();
+          const primo = $('overlay-lista').querySelector('[data-voce], [data-linea], [data-indirizzo], [data-posizione]');
+          if (primo) primo.click();
+        } else if (evento.key === 'ArrowDown' || evento.key === 'ArrowUp') {
+          // Le frecce portano il focus dalla tastiera ai suggerimenti: senza,
+          // chi non usa il mouse deve tabulare per ogni voce.
+          evento.preventDefault();
+          muoviFocusSuggerimenti(evento.key === 'ArrowDown' ? 1 : -1);
+        } else if (evento.key === 'Escape') {
+          chiudiOverlay();
+        }
+      });
+    };
+    collegaCampoRicerca(inputCerca, 'destinazione');
+    collegaCampoRicerca(inputPartenza, 'partenza');
     $('overlay-lista').addEventListener('keydown', (evento) => {
       if (evento.key === 'ArrowDown' || evento.key === 'ArrowUp') {
         evento.preventDefault();
@@ -12777,7 +13045,8 @@
           const voce = evento.results && evento.results[0] && evento.results[0][0];
           const testo = voce ? String(voce.transcript || '').trim() : '';
           if (!testo) return;
-          inputCerca.value = testo;
+          const campo = campoRicerca(campoAttivo || 'destinazione') || inputCerca;
+          if (campo) campo.value = testo;
           aggiornaPulisci();
           apriSuggerimenti(campoAttivo || 'destinazione', testo);
         };
@@ -12822,10 +13091,11 @@
       }
     });
     $('cerca-pulisci').addEventListener('click', () => {
-      inputCerca.value = '';
+      const campo = campoRicerca(campoAttivo) || inputCerca;
+      if (campo) campo.value = '';
       aggiornaPulisci();
       apriSuggerimenti(campoAttivo, '');
-      inputCerca.focus();
+      if (campo) campo.focus();
     });
     $('cerca-area').addEventListener('click', () => {
       const area = suggerimenti.area ? null : areaMappa();
@@ -12835,8 +13105,27 @@
       }
       suggerimenti.area = area;
       aggiornaCercaArea();
-      apriSuggerimenti(campoAttivo, inputCerca.value);
-      inputCerca.focus();
+      const campo = campoRicerca(campoAttivo) || inputCerca;
+      apriSuggerimenti(campoAttivo, campo ? campo.value : '');
+      if (campo) campo.focus();
+    });
+    $('cerca-scambia').addEventListener('click', () => {
+      const partenza = sel.partenza;
+      sel.partenza = sel.destinazione;
+      sel.destinazione = partenza;
+      impostaInput('partenza');
+      impostaInput('destinazione');
+      sincronizzaCampiRicerca();
+      aggiornaMarker();
+      salvaTratta();
+      aggiornaBarra();
+      routing.chiave = null;
+      if (sel.partenza && sel.destinazione) calcolaPercorso();
+      const campo = campoRicerca(campoAttivo) || inputCerca;
+      if (campo) {
+        campo.focus();
+        apriSuggerimenti(campoAttivo, campo.value);
+      }
     });
     $('overlay-lista').addEventListener('click', (evento) => {
       // Recenti modificabili: la X toglie la voce, "Modifica" mostra le X.
@@ -12981,6 +13270,18 @@
         apriLinea(lineaArrivo.getAttribute('data-linea-arrivo'));
         return;
       }
+      const lineaOrari = evento.target.closest('[data-linea-orari]');
+      if (lineaOrari) {
+        const fermata = fermataPerId(lineaOrari.getAttribute('data-linea-orari'));
+        if (fermata) apriOrari(fermata);
+        return;
+      }
+      const tabFermata = evento.target.closest('[data-tab-fermata]');
+      if (tabFermata) {
+        orariGiorno.tab = tabFermata.getAttribute('data-tab-fermata');
+        renderLive();
+        return;
+      }
       const pulsante = evento.target.closest('[data-azione]');
       if (pulsante) {
         const azione = pulsante.getAttribute('data-azione');
@@ -13007,7 +13308,41 @@
           if (!sel.destinazione) apriCerca(sel.partenza ? 'destinazione' : 'partenza');
           else { routing.chiave = null; impostaSheet('meta'); calcolaPercorso(); }
         }
+        if (azione === 'cerca-altro') {
+          apriCerca(sel.partenza ? 'destinazione' : 'partenza');
+          return;
+        }
+        if (azione === 'cerca-preferito') {
+          const slot = pulsante.getAttribute('data-slot');
+          const scelto = preferitiValidi().find((voce) => voce.slot === slot);
+          if (scelto) selezionaFermata('destinazione', scelto.luogo);
+          else apriCercaPreferito(slot);
+          return;
+        }
+        if (azione === 'vicinanze') {
+          vaiVicino();
+          return;
+        }
+        if (azione === 'fermata-usa') {
+          const fermata = live.fermata || miniFermata;
+          if (fermata) selezionaFermata(pulsante.getAttribute('data-ruolo') || 'partenza', fermata);
+          return;
+        }
+        if (azione === 'fermata-indicazioni') {
+          const fermata = live.fermata || miniFermata;
+          if (!fermata) return;
+          sel.partenza = fermata;
+          impostaInput('partenza');
+          apriCerca('destinazione');
+          return;
+        }
         if (azione === 'dettagli') impostaSheet('piena');
+        if (azione === 'linea-mappa') {
+          disegnaLineaMappa();
+          impostaSheet('peek');
+          return;
+        }
+        if (azione === 'modifica-percorso') { modificaTrattaPercorso(); return; }
         if (azione === 'salva-viaggio') salvaViaggio();
         if (azione === 'condividi-eta') condividiEta();
         if (azione === 'accetta-alternativa') { accettaRecuperoCambio(); return; }
@@ -13169,11 +13504,18 @@
       );
     });
 
+    $('nav-chiudi').addEventListener('click', () => fermaNavigazione());
+    $('nav-volume').addEventListener('click', () => impostaVoce(!vocePreferita()));
     $('nav-fondo').addEventListener('click', (evento) => {
       const pulsante = evento.target.closest('[data-azione]');
       if (!pulsante) return;
       const azione = pulsante.getAttribute('data-azione');
       if (azione === 'ferma-navigazione') fermaNavigazione();
+      if (azione === 'perso-bus') {
+        fermaNavigazione(true);
+        routing.adesso = true;
+        cercaProssimaCorsa();
+      }
       if (azione === 'centra-navigazione') centraNavigazione();
       if (azione === 'voce-navigazione') impostaVoce(!vocePreferita());
       if (azione === 'condividi-eta') condividiEta();

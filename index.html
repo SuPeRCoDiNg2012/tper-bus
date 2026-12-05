@@ -18,7 +18,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="preconnect" href="https://tiles.openfreemap.org" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400..800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="./vendor/maplibre-gl.css">
 <style>
   /* ---------- Design tokens ---------- */
@@ -33,11 +33,15 @@
     --campo:#F2F2F2;
     --vetro:rgba(255,255,255,.94);
     --rosso-testo:#C1121F;
+    --ok-testo:#1B5E20;
+    --ok-bordo:#2E7D32;
+    --attenzione-testo:#8A4B00;
+    --attenzione-bordo:#A15C00;
     --ombra:0 1px 2px rgba(0,0,0,.05), 0 4px 12px rgba(0,0,0,.09);
     --ombra-su:0 -6px 24px rgba(0,0,0,.08);
     --r-sheet:20px;
     --r-card:14px;
-    --barra:54px;
+    --barra:56px;
     --peek:168px;
     --font:'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif;
     color-scheme:light;
@@ -47,6 +51,10 @@
      variante chiara, altrimenti su fondo scuro il contrasto scende sotto 4.5:1. */
   :root[data-tema="scuro"]{
     --rosso-testo:#FF7A80;
+    --ok-testo:#7BD88F;
+    --ok-bordo:#7BD88F;
+    --attenzione-testo:#F0B45A;
+    --attenzione-bordo:#F0B45A;
     --testo:#F3F3F3;
     --testo-2:#A3A3A3;
     --sup:#121212;
@@ -65,6 +73,10 @@
   @media (prefers-color-scheme: dark){
     :root:not([data-tema="chiaro"]){
       --rosso-testo:#FF7A80;
+      --ok-testo:#7BD88F;
+      --ok-bordo:#7BD88F;
+      --attenzione-testo:#F0B45A;
+      --attenzione-bordo:#F0B45A;
       --testo:#F3F3F3;
       --testo-2:#A3A3A3;
       --sup:#121212;
@@ -79,9 +91,11 @@
     }
   }
   *{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
-  html,body{height:100%;margin:0;overflow:hidden;background:var(--sup);color:var(--testo);font-family:var(--font);-webkit-font-smoothing:antialiased;}
-  body{font-size:14px;line-height:1.45;}
-  button{font-family:inherit;color:inherit;}
+  html,body{height:100%;margin:0;overflow:hidden;background:var(--sup);color:var(--testo);font-family:var(--font);-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility;}
+  body{font-size:14px;line-height:1.5;}
+  button,input,select,textarea{font-family:inherit;}
+  h1,h2,h3{text-wrap:balance;}
+  ::selection{background:var(--rosso);color:#fff;}
   svg{display:block;}
   [hidden]{display:none !important;}
   :focus-visible{outline:2px solid var(--rosso-testo);outline-offset:2px;}
@@ -100,7 +114,7 @@
   /* L'attribuzione è obbligatoria e deve restare leggibile: 12px su una
      superficie bianca, non 10px grigio su una mappa colorata. */
   .maplibregl-ctrl-attrib{font-size:12px !important;line-height:1.35;padding:3px 8px !important;background:var(--vetro) !important;border:1px solid var(--bordo);border-radius:8px;color:var(--testo-2);max-width:calc(100% - 104px);}
-  .maplibregl-ctrl-attrib-inner{white-space:normal !important;}
+  .maplibregl-ctrl-attrib-inner{white-space:normal !important;color:var(--testo-2) !important;}
   /* Il testo resta sempre visibile: il pulsante "i" lo copriva e lo
      attribuzione deve stare sotto gli occhi, non dietro un tocco. */
   .maplibregl-ctrl-attrib-button{display:none !important;}
@@ -235,7 +249,7 @@
   .link{border:0;background:transparent;padding:0 4px;min-height:44px;font-size:14px;font-weight:600;color:var(--testo);cursor:pointer;text-decoration:underline;text-underline-offset:3px;}
 
   /* ---------- Bottom sheet ---------- */
-  .sheet{position:fixed;left:0;right:0;bottom:0;height:85dvh;max-width:560px;margin:0 auto;background:var(--sup);border-radius:var(--r-sheet) var(--r-sheet) 0 0;box-shadow:var(--ombra-su);z-index:1100;display:flex;flex-direction:column;will-change:transform;transform:translateY(200px);}
+  .sheet{position:fixed;left:0;right:0;bottom:0;height:90dvh;max-width:560px;margin:0 auto;background:var(--sup);border-radius:var(--r-sheet) var(--r-sheet) 0 0;box-shadow:var(--ombra-su);z-index:1100;display:flex;flex-direction:column;will-change:transform;transform:translateY(200px);}
   .grab{position:relative;padding:10px 0 2px;display:flex;justify-content:center;cursor:grab;flex:0 0 auto;touch-action:none;}
   .grab::before{content:"";position:absolute;left:0;right:0;top:-14px;bottom:-14px;}
   .grab span{width:40px;height:5px;border-radius:3px;background:var(--bordo-2);}
@@ -247,7 +261,7 @@
 
   /* ---------- Vista linea ---------- */
   .linea-testa{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding:2px 2px 0;}
-  .linea-nome{margin:0;font-size:24px;line-height:1.15;letter-spacing:-.4px;font-weight:650;}
+  .linea-nome{display:flex;align-items:center;gap:8px;margin:0;font-size:24px;line-height:1.15;letter-spacing:-.4px;font-weight:650;}
   .linea-pos{margin:3px 0 0;font-size:12.5px;color:var(--testo-2);}
   .linea-live{display:flex;align-items:center;gap:6px;margin:0 2px;padding:9px 10px;border:1px solid var(--bordo);border-radius:12px;background:var(--campo);font-size:13px;line-height:1.4;}
   .linea-direzione{display:flex;flex-direction:column;gap:4px;margin:2px 0 2px;}
@@ -262,6 +276,8 @@
   .linea-fermate li:last-child::before{bottom:50%;}
   .linea-fermate li::after{content:"";position:absolute;left:1px;top:50%;width:8px;height:8px;margin-top:-4px;border-radius:50%;background:var(--sup);border:2px solid var(--rosso-testo);box-sizing:border-box;}
   .linea-fermate li.capolinea::after{background:var(--rosso);}
+  .linea-fermate li.corrente::after{background:var(--rosso);box-shadow:0 0 0 3px rgba(193,18,31,.16);}
+  .linea-fermate li.corrente .linea-stop{font-weight:700;color:var(--rosso-testo);}
   .linea-fermata{display:flex;align-items:center;width:100%;min-height:44px;padding:6px 4px;border:0;background:none;text-align:left;cursor:pointer;border-radius:10px;}
   .linea-fermata:active{background:var(--sup);}
   .linea-testo{display:flex;flex-direction:column;gap:1px;min-width:0;}
@@ -305,15 +321,15 @@
   .quando-campi input{flex:1;min-width:0;border:1px solid var(--bordo-2);background:var(--sup);border-radius:10px;padding:10px 12px;font:inherit;font-size:14px;color:var(--testo);}
   .quando-campi input::-webkit-calendar-picker-indicator{opacity:.5;}
   .segmento{display:flex;background:var(--campo);border-radius:10px;padding:3px;gap:3px;}
-  .segmento button{flex:1;min-height:36px;border:0;background:transparent;border-radius:8px;font-size:12px;font-weight:600;color:var(--testo-2);cursor:pointer;}
+  .segmento button{flex:1;min-height:44px;border:0;background:transparent;border-radius:8px;font-size:12px;font-weight:600;color:var(--testo-2);cursor:pointer;}
   .segmento button.attivo{background:var(--sup);color:var(--testo);box-shadow:var(--ombra);}
   .camminata{display:flex;align-items:center;gap:10px;}
   .camminata .eti{font-size:13px;font-weight:500;color:var(--testo-2);white-space:nowrap;}
   .camminata input[type="range"]{flex:1;min-width:0;height:28px;accent-color:var(--rosso-testo);}
   .camminata output{font-size:13px;font-weight:600;min-width:48px;text-align:right;font-variant-numeric:tabular-nums;}
-  .pref-riga{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:38px;font-size:13px;font-weight:500;color:var(--testo-2);}
+  .pref-riga{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:44px;font-size:13px;font-weight:500;color:var(--testo-2);}
   .pref-riga select{border:1px solid var(--bordo-2);background:var(--sup);border-radius:8px;padding:7px 9px;font:inherit;font-size:13px;color:var(--testo);}
-  .pref-toggle{display:flex;align-items:center;gap:9px;min-height:40px;font-size:13px;font-weight:500;color:var(--testo);cursor:pointer;}
+  .pref-toggle{display:flex;align-items:center;gap:9px;min-height:44px;font-size:13px;font-weight:500;color:var(--testo);cursor:pointer;}
   .pref-toggle input{width:17px;height:17px;accent-color:var(--rosso-testo);flex:0 0 auto;}
 
   /* ---------- Riepilogo percorso (HALF) ---------- */
@@ -325,6 +341,13 @@
   .riep-linee{display:flex;flex-wrap:wrap;align-items:center;gap:4px;margin-top:2px;}
   .riep-linee:empty{display:none;}
   .riep-meta{font-size:13px;font-weight:500;color:var(--testo-2);}
+  /* La tratta non è un campo: è la scorciatoia per riaprire i campi quando il
+     riepilogo ha già preso il posto della ricerca. Una riga sola, subito sotto
+     la durata, così non spinge in basso soluzioni e alternative. */
+  .riep-modifica{display:flex;align-items:center;gap:10px;width:100%;min-height:44px;margin:0;padding:0;border:0;background:transparent;text-align:left;cursor:pointer;color:var(--testo-2);}
+  .riep-modifica-tratta{flex:1;min-width:0;font-size:12.5px;font-weight:500;line-height:1.3;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+  .riep-modifica-azione{display:inline-flex;align-items:center;gap:4px;flex:0 0 auto;font-size:12px;font-weight:600;color:var(--rosso-testo);}
+  .riep-modifica:active .riep-modifica-azione{opacity:.7;}
   .riep-azioni{display:flex;align-items:center;gap:8px;margin-top:6px;}
   /* Le azioni stanno in fondo al contenuto. Il pannello scorre quanto basta a
      mostrarle dopo il calcolo: così non coprono le soluzioni appena aggiunte. */
@@ -381,6 +404,7 @@
   .sheet[data-stato="piena"] .riep-orari,
   .sheet[data-stato="piena"] .riep-linee,
   .sheet[data-stato="piena"] .riep-meta,
+  .sheet[data-stato="piena"] .riep-modifica,
   .sheet[data-stato="piena"] .riep-azioni{display:none;}
   .viaggio{display:flex;flex-direction:column;}
   /* La linea verticale unisce le tappe come in un itinerario: i badge delle
@@ -574,7 +598,7 @@
   .drawer-piede .piede-legale a{color:var(--testo);text-decoration:none;font-weight:600;font-size:11px;}
   .drawer-piede .piede-nota{display:block;line-height:1.4;}
   /* Dati non aggiornati da giorni: la data lo dice in rosso, senza gridare. */
-  #drawer-aggiornato.dati-vecchi{color:#C1121F;font-weight:600;}
+  #drawer-aggiornato.dati-vecchi{color:var(--rosso-testo);font-weight:600;}
   .drawer details summary::-webkit-details-marker{display:none;}
   /* Testo grande: si ingrandisce il contenuto, non il pannello. Lasciare
      fuori `#sheet` tiene valida la misura dell'altezza e il gesto di trascina. */
@@ -602,6 +626,7 @@
     --testo:#000;--testo-2:#000;--sup:#FFF;--sup-2:#FFF;--campo:#FFF;
     --bordo:#000;--bordo-2:#000;--ombra:none;--ombra-su:none;--vetro:#FFF;
     --rosso-testo:#A50E19;
+    --ok-testo:#000;--ok-bordo:#000;--attenzione-testo:#000;--attenzione-bordo:#000;
   }
   html[data-contrasto="alto"] .sheet,
   html[data-contrasto="alto"] .drawer,
@@ -613,6 +638,10 @@
   html[data-contrasto="alto"] .nav,
   html[data-contrasto="alto"] input,
   html[data-contrasto="alto"] select{border:2px solid #000 !important;box-shadow:none !important;}
+  html[data-contrasto="alto"] .search-box,
+  html[data-contrasto="alto"] .barra .icona,
+  html[data-contrasto="alto"] .cerca-campo{border:2px solid #000 !important;}
+  html[data-contrasto="alto"] .chip-ricerca{border-width:2px;}
   html[data-contrasto="alto"] svg{stroke-width:2.5;}
   /* Modalità semplice: sparisce tutto ciò che non è "dove sono / dove vado". */
   html[data-semplice="1"] .semplice-nascondi{display:none !important;}
@@ -621,10 +650,10 @@
   .stato-servizio li{display:flex;align-items:center;gap:10px;padding:12px 2px;border-bottom:1px solid var(--bordo);font-size:14px;color:var(--testo);}
   .stato-servizio li .spazio{flex:1;}
   .stato-servizio li .esito{font-size:13px;color:var(--testo-2);}
-  .stato-servizio li .esito.ok{color:#0A6E30;}
+  .stato-servizio li .esito.ok{color:var(--ok-testo);}
   .stato-servizio li .esito.ko{color:var(--rosso-testo);}
-  .stato-servizio li .esito.degradato{color:#8A4B00;}
-  .stato-servizio li .esito.vecchio{color:#6B5A00;}
+  .stato-servizio li .esito.degradato{color:var(--attenzione-testo);}
+  .stato-servizio li .esito.vecchio{color:var(--attenzione-testo);}
   .stato-servizio li small{display:block;margin-top:2px;font-size:11px;color:var(--testo-2);}
   .avviso-servizi{position:fixed;top:calc(var(--barra) + env(safe-area-inset-top,0px) + 52px);left:12px;right:12px;z-index:940;max-width:440px;margin:0 auto;padding:8px 12px;border-radius:10px;background:#FFF4D6;color:#5A3A00;font-size:12px;line-height:1.35;text-align:center;box-shadow:var(--ombra);}
   .avviso-servizi[hidden]{display:none;}
@@ -707,10 +736,10 @@
   .mappa-comandi .mappa-btn{position:static;bottom:auto;border-radius:0;box-shadow:none;background:transparent;}
   .mappa-comandi .mappa-btn + .mappa-btn{border-top:1px solid var(--bordo);}
   .mappa-strumenti{position:fixed;right:12px;top:calc(var(--barra) + env(safe-area-inset-top,0px) + 10px);z-index:900;display:flex;flex-direction:column;background:var(--vetro);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);border-radius:12px;box-shadow:var(--ombra);overflow:hidden;}
-  .mappa-strumenti .mappa-btn{position:static;width:38px;height:38px;background:transparent;border-radius:0;box-shadow:none;}
+  .mappa-strumenti .mappa-btn{position:static;width:44px;height:44px;background:transparent;border-radius:0;box-shadow:none;}
   .mappa-strumenti .mappa-btn + .mappa-btn{border-top:1px solid var(--bordo);}
   .mappa-strumenti .mappa-btn.attivo{background:var(--campo);color:var(--rosso-testo);}
-  .mappa-3d{font-size:10px;font-weight:800;letter-spacing:-.2px;}
+  .mappa-3d{font-size:10.5px;font-weight:800;letter-spacing:-.2px;}
   .mappa-scala{position:fixed;left:12px;bottom:calc(var(--h-sheet,168px) + 30px);z-index:900;display:flex;align-items:flex-end;gap:5px;color:var(--testo-2);font-size:10px;font-weight:600;line-height:1;opacity:0;text-shadow:0 1px 2px var(--sup),0 0 4px var(--sup);pointer-events:none;transition:opacity .25s ease;}
   .mappa-scala.visibile{opacity:.9;}
   .mappa-scala i{display:block;height:4px;border-left:2px solid currentColor;border-right:2px solid currentColor;border-bottom:2px solid currentColor;}
@@ -738,13 +767,13 @@
 
   /* Perché un suggerimento: una riga di micro-testo sotto il nome. */
   .voce-motivo{display:block;font-size:11px;color:var(--testo-2);margin-top:2px;}
-  .voce-rimuovi{width:36px;height:36px;border:0;background:transparent;border-radius:10px;display:flex;align-items:center;justify-content:center;color:var(--testo-2);cursor:pointer;flex:0 0 auto;}
+  .voce-rimuovi{width:44px;height:44px;border:0;background:transparent;border-radius:10px;display:flex;align-items:center;justify-content:center;color:var(--testo-2);cursor:pointer;flex:0 0 auto;}
   .gruppo-riga{display:flex;align-items:flex-end;justify-content:space-between;gap:8px;}
   .gruppo-riga .gruppo-titolo{margin:14px 0 2px;}
-  .link-mini{border:0;background:transparent;font-size:12px;font-weight:600;color:var(--rosso-testo);padding:6px 0;min-height:32px;cursor:pointer;}
+  .link-mini{border:0;background:transparent;font-size:12px;font-weight:600;color:var(--rosso-testo);padding:6px 0;min-height:44px;cursor:pointer;}
 
   /* Nessun risultato: chip da toccare al posto di un testo fermo. */
-  .chip-suggerimento{display:inline-flex;align-items:center;min-height:36px;margin:0 6px 6px 0;padding:0 14px;border:1px solid var(--bordo);border-radius:999px;background:var(--sup);font-size:13px;font-weight:600;white-space:nowrap;color:var(--testo);cursor:pointer;}
+  .chip-suggerimento{display:inline-flex;align-items:center;min-height:44px;margin:0 6px 6px 0;padding:0 14px;border:1px solid var(--bordo);border-radius:999px;background:var(--sup);font-size:13px;font-weight:600;white-space:nowrap;color:var(--testo);cursor:pointer;}
   .chip-suggerimento:active{background:var(--campo);}
 
   /* Arrivi: solo linea, quanto manca e direzione. Righe basse e vicine, come
@@ -757,7 +786,7 @@
   .arrivo-tempo .unita{font-size:10px;font-weight:500;color:var(--testo-2);margin-left:2px;}
   .arrivo .badge-linea{justify-self:start;min-width:44px;}
   /* L'avviso a due minuti resta un'icona: nessun testo nella riga. */
-  .arrivo-avviso{width:36px;height:44px;flex:0 0 auto;border:0;background:transparent;color:var(--testo-2);display:flex;align-items:center;justify-content:center;cursor:pointer;}
+  .arrivo-avviso{width:44px;height:44px;flex:0 0 auto;border:0;background:transparent;color:var(--testo-2);display:flex;align-items:center;justify-content:center;cursor:pointer;}
   .arrivo-avviso.attivo{color:var(--rosso-testo);}
 
   /* Zona tariffaria toccata: una scheda di due righe sopra la mappa. */
@@ -917,13 +946,13 @@
   .access-step-free label{display:flex;align-items:center;gap:7px;font-size:12.5px;font-weight:500;color:var(--testo-2);}
   .access-step-free input{cursor:not-allowed;}
   .access-card{border:1px solid var(--bordo);border-left:4px solid var(--bordo-2);border-radius:var(--r-card);background:var(--sup);padding:11px 12px;display:flex;flex-direction:column;gap:5px;}
-  .access-card.access-accessibile{border-left-color:#2E7D32;}
-  .access-card.access-parziale{border-left-color:#A15C00;}
+  .access-card.access-accessibile{border-left-color:var(--ok-bordo);}
+  .access-card.access-parziale{border-left-color:var(--attenzione-bordo);}
   .access-card.access-non-accessibile{border-left-color:var(--rosso-testo);}
   .access-testa{display:flex;align-items:center;gap:8px;flex-wrap:wrap;}
   .access-badge{display:inline-flex;align-items:center;gap:5px;border-radius:999px;border:1px solid var(--bordo-2);padding:3px 9px;font-size:11.5px;font-weight:700;letter-spacing:.01em;color:var(--testo);}
-  .access-accessibile .access-badge{color:#1B5E20;border-color:#2E7D32;}
-  .access-parziale .access-badge{color:#7A4500;border-color:#A15C00;}
+  .access-accessibile .access-badge{color:var(--ok-testo);border-color:var(--ok-bordo);}
+  .access-parziale .access-badge{color:var(--attenzione-testo);border-color:var(--attenzione-bordo);}
   .access-non-accessibile .access-badge{color:var(--rosso-testo);border-color:var(--rosso-testo);}
   .access-mancante{font-size:10.5px;font-weight:700;text-transform:uppercase;letter-spacing:.03em;color:var(--testo-2);}
   .access-desc{margin:0;font-size:12.5px;line-height:1.45;}
@@ -943,7 +972,7 @@
   .access-riepilogo svg{flex:0 0 auto;margin-top:1px;}
   .linea-stato{display:flex;flex-direction:column;gap:5px;margin:0 2px;}
   .linea-stato-riga{display:flex;align-items:center;gap:6px;min-height:28px;font-size:12px;line-height:1.35;color:var(--testo-2);text-align:left;}
-  .linea-stato-riga.ok{color:#1B5E20;}
+  .linea-stato-riga.ok{color:var(--ok-testo);}
   .linea-stato-riga.unknown{color:var(--testo-2);}
   .linea-stato-riga.avviso{width:100%;border:1px solid var(--bordo);border-left:3px solid var(--testo-2);border-radius:10px;background:var(--campo);padding:6px 8px;color:var(--testo);cursor:pointer;}
   .linea-stato-riga.avviso.grave{border-left-color:var(--rosso-testo);}
@@ -959,6 +988,158 @@
     .sheet[data-stato="meta"] .riep-azioni{gap:6px;}
     .sheet[data-stato="meta"] .riep-azioni .btn{padding:0 10px;font-size:13px;}
     .sheet[data-stato="meta"] .riep-azioni .btn-tenue{padding:0 12px;}
+  }
+  /* ==================== Redesign: top bar + contesti ==================== */
+  /* Una barra piena, non un velo sopra la mappa: il bianco separa la ricerca
+     dal resto e rende leggibile il campo anche sopra le zone colorate. */
+  .barra{height:calc(56px + env(safe-area-inset-top,0px));padding:env(safe-area-inset-top,0px) 12px 0;background:var(--sup);border-bottom:1px solid var(--bordo);box-shadow:none;gap:8px;pointer-events:auto;}
+  .barra .icona{background:var(--campo);box-shadow:none;border-radius:50%;color:var(--testo);flex:0 0 44px;}
+  .barra .icona:active{background:var(--bordo);}
+  #btn-menu .ico-menu{display:block;}
+  #btn-menu .ico-avatar{display:none;}
+  .barra.torna #btn-menu .ico-menu{display:none;}
+  .barra.torna #btn-menu .ico-indietro{display:block;}
+  #btn-menu-destra{display:none;}
+  .barra.torna #btn-menu-destra{display:flex;}
+  .search-box{position:relative;flex:1 1 auto;min-width:0;max-width:none;height:44px;padding:0 14px 0 42px;border:0;border-radius:999px;background:var(--campo);box-shadow:none;display:flex;align-items:center;gap:0;text-align:left;font-family:inherit;color:var(--testo-2);overflow:hidden;letter-spacing:-.01em;}
+  .search-box:active{background:var(--bordo);}
+  .search-lente{position:absolute;left:14px;top:50%;transform:translateY(-50%);color:var(--testo-2);flex:0 0 auto;}
+  .search-testo{display:flex;flex-direction:column;justify-content:center;min-width:0;width:100%;}
+  #barra-percorso-testo,#barra-percorso-sotto{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+  #barra-percorso-testo{font-size:15px;font-weight:500;line-height:1.2;color:var(--testo-2);}
+  #barra-percorso-sotto{display:none;font-size:12.5px;line-height:1.2;color:var(--testo-2);}
+  .search-box.con-percorso{height:50px;border-radius:999px;}
+  .search-box.con-percorso #barra-percorso-testo{font-size:13px;color:var(--testo);font-weight:600;}
+  .search-box.con-percorso #barra-percorso-sotto{display:block;}
+  .topbar-titolo{display:none;flex:1;min-width:0;font-size:17px;font-weight:600;letter-spacing:-.2px;color:var(--testo);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+  .barra[data-stato="dettaglio"] .search-box{display:none;}
+  .barra[data-stato="dettaglio"] .topbar-titolo{display:block;}
+  .barra[data-stato="dettaglio"] .topbar-geo{display:none;}
+  .barra[data-stato="dettaglio"] #btn-menu-destra{display:flex;}
+  .topbar-geo{background:var(--campo) !important;border-radius:50% !important;}
+  .pill-offline{background:var(--campo);color:var(--testo-2);}
+
+  /* ---------- Contesto di ricerca: la casa non è un modulo vuoto ---------- */
+  .contesto-ricerca{padding:2px 0 8px;}
+  .contesto-ricerca h2{font-size:17px;font-weight:650;letter-spacing:-.3px;margin:0 0 10px;color:var(--testo);}
+  .chip-ricerca-riga{display:flex;gap:8px;}
+  .chip-ricerca{flex:1 1 0;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;min-height:64px;padding:8px 6px;border:1px solid var(--bordo);border-radius:14px;background:var(--sup-2);color:var(--testo);font:inherit;font-size:12.5px;font-weight:600;letter-spacing:-.01em;cursor:pointer;transition:background-color .15s ease,border-color .15s ease;}
+  .chip-ricerca svg{color:var(--rosso-testo);}
+  .chip-ricerca span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+  .chip-ricerca:active{background:var(--campo);border-color:var(--bordo-2);}
+  .contesto-link{display:inline-flex;align-items:center;gap:7px;min-height:44px;margin-top:2px;padding:0;border:0;background:transparent;color:var(--testo);font:inherit;font-size:13.5px;font-weight:600;letter-spacing:-.01em;text-decoration:underline;text-underline-offset:3px;text-decoration-thickness:1px;cursor:pointer;}
+  .contesto-link svg{color:var(--rosso-testo);}
+
+  /* ---------- Ricerca a tutto schermo: due campi, non uno ---------- */
+  .cerca{background:var(--sup);}
+  .cerca-campi{position:relative;display:flex;flex-direction:column;gap:6px;padding:calc(10px + env(safe-area-inset-top,0px)) 62px 10px 12px;border-bottom:1px solid var(--bordo);}
+  .cerca-campo{display:flex;align-items:center;gap:10px;min-height:46px;padding:0 8px 0 12px;border-radius:12px;background:var(--campo);}
+  .cerca-campo input{flex:1;min-width:0;border:0;outline:0;background:transparent;font:inherit;font-size:16px;font-weight:500;color:var(--testo);padding:10px 0;}
+  .cerca-campo:first-child input{padding-right:44px;}
+  .cerca-campo input::placeholder{color:var(--testo-2);font-weight:400;}
+  .cerca-pallino{width:10px;height:10px;border-radius:50%;flex:0 0 auto;}
+  .cerca-pallino.rosso{background:var(--rosso-testo);}
+  .cerca-pallino.nero{background:var(--testo);}
+  .cerca-scambia-riga{display:flex;justify-content:flex-end;height:0;position:relative;z-index:2;}
+  .cerca-scambia{position:relative;top:-16px;right:2px;width:36px;height:32px;border:1px solid var(--bordo);border-radius:999px;background:var(--sup);box-shadow:var(--ombra);color:var(--testo);}
+  .cerca-scambia::before{content:"";position:absolute;inset:-6px;border-radius:inherit;}
+  .cerca-chiudi{position:absolute;right:10px;top:calc(14px + env(safe-area-inset-top,0px));color:var(--testo);}
+  .cerca-pulisci-campo,.cerca-campo #cerca-voce{width:36px;height:36px;flex:0 0 36px;border-radius:50%;background:transparent;box-shadow:none;color:var(--testo-2);position:relative;}
+  .cerca-pulisci-campo::before,.cerca-campo #cerca-voce::before{content:"";position:absolute;inset:-4px;border-radius:inherit;}
+  .cerca-lista{padding-top:8px;}
+  .cerca-lista .gruppo-titolo{margin-top:12px;}
+
+  /* ---------- Mini-card = PEEK contestuale della fermata ---------- */
+  .mini{left:0;right:0;bottom:0;max-width:560px;min-height:190px;margin:0 auto;padding:16px 18px calc(12px + env(safe-area-inset-bottom,0px));border-radius:22px 22px 0 0;box-shadow:var(--ombra-su);z-index:1150;}
+  .mini-nome{display:block;width:100%;margin:0 0 2px;padding:0 52px 0 0;border:0;background:none;color:var(--testo);font:inherit;font-size:17px;font-weight:650;line-height:1.25;letter-spacing:-.2px;text-align:left;cursor:pointer;}
+  .mini-meta{font-size:13px;color:var(--testo-2);margin:0 0 8px;}
+  .mini-arrivi{display:flex;gap:6px;flex-wrap:wrap;min-height:28px;margin-bottom:10px;}
+  .mini-arrivi-label{font-size:11px;font-weight:600;color:var(--testo-2);margin:0 0 4px;}
+  .mini-arrivo{display:inline-flex;align-items:center;gap:5px;min-height:28px;padding:0 9px;border-radius:8px;background:var(--campo);font-size:12px;color:var(--testo);white-space:nowrap;}
+  .mini-arrivo b{font-weight:700;}
+  .mini-arrivo .min{color:var(--testo-2);}
+  .mini-azioni{display:flex;gap:6px;}
+  .mini-azioni .btn{flex:1 1 0;min-width:0;min-height:44px;padding:0 8px;font-size:13px;}
+  .mini-azioni .btn-primario{flex:1.2 1 0;}
+  .mini-chiudi{position:absolute;top:2px;right:2px;width:44px;height:44px;color:var(--testo-2);}
+  body.contesto-fermata .sheet{display:none;}
+
+  /* ---------- Viaggio: ogni livello mostra solo ciò che serve ---------- */
+  .sheet[data-contesto="viaggio"][data-stato="peek"] .riepilogo{display:flex;padding-top:0;}
+  .sheet[data-contesto="viaggio"][data-stato="peek"] .viaggio-quando{display:none;}
+  .sheet[data-contesto="viaggio"][data-stato="peek"] .riep-titolo{font-size:28px;}
+  .sheet[data-contesto="viaggio"][data-stato="peek"] .riep-orari,
+  .sheet[data-contesto="viaggio"][data-stato="peek"] .riep-meta,
+  .sheet[data-contesto="viaggio"][data-stato="peek"] .riep-azioni,
+  .sheet[data-contesto="viaggio"][data-stato="peek"] .opzioni,
+  .sheet[data-contesto="viaggio"][data-stato="peek"] .biglietto,
+  .sheet[data-contesto="viaggio"][data-stato="peek"] .dettaglio,
+  .sheet[data-contesto="viaggio"][data-stato="meta"] .biglietto{display:none;}
+  .sheet[data-contesto="viaggio"][data-stato="meta"] .riep-azioni{margin-top:10px;}
+  .sheet[data-contesto="viaggio"] .riep-modifica{display:none;}
+  .sheet[data-contesto="viaggio"][data-stato="meta"] .riep-titolo{font-size:28px;}
+  .sheet[data-contesto="viaggio"][data-stato="piena"] .riep-titolo{display:flex;font-size:28px;margin-bottom:4px;}
+  .sheet[data-contesto="viaggio"][data-stato="meta"] .opzioni{display:flex;flex-direction:row;gap:8px;overflow-x:auto;margin-top:8px;padding-bottom:4px;scrollbar-width:none;}
+  .sheet[data-contesto="viaggio"][data-stato="meta"] .opzioni::-webkit-scrollbar{display:none;}
+  .sheet[data-contesto="viaggio"][data-stato="meta"] .opzione-riga{flex:0 0 min(250px,82vw);border:1px solid var(--bordo);border-radius:12px;padding:10px 12px;min-height:72px;}
+  .viaggio-quando{display:flex;align-items:center;gap:4px;margin-top:8px;border-top:1px solid var(--bordo);}
+  .viaggio-quando .quando-btn{width:auto;}
+  .linea-frequenza{font-size:12px;font-weight:600;color:var(--testo-2);margin:4px 0 0;}
+  .orari-azioni{display:flex;gap:8px;margin:10px 0 6px;}
+  .orari-azioni .btn{flex:1;min-width:0;padding:0 10px;font-size:13px;}
+  .sheet[data-contesto="fermata"] .orari-azioni .btn-tenue{flex:0 0 auto;}
+  .segmento-contesto{display:flex;gap:4px;padding:4px;margin:8px 0;border-radius:999px;background:var(--campo);}
+  .segmento-contesto button{flex:1;min-height:44px;border:0;border-radius:999px;background:transparent;color:var(--testo-2);font:inherit;font-size:13px;font-weight:600;cursor:pointer;}
+  .segmento-contesto button.attivo{background:var(--sup);color:var(--testo);box-shadow:var(--ombra);}
+  .linee-fermata{display:flex;flex-direction:column;margin-top:2px;}
+  .linea-riga{display:flex;align-items:center;gap:10px;width:100%;min-height:58px;padding:8px 0;border:0;border-top:1px solid var(--bordo);background:transparent;text-align:left;font:inherit;color:var(--testo);cursor:pointer;}
+  .linea-badge{flex:0 0 auto;}
+  .linea-riga-testo{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px;}
+  .linea-riga-testo b{font-size:14px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+  .linea-riga-testo small{font-size:12px;color:var(--testo-2);}
+  .linea-riga > svg{color:var(--testo-2);flex:0 0 auto;}
+  .linea-azioni{display:flex;gap:8px;margin:12px 0 6px;}
+  .linea-azioni .btn{flex:1;min-width:0;padding:0 10px;font-size:13px;}
+  .linea-azioni .btn-tenue{flex:0 0 auto;}
+  .linea-titolo-riga{display:flex;align-items:center;gap:9px;min-width:0;}
+  .linea-titolo-badge{flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;min-width:34px;height:26px;padding:0 9px;border-radius:8px;background:var(--rosso);color:#fff;font-size:14px;font-weight:700;line-height:1;letter-spacing:-.1px;}
+  .linea-titolo-riga .linea-nome{min-width:0;}
+
+  /* ---------- Navigazione: barra alta e barra bassa fissa ---------- */
+  .nav{left:0;right:0;top:0;max-width:none;margin:0;height:calc(56px + env(safe-area-inset-top,0px));padding:env(safe-area-inset-top,0px) 10px 0 6px;border-radius:0;border-bottom:1px solid var(--bordo);box-shadow:none;background:var(--sup);color:var(--testo);gap:8px;}
+  .nav-ico{width:36px;height:36px;border-radius:10px;}
+  .nav-testo b{font-size:15px;font-weight:650;line-height:1.2;}
+  .nav-testo span{font-size:12px;}
+  .nav-destra b{font-size:14px;}
+  .nav-chiudi{display:flex;flex:0 0 44px;width:44px;height:44px;border:0;border-radius:50%;background:transparent;color:var(--testo);align-items:center;justify-content:center;cursor:pointer;}
+  .nav-chiudi:active{background:var(--campo);}
+  .nav-progresso{height:3px;}
+  .nav-fondo{min-height:88px;padding:10px 12px calc(10px + env(safe-area-inset-bottom,0px));border-radius:0;gap:7px;}
+  .nav-riepilogo b{font-size:18px;}
+  .nav-fondo .btn{min-height:44px;padding:0 12px;}
+  .nav-fondo .btn-tenue{font-size:12px;min-width:0;}
+  .nav-fondo .btn-icona{display:none;}
+  .nav-fondo .btn[data-azione="ferma-navigazione"]{background:var(--rosso);color:#fff;border-color:var(--rosso);}
+
+  @media (max-width:360px){
+    .barra{padding-left:8px;padding-right:8px;gap:4px;}
+    .search-box{padding-left:38px;padding-right:10px;}
+    .search-lente{left:11px;}
+    .chip-ricerca-riga{gap:5px;}
+    .chip-ricerca{min-height:64px;font-size:11px;padding:6px 4px;}
+    .cerca-campi{padding-right:54px;}
+    .nav-testo b{font-size:14px;}
+    .nav-destra{display:none;}
+    .nav-fondo{gap:6px;}
+    .nav-fondo .btn{padding:0 9px;font-size:11.5px;}
+    .nav-riepilogo b{font-size:16px;}
+  }
+  /* Su schermo largo la barra non attraversa tutta la mappa: resta un gruppo
+     di comandi della stessa larghezza del pannello, centrato. */
+  @media (min-width:720px){
+    .barra{max-width:600px;margin:0 auto;background:transparent;border-bottom-color:transparent;}
+    .nav{max-width:600px;margin:0 auto;border-left:1px solid var(--bordo);border-right:1px solid var(--bordo);border-radius:0 0 18px 18px;}
+    .nav-fondo{max-width:600px;border-left:1px solid var(--bordo);border-right:1px solid var(--bordo);border-radius:var(--r-sheet) var(--r-sheet) 0 0;}
   }
 </style>
 </head>
@@ -976,20 +1157,27 @@
   <span>Preparo la mappa…</span>
 </div>
 
-<header class="barra" id="barra">
-  <!-- In home il tasto è l'avatar del profilo locale; con un percorso aperto
-       diventa la freccia indietro. Il menu resta lo stesso. -->
+<header class="barra" id="barra" data-stato="normale">
+  <!-- A sinistra il menu in home, la freccia quando c'è un contesto da
+       chiudere. Al centro la ricerca, a destra il GPS. -->
   <button class="icona" id="btn-menu" aria-label="Apri il menu e i tuoi dati" aria-expanded="false" aria-controls="drawer">
-    <svg class="ico-avatar" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="10" r="3"/><path d="M6.6 19a5.8 5.8 0 0 1 10.8 0"/></svg>
+    <svg class="ico-menu" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
     <svg class="ico-indietro" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5"/><path d="m12 19-7-7 7-7"/></svg>
   </button>
-  <button class="barra-percorso" id="barra-percorso" hidden aria-label="Apri o riduci il pannello del percorso" aria-expanded="false" aria-controls="sheet">
-    <span id="barra-percorso-testo"></span>
+  <button class="search-box" id="barra-percorso" aria-label="Cerca dove vuoi andare" aria-controls="cerca">
+    <svg class="search-lente" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>
+    <span class="search-testo">
+      <span id="barra-percorso-testo">Dove vuoi andare?</span>
+      <span id="barra-percorso-sotto" hidden></span>
+    </span>
   </button>
-  <span class="spazio"></span>
-  <!-- Quando a sinistra c'è la freccia, il menu si apre da qui. -->
+  <span class="topbar-titolo" id="topbar-titolo" hidden></span>
+  <!-- Con la freccia a sinistra il menu resta raggiungibile da qui. -->
   <button class="icona" id="btn-menu-destra" aria-label="Apri il menu e i tuoi dati" aria-expanded="false" aria-controls="drawer">
-    <svg class="ico-avatar" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="10" r="3"/><path d="M6.6 19a5.8 5.8 0 0 1 10.8 0"/></svg>
+    <svg class="ico-menu" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
+  </button>
+  <button class="icona topbar-geo" id="btn-geo" aria-label="Centra la mappa sulla mia posizione">
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>
   </button>
   <span class="pill-offline" id="pill-offline" hidden>Offline</span>
 </header>
@@ -999,10 +1187,10 @@
 
 <div class="mappa-strumenti" id="mappa-strumenti" role="group" aria-label="Controlli della mappa">
   <button class="mappa-btn" id="btn-zoom-piu" aria-label="Ingrandisci la mappa">
-    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
   </button>
   <button class="mappa-btn" id="btn-zoom-meno" aria-label="Riduci la mappa">
-    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14"/></svg>
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14"/></svg>
   </button>
   <button class="mappa-btn mappa-3d" id="btn-3d" aria-label="Attiva la vista 3D" aria-pressed="false">3D</button>
   <button class="mappa-btn" id="btn-bussola" aria-label="Riporta la mappa a nord" hidden>
@@ -1012,9 +1200,6 @@
 <div class="mappa-scala" id="mappa-scala" aria-hidden="true" hidden><i id="mappa-scala-barra"></i><b id="mappa-scala-testo"></b></div>
 
 <div class="mappa-comandi" id="mappa-comandi">
-<button class="mappa-btn" id="btn-geo" aria-label="Centra la mappa sulla mia posizione">
-  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>
-</button>
 <button class="mappa-btn" id="btn-inquadra" aria-label="Inquadra il percorso" hidden>
   <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3H5a2 2 0 0 0-2 2v3"/><path d="M21 8V5a2 2 0 0 0-2-2h-3"/><path d="M3 16v3a2 2 0 0 0 2 2h3"/><path d="M16 21h3a2 2 0 0 0 2-2v-3"/></svg>
 </button>
@@ -1024,7 +1209,10 @@
   <button class="icona mini-chiudi" id="mini-chiudi" aria-label="Chiudi">
     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
   </button>
-  <p class="mini-nome" id="mini-nome"></p>
+  <button type="button" class="mini-nome" id="mini-nome"></button>
+  <p class="mini-meta" id="mini-meta"></p>
+  <p class="mini-arrivi-label">Prossimi passaggi</p>
+  <div class="mini-arrivi" id="mini-arrivi" aria-live="polite"></div>
   <div class="mini-azioni">
     <button class="btn btn-primario" data-mini="orari">Orari</button>
     <button class="btn btn-tenue" data-mini="partenza">Partenza</button>
@@ -1032,7 +1220,7 @@
   </div>
 </div>
 
-<section class="sheet" id="sheet" aria-label="Percorso e orari">
+<section class="sheet" id="sheet" data-contesto="ricerca" data-stato="meta" aria-label="Percorso e orari">
   <div class="grab" id="grab" role="button" tabindex="0" aria-label="Espandi o riduci il pannello"><span></span></div>
   <div class="sheet-corpo" id="sheet-corpo">
     <div class="avvisi-banner" id="avvisi-banner" hidden></div>
@@ -1044,11 +1232,15 @@
 </section>
 
 <div class="nav" id="nav" hidden role="status" aria-live="polite">
+  <button type="button" class="nav-chiudi" id="nav-chiudi" aria-label="Termina la navigazione">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
+  </button>
   <span class="nav-ico" id="nav-ico" aria-hidden="true"></span>
   <div class="nav-testo">
     <b id="nav-titolo">Navigazione</b>
     <span id="nav-sotto">Cerco la tua posizione…</span>
   </div>
+  <button type="button" class="nav-chiudi nav-volume" id="nav-volume" aria-label="Attiva la voce" aria-pressed="false"></button>
   <div class="nav-destra">
     <b id="nav-distanza">…</b>
   </div>
@@ -1069,6 +1261,7 @@
   <button type="button" class="btn btn-tenue btn-icona" id="nav-condividi" data-azione="condividi-eta" aria-label="Condividi arrivo previsto, data e ora">
     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.6" x2="15.4" y1="13.5" y2="17.5"/><line x1="15.4" x2="8.6" y1="6.5" y2="10.5"/></svg>
   </button>
+  <button type="button" class="btn btn-tenue" data-azione="perso-bus">Ho perso il bus</button>
   <button type="button" class="btn btn-tenue" data-azione="ferma-navigazione">Termina</button>
 </div>
 
@@ -1362,16 +1555,28 @@
 </div>
 
 <div class="cerca" id="cerca" hidden role="dialog" aria-modal="true" aria-label="Cerca fermata, luogo o indirizzo">
-  <div class="cerca-testa">
-    <button class="icona" id="cerca-indietro" aria-label="Chiudi la ricerca">
-      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5"/><path d="m12 19-7-7 7-7"/></svg>
-    </button>
-    <input id="cerca-input" type="text" placeholder="Dove vai?" autocomplete="off" enterkeyhint="search" aria-label="Fermata, luogo o indirizzo">
-    <button class="icona" id="cerca-pulisci" aria-label="Cancella il testo" hidden>
-      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
-    </button>
-    <button class="icona" id="cerca-voce" aria-label="Cerca a voce" hidden>
-      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" x2="12" y1="19" y2="22"/></svg>
+  <div class="cerca-campi">
+    <div class="cerca-campo">
+      <span class="cerca-pallino rosso" aria-hidden="true"></span>
+      <input id="cerca-partenza" type="text" placeholder="Da dove parti?" autocomplete="off" enterkeyhint="search" aria-label="Partenza">
+    </div>
+    <div class="cerca-scambia-riga">
+      <button type="button" class="icona cerca-scambia" id="cerca-scambia" aria-label="Scambia partenza e destinazione">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 16V4"/><path d="m3 8 4-4 4 4"/><path d="M17 8v12"/><path d="m21 16-4 4-4-4"/></svg>
+      </button>
+    </div>
+    <div class="cerca-campo">
+      <span class="cerca-pallino nero" aria-hidden="true"></span>
+      <input id="cerca-input" type="text" placeholder="Dove vai?" autocomplete="off" enterkeyhint="search" aria-label="Destinazione">
+      <button class="icona cerca-pulisci-campo" id="cerca-pulisci" aria-label="Cancella il testo" hidden>
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
+      </button>
+      <button class="icona" id="cerca-voce" aria-label="Cerca a voce" hidden>
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" x2="12" y1="19" y2="22"/></svg>
+      </button>
+    </div>
+    <button class="icona cerca-chiudi" id="cerca-indietro" aria-label="Chiudi la ricerca">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
     </button>
   </div>
   <div class="cerca-area-riga" id="cerca-area-riga" hidden>
