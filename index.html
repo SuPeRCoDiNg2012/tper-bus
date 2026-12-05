@@ -317,13 +317,17 @@
   .pref-toggle input{width:17px;height:17px;accent-color:var(--rosso-testo);flex:0 0 auto;}
 
   /* ---------- Riepilogo percorso (HALF) ---------- */
-  .riepilogo{display:flex;flex-direction:column;gap:6px;padding-top:4px;}
+  .riepilogo{display:flex;flex-direction:column;gap:4px;padding-top:2px;}
   .riep-titolo{font-size:28px;font-weight:700;letter-spacing:-.8px;line-height:1.12;font-variant-numeric:tabular-nums;display:flex;flex-wrap:wrap;align-items:baseline;column-gap:10px;row-gap:2px;}
+  /* Orari e linee sono il primo dato da confrontare, come nella scheda di
+     un pianificatore: restano attaccati alla durata, non in fondo. */
+  .riep-orari{font-size:17px;font-weight:600;letter-spacing:-.2px;line-height:1.25;font-variant-numeric:tabular-nums;}
+  .riep-linee{display:flex;flex-wrap:wrap;align-items:center;gap:4px;margin-top:2px;}
+  .riep-linee:empty{display:none;}
   .riep-meta{font-size:13px;font-weight:500;color:var(--testo-2);}
-  .riep-azioni{display:flex;align-items:center;gap:8px;margin-top:10px;}
-  /* Nel pannello a metà le azioni restano in vista mentre il resto scorre: il
-     pulsante non deve mai finire tagliato dal bordo dello schermo. */
-  .sheet[data-stato="meta"] .riep-azioni{position:sticky;bottom:0;z-index:1;margin-top:12px;padding:10px 0 calc(6px + env(safe-area-inset-bottom,0px));background:linear-gradient(to bottom,transparent,var(--sup) 14px);}
+  .riep-azioni{display:flex;align-items:center;gap:8px;margin-top:6px;}
+  /* Le azioni stanno in fondo al contenuto. Il pannello scorre quanto basta a
+     mostrarle dopo il calcolo: così non coprono le soluzioni appena aggiunte. */
   .riep-azioni .btn{flex:1;}
   .riep-azioni .btn-tenue{flex:0 0 auto;padding:0 20px;min-height:44px;}
   .nota-percorso{margin:0;font-size:12px;font-weight:500;color:var(--testo-2);}
@@ -374,9 +378,16 @@
      del riepilogo, ma il biglietto resta (serve anche mentre si legge il
      viaggio). */
   .sheet[data-stato="piena"] .riep-titolo,
+  .sheet[data-stato="piena"] .riep-orari,
+  .sheet[data-stato="piena"] .riep-linee,
   .sheet[data-stato="piena"] .riep-meta,
   .sheet[data-stato="piena"] .riep-azioni{display:none;}
   .viaggio{display:flex;flex-direction:column;}
+  /* La linea verticale unisce le tappe come in un itinerario: i badge delle
+     corse e le icone a piedi restano sopra il tratto, senza aggiungere righe. */
+  .viaggio{position:relative;}
+  .viaggio::before{content:"";position:absolute;left:16px;top:12px;bottom:12px;width:2px;border-radius:2px;background:var(--bordo-2);}
+  .corsa-badge,.piedi > svg{position:relative;z-index:1;background:var(--sup);}
   .corsa{display:flex;gap:12px;padding:12px 0;}
   .corsa + .corsa,.piedi + .corsa,.corsa + .piedi{border-top:1px solid var(--bordo);}
   .corsa-badge{flex:0 0 auto;width:34px;height:34px;border-radius:8px;background:var(--rosso);color:#fff;font-size:12px;font-weight:700;display:flex;align-items:center;justify-content:center;}
@@ -715,7 +726,7 @@
   .opzione-riga[aria-current="true"]{border-color:var(--rosso-testo);}
   .opzione-riga .testo{width:100%;}
   .opzione-riga .orari{font-size:17px;font-weight:700;}
-  .opzione-riga .meta{white-space:normal;line-height:1.35;}
+  .opzione-riga .meta{white-space:normal;line-height:1.35;display:-webkit-box;-webkit-line-clamp:1;-webkit-box-orient:vertical;overflow:hidden;}
   .opzione-riga .linee{margin-top:2px;}
 
   /* Caricamento dei suggerimenti: righe grigie, non un testo che salta. */
@@ -786,21 +797,58 @@
   .mappa-attesa.fuori{opacity:0;pointer-events:none;}
   .mappa-attesa img{width:48px;height:48px;opacity:.45;}
 
-  .onboarding{position:fixed;inset:0;z-index:1900;background:var(--sup);display:flex;flex-direction:column;padding:calc(24px + env(safe-area-inset-top,0px)) 20px calc(20px + env(safe-area-inset-bottom,0px));}
+  .onboarding{position:fixed;inset:0;z-index:1900;background:var(--sup);display:flex;flex-direction:column;padding:calc(24px + env(safe-area-inset-top,0px)) 20px calc(20px + env(safe-area-inset-bottom,0px));overflow:hidden;}
   .onboarding[hidden]{display:none;}
-  .ob-slide{flex:1;display:flex;flex-direction:column;justify-content:center;align-items:flex-start;gap:12px;max-width:420px;margin:0 auto;width:100%;}
+  .ob-slide{flex:1;min-height:0;display:flex;flex-direction:column;justify-content:center;align-items:flex-start;gap:12px;max-width:420px;margin:0 auto;width:100%;overflow-y:auto;overscroll-behavior:contain;padding:24px 0 8px;scrollbar-width:none;}
+  .ob-slide::-webkit-scrollbar{display:none;}
+  .ob-slide.ob-lungo{justify-content:flex-start;}
   .ob-slide[hidden]{display:none;}
-  .ob-ico{width:56px;height:56px;border-radius:16px;background:var(--campo);display:flex;align-items:center;justify-content:center;color:var(--testo);}
+  .ob-ico{width:56px;height:56px;border-radius:16px;background:var(--campo);display:flex;align-items:center;justify-content:center;color:var(--testo);flex:0 0 auto;}
   .ob-num{font-size:12px;font-weight:700;color:var(--rosso-testo);letter-spacing:.6px;}
   .ob-titolo{font-size:26px;font-weight:800;letter-spacing:-.7px;line-height:1.15;margin:0;}
   .ob-testo{font-size:14px;color:var(--testo-2);margin:0;line-height:1.5;}
+  .ob-nota{font-size:12px;line-height:1.5;color:var(--testo-2);margin:2px 0 0;}
   .ob-marchio{position:absolute;top:calc(20px + env(safe-area-inset-top,0px));left:20px;display:flex;align-items:center;gap:7px;font-size:15px;font-weight:800;letter-spacing:-.3px;}
   .ob-marchio img{width:22px;height:22px;border-radius:6px;}
-  .onboarding-piede{display:flex;align-items:center;justify-content:flex-end;gap:10px;max-width:420px;margin:0 auto;width:100%;}
-  .onboarding-piede .btn{flex:1;}
-  .ob-punti{display:flex;gap:6px;}
-  .ob-punto{width:7px;height:7px;border-radius:50%;background:var(--bordo-2);}
+  .ob-scelte{display:flex;flex-direction:column;gap:10px;width:100%;margin-top:4px;}
+  .ob-scelta{display:flex;align-items:center;gap:12px;width:100%;min-height:76px;padding:14px 16px;border:1px solid var(--bordo);border-radius:16px;background:var(--sup);text-align:left;cursor:pointer;}
+  .ob-scelta:active{background:var(--sup-2);}
+  .ob-scelta-primaria{border-color:var(--rosso-testo);box-shadow:inset 0 0 0 1px var(--rosso-testo);}
+  .ob-scelta-testo{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px;}
+  .ob-scelta-testo strong{font-size:15.5px;font-weight:700;letter-spacing:-.2px;}
+  .ob-scelta-testo small{font-size:12.5px;line-height:1.45;color:var(--testo-2);}
+  .ob-scelta-freccia{color:var(--testo-2);flex:0 0 auto;}
+  .ob-bisogni{display:flex;flex-direction:column;gap:8px;width:100%;margin-top:2px;}
+  .ob-bisogno{display:flex;align-items:flex-start;gap:10px;width:100%;min-height:64px;padding:12px;border:1px solid var(--bordo);border-radius:14px;background:var(--sup);cursor:pointer;}
+  .ob-bisogno.scelto{border-color:var(--rosso-testo);background:var(--sup-2);box-shadow:inset 0 0 0 1px var(--rosso-testo);}
+  .ob-bisogno input{width:18px;height:18px;margin:3px 0 0;accent-color:var(--rosso-testo);flex:0 0 auto;}
+  .ob-bisogno-ico{width:34px;height:34px;border-radius:9px;background:var(--campo);color:var(--testo-2);display:flex;align-items:center;justify-content:center;flex:0 0 auto;}
+  .ob-bisogno-testo{display:flex;flex-direction:column;gap:2px;min-width:0;}
+  .ob-bisogno-testo strong{font-size:14px;font-weight:600;}
+  .ob-bisogno-testo small{font-size:12px;line-height:1.4;color:var(--testo-2);}
+  .ob-campi{display:flex;flex-direction:column;gap:8px;width:100%;margin-top:2px;}
+  .ob-riga{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;min-height:52px;padding:10px 12px;border:1px solid var(--bordo);border-radius:12px;background:var(--sup);font-size:14px;font-weight:500;color:var(--testo);}
+  .ob-riga-testo{display:flex;flex-direction:column;gap:2px;min-width:0;}
+  .ob-riga-testo strong{font-size:14px;font-weight:600;}
+  .ob-riga-testo small{font-size:11.5px;line-height:1.4;color:var(--testo-2);}
+  .ob-riga select{border:1px solid var(--bordo-2);background:var(--sup);color:var(--testo);border-radius:9px;min-height:40px;padding:0 10px;font:inherit;font-size:13px;max-width:150px;}
+  .ob-riepilogo{display:flex;flex-direction:column;gap:8px;width:100%;margin-top:2px;}
+  .ob-riep-riga{display:flex;flex-direction:column;gap:3px;padding:10px 12px;border:1px solid var(--bordo);border-radius:12px;background:var(--sup);}
+  .ob-riep-riga b{font-size:12px;font-weight:700;color:var(--testo-2);}
+  .ob-riep-riga span{font-size:13px;line-height:1.45;color:var(--testo);}
+  .ob-riep-lista{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:4px;}
+  .ob-riep-lista li{display:flex;align-items:flex-start;gap:6px;font-size:12.5px;line-height:1.4;}
+  .ob-riep-lista li::before{content:"✓";color:var(--rosso-testo);font-weight:700;}
+  .onboarding-piede{display:flex;align-items:center;justify-content:flex-end;gap:8px;max-width:420px;margin:0 auto;width:100%;flex:0 0 auto;padding-top:10px;}
+  .onboarding-piede .btn{flex:0 0 auto;}
+  #ob-avanti{flex:1 1 auto;max-width:180px;}
+  #ob-indietro{flex:0 0 auto;}
+  .ob-progresso{flex:1;min-width:0;display:flex;align-items:center;justify-content:center;gap:7px;}
+  .ob-passi{font-size:11px;font-weight:600;color:var(--testo-2);white-space:nowrap;}
+  .ob-punti{display:flex;gap:5px;flex:0 0 auto;}
+  .ob-punto{width:6px;height:6px;border-radius:50%;background:var(--bordo-2);}
   .ob-punto.attivo{background:var(--rosso);}
+  @media (max-width:360px){.ob-passi{display:none;}.onboarding{padding-left:16px;padding-right:16px;}}
 
   /* ---------- Inviti e stati vuoti ---------- */
   .vuoto-block{display:flex;flex-direction:column;gap:8px;padding:4px 0;}
@@ -1024,14 +1072,16 @@
   <button type="button" class="btn btn-tenue" data-azione="ferma-navigazione">Termina</button>
 </div>
 
-<div class="onboarding" id="onboarding" hidden role="dialog" aria-modal="true" aria-label="Come funziona Muovi Bologna">
+<div class="onboarding" id="onboarding" hidden role="dialog" aria-modal="true" aria-labelledby="ob-titolo">
   <div class="ob-marchio"><img src="./icons/marchio.svg" alt="" width="22" height="22"><span>Muovi Bologna</span></div>
-  <div class="ob-slide" data-slide="0">
-    <span class="ob-ico" aria-hidden="true"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0"/><circle cx="12" cy="10" r="3"/></svg></span>
-    <h2 class="ob-titolo">Dove vai?</h2>
-  </div>
-  <div class="onboarding-piede">
-    <button type="button" class="btn btn-primario" id="ob-avanti">Inizia</button>
+  <div class="ob-slide" id="ob-contenuto"></div>
+  <div class="onboarding-piede" id="ob-piede" hidden>
+    <button type="button" class="btn btn-tenue" id="ob-indietro">Indietro</button>
+    <div class="ob-progresso">
+      <span class="ob-passi" id="ob-passi"></span>
+      <span class="ob-punti" id="ob-punti" aria-hidden="true"></span>
+    </div>
+    <button type="button" class="btn btn-primario" id="ob-avanti">Avanti</button>
   </div>
 </div>
 

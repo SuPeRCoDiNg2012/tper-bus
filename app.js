@@ -1057,6 +1057,9 @@
       if (!APP_NATIVA) throw errore;
       await TPERRouting.ricarica(URL_ORARI_LOCALE_GZ, URL_ORARI_LOCALE);
     }
+    // Il percorso precedente apparteneva al dataset appena sostituito: senza
+    // azzerare la chiave, il ricalcolo verrebbe saltato come se fosse valido.
+    routing.chiave = null;
   }
 
   function ridisegnaDopoAggiornamento() {
@@ -4714,7 +4717,6 @@
   // servono 168 + qualche pixel di margine.
   const PEEK_VISIBILE = 174;
   let quandoAperto = false;
-  let alternativeAperte = false;
   // Evita di riportare in cima al riepilogo a ogni aggiornamento live: lo fa
   // una volta per percorso, quando il risultato è appena arrivato.
   let ultimaChiaveRiepilogo = '';
@@ -6819,25 +6821,273 @@
     return html;
   }
 
-  // Onboarding: tre slide, una volta sola, con Salta sempre disponibile.
-  const onboarding = { slide: 0 };
+  // Configurazione iniziale: due strade, una sola volta. «Inizia subito»
+  // lascia il profilo classico (nessuna funzione di accessibilità in più);
+  // «Personalizza» accompagna passo passo tra le necessità scelte.
+  const BISOGNI_ONBOARDING = [
+    { id: 'vista', titolo: 'Vista', testo: 'Testo più grande, contrasto e caratteri leggibili.', icona: 'eye' },
+    { id: 'udito', titolo: 'Udito', testo: 'Indicazioni a voce e informazioni sempre leggibili.', icona: 'ear' },
+    { id: 'accessibilita', titolo: 'Accessibilità', testo: 'Fermate accessibili e percorsi con meno cammino.', icona: 'accessibility' },
+    { id: 'concentrazione', titolo: 'Concentrazione', testo: 'Interfaccia semplice, con meno opzioni intorno.', icona: 'sparkles' }
+  ];
+  const onboarding = { passo: 0, personalizza: false, bisogni: [], scelte: {} };
+
+  function scelteInizialiOnboarding() {
+    return {
+      testo: testoPreferito(),
+      contrasto: leggi(K_CONTRASTO) ? leggi(K_CONTRASTO) === 'alto' : contrastoDiSistema(),
+      font: leggi(K_FONT_LEGGIBILE) === 'sì',
+      tema: document.documentElement.getAttribute('data-tema') === 'scuro',
+      voce: !!window.speechSynthesis && vocePreferita(),
+      accessibilita: accessibilitaPreferita(),
+      menoCammino: menoCammino(),
+      semplice: leggi(K_SEMPLICE) === 'sì'
+    };
+  }
 
   function mostraOnboarding() {
     if (leggi(K_ONBOARDING) === '1') return;
     const schermo = $('onboarding');
     if (!schermo) return;
-    onboarding.slide = 0;
+    onboarding.passo = 0;
+    onboarding.personalizza = false;
+    onboarding.bisogni = [];
+    onboarding.scelte = scelteInizialiOnboarding();
     schermo.hidden = false;
     aggiornaOnboarding();
   }
 
+  function passiOnboarding() {
+    if (!onboarding.personalizza) return ['benvenuto'];
+    const passi = ['benvenuto', 'bisogni'];
+    BISOGNI_ONBOARDING.forEach((bisogno) => {
+      if (onboarding.bisogni.indexOf(bisogno.id) !== -1) passi.push(bisogno.id);
+    });
+    passi.push('riepilogo');
+    return passi;
+  }
+
+  function etichettaPassoOnboarding() {
+    const totale = passiOnboarding().length;
+    const numero = Math.min(onboarding.passo + 1, totale);
+    return testoUI('Passo ' + numero + ' di ' + totale, 'Step ' + numero + ' of ' + totale);
+  }
+
+  function testataOnboarding(icona, titolo, testo) {
+    return '<span class="ob-ico" aria-hidden="true">' + iconaSicura(icona, 24) + '</span>' +
+      '<span class="ob-num">' + etichettaPassoOnboarding() + '</span>' +
+      '<h2 class="ob-titolo" id="ob-titolo">' + titolo + '</h2>' +
+      '<p class="ob-testo">' + testo + '</p>';
+  }
+
+  function rigaInterruttoreOnboarding(campo, titolo, testo, attivo, disabilitato) {
+    return '<label class="ob-riga">' +
+      '<span class="ob-riga-testo"><strong>' + titolo + '</strong>' +
+      (testo ? '<small>' + testo + '</small>' : '') + '</span>' +
+      '<span class="interruttore"><input type="checkbox" data-ob-campo="' + campo + '"' +
+      (attivo ? ' checked' : '') + (disabilitato ? ' disabled' : '') + '><span class="binario"></span></span>' +
+      '</label>';
+  }
+
+  function contenutoOnboarding(id) {
+    const scelte = onboarding.scelte;
+    if (id === 'benvenuto') {
+      return '<span class="ob-ico" aria-hidden="true">' + iconaSicura('map-pin', 26) + '</span>' +
+        '<span class="ob-num">Configurazione iniziale</span>' +
+        '<h2 class="ob-titolo" id="ob-titolo">Come vuoi iniziare?</h2>' +
+        '<p class="ob-testo">Scegli come partire: potrai cambiare tutto più tardi dalle Impostazioni.</p>' +
+        '<div class="ob-scelte">' +
+          '<button type="button" class="ob-scelta" data-ob-profilo="diretto">' +
+            '<span class="ob-scelta-testo"><strong>Inizia subito</strong>' +
+            '<small>Profilo predefinito e minimale. Configura più tardi: nessuna funzione di accessibilità in più.</small></span>' +
+            '<span class="ob-scelta-freccia">' + iconaSicura('chevron-right', 18) + '</span>' +
+          '</button>' +
+          '<button type="button" class="ob-scelta ob-scelta-primaria" data-ob-profilo="personalizza">' +
+            '<span class="ob-scelta-testo"><strong>Personalizza</strong>' +
+            '<small>Ti chiediamo passo passo cosa ti serve per vista, udito e accessibilità.</small></span>' +
+            '<span class="ob-scelta-freccia">' + iconaSicura('chevron-right', 18) + '</span>' +
+          '</button>' +
+        '</div>' +
+        '<p class="ob-nota">«Inizia subito» equivale a configura più tardi.</p>';
+    }
+
+    if (id === 'bisogni') {
+      return testataOnboarding('accessibility', 'Di cosa hai bisogno?',
+        'Seleziona tutte le voci che ti riguardano. Se non ne hai, tocca Avanti: l\'app resta minimale.') +
+        '<div class="ob-bisogni" role="group" aria-label="Necessità">' +
+        BISOGNI_ONBOARDING.map((bisogno) => {
+          const scelto = onboarding.bisogni.indexOf(bisogno.id) !== -1;
+          return '<label class="ob-bisogno' + (scelto ? ' scelto' : '') + '">' +
+            '<input type="checkbox" data-ob-bisogno="' + bisogno.id + '"' + (scelto ? ' checked' : '') + '>' +
+            '<span class="ob-bisogno-ico" aria-hidden="true">' + iconaSicura(bisogno.icona, 18) + '</span>' +
+            '<span class="ob-bisogno-testo"><strong>' + bisogno.titolo + '</strong><small>' + bisogno.testo + '</small></span>' +
+            '</label>';
+        }).join('') + '</div>' +
+        '<p class="ob-nota">Potrai cambiare queste scelte in qualsiasi momento.</p>';
+    }
+
+    if (id === 'vista') {
+      const opzioni = [
+        ['normale', 'Normale'],
+        ['grande', 'Grande'],
+        ['molto-grande', 'Molto grande']
+      ].map((opzione) => '<option value="' + opzione[0] + '"' +
+        (scelte.testo === opzione[0] ? ' selected' : '') + '>' + opzione[1] + '</option>').join('');
+      return testataOnboarding('eye', 'Vedere meglio',
+        'Scegli come leggere più facilmente testi, orari e indicazioni.') +
+        '<div class="ob-campi">' +
+        '<label class="ob-riga"><span class="ob-riga-testo"><strong>Dimensione del testo</strong>' +
+        '<small>Ingrandisce il contenuto del pannello e del menu.</small></span>' +
+        '<select data-ob-campo="testo" aria-label="Dimensione del testo">' + opzioni + '</select></label>' +
+        rigaInterruttoreOnboarding('contrasto', 'Alto contrasto', 'Bordi e testi più netti, senza ombre.', scelte.contrasto) +
+        rigaInterruttoreOnboarding('font', 'Caratteri leggibili', 'Lettere più distinte, utili in caso di dislessia.', scelte.font) +
+        rigaInterruttoreOnboarding('tema', 'Tema scuro', 'Sfondo scuro per ridurre il bagliore.', scelte.tema) +
+        '</div>' +
+        '<p class="ob-nota">Le scelte si applicano quando tocchi Inizia.</p>';
+    }
+
+    if (id === 'udito') {
+      const supportata = !!window.speechSynthesis;
+      return testataOnboarding('ear', 'Sentire meglio',
+        'La voce legge le indicazioni durante la navigazione, senza guardare lo schermo.') +
+        '<div class="ob-campi">' +
+        rigaInterruttoreOnboarding('voce', 'Voce durante la navigazione',
+          supportata ? 'Legge a voce i prossimi passi del viaggio.' : 'Questo browser non supporta la sintesi vocale.',
+          scelte.voce, !supportata) +
+        '</div>' +
+        '<p class="ob-nota">Orari, fermate e avvisi restano sempre scritti: la voce è in più.</p>';
+    }
+
+    if (id === 'accessibilita') {
+      return testataOnboarding('accessibility', 'Muoversi meglio',
+        'Scegli come calcolare i percorsi quando ci sono fermate o tratti a piedi.') +
+        '<div class="ob-campi">' +
+        rigaInterruttoreOnboarding('accessibilita', 'Evita fermate non accessibili',
+          'Esclude solo le fermate dichiarate non accessibili; le sconosciute restano disponibili.', scelte.accessibilita) +
+        rigaInterruttoreOnboarding('menoCammino', 'Preferisci meno cammino',
+          'Dà priorità ai percorsi con meno metri a piedi.', scelte.menoCammino) +
+        '</div>';
+    }
+
+    if (id === 'concentrazione') {
+      return testataOnboarding('sparkles', 'Meno distrazioni',
+        'Riduci le opzioni intorno a ricerca, mappa e posizione.') +
+        '<div class="ob-campi">' +
+        rigaInterruttoreOnboarding('semplice', 'Modalità semplice',
+          'Mostra solo l\'essenziale e ingrandisce il testo.', scelte.semplice) +
+        '</div>' +
+        '<p class="ob-nota">Potrai disattivarla dalle Impostazioni.</p>';
+    }
+
+    // Riepilogo: solo le necessità scelte, con le impostazioni che verranno
+    // salvate. Se non ne è stata scelta nessuna, il profilo resta minimale.
+    const ha = (bisogno) => onboarding.bisogni.indexOf(bisogno) !== -1;
+    const voci = [];
+    if (ha('vista')) {
+      const nomiTesto = { normale: 'Normale', grande: 'Grande', 'molto-grande': 'Molto grande' };
+      voci.push('Testo: ' + (scelte.semplice ? 'Grande (modalità semplice)' : nomiTesto[scelte.testo]));
+      voci.push(scelte.contrasto ? 'Alto contrasto attivo' : 'Contrasto normale');
+      if (scelte.font) voci.push('Caratteri leggibili attivi');
+      voci.push(scelte.tema ? 'Tema scuro' : 'Tema chiaro');
+    }
+    if (ha('udito')) voci.push(scelte.voce ? 'Voce di navigazione attiva' : 'Voce di navigazione spenta');
+    if (ha('accessibilita')) {
+      voci.push(scelte.accessibilita ? 'Fermate non accessibili evitate' : 'Fermate non accessibili incluse');
+      voci.push(scelte.menoCammino ? 'Meno cammino attivo' : 'Percorso più rapido');
+    }
+    if (ha('concentrazione')) voci.push(scelte.semplice ? 'Modalità semplice attiva' : 'Modalità semplice spenta');
+    if (!voci.length) voci.push('Nessuna modifica: profilo minimale.');
+    const necessita = onboarding.bisogni.length
+      ? onboarding.bisogni.map((idBisogno) => {
+        const trovato = BISOGNI_ONBOARDING.filter((bisogno) => bisogno.id === idBisogno)[0];
+        return '<span>' + (trovato ? trovato.titolo : idBisogno) + '</span>';
+      }).join(' · ')
+      : '<span>Nessuna</span>';
+    return testataOnboarding('circle-check', 'Tutto pronto',
+      'Controlla il riepilogo e tocca Inizia. Potrai modificare tutto dalle Impostazioni.') +
+      '<div class="ob-riepilogo">' +
+      '<div class="ob-riep-riga"><b>Profilo</b><span>Personalizzato</span></div>' +
+      '<div class="ob-riep-riga"><b>Necessità</b><span>' + necessita + '</span></div>' +
+      '<div class="ob-riep-riga"><b>Impostazioni</b><ul class="ob-riep-lista">' +
+      voci.map((voce) => '<li>' + voce + '</li>').join('') + '</ul></div>' +
+      '</div>';
+  }
+
   function aggiornaOnboarding() {
-    const slide = document.querySelectorAll('.ob-slide');
-    Array.prototype.forEach.call(slide, (el, indice) => { el.hidden = indice !== onboarding.slide; });
-    const punti = document.querySelectorAll('.ob-punto');
-    Array.prototype.forEach.call(punti, (el, indice) => el.classList.toggle('attivo', indice === onboarding.slide));
-    const avanti = $('ob-avanti');
-    if (avanti) avanti.textContent = onboarding.slide >= slide.length - 1 ? 'Inizia' : 'Avanti';
+    const passi = passiOnboarding();
+    onboarding.passo = Math.max(0, Math.min(onboarding.passo, passi.length - 1));
+    const id = passi[onboarding.passo];
+    const contenuto = $('ob-contenuto');
+    if (!contenuto) return;
+    contenuto.classList.toggle('ob-lungo', id !== 'benvenuto');
+    contenuto.innerHTML = contenutoOnboarding(id);
+    contenuto.scrollTop = 0;
+
+    const piede = $('ob-piede');
+    if (piede) piede.hidden = id === 'benvenuto';
+    if (id !== 'benvenuto') {
+      const avanti = $('ob-avanti');
+      if (avanti) avanti.textContent = id === 'riepilogo' ? 'Inizia' : 'Avanti';
+      const passiEtichetta = $('ob-passi');
+      if (passiEtichetta) passiEtichetta.textContent = etichettaPassoOnboarding();
+      const punti = $('ob-punti');
+      if (punti) {
+        punti.innerHTML = passi.map((_, indice) =>
+          '<span class="ob-punto' + (indice === onboarding.passo ? ' attivo' : '') + '"></span>').join('');
+      }
+    }
+  }
+
+  // Il profilo classico non accende nulla: niente filtro accessibilità,
+  // niente modalità semplice, niente testo grande e voce spenta. Il contrasto
+  // resta quello di sistema: è una preferenza del dispositivo, non una nostra
+  // funzione aggiuntiva.
+  function avviaProfiloPredefinito() {
+    applicaTesto('normale', true);
+    applicaFontLeggibile(false, true);
+    applicaSemplice(false, true);
+    scrivi(K_ACCESSIBILITA, '0');
+    scrivi(K_MENO_CAMMINO, '0');
+    const accessibilita = $('menu-accessibilita');
+    if (accessibilita) accessibilita.checked = false;
+    const checkAccessibilita = $('check-accessibilita');
+    if (checkAccessibilita) checkAccessibilita.checked = false;
+    scrivi(K_VOCE, '0');
+    spegniVoce();
+    aggiornaControlliVoce();
+    chiudiOnboarding();
+    mostraToast('Profilo predefinito attivo');
+  }
+
+  function applicaScelteOnboarding() {
+    const scelte = onboarding.scelte;
+    const ha = (bisogno) => onboarding.bisogni.indexOf(bisogno) !== -1;
+    if (ha('vista')) {
+      applicaTesto(scelte.testo, true);
+      applicaContrasto(scelte.contrasto, true);
+      applicaFontLeggibile(scelte.font, true);
+      applicaTema(scelte.tema, true);
+    }
+    if (ha('udito')) {
+      scrivi(K_VOCE, scelte.voce ? '1' : '0');
+      if (!scelte.voce) spegniVoce();
+      aggiornaControlliVoce();
+    }
+    if (ha('accessibilita')) {
+      scrivi(K_ACCESSIBILITA, scelte.accessibilita ? '1' : '0');
+      scrivi(K_MENO_CAMMINO, scelte.menoCammino ? '1' : '0');
+      const menu = $('menu-accessibilita');
+      if (menu) menu.checked = !!scelte.accessibilita;
+      const check = $('check-accessibilita');
+      if (check) check.checked = !!scelte.accessibilita;
+      routing.chiave = null;
+      if (sel.partenza && sel.destinazione) calcolaPercorso();
+      else renderPercorso();
+    }
+    // Dopo testo e accessibilità: la modalità semplice forza il testo grande.
+    if (ha('concentrazione')) applicaSemplice(scelte.semplice, true);
+    chiudiOnboarding();
+    mostraToast('Configurazione salvata');
   }
 
   function chiudiOnboarding() {
@@ -6921,6 +7171,10 @@
     assicuraQuando();
     const tratta = !!(sel.partenza && sel.destinazione);
     vista.classList.toggle('con-percorso', tratta);
+    const corpo = $('sheet-corpo');
+    preparaScrollPannello(corpo);
+    const scrollCorpo = scrollPannelloVoluto;
+    if (scrollCorpo) bloccoScrollPannello = true;
     // Una sola superficie: partenza, destinazione e quando nella stessa
     // scheda. La riga del quando separata aggiungeva un blocco e uno stacco
     // inutili tra i campi e l'orario.
@@ -6939,6 +7193,15 @@
       // Niente pulsante "Cerca percorso" senza destinazione: sarebbe un vicolo
       // cieco, e copriva le fermate vicine che sono il vero punto di partenza.
       '<div id="vista-risultato"></div>';
+    // Il parziale viene sostituito a ogni aggiornamento: conservare la
+    // posizione evita che il pannello torni in cima mentre si leggono le
+    // soluzioni (o mentre si aspetta un dato live). Il ripristino avviene
+    // dopo il layout, altrimenti l'altezza ancora vuota lo riporta a zero.
+    if (corpo && scrollCorpo) setTimeout(() => {
+      if (corpo.isConnected) corpo.scrollTop = scrollCorpo;
+      scrollPannelloVoluto = scrollCorpo;
+      bloccoScrollPannello = false;
+    }, 30);
     collegaCampi();
     disegnaPercorso();
     // La riga del quando sta dentro la scheda: se il contenuto cambia mentre il
@@ -7097,24 +7360,27 @@
     const tappa = e.tappe && e.tappe[0];
     // L'orario di arrivo è il dato che si guarda per primo dopo la durata.
     const arrivo = e.arrivo + (e.camminoFinale || 0);
-    let meta = 'Arrivo ' + hhmm(arrivo) + (tappa ? '' : ' · A piedi');
-    if (e.cambi) meta += ' · ' + (e.cambi === 1 ? '1 cambio' : e.cambi + ' cambi');
+    const uscita = Math.max(0, e.partenza - (e.camminoIniziale || 0));
+    const dettagli = [];
+    if (!tappa) dettagli.push('A piedi');
+    if (e.cambi) dettagli.push(e.cambi === 1 ? '1 cambio' : e.cambi + ' cambi');
     const piedi = Math.round(((e.camminoIniziale || 0) + (e.camminoFinale || 0)) / 60);
-    if (piedi >= 1) meta += ' · a piedi ' + piedi + ' min';
+    if (piedi >= 1) dettagli.push('a piedi ' + piedi + ' min');
     // Affidabilità live: una parola, non un numero. Se il feed ha risposto
     // solo per una parte delle corse non è un verdetto, si dichiara la
     // copertura. La stima storica che ha guidato la scelta resta separata.
     const copertura = e.coperturaLive;
     if (e.affidabilita != null) {
-      meta += ' · ' + (e.affidabilita >= 0.75
+      dettagli.push(e.affidabilita >= 0.75
         ? 'in orario'
         : e.affidabilita >= 0.5 ? 'qualche ritardo' : 'ritardi in corso');
     } else if (copertura && copertura.note > 0 && !copertura.completa) {
       // Un verdetto su una parte delle corse non è un verdetto: si dice
       // quante ne conosciamo, senza aggiungere «in orario» o «ritardi».
-      meta += ' · dato parziale: ' + copertura.note + ' di ' + copertura.corse + ' corse';
+      dettagli.push('dato parziale: ' + copertura.note + ' di ' + copertura.corse + ' corse');
     }
-    if (e.stimaStorico) meta += ' · ritardo stimato';
+    if (e.stimaStorico) dettagli.push('ritardo stimato');
+    const meta = dettagli.join(' · ');
     // Abbonamento: una spunta accanto al prezzo, non un altro chip in alto.
     const spunta = prezzo === 'Incluso'
       ? '<span class="spunta-abb" role="img" aria-label="Coperto dall\'abbonamento urbano">' +
@@ -7122,7 +7388,10 @@
       : '';
     return '<div class="riepilogo">' +
       '<div class="riep-titolo">' + Utilita.durata(totaleMinuti(e)) + (prezzo ? ' · ' + esc(prezzo) + spunta : '') + htmlAvvisoPiano(e) + '</div>' +
+      '<div class="riep-orari">' + hhmm(uscita) + ' → ' + hhmm(arrivo) + '</div>' +
+      '<div class="riep-linee">' + lineeBadge(e) + '</div>' +
       '<div class="riep-meta">' + esc(meta) + '</div>' +
+      htmlAlternative() +
       htmlAccessibilitaPercorso(e) +
       bigliettoHTML(r) +
       htmlSuggerimenti() +
@@ -7212,11 +7481,10 @@
         '</span>' +
         '<span class="linee">' + lineeBadge(e) + '</span></button>';
     }).join('');
-    const aperte = alternativeAperte || statoSheet === 'piena';
-    const altre = Math.max(1, opzioni.length - 1 + (routing.opzionePiedi ? 1 : 0));
-    return '<button type="button" class="altre" data-azione="altre" aria-expanded="' + (aperte ? 'true' : 'false') + '">' +
-      '<span>Altre ' + altre + ' soluzioni</span>' + ICONA_GIU + '</button>' +
-      '<div class="opzioni"' + (aperte ? '' : ' hidden') + '>' + righe + htmlPiediAlternativa() + '</div>';
+    // Le soluzioni sono il confronto principale: stanno subito sotto gli
+    // orari, non dietro un altro tocco. Su un telefono la fila scorre.
+    return '<div class="opzioni" role="group" aria-label="Soluzioni di viaggio">' +
+      righe + htmlPiediAlternativa() + '</div>';
   }
 
   // Alternativa a piedi fino a 2 km: una riga nella lista che c'è già, non una
@@ -7427,7 +7695,7 @@
         '<div style="margin-top:10px"><button type="button" class="btn btn-tenue" data-azione="prossima-corsa">Cerca la prossima corsa</button></div></div>';
     }
     if (routing.stato === 'ok') {
-      return htmlAlternative() + htmlDettaglio(tariffaCorrente());
+      return htmlDettaglio(tariffaCorrente());
     }
     return '';
   }
@@ -8726,6 +8994,19 @@
     if (Math.abs(delta) * 111000 <= raggio) piuVicine(opposto, f, raggio, migliore, quante);
   }
 
+  // Lo scorrimento del pannello va ricordato fuori dal DOM: sostituire il
+  // contenuto lo azzera per un istante e il browser non sempre lo ripristina.
+  let scrollPannelloVoluto = 0;
+  let bloccoScrollPannello = false;
+
+  function preparaScrollPannello(corpo) {
+    if (!corpo || corpo.__scrollAscoltato) return;
+    corpo.__scrollAscoltato = true;
+    corpo.addEventListener('scroll', () => {
+      if (!bloccoScrollPannello) scrollPannelloVoluto = corpo.scrollTop;
+    }, { passive: true });
+  }
+
   // Il pannello a metà deve mostrare le azioni del risultato, non lasciarle
   // sotto il bordo dello schermo. Si scorre solo quanto basta a far entrare la
   // riga dei pulsanti: i campi e l'avviso restano sopra, raggiungibili col dito.
@@ -8741,15 +9022,21 @@
     const rect = corpo.getBoundingClientRect();
     const visibile = Math.max(0, window.innerHeight - rect.top);
     if (!visibile) return;
-    const fondo = azioni.getBoundingClientRect().bottom - rect.top + corpo.scrollTop + 10;
-    const top = Math.max(0, fondo - visibile);
-    if (top <= corpo.scrollTop + 1) return;
-    const ridotto = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    try {
-      corpo.scrollTo({ top: top, behavior: ridotto ? 'auto' : 'smooth' });
-    } catch (errore) {
-      corpo.scrollTop = top;
+    const fondo = azioni.getBoundingClientRect().bottom - rect.top + corpo.scrollTop + 8;
+    let top = Math.max(0, fondo - visibile);
+    // Su schermi bassi non si scorre oltre il titolo del viaggio: le azioni
+    // possono restare sotto il bordo, ma durata e orari non devono sparire.
+    const titolo = corpo.querySelector('.riep-titolo');
+    if (titolo) {
+      const limite = Math.max(0, corpo.scrollTop + titolo.getBoundingClientRect().top - rect.top + 4);
+      top = Math.min(top, limite);
     }
+    if (top <= corpo.scrollTop + 1) return;
+    // Qui lo scorrimento è parte del ridisegno, non un'animazione da aspettare:
+    // se il browser sospende i timer (o l'utente riduce il movimento) il
+    // risultato deve comunque essere già nella posizione giusta.
+    corpo.scrollTop = top;
+    scrollPannelloVoluto = top;
   }
 
   // La tastiera cambia solo l'altezza: il campo su cui si sta scrivendo deve
@@ -8775,7 +9062,10 @@
   function portaAlRiepilogo(chiave) {
     if (statoSheet !== 'meta' || !chiave || chiave === ultimaChiaveRiepilogo) return;
     const corpo = $('sheet-corpo');
-    if (!corpo || !corpo.querySelector('.riepilogo')) return;
+    // Lo scheletro di caricamento può avere già il contenitore del riepilogo
+    // ma non le azioni: non va segnato come «già portato in vista», altrimenti
+    // il risultato vero non riceve più lo scorrimento iniziale.
+    if (!corpo || !corpo.querySelector('.riepilogo') || !corpo.querySelector('.riep-azioni')) return;
     ultimaChiaveRiepilogo = chiave;
     portaAzioniInVista();
   }
@@ -8783,6 +9073,13 @@
   function disegnaPercorso() {
     const box = $('vista-risultato');
     if (!box) return;
+    // Ricostruire il risultato svuota per un attimo il contenitore: senza
+    // ripristinare lo scorrimento il pannello tornerebbe in cima a ogni
+    // aggiornamento live, perdendo la posizione scelta dall'utente.
+    const pannelloCorpo = $('sheet-corpo');
+    preparaScrollPannello(pannelloCorpo);
+    const scrollPannello = scrollPannelloVoluto;
+    if (scrollPannello) bloccoScrollPannello = true;
     assicuraQuando();
     // La scheda legge da qui quanti minuti a piedi sono concessi.
     routing.camminata = camminata;
@@ -8801,17 +9098,31 @@
       ultimeFeatures = [];
       inquadratoPerFermate = null;
       box.innerHTML = listaViciniHTML();
+      if (pannelloCorpo && scrollPannello) setTimeout(() => {
+        if (pannelloCorpo.isConnected) pannelloCorpo.scrollTop = scrollPannello;
+        scrollPannelloVoluto = scrollPannello;
+        bloccoScrollPannello = false;
+      }, 30);
       aggiornaScrim();
       return;
     }
     const r = tariffaCorrente();
     box.innerHTML = htmlRiepilogo(r) + htmlStatoPercorso();
+    if (pannelloCorpo && scrollPannello) setTimeout(() => {
+      if (pannelloCorpo.isConnected) pannelloCorpo.scrollTop = scrollPannello;
+      scrollPannelloVoluto = scrollPannello;
+      bloccoScrollPannello = false;
+    }, 30);
     collegaRisultato();
     caricaLivePercorso();
     caricaLiveTappe();
     avviaTimerPercorso();
     disegnaTracciato();
     aggiornaScrim();
+    // Il risultato può arrivare dopo l'apertura del pannello (o dopo un
+    // aggiornamento dati): si porta una volta sola in vista anche da qui,
+    // non solo dal percorso appena calcolato.
+    portaAlRiepilogo(routing.chiave);
   }
   function calcolaPercorso(opzioni) {
     if (!sel.partenza || !sel.destinazione) return;
@@ -8831,8 +9142,13 @@
     }
     assicuraQuando();
     const chiave = sel.partenza.id + '|' + sel.destinazione.id + '|' + routing.giorno + '|' + routing.orario + '|' + routing.modo;
-    const terminale = routing.stato === 'ok' || routing.stato === 'nessuno' ||
-      routing.stato === 'messaggio' || routing.stato === 'piedi' || routing.stato === 'errore';
+    // «Orari non ancora caricati» non è un verdetto: può capitare se un
+    // aggiornamento sostituisce il dataset mentre si calcola. Il prossimo
+    // giro deve riprovare da solo, invece di restare bloccato.
+    const orariMancanti = routing.stato === 'errore' &&
+      String(routing.errore || '').indexOf('Orari non ancora caricati') >= 0;
+    const terminale = !orariMancanti && (routing.stato === 'ok' || routing.stato === 'nessuno' ||
+      routing.stato === 'messaggio' || routing.stato === 'piedi' || routing.stato === 'errore');
     if (routing.chiave === chiave && terminale) return;
 
     const distanza = (sel.partenza.lat != null && sel.destinazione.lat != null)
@@ -11167,6 +11483,7 @@
   }
 
   function mostraVista(nome) {
+    const cambiata = vistaAttiva !== nome;
     vistaAttiva = nome;
     $('vista-percorso').hidden = nome !== 'percorso';
     $('vista-orari').hidden = nome !== 'orari';
@@ -11176,7 +11493,10 @@
     const attiva = $('vista-' + nome);
     if (attiva) animaIngresso(attiva, nome);
     const corpo = $('sheet-corpo');
-    if (corpo) corpo.scrollTop = 0;
+    // Solo entrando in una vista diversa si torna in cima: le chiamate
+    // ripetute su «percorso» durante il live non devono azzerare lo
+    // scorrimento del risultato.
+    if (corpo && cambiata) corpo.scrollTop = 0;
     if (nome === 'linea') renderLinea();
     else pulisciLineaMappa();
     if (nome !== 'orari') pulisciBusMappa();
@@ -11187,7 +11507,7 @@
       lineaVista.nome = null;
       lineaVista.capolinea = null;
       vistaRitorno = null;
-      ultimaChiaveRiepilogo = '';
+      if (cambiata) ultimaChiaveRiepilogo = '';
     }
     if (nome === 'orari') {
       renderLive();
@@ -12070,10 +12390,43 @@
     $('drawer-velo').addEventListener('click', chiudiMenu);
     // ---- Prima apertura e tasto indietro ----
     $('ob-avanti').addEventListener('click', () => {
-      const ultima = document.querySelectorAll('.ob-slide').length - 1;
-      if (onboarding.slide >= ultima) { chiudiOnboarding(); return; }
-      onboarding.slide += 1;
+      if (!onboarding.personalizza) { avviaProfiloPredefinito(); return; }
+      const passi = passiOnboarding();
+      if (onboarding.passo >= passi.length - 1) { applicaScelteOnboarding(); return; }
+      onboarding.passo += 1;
       aggiornaOnboarding();
+    });
+    $('ob-indietro').addEventListener('click', () => {
+      if (onboarding.passo > 0) {
+        onboarding.passo -= 1;
+        aggiornaOnboarding();
+      }
+    });
+    $('ob-contenuto').addEventListener('click', (evento) => {
+      const bottone = evento.target.closest('[data-ob-profilo]');
+      if (!bottone) return;
+      if (bottone.getAttribute('data-ob-profilo') === 'personalizza') {
+        onboarding.personalizza = true;
+        onboarding.passo = 1;
+        aggiornaOnboarding();
+      } else {
+        avviaProfiloPredefinito();
+      }
+    });
+    $('ob-contenuto').addEventListener('change', (evento) => {
+      const campo = evento.target;
+      if (campo.matches('[data-ob-bisogno]')) {
+        const id = campo.getAttribute('data-ob-bisogno');
+        const posizione = onboarding.bisogni.indexOf(id);
+        if (campo.checked && posizione === -1) onboarding.bisogni.push(id);
+        else if (!campo.checked && posizione !== -1) onboarding.bisogni.splice(posizione, 1);
+        const riga = campo.closest('.ob-bisogno');
+        if (riga) riga.classList.toggle('scelto', campo.checked);
+        return;
+      }
+      const nome = campo.getAttribute('data-ob-campo');
+      if (!nome) return;
+      onboarding.scelte[nome] = campo.type === 'checkbox' ? campo.checked : campo.value;
     });
     window.addEventListener('popstate', indietroBrowser);
     $('menu-errori').addEventListener('click', () => {
@@ -12616,6 +12969,8 @@
           routing.esito = routing.opzioni[indice];
           disegnaTracciato();
           renderPercorso();
+          // Toccare una soluzione significa volerne vedere le tappe.
+          impostaSheet('piena');
         }
         return;
       }
@@ -12681,11 +13036,6 @@
         }
         if (azionePreferito(azione, pulsante)) return;
         if (azione === 'usa-posizione') vaiVicino();
-        if (azione === 'altre') {
-          alternativeAperte = !alternativeAperte;
-          if (alternativeAperte) impostaSheet('piena');
-          renderPercorso();
-        }
         if (azione === 'inverti') {
           const esito = routing.stato === 'ok' ? routing.esito : null;
           const arrivo = esito ? esito.arrivo + (esito.camminoFinale || 0) : null;

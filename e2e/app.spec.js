@@ -144,7 +144,7 @@ async function apriImpostazioni(page) {
   await expect(page.locator('#impostazioni')).toBeVisible();
 }
 
-test('il primo avvio mostra una sola schermata e «Inizia» la chiude @smoke', async ({ page }) => {
+test('il primo avvio propone profilo predefinito o personalizzato e «Inizia subito» lo chiude @smoke', async ({ page }) => {
   await senzaRete(page);
   await page.addInitScript(() => {
     try {
@@ -155,8 +155,76 @@ test('il primo avvio mostra una sola schermata e «Inizia» la chiude @smoke', a
   await page.goto('/');
   await expect(page.locator('#onboarding')).toBeVisible({ timeout: 15000 });
   await expect(page.locator('.ob-slide')).toHaveCount(1);
-  await page.getByRole('button', { name: 'Inizia' }).click();
+  await expect(page.getByRole('heading', { name: 'Come vuoi iniziare?' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Inizia subito' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Personalizza' })).toBeVisible();
+  await page.getByRole('button', { name: 'Inizia subito' }).click();
   await expect(page.locator('#onboarding')).toBeHidden();
+  const stato = await page.evaluate(() => ({
+    onboarding: localStorage.getItem('tperzc_onboarding_visto_v1'),
+    testo: localStorage.getItem('tperzc_testo_v1'),
+    voce: localStorage.getItem('tperzc_voce_navigazione_v1'),
+    accessibilita: localStorage.getItem('tperzc_accessibilita_v1'),
+    semplice: localStorage.getItem('tperzc_semplice_v1')
+  }));
+  assert.deepEqual(stato, {
+    onboarding: '1',
+    testo: 'normale',
+    voce: '0',
+    accessibilita: '0',
+    semplice: 'no'
+  });
+});
+
+test('«Personalizza» chiede vista, udito, accessibilità e concentrazione e applica le scelte @smoke', async ({ page }) => {
+  await senzaRete(page);
+  await page.addInitScript(() => {
+    try {
+      localStorage.clear();
+      localStorage.setItem('tperzc_lingua_v1', 'it');
+    } catch (errore) { /* storage negato */ }
+  });
+  await page.goto('/');
+  await expect(page.locator('#onboarding')).toBeVisible({ timeout: 15000 });
+  await page.getByRole('button', { name: 'Personalizza' }).click();
+  await expect(page.getByRole('heading', { name: 'Di cosa hai bisogno?' })).toBeVisible();
+  await expect(page.getByRole('checkbox', { name: /^Vista/ })).toBeVisible();
+  await expect(page.getByRole('checkbox', { name: /^Udito/ })).toBeVisible();
+  await expect(page.getByRole('checkbox', { name: /^Accessibilità/ })).toBeVisible();
+  await expect(page.getByRole('checkbox', { name: /^Concentrazione/ })).toBeVisible();
+  await page.getByRole('checkbox', { name: /^Vista/ }).check();
+  await page.getByRole('checkbox', { name: /^Accessibilità/ }).check();
+  await page.getByRole('button', { name: 'Avanti' }).click();
+  await expect(page.getByRole('heading', { name: 'Vedere meglio' })).toBeVisible();
+  await page.locator('[data-ob-campo="testo"]').selectOption('grande');
+  await page.locator('[data-ob-campo="contrasto"]').check();
+  await page.getByRole('button', { name: 'Avanti' }).click();
+  await expect(page.getByRole('heading', { name: 'Muoversi meglio' })).toBeVisible();
+  await page.locator('[data-ob-campo="accessibilita"]').check();
+  await page.locator('[data-ob-campo="menoCammino"]').check();
+  await page.getByRole('button', { name: 'Avanti' }).click();
+  await expect(page.getByRole('heading', { name: 'Tutto pronto' })).toBeVisible();
+  await expect(page.getByText('Testo: Grande', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Inizia', exact: true }).click();
+  await expect(page.locator('#onboarding')).toBeHidden();
+  const stato = await page.evaluate(() => ({
+    onboarding: localStorage.getItem('tperzc_onboarding_visto_v1'),
+    testo: localStorage.getItem('tperzc_testo_v1'),
+    contrasto: localStorage.getItem('tperzc_alto_contrasto_v1'),
+    accessibilita: localStorage.getItem('tperzc_accessibilita_v1'),
+    menoCammino: localStorage.getItem('tperzc_meno_cammino_v1'),
+    voce: localStorage.getItem('tperzc_voce_v1')
+  }));
+  assert.deepEqual(stato, {
+    onboarding: '1',
+    testo: 'grande',
+    contrasto: 'alto',
+    accessibilita: '1',
+    menoCammino: '1',
+    voce: null
+  });
+  await expect(page.locator('html')).toHaveAttribute('data-testo', 'grande');
+  await expect(page.locator('html')).toHaveAttribute('data-contrasto', 'alto');
 });
 
 test('gli orari di una fermata mostrano le corse, senza etichette ripetute @smoke', async ({ page }) => {
@@ -918,6 +986,13 @@ test('un ritardo live rende arancione il cambio a rischio, con il motivo', async
     }
   });
   await page.goto('/?da=10002&a=4305&g=2026-11-28&o=09:00');
+  // Aspetta che il pannello abbia portato il risultato in vista: un clic
+  // mentre lo scorrimento iniziale è ancora in corso può finire su una card.
+  await expect.poll(async () => page.evaluate(() => {
+    const corpo = document.querySelector('#sheet-corpo');
+    return corpo ? corpo.scrollTop : 0;
+  }), { timeout: 20000 }).toBeGreaterThan(0);
+  await page.waitForTimeout(80);
   // Il dettaglio sta sotto il riepilogo: si apre come farebbe una persona.
   await page.locator('[data-azione="dettagli"]').click();
   const cambio = page.locator('.cambio.cambio-rischio').first();
@@ -957,6 +1032,11 @@ test('senza risposta live il ritardo arriva dallo storico ed è dichiarato stima
   });
   await senzaRete(page, { hellobusRisposta: () => 'TperHellobus: NESSUNA ALTRA CORSA' });
   await page.goto('/?da=10002&a=4305&g=2026-11-28&o=09:00');
+  await expect.poll(async () => page.evaluate(() => {
+    const corpo = document.querySelector('#sheet-corpo');
+    return corpo ? corpo.scrollTop : 0;
+  }), { timeout: 20000 }).toBeGreaterThan(0);
+  await page.waitForTimeout(80);
   await page.locator('[data-azione="dettagli"]').click();
   const prima = page.locator('.dettaglio .corsa').first();
   // La mediana dello storico è 3 minuti: compare, ma come stima, non come live.
@@ -1030,13 +1110,17 @@ test('la proposta scelta dice perché, con le differenze già calcolate', async 
   await percorsoFisso(page);
   await senzaRete(page);
   await page.goto('/?da=10002&a=4305&g=2026-11-28&o=09:00');
-  await page.locator('[data-azione="dettagli"]').click();
-  // Le alternative stanno chiuse sotto il riepilogo: si aprono come farebbe
-  // una persona, non forzando l'attributo `hidden`.
-  await page.locator('[data-azione="altre"]').click();
+  // Le alternative sono già nella scheda: il confronto non richiede un tocco
+  // in più. La scelta mostra il perché e apre le tappe con un tocco.
+  const soluzioni = page.locator('.opzione-riga');
+  await expect(soluzioni.first()).toBeVisible({ timeout: 20000 });
+  expect(await soluzioni.count()).toBeGreaterThan(1);
   const perche = page.locator('.opzione-riga[aria-current="true"] .perche');
-  await expect(perche).toBeVisible({ timeout: 20000 });
+  await expect(perche).toBeVisible();
   await expect(perche).toContainText('Perché questa:');
+  await soluzioni.nth(1).click();
+  await expect(page.locator('#sheet')).toHaveAttribute('data-stato', 'piena');
+  await expect(page.locator('.dettaglio')).toBeVisible();
 });
 
 test('la linea MEX legge il tempo reale dal sito Marconi Express', async ({ page }) => {
