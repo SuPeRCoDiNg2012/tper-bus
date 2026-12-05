@@ -7934,17 +7934,22 @@
     barra.classList.toggle('torna', torna);
     // Il tasto sinistro cambia mestiere con la barra; quello destro lo mostra
     // il CSS solo quando a sinistra c'è la freccia.
+    // Il menu resta sempre a sinistra: il tasto destro, visibile solo quando
+    // c'è un contesto da chiudere, fa da «indietro».
     const tasto = $('btn-menu');
-    const etichetta = torna ? 'Torna indietro' : 'Apri il menu e i tuoi dati';
+    const etichettaMenu = 'Apri il menu e i tuoi dati';
     tasto.setAttribute('aria-label',
-      typeof Lingua !== 'undefined' && Lingua.traduci ? Lingua.traduci(etichetta) : etichetta);
-    if (torna) {
-      tasto.removeAttribute('aria-controls');
-      tasto.removeAttribute('aria-expanded');
-    } else {
-      tasto.setAttribute('aria-controls', 'drawer');
-      const drawer = $('drawer');
-      tasto.setAttribute('aria-expanded', drawer && drawer.classList.contains('aperto') ? 'true' : 'false');
+      typeof Lingua !== 'undefined' && Lingua.traduci ? Lingua.traduci(etichettaMenu) : etichettaMenu);
+    tasto.setAttribute('aria-controls', 'drawer');
+    const drawer = $('drawer');
+    tasto.setAttribute('aria-expanded', drawer && drawer.classList.contains('aperto') ? 'true' : 'false');
+    const destra = $('btn-menu-destra');
+    if (destra) {
+      const etichettaIndietro = 'Torna indietro';
+      destra.setAttribute('aria-label',
+        typeof Lingua !== 'undefined' && Lingua.traduci ? Lingua.traduci(etichettaIndietro) : etichettaIndietro);
+      destra.removeAttribute('aria-controls');
+      destra.removeAttribute('aria-expanded');
     }
     // La ricerca sta sempre nella barra: cambia solo il testo. Con il percorso
     // aperto mostra i due capi su due righe, come una rotta già scelta.
@@ -12356,13 +12361,9 @@
   }
 
   function impostaAriaMenu(espanso) {
-    // Il tasto che controlla il menu dichiara se è aperto: in home è quello
-    // sinistro, con la freccia al suo posto è quello destro.
+    // Il menu è sempre il tasto sinistro.
     const sinistra = $('btn-menu');
-    if (sinistra.hasAttribute('aria-controls')) {
-      sinistra.setAttribute('aria-expanded', espanso ? 'true' : 'false');
-    }
-    $('btn-menu-destra').setAttribute('aria-expanded', espanso ? 'true' : 'false');
+    if (sinistra) sinistra.setAttribute('aria-expanded', espanso ? 'true' : 'false');
   }
 
   function apriMenu() {
@@ -12715,7 +12716,7 @@
       if (routing.stato === 'ok' && ultimeFeatures.length) inquadraPercorso(400);
       else inquadra();
     });
-    $('btn-menu-destra').addEventListener('click', apriMenu);
+    /* binding spostato sopra: btn-menu-destra torna indietro */
     $('barra-percorso').addEventListener('click', () => {
       apriCerca(sel.partenza ? 'destinazione' : 'partenza');
     });
@@ -12758,12 +12759,9 @@
     }
     const pushProva = $('menu-push-prova');
     if (pushProva) pushProva.addEventListener('click', provaNotificaPush);
-    // Un tasto, due mestieri: torna indietro oppure apre il menu.
-    $('btn-menu').addEventListener('click', () => {
-      const barra = $('barra');
-      if (barra && barra.classList.contains('torna')) { tornaIndietro(); return; }
-      apriMenu();
-    });
+    // Il menu è sempre a sinistra; il tasto destro torna indietro.
+    $('btn-menu').addEventListener('click', apriMenu);
+    $('btn-menu-destra').addEventListener('click', tornaIndietro);
 
     // ---- Mini-card fermata ----
     $('mini-chiudi').addEventListener('click', chiudiMini);

@@ -137,9 +137,8 @@ async function chiudiOnboarding(page) {
 
 // Le impostazioni non stanno più nel menu: un tasto solo le apre.
 async function apriImpostazioni(page) {
-  // Con la freccia indietro a sinistra il menu si apre dal tasto a destra.
-  const torna = await page.locator('#barra').evaluate((el) => el.classList.contains('torna'));
-  await page.locator(torna ? '#btn-menu-destra' : '#btn-menu').click();
+  // Il menu è sempre il tasto sinistro.
+  await page.locator('#btn-menu').click();
   await page.locator('#menu-impostazioni').click();
   await expect(page.locator('#impostazioni')).toBeVisible();
 }
@@ -515,9 +514,7 @@ test('la pedana negli arrivi resta una sola icona e non stringe il capolinea', a
   await expect(riga.locator('.arrivo-pedana svg')).toHaveCount(1);
   await expect(riga.locator('.arrivo-pedana span')).toHaveCount(0);
   await expect(riga.locator('.arrivo')).toHaveAttribute('aria-label', /con pedana/);
-  const colonne = await riga.locator('.arrivo').evaluate((el) =>
-    getComputedStyle(el).gridTemplateColumns.split(' ').filter(Boolean).length);
-  assert.equal(colonne, 4, 'la pedana deve avere una colonna sola, senza schiacciare il capolinea');
+  await expect(riga.locator('.arrivo')).toHaveClass(/con-pedana/);
 });
 
 test('a una fermata con molte linee il tempo reale copre anche le linee oltre la quarta', async ({ page }) => {

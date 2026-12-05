@@ -132,9 +132,7 @@
   /* Un tasto solo a sinistra: in home è l'avatar che apre il menu, con un
      percorso o una fermata è la freccia. Solo allora il menu compare anche
      a destra, così non resta senza comando. */
-  #btn-menu .ico-indietro,#btn-menu-destra{display:none;}
-  .barra.torna #btn-menu .ico-avatar{display:none;}
-  .barra.torna #btn-menu .ico-indietro{display:block;}
+  #btn-menu-destra{display:none;}
   .barra.torna #btn-menu-destra{display:flex;}
   /* Con il percorso aperto la barra dice ancora dove si sta andando, anche
      quando il pannello è abbassato; il tocco lo riapre. */
@@ -1000,9 +998,6 @@
   .barra .icona{background:var(--campo);box-shadow:none;border-radius:50%;color:var(--testo);flex:0 0 44px;}
   .barra .icona:active{background:var(--bordo);}
   #btn-menu .ico-menu{display:block;}
-  #btn-menu .ico-avatar{display:none;}
-  .barra.torna #btn-menu .ico-menu{display:none;}
-  .barra.torna #btn-menu .ico-indietro{display:block;}
   #btn-menu-destra{display:none;}
   .barra.torna #btn-menu-destra{display:flex;}
   .search-box{position:relative;flex:1 1 auto;min-width:0;max-width:none;height:44px;padding:0 14px 0 42px;border:0;border-radius:999px;background:var(--campo);box-shadow:none;display:flex;align-items:center;gap:0;text-align:left;font-family:inherit;color:var(--testo-2);overflow:hidden;letter-spacing:-.01em;}
@@ -1166,7 +1161,6 @@
        chiudere. Al centro la ricerca, a destra il GPS. -->
   <button class="icona" id="btn-menu" aria-label="Apri il menu e i tuoi dati" aria-expanded="false" aria-controls="drawer">
     <svg class="ico-menu" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
-    <svg class="ico-indietro" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5"/><path d="m12 19-7-7 7-7"/></svg>
   </button>
   <button class="search-box" id="barra-percorso" aria-label="Cerca dove vuoi andare" aria-controls="cerca">
     <svg class="search-lente" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>
@@ -1176,12 +1170,10 @@
     </span>
   </button>
   <span class="topbar-titolo" id="topbar-titolo" hidden></span>
-  <!-- Con la freccia a sinistra il menu resta raggiungibile da qui. -->
-  <button class="icona" id="btn-menu-destra" aria-label="Apri il menu e i tuoi dati" aria-expanded="false" aria-controls="drawer">
-    <svg class="ico-menu" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
-  </button>
-  <button class="icona topbar-geo" id="btn-geo" aria-label="Centra la mappa sulla mia posizione">
-    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>
+  <!-- Con il menu sempre a sinistra, il tasto destro torna indietro quando
+       c'è un contesto da chiudere. -->
+  <button class="icona" id="btn-menu-destra" aria-label="Torna indietro">
+    <svg class="ico-indietro" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5"/><path d="m12 19-7-7 7-7"/></svg>
   </button>
   <span class="pill-offline" id="pill-offline" hidden>Offline</span>
 </header>
@@ -1199,6 +1191,9 @@
   <button class="mappa-btn mappa-3d" id="btn-3d" aria-label="Attiva la vista 3D" aria-pressed="false">3D</button>
   <button class="mappa-btn" id="btn-bussola" aria-label="Riporta la mappa a nord" hidden>
     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m15.5 8.5-2 5-5 2 2-5z"/></svg>
+  </button>
+  <button class="mappa-btn" id="btn-geo" aria-label="Centra la mappa sulla mia posizione">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>
   </button>
 </div>
 <div class="mappa-scala" id="mappa-scala" aria-hidden="true" hidden><i id="mappa-scala-barra"></i><b id="mappa-scala-testo"></b></div>
