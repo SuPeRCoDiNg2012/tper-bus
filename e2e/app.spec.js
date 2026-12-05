@@ -481,6 +481,10 @@ test('la fermata filtra per linea e non mostra pannelli superflui @smoke', async
 
   // La scheda non crea più corsie, etichette o elenchi paralleli alla mappa.
   await expect(page.locator('.mappa-lista, .mappa-selezione, .mappa-etichetta, #fermate-etichette')).toHaveCount(0);
+  // Niente blocco accessibilità, nota pedana o scorciatoia per escludere la fermata.
+  await expect(page.locator('#vista-orari .access-card')).toHaveCount(0);
+  await expect(page.locator('#vista-orari .nota-pedana')).toHaveCount(0);
+  await expect(page.locator('#vista-orari [data-azione="alterna-fermata-evita"]')).toHaveCount(0);
 
   // Il chip isola la linea nell'elenco e un secondo tocco la ripristina.
   const chip = page.locator('.chips-linea .chip-filtro[data-linea]:not([data-linea=""])').first();

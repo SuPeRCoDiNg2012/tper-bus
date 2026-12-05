@@ -270,7 +270,7 @@
             '" aria-label="Torna a proporre ' + esc(nome) + '">' +
             '<span>' + esc(nome) + '</span>' + Icone.svg('x', 14) + '</button>';
         }).join('')
-      : '<p class="nota-piccola" style="margin:0">Nessuna fermata esclusa. Puoi escluderla dalla scheda della fermata.</p>';
+      : '<p class="nota-piccola" style="margin:0">Nessuna fermata esclusa.</p>';
   }
 
   function impostaFermateEvitate(elenco) {
@@ -10779,10 +10779,7 @@
           ' data-azione="filtra-pedana" aria-pressed="' + (orariGiorno.pedana ? 'true' : 'false') + '"' +
           ' title="Solo le corse in cui HelloBus dichiara la pedana. Le corse senza dato non sono un no.">' +
           Icone.svg('accessibility', 14) + ' Solo con pedana</button></div>'
-        : '') + lineeSpecialiHTML(fermata) +
-      (conPedana || orariGiorno.pedana
-        ? '<p class="nota-pedana">La pedana è del mezzo, non della fermata. Compare solo quando HelloBus la dichiara: l’assenza del badge non significa che la corsa sia senza pedana.</p>'
-        : '');
+        : '') + lineeSpecialiHTML(fermata);
     if (!uniti.length) {
       return filtro + (orariGiorno.pedana
         ? '<div class="box">Nessuna corsa con pedana confermata. Le altre corse non dicono se la pedana c’è: togli il filtro per vederle.</div>'
@@ -11014,15 +11011,10 @@
     let html = '<div class="orari-testa"><div>' +
       '<h2 class="orari-nome">' + esc(fermata ? nomeLuogo(fermata) : 'Scegli una fermata') + '</h2>' +
       (fermata ? '<p class="orari-pos">' + esc(riferimentoFermata(fermata)) + '</p>' : '') +
-      (fermata ? '<button type="button" class="link-mini" data-azione="alterna-fermata-evita" data-fermata="' +
-        esc(fermata.id) + '">' +
-        (fermateEvitate().indexOf(String(fermata.id)) >= 0 ? 'Torna a proporre questa fermata' : 'Evita questa fermata nei percorsi') +
-        '</button>' : '') +
       '</div>' +
       '<button type="button" class="btn-aggiorna' + (live.caricamento ? ' gira' : '') +
       '" data-azione="aggiorna" aria-label="Aggiorna gli arrivi"' + (fermata ? '' : ' disabled') + '>' +
-      ICONA_REFRESH + '</button></div>' +
-      (fermata ? bloccoAccessibilitaHTML(fermata) : '');
+      ICONA_REFRESH + '</button></div>';
     // Le due azioni che servono davvero in fermata: usarla per il viaggio e
     // aprire la ricerca con questa come punto di partenza.
     if (fermata) {
