@@ -782,6 +782,9 @@
   .arrivo-item{list-style:none;display:flex;align-items:center;gap:2px;}
   .arrivo-item + .arrivo-item{border-top:1px solid var(--bordo);}
   .arrivo{display:grid;grid-template-columns:44px 52px minmax(0,1fr);align-items:center;gap:8px;flex:1;min-width:0;min-height:46px;padding:6px 0;border:0;background:transparent;text-align:left;cursor:pointer;}
+  /* Con la pedana c'è una colonna in più per la sola icona: così il capolinea
+     resta nella stessa riga e non finisce schiacciato nella prima colonna. */
+  .arrivo.con-pedana{grid-template-columns:44px 52px auto minmax(0,1fr);}
   .arrivo-tempo{font-size:15px;font-weight:700;font-variant-numeric:tabular-nums;letter-spacing:-.2px;}
   .arrivo-tempo .unita{font-size:10px;font-weight:500;color:var(--testo-2);margin-left:2px;}
   .arrivo .badge-linea{justify-self:start;min-width:44px;}

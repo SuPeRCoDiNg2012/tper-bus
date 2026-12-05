@@ -10812,14 +10812,14 @@
         : 'alle ' + arrivo.ora;
       const pedana = arrivo.pedana === true;
       return '<li class="arrivo-item">' +
-        '<button type="button" class="arrivo" data-linea-arrivo="' + esc(arrivo.linea) + '"' +
+        '<button type="button" class="arrivo' + (pedana ? ' con-pedana' : '') + '" data-linea-arrivo="' + esc(arrivo.linea) + '"' +
         (arrivo.tipo === 'live' ? ' data-live="1"' : '') +
         ' aria-label="Linea ' + esc(arrivo.linea) + ', ' + esc(quando) +
         (arrivo.destinazione ? ', direzione ' + esc(arrivo.destinazione) : '') +
         (pedana ? ', con pedana' : '') + '">' +
         '<span class="badge-linea"' + colore + '>' + esc(arrivo.linea) + '</span>' +
         '<span class="arrivo-tempo">' + tempo + '</span>' +
-        (pedana ? '<span class="arrivo-pedana" title="Pedana presente sul mezzo">' + Icone.svg('accessibility', 14) + '<span>pedana</span></span>' : '') +
+        (pedana ? '<span class="arrivo-pedana" title="Pedana presente sul mezzo">' + Icone.svg('accessibility', 14) + '</span>' : '') +
         '<span class="arrivo-meta"' + (arrivo.destinazione ? ' title="' + esc(arrivo.destinazione) + '"' : '') + '>' +
         esc(meta) + '</span>' +
         '</button>' +

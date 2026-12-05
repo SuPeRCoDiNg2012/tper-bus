@@ -502,6 +502,24 @@ test('la fermata filtra per linea e non mostra pannelli superflui @smoke', async
   await expect(page.locator('#vista-orari')).not.toContainText('Dove posso andare da qui');
 });
 
+test('la pedana negli arrivi resta una sola icona e non stringe il capolinea', async ({ page }) => {
+  await senzaRete(page, {
+    hellobusRisposta: () => 'TperHellobus: 25 DaSatellite ' + oraTra(5) + ' (Bus 4412 CON PEDANA)'
+  });
+  await page.goto('/?fermata=2');
+  await expect(page.locator('#vista-orari')).toBeVisible();
+  const riga = page.locator('.arrivo-item').filter({
+    has: page.locator('.badge-linea', { hasText: /^25$/ })
+  }).first();
+  await expect(riga.locator('.arrivo-pedana')).toBeVisible();
+  await expect(riga.locator('.arrivo-pedana svg')).toHaveCount(1);
+  await expect(riga.locator('.arrivo-pedana span')).toHaveCount(0);
+  await expect(riga.locator('.arrivo')).toHaveAttribute('aria-label', /con pedana/);
+  const colonne = await riga.locator('.arrivo').evaluate((el) =>
+    getComputedStyle(el).gridTemplateColumns.split(' ').filter(Boolean).length);
+  assert.equal(colonne, 4, 'la pedana deve avere una colonna sola, senza schiacciare il capolinea');
+});
+
 test('a una fermata con molte linee il tempo reale copre anche le linee oltre la quarta', async ({ page }) => {
   await senzaRete(page, {
     hellobusRisposta: (url) => {
