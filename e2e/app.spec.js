@@ -246,6 +246,20 @@ test('il passo della voce è facoltativo e chiarisce che i testi restano scritti
   await expect(page.getByText('Orari, fermate e avvisi restano sempre scritti e leggibili sullo schermo: la voce è in più.', { exact: true })).toBeVisible();
 });
 
+test('dalle Impostazioni si riapre il wizard e si può chiudere', async ({ page }) => {
+  await senzaRete(page);
+  await page.goto('/');
+  await apriImpostazioni(page);
+  await page.getByRole('button', { name: 'Rifai la configurazione iniziale' }).click();
+  await expect(page.locator('#onboarding')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Come vuoi iniziare?' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Chiudi la configurazione' })).toBeVisible();
+  await page.getByRole('button', { name: 'Chiudi la configurazione' }).click();
+  await expect(page.locator('#onboarding')).toBeHidden();
+  await expect(page.locator('#impostazioni')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Rifai la configurazione iniziale' })).toBeFocused();
+});
+
 test('«Personalizza» senza necessità applica il profilo minimale e spegne la voce', async ({ page }) => {
   await senzaRete(page);
   await page.addInitScript(() => {

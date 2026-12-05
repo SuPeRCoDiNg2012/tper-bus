@@ -828,6 +828,7 @@
 
   .onboarding{position:fixed;inset:0;z-index:1900;background:var(--sup);display:flex;flex-direction:column;padding:calc(24px + env(safe-area-inset-top,0px)) 20px calc(20px + env(safe-area-inset-bottom,0px));overflow:hidden;}
   .onboarding[hidden]{display:none;}
+  .ob-chiudi{position:absolute;top:calc(16px + env(safe-area-inset-top,0px));right:16px;background:var(--campo);z-index:1;}
   .ob-slide{flex:1;min-height:0;display:flex;flex-direction:column;justify-content:center;align-items:flex-start;gap:12px;max-width:420px;margin:0 auto;width:100%;overflow-y:auto;overscroll-behavior:contain;padding:24px 0 8px;scrollbar-width:none;}
   .ob-slide::-webkit-scrollbar{display:none;}
   .ob-slide.ob-lungo{justify-content:flex-start;}
@@ -1267,6 +1268,9 @@
 
 <div class="onboarding" id="onboarding" hidden role="dialog" aria-modal="true" aria-labelledby="ob-titolo">
   <div class="ob-marchio"><img src="./icons/marchio.svg" alt="" width="22" height="22"><span>Muovi Bologna</span></div>
+  <button type="button" class="icona ob-chiudi" id="ob-chiudi" aria-label="Chiudi la configurazione" hidden>
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
+  </button>
   <div class="ob-slide" id="ob-contenuto"></div>
   <div class="onboarding-piede" id="ob-piede" hidden>
     <button type="button" class="btn btn-tenue" id="ob-indietro">Indietro</button>
@@ -1330,6 +1334,13 @@
     </button>
   </div>
   <div class="impostazioni-corpo">
+    <div class="menu-sezione">Configurazione iniziale</div>
+    <button class="voce-menu" type="button" id="menu-onboarding">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 4h-7"/><path d="M10 4H3"/><path d="M21 12h-9"/><path d="M8 12H3"/><path d="M21 20h-5"/><path d="M12 20H3"/><path d="M14 2v4"/><path d="M8 10v4"/><path d="M16 18v4"/></svg>
+      <span class="spazio">Rifai la configurazione iniziale</span>
+    </button>
+    <p class="menu-nota-notifiche">Riapri il percorso guidato per vista, voce, accessibilità e concentrazione.</p>
+
     <div class="menu-sezione">Notifiche</div>
     <button class="voce-menu" id="menu-notifiche">
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg>
@@ -1422,7 +1433,6 @@
       <span class="spazio">Modalità semplice</span>
       <span class="interruttore"><input type="checkbox" id="menu-semplice"><span class="binario"></span></span>
     </label>
-
     <div class="menu-sezione">I tuoi dati</div>
     <button class="voce-menu" id="menu-dati">
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 4 6v6c0 5 3.4 8.3 8 9 4.6-.7 8-4 8-9V6l-8-3Z"/><path d="M9 12l2 2 4-4"/></svg>

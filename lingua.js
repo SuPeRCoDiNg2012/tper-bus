@@ -111,6 +111,10 @@
     'Modalità semplice spenta': 'Simple mode off',
     'Nessuna modifica: profilo minimale.': 'No changes: minimal profile.',
     'Profilo minimale: testo normale, voce spenta.': 'Minimal profile: normal text, voice off.',
+    'Rifai la configurazione iniziale': 'Redo initial setup',
+    'Riapri il percorso guidato per vista, voce, accessibilità e concentrazione.':
+      'Reopen the guided setup for sight, voice, accessibility and focus.',
+    'Chiudi la configurazione': 'Close setup',
     'Configurazione salvata': 'Setup saved',
     'Profilo predefinito attivo': 'Default profile on',
     'Annulla': 'Cancel',

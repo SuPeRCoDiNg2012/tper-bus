@@ -6874,7 +6874,7 @@
     { id: 'accessibilita', titolo: 'Accessibilità', testo: 'Fermate accessibili e percorsi con meno cammino.', icona: 'accessibility' },
     { id: 'concentrazione', titolo: 'Concentrazione', testo: 'Interfaccia semplice, con meno opzioni intorno.', icona: 'sparkles' }
   ];
-  const onboarding = { passo: 0, personalizza: false, bisogni: [], scelte: {} };
+  const onboarding = { passo: 0, personalizza: false, bisogni: [], scelte: {}, riaperto: false };
 
   function scelteInizialiOnboarding() {
     return {
@@ -6889,16 +6889,20 @@
     };
   }
 
-  function mostraOnboarding() {
-    if (leggi(K_ONBOARDING) === '1') return;
+  function mostraOnboarding(riapri) {
+    if (!riapri && leggi(K_ONBOARDING) === '1') return;
     const schermo = $('onboarding');
     if (!schermo) return;
     onboarding.passo = 0;
     onboarding.personalizza = false;
     onboarding.bisogni = [];
     onboarding.scelte = scelteInizialiOnboarding();
+    onboarding.riaperto = !!riapri;
+    const chiudi = $('ob-chiudi');
+    if (chiudi) chiudi.hidden = !onboarding.riaperto;
     schermo.hidden = false;
     aggiornaOnboarding();
+    if (onboarding.riaperto && chiudi) chiudi.focus();
   }
 
   function passiOnboarding() {
@@ -7154,7 +7158,27 @@
   function chiudiOnboarding() {
     const schermo = $('onboarding');
     if (schermo) schermo.hidden = true;
+    onboarding.riaperto = false;
+    const chiudi = $('ob-chiudi');
+    if (chiudi) chiudi.hidden = true;
     scrivi(K_ONBOARDING, '1');
+  }
+
+  // Riaperto dalle Impostazioni: chiudere non deve obbligare a rifare tutto.
+  // Si torna al pannello da cui si è partiti, con il focus sulla voce giusta.
+  function chiudiConfigurazioneRiaperta() {
+    const schermo = $('onboarding');
+    if (!schermo || !onboarding.riaperto) return;
+    schermo.hidden = true;
+    onboarding.riaperto = false;
+    const chiudi = $('ob-chiudi');
+    if (chiudi) chiudi.hidden = true;
+    apriImpostazioni();
+    const voce = $('menu-onboarding');
+    if (voce) {
+      voce.focus();
+      if (typeof voce.scrollIntoView === 'function') voce.scrollIntoView({ block: 'center' });
+    }
   }
 
   /* ------------------------------------------------------------------ *
@@ -12650,6 +12674,7 @@
         aggiornaOnboarding();
       }
     });
+    $('ob-chiudi').addEventListener('click', chiudiConfigurazioneRiaperta);
     $('ob-contenuto').addEventListener('click', (evento) => {
       const bottone = evento.target.closest('[data-ob-profilo]');
       if (!bottone) return;
@@ -12773,6 +12798,10 @@
     $('menu-impostazioni').addEventListener('click', apriImpostazioni);
     $('impostazioni-indietro').addEventListener('click', () => { chiudiImpostazioni(); apriMenu(); });
     $('impostazioni-chiudi').addEventListener('click', chiudiImpostazioni);
+    $('menu-onboarding').addEventListener('click', () => {
+      chiudiImpostazioni();
+      mostraOnboarding(true);
+    });
     const schermoRiga = $('menu-schermo');
     if (schermoRiga) {
       schermoRiga.addEventListener('change', (evento) => { impostaSchermo(evento.target.checked); });
