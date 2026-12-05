@@ -72,3 +72,15 @@ test('le azioni della navigazione hanno un gestore dedicato', () => {
     assert.ok(app.includes("'" + azione + "'"), azione);
   });
 });
+
+test('c’è una sola ricerca e un solo interruttore per le zone', () => {
+  // La barra in alto non duplica la ricerca della scheda né un pannello di
+  // livelli: resta un solo ingresso per ciascuna funzione.
+  ['barra-cerca', 'btn-livelli', 'livelli', 'livello-zone', 'livello-fermate'].forEach((id) => {
+    assert.ok(!html.includes('id="' + id + '"'), 'l’interfaccia contiene ancora #' + id);
+    assert.ok(!app.includes("'" + id + "'"), 'l’app cerca ancora #' + id);
+  });
+  assert.equal((html.match(/id="menu-zone"/g) || []).length, 1);
+  assert.ok(html.includes('id="btn-menu"'));
+  assert.ok(html.includes('id="btn-menu-destra"'));
+});

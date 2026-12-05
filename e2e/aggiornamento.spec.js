@@ -182,6 +182,9 @@ async function prepara(page, opzioni = {}) {
   await expect(page.locator('#vista-orari')).toBeVisible({ timeout: 15000 });
   await expect(page.locator('#vista-orari .orari-nome'))
     .toHaveText(opzioni.nomeAtteso || 'Fermata Vecchia', { timeout: 15000 });
+  // La scheda può comparire prima che `avvia` arrivi ad armare il controllo di
+  // versione: si dà al timer il tempo di esistere prima di far avanzare l'orologio.
+  await page.waitForTimeout(250);
   return stato;
 }
 
@@ -218,7 +221,10 @@ test('versione nuova: scarica, applica e ridisegna', async ({ page }) => {
   assert.equal(cache.fermate[0].nome, 'Fermata Nuova');
   assert.equal(cache.aggiornato, '2026-12-03');
   assert.deepEqual((await leggiCache(page, K_LINEE)).linee.TEST1, ['21']);
-  assert.notEqual(await page.evaluate((k) => localStorage.getItem(k), K_VERSIONE), vecchia);
+  // La versione viene scritta subito dopo il ridisegno: si aspetta la stessa
+  // catena, invece di leggerla nel frame in cui il nome è già cambiato.
+  await expect.poll(() => page.evaluate((k) => localStorage.getItem(k), K_VERSIONE), { timeout: 5000 })
+    .not.toBe(vecchia);
 });
 
 // Senza firma la versione pubblicata resta sconosciuta: l'app non può dire

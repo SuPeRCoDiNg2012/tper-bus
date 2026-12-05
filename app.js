@@ -91,6 +91,9 @@
   const K_PUSH_PROVA = 'tperzc_push_prova_v1';
   const K_GUARDIA = 'tperzc_guardia_v1';
   const K_MAPPA_AGGIORNATA = 'tperzc_mappa_aggiornata_v1';
+  // Livello delle zone: l'unica scelta di visualizzazione che l'utente fa a
+  // mano. Resta nel telefono, senza account.
+  const K_ZONE = 'tperzc_zone_v1';
   const K_TESTO = 'tperzc_testo_v1';
   const K_CONTRASTO = 'tperzc_alto_contrasto_v1';
   const K_FONT_LEGGIBILE = 'tperzc_dislessia_v1';
@@ -369,6 +372,9 @@
   // Linea aperta nella vista dedicata e provenienza della vista orari.
   const lineaVista = { nome: null, capolinea: null };
   let vistaRitorno = null;
+  // Pannello del percorso com'era prima di aprire linea o orari: tornando
+  // indietro si ritrova la stessa posizione, non sempre il pannello a metà.
+  let statoPercorsoSospeso = null;
   // Diagnostica di campo: il caricamento dati alimenta il log errori, relay,
   // latenza e storico alimentano il pannello ?debug=1.
   const diagnostica = { caricamentoMs: null, relay: null, ms: null, corse: 0, conRitardo: 0, tappe: 0, storico: null, ts: null, salute: null, saluteReport: null };
@@ -2372,6 +2378,15 @@
     }
   }
 
+  // Accende o spegne le zone e, quando serve, ricorda la scelta: usata sia dal
+  // menu sia all'avvio, così le due strade non divergono.
+  function applicaZone(attivo, salva) {
+    const voce = $('menu-zone');
+    if (voce) voce.checked = !!attivo;
+    mostraZone(!!attivo);
+    if (salva && voce) scrivi(K_ZONE, voce.checked ? '1' : '0');
+  }
+
   // Scheda della zona toccata: due righe, senza aprire il pannello. L'area si
   // accende e resta accesa finché non si tocca altrove.
   function mostraZonaToccata(feature, punto) {
@@ -2666,6 +2681,9 @@
         }
       });
     }
+    // Le fermate seguono la scelta delle zone: con le zone accese restano i
+    // pin singoli, senza i cerchi dei raggruppamenti.
+    aggiornaVisibilitaFermate();
   }
 
   // Freccia disegnata su canvas e ruotata da MapLibre lungo la linea.
@@ -3102,6 +3120,8 @@
     }
     ultimeFeatures = [];
     inquadratoPerFermate = null;
+    statoPercorsoSospeso = null;
+    ultimaChiaveRiepilogo = '';
     if (mappa) {
       ['percorso', 'percorso-fermate', 'percorso-nodi'].forEach((id) => {
         const sorgente = mappa.getSource(id);
@@ -4475,6 +4495,9 @@
   }
 
   function selezionaFermata(ruolo, f) {
+    // Una nuova scelta è una nuova ricerca: il riepilogo va riportato a fuoco
+    // quando arriva il risultato, anche se la chiave coincide con la precedente.
+    ultimaChiaveRiepilogo = '';
     if (navigazione.attiva) fermaNavigazione(true);
     // Se si sceglie una fermata dagli orari o dalla linea, si torna al
     // percorso: l'URL non deve portarsi dietro la vista precedente.
@@ -4692,6 +4715,9 @@
   const PEEK_VISIBILE = 174;
   let quandoAperto = false;
   let alternativeAperte = false;
+  // Evita di riportare in cima al riepilogo a ogni aggiornamento live: lo fa
+  // una volta per percorso, quando il risultato è appena arrivato.
+  let ultimaChiaveRiepilogo = '';
 
   function quandoEtichetta() {
     const d = dataDaGiorno(routing.giorno);
@@ -7481,8 +7507,9 @@
     }
   }
 
-  // Un solo tasto in alto a sinistra: indietro quando c'è qualcosa da chiudere
-  // (percorso o orari di una fermata), hamburger nella schermata iniziale.
+  // In alto a sinistra c'è un tasto solo: indietro quando c'è qualcosa da
+  // chiudere (percorso o orari di una fermata), avatar e menu nella schermata
+  // iniziale. Con la freccia il menu si sposta a destra.
   function aggiornaBarra() {
     const haPercorso = !!(sel.partenza && sel.destinazione);
     // Anche una scelta incompleta deve poter essere annullata: con la sola
@@ -7494,15 +7521,38 @@
     const barra = $('barra');
     if (!barra) return;
     barra.classList.toggle('torna', torna);
+    // Il tasto sinistro cambia mestiere con la barra; quello destro lo mostra
+    // il CSS solo quando a sinistra c'è la freccia.
     const tasto = $('btn-menu');
-    if (tasto) {
-      tasto.setAttribute('aria-label', torna ? 'Torna indietro' : 'Apri il menu');
-      if (torna) tasto.removeAttribute('aria-controls');
-      else tasto.setAttribute('aria-controls', 'drawer');
+    const etichetta = torna ? 'Torna indietro' : 'Apri il menu e i tuoi dati';
+    tasto.setAttribute('aria-label',
+      typeof Lingua !== 'undefined' && Lingua.traduci ? Lingua.traduci(etichetta) : etichetta);
+    if (torna) {
+      tasto.removeAttribute('aria-controls');
+      tasto.removeAttribute('aria-expanded');
+    } else {
+      tasto.setAttribute('aria-controls', 'drawer');
+      const drawer = $('drawer');
+      tasto.setAttribute('aria-expanded', drawer && drawer.classList.contains('aperto') ? 'true' : 'false');
     }
-    // Con la freccia a sinistra, il menu si apre dal tasto a destra.
-    const menuDestra = $('btn-menu-destra');
-    if (menuDestra) menuDestra.hidden = !torna;
+    // Con il percorso aperto la barra riassume la tratta: è il modo più veloce
+    // per riaprire il pannello quando è stato abbassato.
+    const riassunto = $('barra-percorso');
+    if (riassunto) {
+      const testo = vistaAttiva === 'percorso' && haPercorso
+        ? nomeLuogo(sel.partenza) + ' → ' + nomeLuogo(sel.destinazione)
+        : '';
+      riassunto.hidden = !testo;
+      if (testo) {
+        const etichetta = $('barra-percorso-testo');
+        if (etichetta) etichetta.textContent = testo;
+        riassunto.title = testo;
+        const descrizione = 'Apri o riduci il pannello del percorso';
+        riassunto.setAttribute('aria-label',
+          (typeof Lingua !== 'undefined' && Lingua.traduci ? Lingua.traduci(descrizione) : descrizione) + ': ' + testo);
+        riassunto.setAttribute('aria-expanded', statoSheet === 'peek' ? 'false' : 'true');
+      }
+    }
     const inquadra = $('btn-inquadra');
     if (inquadra) inquadra.hidden = !(haPercorso && routing.stato === 'ok');
     // Il titolo si compone solo con entrambi i capi scelti: aprendo gli orari
@@ -7546,6 +7596,7 @@
 
   function apriOrari(f, opzioni) {
     if (!f) return;
+    sospendiStatoPercorso();
     chiudiMini();
     // La stessa fermata che torna tre volte è il segnale giusto per proporre il
     // push: l'utente l'ha già dimostrato di usarla, non glielo si chiede a caso.
@@ -8005,6 +8056,10 @@
       } else if (lineaVista.nome) {
         apriLinea(lineaVista.nome, { storia: false, verso: verso });
       } else {
+        // Tornando da linea o orari si riprende il pannello com'era: se era
+        // tutto aperto non deve richiudersi a metà solo per il cambio vista.
+        const ritorno = statoPercorsoSospeso;
+        statoPercorsoSospeso = null;
         vistaRitorno = null;
         mostraVista('percorso');
         if (sel.partenza && sel.destinazione) {
@@ -8012,6 +8067,7 @@
           // linea o orari: ricomporla prima del calcolo evita etichette e
           // segmento della modalità precedente.
           renderPercorso();
+          impostaSheet(ritorno || 'meta');
           calcolaPercorso();
         } else { renderPercorso(); impostaSheet('peek'); }
       }
@@ -8670,6 +8726,60 @@
     if (Math.abs(delta) * 111000 <= raggio) piuVicine(opposto, f, raggio, migliore, quante);
   }
 
+  // Il pannello a metà deve mostrare le azioni del risultato, non lasciarle
+  // sotto il bordo dello schermo. Si scorre solo quanto basta a far entrare la
+  // riga dei pulsanti: i campi e l'avviso restano sopra, raggiungibili col dito.
+  function portaAzioniInVista() {
+    if (statoSheet !== 'meta') return;
+    const corpo = $('sheet-corpo');
+    const azioni = corpo && corpo.querySelector('.riep-azioni');
+    if (!corpo || !azioni) return;
+    // Mentre si scrive il pannello non deve saltare alle azioni: il campo
+    // attivo va lasciato dov'è e resta visibile sopra la tastiera.
+    const attivo = document.activeElement;
+    if (attivo && corpo.contains(attivo) && attivo.matches('input, textarea, select')) return;
+    const rect = corpo.getBoundingClientRect();
+    const visibile = Math.max(0, window.innerHeight - rect.top);
+    if (!visibile) return;
+    const fondo = azioni.getBoundingClientRect().bottom - rect.top + corpo.scrollTop + 10;
+    const top = Math.max(0, fondo - visibile);
+    if (top <= corpo.scrollTop + 1) return;
+    const ridotto = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    try {
+      corpo.scrollTo({ top: top, behavior: ridotto ? 'auto' : 'smooth' });
+    } catch (errore) {
+      corpo.scrollTop = top;
+    }
+  }
+
+  // La tastiera cambia solo l'altezza: il campo su cui si sta scrivendo deve
+  // restare sopra il bordo, scorrendo il pannello quanto basta e senza
+  // arrivare alla riga delle azioni.
+  function assicuraCampoInVista() {
+    const corpo = $('sheet-corpo');
+    const attivo = document.activeElement;
+    if (!corpo || !attivo || !corpo.contains(attivo)) return;
+    const r = attivo.getBoundingClientRect();
+    const c = corpo.getBoundingClientRect();
+    const vista = window.visualViewport;
+    const top = Math.max(c.top, vista ? vista.offsetTop : 0);
+    const fondo = Math.min(c.bottom, vista ? vista.offsetTop + vista.height : window.innerHeight);
+    if (fondo <= top) return;
+    const margine = 12;
+    if (r.bottom + margine > fondo) corpo.scrollTop += r.bottom + margine - fondo;
+    else if (r.top - margine < top) corpo.scrollTop -= top - r.top + margine;
+  }
+
+  // Dopo un nuovo percorso si porta una volta sola il risultato in vista: un
+  // aggiornamento live non deve spostare la scheda mentre la si legge.
+  function portaAlRiepilogo(chiave) {
+    if (statoSheet !== 'meta' || !chiave || chiave === ultimaChiaveRiepilogo) return;
+    const corpo = $('sheet-corpo');
+    if (!corpo || !corpo.querySelector('.riepilogo')) return;
+    ultimaChiaveRiepilogo = chiave;
+    portaAzioniInVista();
+  }
+
   function disegnaPercorso() {
     const box = $('vista-risultato');
     if (!box) return;
@@ -8826,6 +8936,7 @@
         // La guardia nasce col percorso, non solo quando si tocca «Salva»:
         // chi chiude l'app dopo averlo visto deve ricevere gli avvisi.
         sincronizzaPush();
+        portaAlRiepilogo(routing.chiave);
       }
     }).catch((errore) => {
       if (richiesta !== routing.richiesta) return;
@@ -10786,6 +10897,7 @@
         : null;
       lineaVista.nome = linea.nome;
       lineaVista.capolinea = verso ? verso.capolinea : (versi.length ? versi[0].capolinea : null);
+      sospendiStatoPercorso();
       vistaRitorno = null;
       chiudiOverlay();
       mostraVista('linea');
@@ -11075,10 +11187,12 @@
       lineaVista.nome = null;
       lineaVista.capolinea = null;
       vistaRitorno = null;
+      ultimaChiaveRiepilogo = '';
     }
     if (nome === 'orari') {
       renderLive();
-      if (!live.items.length && !live.caricamento) caricaLive(false);
+      // Il caricamento lo fa apriOrari, una volta sola e con forza: qui un
+      // caricaLive(false) veniva subito interrotto dal caricaLive(true).
       avviaTimerLive();
       // Preferenza «schermo acceso»: si applica entrando negli orari, senza
       // un secondo tocco in fermata.
@@ -11096,6 +11210,19 @@
     aggiornaBannerAvvisi();
   }
 
+  // Salva il pannello del percorso solo quando si lascia davvero la vista
+  // percorso; da linea a orari lo stato da ritrovare è ancora quello.
+  function sospendiStatoPercorso() {
+    if (vistaAttiva === 'percorso') statoPercorsoSospeso = statoSheet;
+  }
+
+  function statoRitornoPercorso() {
+    const stato = statoPercorsoSospeso ||
+      (sel.partenza && sel.destinazione ? 'meta' : 'peek');
+    statoPercorsoSospeso = null;
+    return stato;
+  }
+
   // Freccia in alto a sinistra: si risale di un gradino, senza perdere il
   // percorso finché non si torna davvero alla schermata iniziale.
   function tornaIndietro() {
@@ -11107,8 +11234,9 @@
     // la freccia deve comunque togliere linea o fermata dall'URL, altrimenti
     // un ricaricamento riaprirebbe la schermata appena lasciata.
     if (vistaAttiva === 'linea') {
+      const ritorno = statoRitornoPercorso();
       mostraVista('percorso');
-      impostaSheet(sel.partenza && sel.destinazione ? 'meta' : 'peek');
+      impostaSheet(ritorno);
       renderPercorso();
       aggiornaUrl('replace');
       return;
@@ -11121,8 +11249,9 @@
       return;
     }
     if (vistaAttiva === 'orari') {
+      const ritorno = statoRitornoPercorso();
       mostraVista('percorso');
-      impostaSheet(sel.partenza && sel.destinazione ? 'meta' : 'peek');
+      impostaSheet(ritorno);
       renderPercorso();
       aggiornaUrl('replace');
       return;
@@ -11198,10 +11327,11 @@
   let traslazionePannello = 0;
   let framePannello = null;
 
+  // Solo ciò che dipende dal pannello: barra e avatar non cambiano con la sua
+  // altezza, quindi non si ricalcolano a ogni frame del dito.
   function aggiornaFisicaPannello() {
     altezzaVisibile();
     aggiornaScrim();
-    aggiornaBarra();
   }
 
   function applicaTrasformazione(pixel, animato, silenzioso) {
@@ -11270,7 +11400,9 @@
     adattaAltezzaSheet();
     applicaTrasformazione(traslazionePer(stato), true);
     aggiornaBarra();
-    aggiornaBarra();
+    // Passando a metà pannello le azioni possono restare sotto il bordo: si
+    // aspettano i 340 ms dell'animazione e poi si porta in vista la riga.
+    if (stato === 'meta') setTimeout(portaAzioniInVista, 360);
     // Lo spazio visibile cambia con il pannello: il percorso si reinquadra, ma
     // solo quando il pannello si muove davvero (prima anche un semplice resize
     // o un richiamo identico spostavano la mappa).
@@ -11639,6 +11771,16 @@
     renderNotificheMenu();
   }
 
+  function impostaAriaMenu(espanso) {
+    // Il tasto che controlla il menu dichiara se è aperto: in home è quello
+    // sinistro, con la freccia al suo posto è quello destro.
+    const sinistra = $('btn-menu');
+    if (sinistra.hasAttribute('aria-controls')) {
+      sinistra.setAttribute('aria-expanded', espanso ? 'true' : 'false');
+    }
+    $('btn-menu-destra').setAttribute('aria-expanded', espanso ? 'true' : 'false');
+  }
+
   function apriMenu() {
     const drawer = $('drawer');
     if (!drawer) return;
@@ -11662,7 +11804,7 @@
     animaIngresso(drawer, 'menu');
     drawer.setAttribute('aria-hidden', 'false');
     $('drawer-velo').hidden = false;
-    $('btn-menu').setAttribute('aria-expanded', 'true');
+    impostaAriaMenu(true);
   }
 
   function chiudiMenu() {
@@ -11671,7 +11813,7 @@
     drawer.classList.remove('aperto');
     drawer.setAttribute('aria-hidden', 'true');
     $('drawer-velo').hidden = true;
-    $('btn-menu').setAttribute('aria-expanded', 'false');
+    impostaAriaMenu(false);
     if (drawer.contains(document.activeElement)) document.activeElement.blur();
   }
 
@@ -11956,6 +12098,7 @@
       else inquadra();
     });
     $('btn-menu-destra').addEventListener('click', apriMenu);
+    $('barra-percorso').addEventListener('click', cicloSheet);
     // Notifiche ad app chiusa: la riga compare solo con il Worker configurato.
     const pushMenu = $('menu-push');
     if (pushMenu) {
@@ -12106,7 +12249,7 @@
     $('menu-faq').addEventListener('click', apriFaq);
     $('menu-sos').addEventListener('click', chiamaSos);
     $('menu-zone').addEventListener('change', (evento) => {
-      mostraZone(evento.target.checked);
+      applicaZone(evento.target.checked, true);
       if (evento.target.checked) mostraToast('Tocca un’area o un numero per la zona');
     });
     $('menu-recente').addEventListener('click', () => {
@@ -12686,10 +12829,25 @@
       if (azione === 'condividi-eta') condividiEta();
     });
 
-    // Rotazione e tastiera virtuale cambiano l'altezza utile: il canvas della
-    // mappa non segue da solo il contenitore e la scheda resta traslata sulla
-    // misura precedente. Si riadatta tutto e si reinquadra il percorso.
+    // La tastiera virtuale cambia solo l'altezza: il pannello non va riallineato,
+    // altrimenti scorre fino alle azioni e copre il campo che si sta scrivendo.
+    // Si riallinea solo quando cambia la larghezza o si ruota lo schermo.
+    let larghezzaVista = window.innerWidth;
+    const orientamento = () => (window.screen && screen.orientation && screen.orientation.type)
+      ? screen.orientation.type
+      : (window.innerWidth >= window.innerHeight ? 'orizzontale' : 'verticale');
+    let orientamentoVista = orientamento();
     const adattaAllaVista = debounce(() => {
+      const larghezza = window.innerWidth;
+      const verso = orientamento();
+      const larghezzaCambiata = Math.abs(larghezza - larghezzaVista) > 1;
+      const ruotato = verso !== orientamentoVista;
+      larghezzaVista = larghezza;
+      orientamentoVista = verso;
+      if (!larghezzaCambiata && !ruotato) {
+        assicuraCampoInVista();
+        return;
+      }
       if (trascinando) return;
       if (navigazione.attiva) {
         if (mappa) mappa.resize();
@@ -12699,11 +12857,20 @@
       adattaAltezzaSheet();
       applicaTrasformazione(traslazionePer(statoSheet), false);
       aggiornaScrim();
+      // La larghezza cambia l'altezza delle righe: a metà pannello la riga delle
+      // azioni può tornare sotto il bordo anche senza cambiare l'altezza utile.
+      portaAzioniInVista();
+      assicuraCampoInVista();
       if (routing.stato === 'ok' && ultimeFeatures.length) inquadraPercorso(0);
       else if (sel.partenza || sel.destinazione) inquadra(false);
     }, 150);
     window.addEventListener('resize', adattaAllaVista);
     window.addEventListener('orientationchange', adattaAllaVista);
+    // Su iOS la tastiera può cambiare solo il visual viewport, senza un resize
+    // della finestra: in quel caso basta tenere in vista il campo attivo.
+    if (window.visualViewport) {
+      window.visualViewport.addEventListener('resize', assicuraCampoInVista);
+    }
     if (window.screen && screen.orientation && screen.orientation.addEventListener) {
       screen.orientation.addEventListener('change', adattaAllaVista);
     }
@@ -12874,8 +13041,6 @@
     aggiornaControlliVoce();
     // La home non riapre il viaggio precedente: solo fermate e, se il browser
     // lo consente, la posizione attuale come partenza.
-    impostaInput('partenza');
-    impostaInput('destinazione');
     const parametri = leggiUrl();
     impostaInput('partenza');
     impostaInput('destinazione');
@@ -12889,6 +13054,9 @@
     }
     aggiornaFermateMappa();
     aggiornaMarker();
+    // La scelta delle zone torna com'era: si applica quando fermate e mappa
+    // sono pronti, prima di disegnare la vista.
+    applicaZone(leggi(K_ZONE) === '1', false);
     mostraVista('percorso');
     renderPercorso();
     if (fermateFisse().length) preparaLinee();

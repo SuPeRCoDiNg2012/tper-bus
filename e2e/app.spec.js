@@ -306,6 +306,9 @@ test('la zona di casa salva davvero stile e tasselli nella Cache API', async ({ 
   await page.goto('/');
   await chiudiOnboarding(page);
   await apriImpostazioni(page);
+  // «Zona di casa» vive sotto «Altre zone offline»: si apre il gruppo prima
+  // di toccare l'azione, come farebbe una persona.
+  await page.locator('.menu-pieghevole summary').click();
   await page.locator('#menu-mappa-salva').click();
   const nota = page.locator('#menu-mappa-nota');
   await expect(nota).toContainText('Aggiornata il', { timeout: 25000 });
@@ -403,6 +406,19 @@ test('il tema scuro resta dopo il ricaricamento @smoke', async ({ page }) => {
   await page.reload();
   await chiudiOnboarding(page);
   await expect(page.locator('html')).toHaveAttribute('data-tema', 'scuro');
+});
+
+test('le zone tariffarie restano accese dopo il ricaricamento @smoke', async ({ page }) => {
+  await senzaRete(page);
+  await page.goto('/');
+  await chiudiOnboarding(page);
+  await apriImpostazioni(page);
+  await page.locator('label[for="menu-zone"]').click();
+  await expect(page.locator('#menu-zone')).toBeChecked();
+  await page.reload();
+  await chiudiOnboarding(page);
+  await apriImpostazioni(page);
+  await expect(page.locator('#menu-zone')).toBeChecked();
 });
 
 test('esporta e reimporta i dati locali @smoke', async ({ page }) => {
@@ -528,6 +544,7 @@ test('con la lingua inglese il menu è tradotto', async ({ page }) => {
   await page.goto('/');
   await chiudiOnboarding(page);
   await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+  await expect(page.locator('#btn-menu')).toHaveAttribute('aria-label', 'Open menu and your data');
   await page.locator('#btn-menu').click();
   const drawer = page.locator('#drawer');
   await expect(drawer).toContainText('Settings');
@@ -669,12 +686,59 @@ test('cambiare modalità aggiorna segmento, etichetta e campo ora', async ({ pag
   await expect(page.locator('#btn-quando')).toContainText('Partenza');
 });
 
+test('a 320 px la tastiera non porta la scheda alle azioni e lascia in vista il campo', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 720 });
+  await percorsoFisso(page);
+  await senzaRete(page);
+  await page.goto('/?da=10002&a=4305&g=2026-11-28&o=09:00');
+  await expect(page.locator('.riepilogo')).toBeVisible({ timeout: 20000 });
+  await page.locator('#btn-quando').click();
+  // Il pianificatore può ancora sostituire la vista con le alternative: si
+  // aspetta che il pannello sia stabile prima di metterci il cursore.
+  await page.waitForTimeout(1500);
+
+  const campo = page.locator('#input-ora');
+  await expect(campo).toBeVisible();
+  await campo.focus();
+  await expect(campo).toBeFocused();
+
+  // La tastiera cambia solo l'altezza: la larghezza resta 320 px.
+  await page.setViewportSize({ width: 320, height: 480 });
+  await page.waitForTimeout(450);
+
+  const geometria = await campo.evaluate((el) => {
+    const r = el.getBoundingClientRect();
+    const s = document.querySelector('#sheet').getBoundingClientRect();
+    return { top: r.top, bottom: r.bottom, sheetTop: s.top, vh: window.innerHeight, attivo: document.activeElement === el };
+  });
+  const azioni = await page.locator('.riep-azioni').evaluate((el) => el.getBoundingClientRect().top);
+  const metricheAzioni = await page.locator('.riep-azioni .btn').evaluateAll((pulsanti) =>
+    pulsanti.map((pulsante) => {
+      const r = pulsante.getBoundingClientRect();
+      return { larghezza: r.width, altezza: r.height, destra: r.right };
+    })
+  );
+
+  expect(await page.evaluate(() => window.innerWidth)).toBe(320);
+  expect(metricheAzioni).toHaveLength(4);
+  expect(Math.min(...metricheAzioni.map((m) => Math.min(m.larghezza, m.altezza)))).toBeGreaterThanOrEqual(43.9);
+  expect(Math.max(...metricheAzioni.map((m) => m.destra))).toBeLessThanOrEqual(320);
+  // Le azioni restano sotto il bordo della vista: il pannello non è scorso
+  // fin lì, si è solo spostato quanto bastava per mostrare il campo.
+  expect(azioni).toBeGreaterThan(480);
+  expect(geometria.attivo).toBe(true);
+  expect(geometria.top).toBeGreaterThanOrEqual(geometria.sheetTop - 1);
+  expect(geometria.bottom).toBeLessThanOrEqual(geometria.vh + 1);
+});
+
 test('i pulsanti principali restano toccabili e dentro lo schermo', async ({ page }) => {
   await percorsoFisso(page);
   await senzaRete(page);
   await page.goto('/?da=10002&a=4305&g=2026-11-28&o=09:00');
   await expect(page.locator('.riep-azioni .btn').first()).toBeVisible();
-  await expect(page.locator('.riep-azioni .btn')).toHaveCount(3);
+  // Tre azioni con testo più il comando Condividi, che è icona ma resta un
+  // bersaglio da 44 px.
+  await expect(page.locator('.riep-azioni .btn')).toHaveCount(4);
   // La scheda entra con un'animazione: si misura quando il layout è stabile,
   // non nel frame in cui un pulsante può essere ancora a zero.
   await expect.poll(async () => page.locator('.riep-azioni .btn').evaluateAll((pulsanti) =>
@@ -686,10 +750,17 @@ test('i pulsanti principali restano toccabili e dentro lo schermo', async ({ pag
   const metriche = await page.locator('.riep-azioni .btn').evaluateAll((pulsanti) =>
     pulsanti.map((pulsante) => {
       const r = pulsante.getBoundingClientRect();
-      return { testo: pulsante.textContent.trim(), larghezza: r.width, altezza: r.height, destra: r.right };
+      return {
+        testo: pulsante.textContent.trim() || pulsante.getAttribute('aria-label') || '',
+        larghezza: r.width,
+        altezza: r.height,
+        destra: r.right
+      };
     })
   );
-  expect(metriche.map((m) => m.testo)).toEqual(['Avvia', 'Dettagli', 'Salva']);
+  expect(metriche.map((m) => m.testo)).toEqual([
+    'Avvia', 'Dettagli', 'Salva', 'Condividi percorso, data e ora'
+  ]);
   const larghezzaSchermo = await page.evaluate(() => window.innerWidth);
   // 44 CSS px può arrivare a 43,9999 per l'arrotondamento del device pixel
   // ratio: la soglia resta 44, con la tolleranza di un centesimo.
@@ -701,6 +772,32 @@ test('i pulsanti principali restano toccabili e dentro lo schermo', async ({ pag
   const menu = await page.locator('#btn-menu').boundingBox();
   expect(menu.width).toBeGreaterThanOrEqual(43.9);
   expect(menu.height).toBeGreaterThanOrEqual(43.9);
+});
+
+test('la barra riassume il percorso e riapre il pannello', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 720 });
+  await percorsoFisso(page);
+  await senzaRete(page);
+  await page.goto('/?da=10002&a=4305&g=2026-11-28&o=09:00');
+  await expect(page.locator('.riepilogo')).toBeVisible({ timeout: 20000 });
+
+  const riassunto = page.locator('#barra-percorso');
+  await expect(riassunto).toBeVisible();
+  await expect(riassunto).toContainText('Idice');
+  await expect(riassunto).toContainText('Casaralta');
+  const boxRiassunto = await riassunto.boundingBox();
+  const boxMenu = await page.locator('#btn-menu-destra').boundingBox();
+  expect(boxRiassunto.x).toBeGreaterThanOrEqual(0);
+  expect(boxRiassunto.x + boxRiassunto.width).toBeLessThanOrEqual(boxMenu.x + 0.5);
+
+  const sheet = page.locator('#sheet');
+  await expect(sheet).toHaveAttribute('data-stato', 'meta');
+  await riassunto.click();
+  await expect(sheet).toHaveAttribute('data-stato', 'piena');
+  await riassunto.click();
+  await expect(sheet).toHaveAttribute('data-stato', 'peek');
+  await riassunto.click();
+  await expect(sheet).toHaveAttribute('data-stato', 'meta');
 });
 
 test('un percorso con cambio lascia una guardia pronta per il Worker', async ({ page }) => {

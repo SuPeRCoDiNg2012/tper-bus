@@ -115,12 +115,18 @@
   /* Niente banda bianca: i comandi galleggiano sopra la mappa. */
   .barra{position:fixed;top:0;left:0;right:0;height:calc(var(--barra) + env(safe-area-inset-top,0px));padding:env(safe-area-inset-top,0px) 10px 0;display:flex;align-items:center;gap:8px;z-index:1000;pointer-events:none;}
   .barra > *{pointer-events:auto;}
-  .marchio{display:inline-flex;align-items:center;gap:8px;font-size:15px;font-weight:700;letter-spacing:-.3px;white-space:nowrap;padding:7px 13px 7px 7px;border-radius:999px;background:var(--vetro);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);box-shadow:var(--ombra);}
-  .marchio-simbolo{width:26px;height:26px;border-radius:8px;flex:0 0 auto;}
-  .barra.torna .ico-indietro{display:block;}
-  .barra.torna .ico-menu{display:none;}
-  .barra.torna .marchio{display:none;}
-  .barra .ico-indietro{display:none;}
+  /* Un tasto solo a sinistra: in home è l'avatar che apre il menu, con un
+     percorso o una fermata è la freccia. Solo allora il menu compare anche
+     a destra, così non resta senza comando. */
+  #btn-menu .ico-indietro,#btn-menu-destra{display:none;}
+  .barra.torna #btn-menu .ico-avatar{display:none;}
+  .barra.torna #btn-menu .ico-indietro{display:block;}
+  .barra.torna #btn-menu-destra{display:flex;}
+  /* Con il percorso aperto la barra dice ancora dove si sta andando, anche
+     quando il pannello è abbassato; il tocco lo riapre. */
+  .barra-percorso{flex:0 1 auto;min-width:0;max-width:min(260px,42vw);height:36px;padding:0 12px;border:0;border-radius:999px;background:var(--vetro);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);box-shadow:var(--ombra);display:flex;align-items:center;gap:6px;font:650 12px/1 system-ui,sans-serif;color:var(--testo);white-space:nowrap;overflow:hidden;cursor:pointer;}
+  .barra-percorso span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+  .barra-percorso:active{background:var(--campo);}
   .icona{width:44px;height:44px;border:0;background:transparent;border-radius:14px;display:flex;align-items:center;justify-content:center;cursor:pointer;color:var(--testo);}
   .barra .icona{background:var(--vetro);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);box-shadow:var(--ombra);}
   .icona:active{background:var(--campo);}
@@ -130,11 +136,7 @@
      keyframes CSS, così restano zero dipendenze e zero bundler. Il trigger è
      l'hover o la pressione del comando che contiene l'icona; il JS aggiunge
      `.ingresso` quando una schermata va composta a cascata. */
-  .lucide,.icona > svg,.mappa-btn > svg,.ico-menu path,.ico-indietro path{transition:transform .3s cubic-bezier(.34,1.56,.64,1),opacity .18s ease;}
-  .ico-menu path{transform-box:fill-box;transform-origin:center;}
-  #btn-menu[aria-expanded="true"] .ico-menu path:nth-child(1){transform:translateY(6px) rotate(45deg);}
-  #btn-menu[aria-expanded="true"] .ico-menu path:nth-child(2){opacity:0;transform:scaleX(.2);}
-  #btn-menu[aria-expanded="true"] .ico-menu path:nth-child(3){transform:translateY(-6px) rotate(-45deg);}
+  .lucide,.icona > svg,.mappa-btn > svg,.ico-indietro path{transition:transform .3s cubic-bezier(.34,1.56,.64,1),opacity .18s ease;}
   @media (hover:hover) and (pointer:fine){
     button:hover > svg,button:hover > .lucide,summary:hover .lucide{transform:translateY(-1px) scale(1.06);}
     button:hover > .ico-indietro{transform:translateX(-2px);}
@@ -187,13 +189,15 @@
   .ingresso > *:nth-child(n+7){animation-delay:.24s;}
 
   @media (prefers-reduced-motion: reduce){
-    .lucide,.icona > svg,.mappa-btn > svg,.ico-menu path,.ico-indietro path{transition:none !important;animation:none !important;}
-    #btn-menu[aria-expanded="true"] .ico-menu path{transform:none !important;opacity:1 !important;}
+    .lucide,.icona > svg,.mappa-btn > svg,.ico-indietro path{transition:none !important;animation:none !important;}
     button:hover > svg,button:hover > .lucide,button:active > svg,button:active > .lucide{transform:none !important;}
     .ingresso > *{animation:none !important;}
     .btn,.voce,.arrivo-item,.opzione{transition:none !important;}
   }
-  .barra .spazio{flex:1;}
+  /* La barra è un contenitore trasparente: lo spazio vuoto non deve rubare
+     i tocchi alla mappa. */
+  .barra .spazio{flex:1;pointer-events:none;}
+  #btn-menu[aria-expanded="true"],#btn-menu-destra[aria-expanded="true"]{background:var(--campo);}
   .pill-offline{font-size:11px;font-weight:600;color:var(--testo-2);background:var(--campo);border-radius:999px;padding:4px 10px;}
 
   /* Zona tariffaria al centro della mappa: una pillola sotto la barra, così
@@ -901,6 +905,13 @@
   .recupero-azioni{display:flex;gap:6px;flex-wrap:wrap;margin-top:2px;}
   .live-azione.primaria{background:var(--rosso);color:#fff;border-color:var(--rosso);}
   .riep-azioni .btn-icona{flex:0 0 44px;width:44px;padding:0;}
+  /* Su un telefono stretto le quattro azioni non stanno in una riga: senza
+     questo, Condividi usciva dalla scheda oltre il bordo destro. */
+  @media (max-width:360px){
+    .sheet[data-stato="meta"] .riep-azioni{gap:6px;}
+    .sheet[data-stato="meta"] .riep-azioni .btn{padding:0 10px;font-size:13px;}
+    .sheet[data-stato="meta"] .riep-azioni .btn-tenue{padding:0 12px;}
+  }
 </style>
 </head>
 <body>
@@ -918,17 +929,19 @@
 </div>
 
 <header class="barra" id="barra">
-  <!-- Un solo tasto: freccia quando c'è un percorso da chiudere, hamburger in home. -->
-  <button class="icona" id="btn-menu" aria-label="Apri il menu" aria-expanded="false" aria-controls="drawer">
-    <svg class="ico-menu" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16"/><path d="M4 12h16"/><path d="M4 18h16"/></svg>
+  <!-- In home il tasto è l'avatar del profilo locale; con un percorso aperto
+       diventa la freccia indietro. Il menu resta lo stesso. -->
+  <button class="icona" id="btn-menu" aria-label="Apri il menu e i tuoi dati" aria-expanded="false" aria-controls="drawer">
+    <svg class="ico-avatar" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="10" r="3"/><path d="M6.6 19a5.8 5.8 0 0 1 10.8 0"/></svg>
     <svg class="ico-indietro" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5"/><path d="m12 19-7-7 7-7"/></svg>
   </button>
-  <span class="marchio"><img class="marchio-simbolo" src="./icons/marchio.svg" alt="" width="26" height="26"><span>Muovi Bologna</span></span>
+  <button class="barra-percorso" id="barra-percorso" hidden aria-label="Apri o riduci il pannello del percorso" aria-expanded="false" aria-controls="sheet">
+    <span id="barra-percorso-testo"></span>
+  </button>
   <span class="spazio"></span>
-  <!-- Con un percorso aperto a sinistra c'è la freccia: il menu resta
-       raggiungibile da qui, così privacy e info non spariscono. -->
-  <button class="icona" id="btn-menu-destra" aria-label="Apri il menu" hidden>
-    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+  <!-- Quando a sinistra c'è la freccia, il menu si apre da qui. -->
+  <button class="icona" id="btn-menu-destra" aria-label="Apri il menu e i tuoi dati" aria-expanded="false" aria-controls="drawer">
+    <svg class="ico-avatar" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="10" r="3"/><path d="M6.6 19a5.8 5.8 0 0 1 10.8 0"/></svg>
   </button>
   <span class="pill-offline" id="pill-offline" hidden>Offline</span>
 </header>

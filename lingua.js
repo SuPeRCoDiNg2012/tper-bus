@@ -43,6 +43,7 @@
     'Chiudi la ricerca': 'Close search',
     'Recenti': 'Recent',
     'Fermate vicine': 'Nearby stops',
+    'Fermate': 'Stops',
     'Nessun risultato.': 'No results.',
     'Nessun risultato': 'No results',
     "Cerca in quest'area": 'Search this area',
@@ -125,7 +126,9 @@
 
     // --- Menu ---
     'Impostazioni': 'Settings',
-    'Apri il menu': 'Open menu',
+    'Apri il menu e i tuoi dati': 'Open menu and your data',
+    'Torna indietro': 'Go back',
+    'Apri o riduci il pannello del percorso': 'Open or collapse the route panel',
     'Chiudi il menu': 'Close menu',
     'Notifiche': 'Notifications',
     'Attiva': 'Turn on',
