@@ -3564,7 +3564,14 @@
       ? distanzaInMetri(navigazione.ultima, passo.salita)
       : null;
     const allaSalita = distanzaSalita != null && distanzaSalita < NAV_SOGLIA_SALITA;
-    if (inCorsa && allaSalita) avvisaCambioLinea(passo, passi[indice - 1]);
+    if (inCorsa && allaSalita) {
+      // Se il cambio è già perso, non si dice di salire: il controllo del
+      // viaggio proporrà l'alternativa da quella fermata.
+      const infoCambio = ritardiPercorso();
+      const cambioPersoQui = !!(infoCambio && infoCambio.cambioPerso &&
+        String(infoCambio.cambioDa) === String(passo.daId));
+      if (!cambioPersoQui) avvisaCambioLinea(passo, passi[indice - 1]);
+    }
 
     let titolo;
     let sotto;
