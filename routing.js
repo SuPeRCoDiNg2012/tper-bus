@@ -748,6 +748,9 @@
           metriCammino * p.PESO_CAMMINO * (pesoCammino - 1)
       });
     }
+    misure.affidabilita = esito.affidabilita != null
+      ? Number(esito.affidabilita)
+      : (Number.isFinite(Number(esito.affidabilitaStorica)) ? Number(esito.affidabilitaStorica) : null);
     misure.ritardoCascata = Math.round(ritardoCascata);
     misure.aggiustamentoOra = Math.round(aggiustamentoOra);
     misure.arrivoStimato = Math.round(esito.arrivo + camminoFinale + ritardoCascata);
@@ -792,6 +795,14 @@
     // percorso con meno metri a piedi, non quello col costo combinato minore.
     if (criterio === 'cammino' && Number.isFinite(Number(misure.metriCammino))) {
       return Number(misure.metriCammino);
+    }
+    // «Più affidabile»: l'affidabilità decide, il tempo resta il criterio di
+    // spareggio. Il valore è già dentro la soglia del 15% calcolata da
+    // `migliore`, quindi non può proporre un percorso molto più lento.
+    if (criterio === 'affidabile') {
+      const rel = Number(misure.affidabilita);
+      const base = Number.isFinite(rel) ? rel : 0.5;
+      return Math.round((1 - Math.max(0, Math.min(1, base))) * 100000 + Number(misure.tempoTotale));
     }
     return Number(misure.costoOttimizzato);
   }

@@ -77,6 +77,7 @@ const OUTBOX_MAX = 16;
 const OUTBOX_MAX_TENTATIVI = 5;
 const OUTBOX_ATTESE = [60, 120, 300, 600, 1200]; // secondi
 const INDICE = 'indice';
+const ACCESSIBILITA_KEY = 'accessibilita-live';
 // Silenzio notturno: un avviso alle 3 fa disattivare tutto. L'ultima corsa è
 // l'eccezione, perché a mezzanotte serve.
 const SILENZIO_DA = 23;
@@ -105,7 +106,10 @@ function origineConsentita(env, richiesta) {
 
 function intestazioni(env) {
   return {
-    'access-control-allow-origin': String(env.ORIGIN || '*').split(',')[0].trim(),
+    // La lettura è pubblica e le scritture restano protette da
+    // `origineConsentita`: `*` evita che il secondo dominio dell'app
+    // (GitHub Pages) resti fuori solo perché il primo è Vercel.
+    'access-control-allow-origin': '*',
     'access-control-allow-methods': 'GET, POST, OPTIONS',
     'access-control-allow-headers': 'content-type',
     'access-control-max-age': '86400',
@@ -220,7 +224,10 @@ function normalizzaPromemoria(elenco) {
       buffer: Number.isFinite(Number(voce.buffer)) ? Math.max(0, Number(voce.buffer)) : null,
       minimo: Number.isFinite(Number(voce.minimo)) ? Math.max(30, Number(voce.minimo)) : null,
       prossimaLinea: String(voce.prossimaLinea || '').slice(0, 8),
-      alternativa: String(voce.alternativa || '').slice(0, 120)
+      alternativa: String(voce.alternativa || '').slice(0, 120),
+      sessione: String(voce.sessione || '').slice(0, 64),
+      evento: String(voce.evento || voce.tag || '').slice(0, 64),
+      indice: Number.isInteger(Number(voce.indice)) ? Number(voce.indice) : null
     }))
     .sort((a, b) => a.quando - b.quando);
 }
@@ -872,7 +879,13 @@ async function controllaGuardia(env, id, record, voce, vapid, adesso) {
         titolo: titolo,
         corpo: corpo,
         fermata: voce.fermata,
-        tag: voce.tag
+        tag: voce.tag,
+        evento: voce.evento || voce.tag,
+        sessione: voce.sessione || '',
+        tipo: voce.tipo || '',
+        linea: voce.linea || '',
+        prossimaLinea: voce.prossimaLinea || '',
+        indice: voce.indice == null ? null : voce.indice
       }),
       vapid
     });
@@ -1146,6 +1159,49 @@ export default {
     // La chiave pubblica serve al browser per iscriversi: è pubblica apposta.
     if (url.pathname === '/config') {
       return json({ chiave: env.VAPID_PUBLIC || '' }, 200, env);
+    }
+    // Accessibilità live condivisa: stato recente per fermata. Non richiede
+    // una sottoscrizione push, ma resta sullo stesso Worker e nello stesso KV.
+    if (url.pathname === '/accessibilita') {
+      // La lettura è pubblica e senza sottoscrizione: non contiene dati
+      // personali. La scrittura resta legata all'origine consentita.
+      if (richiesta.method === 'GET') {
+        const salvato = await env.PUSH_KV.get(ACCESSIBILITA_KEY, 'json');
+        const stati = salvato && salvato.stati && typeof salvato.stati === 'object'
+          ? Object.values(salvato.stati) : [];
+        return json({ stati: stati.filter((voce) => voce && typeof voce === 'object') }, 200, env);
+      }
+      if (richiesta.method !== 'POST') return json({ errore: 'metodo' }, 405, env);
+      if (!origineConsentita(env, richiesta)) return json({ errore: 'origine' }, 403, env);
+      if (troppoTaffrico(richiesta)) return json({ errore: 'troppe-richieste' }, 429, env);
+      let corpo;
+      try { corpo = await richiesta.json(); } catch (errore) { return json({ errore: 'json' }, 400, env); }
+      const fermata = String(corpo && corpo.fermata || '').trim().slice(0, 32);
+      const stato = String(corpo && corpo.stato || '').trim().toLowerCase();
+      if (!/^[A-Za-z0-9_-]{1,32}$/.test(fermata)) return json({ errore: 'fermata' }, 400, env);
+      if (['ok', 'guasto', 'manutenzione'].indexOf(stato) === -1) {
+        return json({ errore: 'stato' }, 400, env);
+      }
+      const salvato = await env.PUSH_KV.get(ACCESSIBILITA_KEY, 'json');
+      const stati = salvato && salvato.stati && typeof salvato.stati === 'object'
+        ? Object.assign({}, salvato.stati) : {};
+      const adesso = Date.now();
+      stati[fermata] = {
+        id: fermata,
+        stato: stato,
+        ascensore: stato,
+        fonte: 'Segnalazione della comunità',
+        ts: adesso,
+        conferme: Math.min(20, (Number(stati[fermata] && stati[fermata].conferme) || 0) + 1)
+      };
+      const recenti = Object.values(stati)
+        .filter((voce) => voce && Number(voce.ts) > adesso - 7 * 24 * 3600 * 1000)
+        .sort((a, b) => Number(b.ts) - Number(a.ts))
+        .slice(0, 200);
+      const compattati = {};
+      recenti.forEach((voce) => { compattati[voce.id] = voce; });
+      await env.PUSH_KV.put(ACCESSIBILITA_KEY, JSON.stringify({ aggiornato: adesso, stati: compattati }));
+      return json({ ok: true, stato: compattati[fermata] }, 200, env);
     }
     if (richiesta.method !== 'POST') return json({ errore: 'metodo' }, 405, env);
     if (!origineConsentita(env, richiesta)) return json({ errore: 'origine' }, 403, env);

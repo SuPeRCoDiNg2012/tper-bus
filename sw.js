@@ -3,8 +3,8 @@
 // Le richieste verso altri domini (mappa, relay degli orari live) non vengono intercettate:
 // gli orari in tempo reale non devono mai arrivare dalla cache.
 
-const CACHE_STATICA = 'muovi-bologna-static-v352';
-const CACHE_DATI = 'muovi-bologna-data-v352';
+const CACHE_STATICA = 'muovi-bologna-static-v355';
+const CACHE_DATI = 'muovi-bologna-data-v355';
 // Mappa: cache non versionata, così la zona salvata sopravvive agli aggiornamenti
 // dell'app. Non entra in pulisciCacheVecchie (che guarda solo i nomi -vN).
 const CACHE_MAPPA = 'muovi-bologna-mappa';
@@ -19,6 +19,7 @@ const ASSET_STATICI = [
   './hellobus.js',
   './avvisi.js',
   './accessibilita.js',
+  './migliorie.js',
   './indirizzi.js',
   './pluscode.js',
   './voce.js',
@@ -69,6 +70,7 @@ const ASSET_DATI = [
   './data/tracciati.json.gz',
   './data/avvisi.json',
   './data/accessibilita.json',
+  './data/accessibilita-live.json',
   './data/indirizzi.json'
 ];
 
@@ -151,15 +153,39 @@ self.addEventListener('notificationclick', (event) => {
   const dati = event.notification.data || {};
   const fermata = dati.fermata || '';
   const linea = dati.linea || '';
-  const destinazione = './' + (fermata
+  // Un avviso del viaggio apre la stessa card di reroute dell'app, non la
+  // fermata generica. I parametri restano nell'URL così funzionano anche quando
+  // la notifica ha aperto l'app da spenta.
+  const evento = dati.evento ? {
+    evento: String(dati.evento),
+    sessione: String(dati.sessione || ''),
+    tipo: String(dati.tipo || ''),
+    titolo: String(dati.titolo || 'Avviso di viaggio'),
+    corpo: String(dati.corpo || ''),
+    nota: String(dati.nota || ''),
+    linea: String(dati.linea || ''),
+    prossimaLinea: String(dati.prossimaLinea || ''),
+    fermata: String(dati.fermata || ''),
+    indice: dati.indice == null ? '' : String(dati.indice),
+    alternativa: String(dati.alternativa || '')
+  } : null;
+  let destinazione = './' + (fermata
     ? '?fermata=' + encodeURIComponent(fermata)
     : (linea ? '?linea=' + encodeURIComponent(linea) : ''));
+  if (evento) {
+    const parametri = new URLSearchParams();
+    Object.keys(evento).forEach((chiave) => {
+      if (evento[chiave] !== '') parametri.set(chiave, evento[chiave]);
+    });
+    destinazione = './?' + parametri.toString();
+  }
   event.waitUntil(
     self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clienti) => {
       const aperto = clienti.find((c) => c.url.indexOf(self.location.origin) === 0);
       if (aperto) {
         aperto.focus();
-        if (fermata) aperto.postMessage({ tipo: 'fermata', id: fermata });
+        if (evento) aperto.postMessage({ tipo: 'evento', evento: evento });
+        else if (fermata) aperto.postMessage({ tipo: 'fermata', id: fermata });
         else if (linea) aperto.postMessage({ tipo: 'linea', nome: linea });
         return null;
       }
@@ -180,7 +206,16 @@ self.addEventListener('push', (event) => {
     tag: dati.tag || 'muovi-bologna-push',
     data: {
       fermata: dati.fermata || '',
-      linea: dati.linea || ''
+      linea: dati.linea || '',
+      evento: dati.evento || '',
+      sessione: dati.sessione || '',
+      tipo: dati.tipo || '',
+      titolo: dati.titolo || '',
+      corpo: dati.corpo || '',
+      nota: dati.nota || '',
+      prossimaLinea: dati.prossimaLinea || '',
+      indice: dati.indice == null ? '' : dati.indice,
+      alternativa: dati.alternativa || ''
     },
     // La corsa «ultima» può arrivare anche dalla notifica locale: stesso tag,
     // sostituzione silenziosa invece di due avvisi per la stessa corsa.
@@ -278,6 +313,7 @@ self.addEventListener('fetch', (event) => {
       url.pathname.endsWith('/posizioni.js') || url.pathname.endsWith('/busone.js') ||
     url.pathname.endsWith('/utilita.js') || url.pathname.endsWith('/hellobus.js') ||
     url.pathname.endsWith('/avvisi.js') || url.pathname.endsWith('/accessibilita.js') ||
+    url.pathname.endsWith('/migliorie.js') ||
     url.pathname.endsWith('/indirizzi.js') || url.pathname.endsWith('/pluscode.js') ||
     url.pathname.endsWith('/voce.js') || url.pathname.endsWith('/stato-servizi.js') ||
     url.pathname.endsWith('/mappa-cache.js') || url.pathname.endsWith('/vista-percorso.js') ||

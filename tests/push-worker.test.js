@@ -991,3 +991,33 @@ test('la guardia rispetta il silenzio notturno e normalizza i campi live', async
   assert.equal(normalizzati[0].inizioCorsa, 61200);
   assert.equal(normalizzati[0].corsaId, 'REG 1');
 });
+
+test('la sessione e l’evento arrivano al payload della guardia', () => {
+  const normalizzati = normalizzaPromemoria([{
+    id: 'g2',
+    quando: Date.now() + 60000,
+    titolo: 'Controllo',
+    tipo: 'guardia-cancellazione',
+    linea: '25',
+    sessione: 'v1-abc',
+    evento: 'guardia-cancellazione-25',
+    indice: 1
+  }]);
+  assert.equal(normalizzati[0].sessione, 'v1-abc');
+  assert.equal(normalizzati[0].evento, 'guardia-cancellazione-25');
+  assert.equal(normalizzati[0].indice, 1);
+});
+
+test('accessibilità live: POST salva, GET restituisce senza sottoscrizione', async () => {
+  const kv = kvFinta();
+  const env = { PUSH_KV: kv };
+  const post = await Worker.fetch(richiesta({ fermata: '10002', stato: 'guasto' }, null, 'accessibilita'), env);
+  assert.equal(post.status, 200);
+  const salvato = JSON.parse(kv.mappa.get('accessibilita-live'));
+  assert.equal(salvato.stati['10002'].ascensore, 'guasto');
+  const get = await Worker.fetch(new Request('https://worker.example/accessibilita'), env);
+  assert.equal(get.status, 200);
+  const corpo = await get.json();
+  assert.equal(corpo.stati.length, 1);
+  assert.equal(corpo.stati[0].id, '10002');
+});

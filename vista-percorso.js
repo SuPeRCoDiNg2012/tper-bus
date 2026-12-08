@@ -339,6 +339,17 @@
       (live == null ? ' <span class="stima">stimati</span>' : '');
   }
 
+  // Affidabilità della singola tratta dallo storico: è il dato che spiega
+  // perché una linea è più fragile, non un verdetto sul viaggio intero.
+  function affidabilitaTrattaHTML(tappa) {
+    const valore = Number(tappa && tappa.affidabilitaStorica);
+    if (!Number.isFinite(valore)) return '';
+    const classe = valore >= 0.75 ? 'buona' : valore >= 0.5 ? 'media' : 'scarsa';
+    const testo = valore >= 0.75 ? 'affidabile' : valore >= 0.5 ? 'qualche ritardo' : 'ritardi frequenti';
+    return ' · <span class="affidabilita ' + classe + '" title="Storico della linea"' +
+      '>linea ' + testo + ' ' + Math.round(valore * 100) + '%</span>';
+  }
+
   /** Itinerario completo di una singola opzione. */
   function dettaglioHTML(e, etichetta) {
     let html = '<div class="viaggio">';
@@ -372,7 +383,8 @@
         '<div class="corsa-corpo">' +
         '<div class="corsa-riga"><span class="corsa-ora">' + hhmm(tappa.partenza) + '</span><span class="corsa-fermata">' + esc(etichetta(tappa.da)) + '</span></div>' +
         '<div class="corsa-info">' + (peopleMover ? 'People mover' : treno ? 'Treno' : tappa.fermate + ' ' + (tappa.fermate === 1 ? 'fermata' : 'fermate')) + ' · ' + Utilita.durata(durata) +
-        ritardoHTML(e, indice) + pedanaHTML(tappa) + (tappa.ultimaCorsa ? ' · <b class="ultima-corsa">ultima corsa</b>' : '') + '</div>' +
+        ritardoHTML(e, indice) + affidabilitaTrattaHTML(tappa) + pedanaHTML(tappa) +
+        (tappa.ultimaCorsa ? ' · <b class="ultima-corsa">ultima corsa</b>' : '') + '</div>' +
         '<div class="corsa-riga"><span class="corsa-ora">' + hhmm(tappa.arrivo) + '</span><span class="corsa-fermata">' + esc(etichetta(tappa.a)) + '</span></div>' +
         '</div></div>';
     });

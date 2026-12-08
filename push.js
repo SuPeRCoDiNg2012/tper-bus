@@ -558,7 +558,13 @@
       });
       if (cancellazione) elenco.push(cancellazione);
     });
-    return elenco;
+    // La sessione lega le notifiche del Worker allo stesso viaggio locale: al
+    // tocco l'app può riaprire la card di reroute invece di una fermata a caso.
+    const sessione = String(scelte.sessione || '').slice(0, 64);
+    return elenco.map((voce) => Object.assign({}, voce, {
+      sessione: sessione,
+      evento: String(voce.tag || '').slice(0, 64)
+    }));
   }
 
   // Silenzio notturno: fra le 23 e le 6 non parte niente, perché un avviso
@@ -598,6 +604,29 @@
     }
   }
 
+  // Stato live di accessibilità condiviso: il Worker conserva le segnalazioni
+  // recenti per fermata. Non è un dato verificato dall'operatore.
+  async function statoAccessibilita() {
+    if (!configurato()) return { esito: 'non-configurato', stati: [] };
+    try {
+      const risposta = await fetch(base() + '/accessibilita', { cache: 'no-store' });
+      if (!risposta.ok) throw new Error('accessibilita ' + risposta.status);
+      const dati = await risposta.json();
+      return { esito: 'ok', stati: dati && Array.isArray(dati.stati) ? dati.stati : [] };
+    } catch (errore) {
+      return { esito: 'errore', stati: [], dettaglio: String(errore && errore.message ? errore.message : errore) };
+    }
+  }
+
+  async function segnalaAccessibilita(fermata, stato) {
+    if (!configurato()) return { esito: 'non-configurato' };
+    try {
+      return await chiama('/accessibilita', { fermata: String(fermata || ''), stato: String(stato || '') });
+    } catch (errore) {
+      return esitoErrore(errore, '/accessibilita');
+    }
+  }
+
   const API = {
     configurato: configurato,
     supportato: supportato,
@@ -605,6 +634,8 @@
     attiva: attiva,
     spegni: spegni,
     sincronizza: sincronizza,
+    statoAccessibilita: statoAccessibilita,
+    segnalaAccessibilita: segnalaAccessibilita,
     preferiti: preferiti,
     pianificaPartenze: pianificaPartenze,
     pianificaControlloRitardo: pianificaControlloRitardo,

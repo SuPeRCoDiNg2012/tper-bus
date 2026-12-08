@@ -318,7 +318,7 @@ test('la freccia da una fermata aperta da link torna al percorso @smoke', async 
   await senzaRete(page);
   await page.goto('/?fermata=100');
   await expect(page.locator('#vista-orari')).toBeVisible();
-  await page.locator('#btn-menu').click();
+  await page.locator('#btn-menu-destra').click();
   await expect(page.locator('#vista-percorso')).toBeVisible();
   await expect(page).not.toHaveURL(/fermata=/);
 });
@@ -336,7 +336,7 @@ test('la direzione della linea resta dopo una fermata e il ritorno', async ({ pa
   const nome = await fermata.innerText();
   await fermata.click();
   await expect(page.locator('#vista-orari')).toBeVisible();
-  await page.locator('#btn-menu').click();
+  await page.locator('#btn-menu-destra').click();
   await expect(page.locator('#vista-linea')).toBeVisible();
   await expect(page.locator('[data-linea-verso]')).toHaveValue(verso);
   await expect(page.locator('[data-fermata-linea]').first()).toHaveText(nome);
@@ -1266,6 +1266,140 @@ test('i tuoi dati elenca le chiavi locali e le FAQ si cercano', async ({ page })
   await expect(page.locator('#pannello-faq')).toBeVisible();
   await page.locator('#faq-cerca').fill('offline');
   await expect(page.locator('#faq-elenco details:not([hidden])')).toHaveCount(1);
+});
+
+// Harness di campo: GPS finto e feed BusOne registrato. Non è una simulazione
+// del browser intero: il percorso resta quello vero del fixture, ma la
+// posizione e il veicolo sono controllati dal test.
+async function gpsFinto(page) {
+  await page.addInitScript(() => {
+    const punto = { coords: { latitude: 44.5012, longitude: 11.3421, accuracy: 8 }, timestamp: Date.now() };
+    Object.defineProperty(navigator, 'geolocation', {
+      configurable: true,
+      value: {
+        getCurrentPosition: (ok) => setTimeout(() => ok(punto), 50),
+        watchPosition: (ok) => { setTimeout(() => ok(punto), 120); return 1; },
+        clearWatch: () => {}
+      }
+    });
+  });
+}
+
+async function busOneFinto(page) {
+  await page.route('**/busone.js', (route) => route.fulfill({
+    status: 200,
+    contentType: 'text/javascript',
+    body: [
+      'window.BusOne = {',
+      '  prepara: function () { return Promise.resolve({ fresco: true, veicoli: [], corse: [] }); },',
+      '  incrociaDati: function () { return { gps: true, ritardo: 120, veicolo: { lat: 44.4985, lon: 11.3401, ts: Date.now() } }; }',
+      '};'
+    ].join('\n')
+  }));
+}
+
+test('il GPS finto avvia la navigazione e il bus live compare sulla mappa', async ({ page }) => {
+  await percorsoFisso(page, [
+    { tipo: 3, linea: '25', da: '10002', a: '1', partenza: 32700, arrivo: 33020, fermate: 3, attesa: 0, camminoPrima: null, forma: 0, capolineaId: '1' },
+    { tipo: 3, linea: '27', da: '1', a: '4305', partenza: 33262, arrivo: 34000, fermate: 2, attesa: 242, camminoPrima: null, forma: 0 }
+  ]);
+  await senzaRete(page);
+  await gpsFinto(page);
+  await busOneFinto(page);
+  await page.goto('/?da=10002&a=4305&g=2026-11-28&o=09:00');
+  await expect(page.locator('.opzione-riga').first()).toBeVisible({ timeout: 20000 });
+  await page.locator('[data-azione="avvia-navigazione"]').first().click();
+  await expect(page.locator('#nav')).toBeVisible();
+  await expect(page.locator('#nav-titolo')).not.toHaveText('Navigazione');
+  await expect(page.locator('#nav-bus')).toBeVisible({ timeout: 20000 });
+  await expect(page.locator('#nav-bus')).toContainText(/Bus \d+/);
+  await expect(page.locator('.bus-nav-marker')).toBeVisible();
+});
+
+test('in navigazione l’offline resta visibile e non cancella il percorso', async ({ page }) => {
+  await percorsoFisso(page);
+  await senzaRete(page);
+  await gpsFinto(page);
+  await page.goto('/?da=10002&a=4305&g=2026-11-28&o=09:00');
+  await expect(page.locator('.opzione-riga').first()).toBeVisible({ timeout: 20000 });
+  await page.locator('[data-azione="avvia-navigazione"]').first().click();
+  await expect(page.locator('#nav')).toBeVisible();
+  await page.context().setOffline(true);
+  await page.evaluate(() => window.dispatchEvent(new Event('offline')));
+  await expect(page.locator('#nav-offline')).toBeVisible();
+  await expect(page.locator('#nav')).toBeVisible();
+  await page.context().setOffline(false);
+  await page.evaluate(() => window.dispatchEvent(new Event('online')));
+  await expect(page.locator('#nav-offline')).toBeHidden();
+});
+
+test('le interruzioni verificate compaiono sulla mappa e offrono un’alternativa', async ({ page }) => {
+  const oggi = new Date();
+  const iso = oggi.getFullYear() + '-' + String(oggi.getMonth() + 1).padStart(2, '0') + '-' + String(oggi.getDate()).padStart(2, '0');
+  await senzaRete(page);
+  await page.route('**/data/avvisi.json*', (route) => route.fulfill({
+    status: 200,
+    contentType: 'application/json',
+    body: JSON.stringify({
+      schema: 1,
+      avvisi: [{
+        id: 'test-interruzione',
+        titolo: 'Linea 25 sospesa per guasto',
+        testo: 'Tratto sospeso, usare la linea 27.',
+        url: 'https://example.test/avviso',
+        fonte: 'Test',
+        validFrom: iso,
+        validTo: iso,
+        gravita: 'alta',
+        verificato: true,
+        linee: ['25'],
+        fermate: ['10002']
+      }]
+    })
+  }));
+  await page.goto('/');
+  await expect(page.locator('#btn-interruzioni')).toBeVisible({ timeout: 20000 });
+  await page.locator('#btn-interruzioni').click();
+  await expect(page.locator('#pannello-interruzioni')).toContainText('Linea 25 sospesa');
+  await expect(page.locator('#pannello-interruzioni')).toContainText('Cerca alternativa senza 25');
+});
+
+test('lo stato live di accessibilità è nella scheda fermata e non è un dato verificato', async ({ page }) => {
+  await senzaRete(page);
+  await page.route('**/data/accessibilita-live.json*', (route) => route.fulfill({
+    status: 200,
+    contentType: 'application/json',
+    body: JSON.stringify({
+      schema: 1,
+      fonte: 'Test',
+      stati: [{ id: '10002', ascensore: 'guasto', accesso: 'ok', fonte: 'Segnalazione di prova', ts: Date.now() }]
+    })
+  }));
+  await page.goto('/?fermata=10002');
+  await expect(page.locator('#vista-orari')).toBeVisible({ timeout: 20000 });
+  await expect(page.locator('#vista-orari')).toContainText('Accessibilità della fermata');
+  await expect(page.locator('#vista-orari')).toContainText('Ascensore guasto');
+  await expect(page.locator('#vista-orari')).toContainText('non sono verificate');
+});
+
+test('dal riepilogo si salva il viaggio feriale e il riepilogo settimanale compare nelle impostazioni', async ({ page }) => {
+  await percorsoFisso(page);
+  await senzaRete(page);
+  await page.goto('/?da=10002&a=4305&g=2026-11-28&o=09:00');
+  await expect(page.locator('.opzione-riga').first()).toBeVisible({ timeout: 20000 });
+  await page.locator('.pendolarismo-salva').click();
+  await expect(page.locator('#menu-pendolarismo-nota')).toContainText('→');
+  await apriImpostazioni(page);
+  await expect(page.locator('#menu-pendolarismo-nota')).toContainText('→');
+  await expect(page.locator('#menu-pendolarismo-riepilogo')).toBeVisible();
+});
+
+test('un evento push apre la card del viaggio anche da un link', async ({ page }) => {
+  await percorsoFisso(page);
+  await senzaRete(page);
+  await page.goto('/?da=10002&a=4305&g=2026-11-28&o=09:00&evento=guardia-ritardo&titolo=Ritardo%20di%20prova&testo=Il%20bus%20%C3%A8%20in%20ritardo');
+  await expect(page.locator('#avviso-visivo')).toBeVisible({ timeout: 20000 });
+  await expect(page.locator('#avviso-visivo-titolo')).toHaveText('Ritardo di prova');
 });
 
 test('?debug=1 apre la diagnostica di campo senza cambiare la scheda', async ({ page }) => {

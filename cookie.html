@@ -61,6 +61,9 @@
     <tr><td><code>tperzc_linee_evitate_v1</code></td><td>Elenco di linee</td><td>Non proporre quelle linee nei percorsi</td></tr>
     <tr><td><code>tperzc_onboarding_visto_v1</code></td><td>Sì/no</td><td>Non ripetere l'invito iniziale</td></tr>
     <tr><td><code>tperzc_feriale_v1</code></td><td>Ora, preferito e giorno dell'ultimo invio</td><td>Promemoria dal lunedì al venerdì</td></tr>
+    <tr><td><code>tperzc_affidabile_v1</code></td><td>Sì/no</td><td>Preferire i percorsi con migliore affidabilità storica</td></tr>
+    <tr><td><code>tperzc_step_free_v1</code></td><td>Sì/no</td><td>Escludere le fermate con guasto live agli ascensori o agli accessi</td></tr>
+    <tr><td><code>tperzc_feedback_avvisi_v1</code></td><td>Conteggi e ultimo tipo di avviso</td><td>Migliorare gli avvisi e rispettare il silenzio di 15 minuti</td></tr>
     <tr><td><code>tperzc_schermo_v1</code></td><td>Sì/no</td><td>Tenere acceso lo schermo mentre guardi gli orari</td></tr>
     <tr><td colspan="3"><b>Tratta e luoghi</b></td></tr>
     <tr><td><code>tperzc_tratta_v2</code></td><td>Fermate scelte e orario</td><td>Riaprire l'app sull'ultimo percorso</td></tr>
@@ -68,9 +71,11 @@
     <tr><td><code>tperzc_recenti_v2</code></td><td>Fermate e indirizzi</td><td>Elenco «percorsi recenti»</td></tr>
     <tr><td><code>tperzc_preferiti_v1</code></td><td>Casa e lavoro</td><td>Scorciatoie nel pannello</td></tr>
     <tr><td><code>tperzc_viaggi_salvati_v1</code></td><td>Partenza, destinazione e ora</td><td>Viaggi salvati nel menu</td></tr>
+    <tr><td><code>tperzc_navigazione_v1</code></td><td>Passo raggiunto e ora</td><td>Offrire di riprendere una navigazione interrotta</td></tr>
     <tr><td colspan="3"><b>Cache dati</b></td></tr>
     <tr><td><code>tperzc_fermate_v2</code>, <code>tperzc_linee_v2</code>, <code>tperzc_colori_v1</code>, <code>tperzc_versione_dati_v1</code>, <code>tperzc_avvisi_v1</code></td><td>Elenchi, colori delle linee e versione dell'ultimo aggiornamento</td><td>Avvio più rapido, uso offline e controllo giornaliero dei dati</td></tr>
     <tr><td><code>tperzc_piedi_v4</code></td><td>Tempi e geometrie a piedi</td><td>Non ricalcolare gli stessi tratti</td></tr>
+    <tr><td><code>tperzc_accessibilita_live_v1</code></td><td>Stato recente di ascensori e accessi, con ora</td><td>Mostrare il dato live anche senza rete, dichiarando quando è vecchio</td></tr>
     <tr><td colspan="3"><b>Dati tecnici</b></td></tr>
     <tr><td><code>tperzc_errori_v1</code></td><td>Ultimi errori dell'app</td><td>Diagnosi, visibile solo a te nel pannello «admin»</td></tr>
     <tr><td><code>tperzc_proxy</code>, <code>tperzc_relay</code></td><td>Indirizzo del relay</td><td>Solo se ne imposti uno tuo</td></tr>
@@ -126,6 +131,9 @@
     <tr><td><code>tperzc_linee_evitate_v1</code></td><td>List of lines</td><td>Doesn't propose those lines in routes</td></tr>
     <tr><td><code>tperzc_onboarding_visto_v1</code></td><td>Yes/no</td><td>Doesn't repeat the initial prompt</td></tr>
     <tr><td><code>tperzc_feriale_v1</code></td><td>Time, favourite and last-sent day</td><td>Weekday reminder</td></tr>
+    <tr><td><code>tperzc_affidabile_v1</code></td><td>Yes/no</td><td>Prefer routes with better historical reliability</td></tr>
+    <tr><td><code>tperzc_step_free_v1</code></td><td>Yes/no</td><td>Exclude stops with a live lift or access failure</td></tr>
+    <tr><td><code>tperzc_feedback_avvisi_v1</code></td><td>Counts and last alert type</td><td>Improve alerts and honour the 15-minute silence</td></tr>
     <tr><td><code>tperzc_schermo_v1</code></td><td>Yes/no</td><td>Keep the screen on while you look at departures</td></tr>
     <tr><td colspan="3"><b>Route and places</b></td></tr>
     <tr><td><code>tperzc_tratta_v2</code></td><td>Chosen stops and time</td><td>Reopens the app on the last route</td></tr>
@@ -133,9 +141,11 @@
     <tr><td><code>tperzc_recenti_v2</code></td><td>Stops and addresses</td><td>"Recent routes" list</td></tr>
     <tr><td><code>tperzc_preferiti_v1</code></td><td>Home and work</td><td>Shortcuts in the panel</td></tr>
     <tr><td><code>tperzc_viaggi_salvati_v1</code></td><td>Departure, destination and time</td><td>Saved trips in the menu</td></tr>
+    <tr><td><code>tperzc_navigazione_v1</code></td><td>Current step and time</td><td>Offers to resume an interrupted navigation</td></tr>
     <tr><td colspan="3"><b>Data cache</b></td></tr>
     <tr><td><code>tperzc_fermate_v2</code>, <code>tperzc_linee_v2</code>, <code>tperzc_colori_v1</code>, <code>tperzc_avvisi_v1</code></td><td>Line lists and colours</td><td>Faster start and offline use</td></tr>
     <tr><td><code>tperzc_piedi_v4</code></td><td>Walking times and geometries</td><td>Doesn't recalculate the same stretches</td></tr>
+    <tr><td><code>tperzc_accessibilita_live_v1</code></td><td>Recent lift and access status, with time</td><td>Shows live data offline too, declaring when it is old</td></tr>
     <tr><td colspan="3"><b>Technical data</b></td></tr>
     <tr><td><code>tperzc_errori_v1</code></td><td>Last app errors</td><td>Diagnosis, visible only to you in the "admin" panel</td></tr>
     <tr><td><code>tperzc_proxy</code>, <code>tperzc_relay</code></td><td>Relay address</td><td>Only if you set one yourself</td></tr>

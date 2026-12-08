@@ -546,6 +546,33 @@ test('l\'affidabilità storica guida la scelta anche senza dati live', async () 
   assert.equal(routing.migliore([incerta, puntuale], { criterio: 'combinato' }), puntuale);
 });
 
+test('il criterio affidabile sceglie l\'alternativa storica migliore entro il 15%', async () => {
+  const routing = await caricaRouting(dati([]));
+  routing.impostaIntelligenza(require('../intelligenza'));
+  const puntuale = esitoFinto([
+    tappaFinta('20', 600, 1100, 4, 300),
+    tappaFinta('27', 1200, 2000, 4, 600)
+  ]);
+  const incerta = esitoFinto([
+    tappaFinta('20', 600, 1100, 4, 300),
+    tappaFinta('25', 1200, 2030, 4, 630)
+  ]);
+  puntuale.affidabilitaStorica = 0.9;
+  incerta.affidabilitaStorica = 0.3;
+  routing.punteggio(puntuale);
+  routing.punteggio(incerta);
+  // 30 secondi in più su circa 23 minuti: dentro la soglia del 15%.
+  assert.equal(routing.graduatoria([incerta, puntuale], { criterio: 'affidabile' })[0], puntuale);
+
+  const moltoPiuLenta = esitoFinto([
+    tappaFinta('20', 600, 1100, 4, 300),
+    tappaFinta('25', 1200, 2600, 4, 1200)
+  ]);
+  moltoPiuLenta.affidabilitaStorica = 0.99;
+  routing.punteggio(moltoPiuLenta);
+  assert.equal(routing.graduatoria([moltoPiuLenta, puntuale], { criterio: 'affidabile' })[0], puntuale);
+});
+
 test('la fascia di punta pesa solo nel criterio combinato', async () => {
   const routing = await caricaRouting(dati([]));
   routing.impostaIntelligenza(require('../intelligenza'));

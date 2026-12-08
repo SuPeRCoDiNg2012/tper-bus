@@ -9,6 +9,7 @@
   const Hellobus = window.Hellobus;
   const Avvisi = window.Avvisi;
   const Accessibilita = window.Accessibilita;
+  const Migliorie = window.Migliorie;
   const Indirizzi = window.Indirizzi;
   const PlusCode = window.PlusCode;
   const Voce = window.Voce;
@@ -61,6 +62,7 @@
   const K_CAMMINATA = 'tperzc_camminata_v1';
   const K_MAX_CAMBI = 'tperzc_max_cambi_v1';
   const K_MENO_CAMMINO = 'tperzc_meno_cammino_v1';
+  const K_AFFIDABILE = 'tperzc_affidabile_v1';
   const K_FERMATE_EVITATE = 'tperzc_fermate_evitate_v1';
   const K_ABBONAMENTO = 'tperzc_abbonamento_v1';
   const K_EVITATE = 'tperzc_linee_evitate_v1';
@@ -77,7 +79,13 @@
   const K_ACCESSIBILITA_DATI = 'tperzc_accessibilita_dati_v1';
   const K_VOCE = 'tperzc_voce_navigazione_v1';
   const K_AVVISI_VISIVI = 'tperzc_avvisi_visivi_v1';
+  const K_INVITO_AVVISI = 'tperzc_invito_avvisi_v1';
+  const K_FEEDBACK_AVVISI = 'tperzc_feedback_avvisi_v1';
+  const K_STEP_FREE = 'tperzc_step_free_v1';
+  const K_ACCESSIBILITA_LIVE = 'tperzc_accessibilita_live_v1';
+  const K_SESSIONE = 'tperzc_sessione_viaggio_v1';
   const ACCESSIBILITA_TTL = 6 * 60 * 60 * 1000;
+  const ACCESSIBILITA_LIVE_TTL = 10 * 60 * 1000;
   const K_INDIRIZZI = 'tperzc_indirizzi_v2';
   // Storico delle osservazioni live: linea, giorno, ora e ritardo. La v2
   // teneva solo una media per linea e resta nel telefono come dato vecchio.
@@ -91,6 +99,9 @@
   const K_PUSH_RITARDI = 'tperzc_push_ritardi_v1';
   const K_PUSH_PROVA = 'tperzc_push_prova_v1';
   const K_GUARDIA = 'tperzc_guardia_v1';
+  const K_FERIALE = 'tperzc_feriale_v1';
+  const K_BRIEFING = 'tperzc_briefing_v1';
+  const K_NAV = 'tperzc_navigazione_v1';
   const K_MAPPA_AGGIORNATA = 'tperzc_mappa_aggiornata_v1';
   // Livello delle zone: l'unica scelta di visualizzazione che l'utente fa a
   // mano. Resta nel telefono, senza account.
@@ -150,7 +161,7 @@
   // `stato`: idle | ok | errore. In errore senza cache il banner dice
   // «non disponibili» invece di far credere che non ci siano avvisi.
   const avvisiStato = { stato: 'idle', dati: null, ts: 0, errore: null };
-  const accessibilitaStato = { stato: 'idle', dati: null, ts: 0, errore: null };
+  const accessibilitaStato = { stato: 'idle', dati: null, ts: 0, errore: null, live: null, liveTs: 0, liveErrore: null };
   const voceNavigazione = { ultimo: null };
   let coloriLinee = {};
   let aggiornato = null;
@@ -245,11 +256,34 @@
 
   function impostaMenoCammino(attivo) {
     scrivi(K_MENO_CAMMINO, attivo ? '1' : '0');
+    if (attivo) scrivi(K_AFFIDABILE, '0');
+    const check = $('check-affidabile');
+    if (check && check.checked) check.checked = false;
     routing.chiave = null;
     if (sel.partenza && sel.destinazione) calcolaPercorso();
   }
 
+  // La preferenza per l'affidabilità non è un verdetto: sceglie, tra i
+  // percorsi entro il 15% dal più veloce, quello con lo storico migliore.
+  // Senza osservazioni sufficienti il costo resta neutro.
+  function affidabilePreferito() {
+    return leggi(K_AFFIDABILE) === '1';
+  }
+
+  function impostaAffidabile(attivo) {
+    scrivi(K_AFFIDABILE, attivo ? '1' : '0');
+    if (attivo) scrivi(K_MENO_CAMMINO, '0');
+    const check = $('check-meno-cammino');
+    if (check && check.checked) check.checked = false;
+    routing.chiave = null;
+    if (sel.partenza && sel.destinazione) calcolaPercorso();
+    mostraToast(attivo
+      ? 'Priorità alle corse più affidabili, entro il 15% di tempo in più'
+      : 'Criterio equilibrato ripristinato');
+  }
+
   function criterioPercorso() {
+    if (affidabilePreferito()) return 'affidabile';
     return menoCammino() ? 'cammino' : CRITERIO_PERCORSO;
   }
 
@@ -364,12 +398,17 @@
   // Una sola proposta di reroute per evento: il percorso non cambia finché
   // l'utente non preme «Accetta». `ignorati` evita di riproporre lo stesso
   // evento per tutta la navigazione.
-  const reroute = { proposto: null, ignorati: {}, calcolo: false };
+  const reroute = { proposto: null, ignorati: {}, calcolo: false, inAttesa: null };
   let timerReroute = null;
   let timerReroutePrimo = null;
   // Un avviso alla volta, senza timer che lo facciano sparire: la coda serve
   // solo quando due eventi arrivano insieme.
   const avvisoVisivoStato = { corrente: null, coda: [], tag: null, focus: null };
+  let eventoPushInAttesa = null;
+  let eventoPushTentativi = 0;
+  let timerFeedbackAvviso = null;
+  let ultimoAvvisoConfermato = null;
+  let markerBusNavigazione = null;
   let markerUtente = null;
   let markerUtenteAggiunto = false;
   let gpsWatch = null;
@@ -1166,6 +1205,7 @@
       avvisiStato.ts = Number(salvato.ts) || 0;
       avvisiStato.stato = 'ok';
       aggiornaBannerAvvisi();
+      aggiornaInterruzioni();
     }
     if (!forza && salvato && Date.now() - (Number(salvato.ts) || 0) < AVVISI_TTL) return;
     try {
@@ -1186,6 +1226,7 @@
       if (!avvisiStato.dati) avvisiStato.stato = 'errore';
     }
     aggiornaBannerAvvisi();
+    aggiornaInterruzioni();
     // Lo stato della linea e gli avvisi della fermata leggono questo stesso
     // stato: se arriva dopo il primo disegno, la vista aperta si aggiorna.
     if (vistaAttiva === 'linea') renderLinea();
@@ -1254,10 +1295,148 @@
       .map((voce) => voce.id);
   }
 
+  function stepFreePreferito() {
+    return leggi(K_STEP_FREE) === '1';
+  }
+
+  function statoAccessibilitaLive(id) {
+    if (!Migliorie || !accessibilitaStato.live) return null;
+    return Migliorie.statoLive(accessibilitaStato.live, id, Date.now(), ACCESSIBILITA_LIVE_TTL);
+  }
+
+  function fermateLiveNonStepFree() {
+    if (!Migliorie || !accessibilitaStato.live) return [];
+    return accessibilitaStato.live.stati
+      .filter((voce) => Migliorie.stepFree(Migliorie.statoLive(accessibilitaStato.live, voce.id, Date.now(), ACCESSIBILITA_LIVE_TTL)) === false)
+      .map((voce) => voce.id);
+  }
+
+  function accessibilitaLiveValida(dati) {
+    return !!(Migliorie && dati && (Array.isArray(dati.stati) || Array.isArray(dati.fermate)));
+  }
+
+  function leggiAccessibilitaLiveSalvata() {
+    const salvato = leggiJSON(K_ACCESSIBILITA_LIVE);
+    if (!salvato || !accessibilitaLiveValida(salvato.dati)) return null;
+    return salvato;
+  }
+
+  async function caricaAccessibilitaLive(forza) {
+    if (!Migliorie) return;
+    const salvato = leggiAccessibilitaLiveSalvata();
+    if (salvato && !forza) {
+      accessibilitaStato.live = Migliorie.normalizzaAccessibilitaLive(salvato.dati);
+      accessibilitaStato.liveTs = Number(salvato.ts) || 0;
+      if (Date.now() - accessibilitaStato.liveTs < ACCESSIBILITA_LIVE_TTL) return;
+    }
+    const stati = [];
+    try {
+      const risposta = await fetchConTimeout(baseDatiAggiornamento() + 'accessibilita-live.json?aggiorna=' + Date.now(),
+        TIMEOUT_FETCH, { tentativi: 1, cache: 'no-store' });
+      if (risposta.ok) {
+        const dati = await risposta.json();
+        if (accessibilitaLiveValida(dati)) {
+          Migliorie.normalizzaAccessibilitaLive(dati).stati.forEach((voce) => stati.push(voce));
+        }
+      }
+    } catch (errore) { /* il feed operatore può mancare */ }
+    // Le segnalazioni della comunità arrivano dal Worker: non sostituiscono il
+    // feed, lo integrano. In caso di conflitto vince il dato più recente.
+    if (window.Push && typeof Push.statoAccessibilita === 'function' && Push.configurato()) {
+      try {
+        const esito = await Push.statoAccessibilita();
+        const elenco = esito && Array.isArray(esito.stati) ? esito.stati : [];
+        if (elenco.length) {
+          Migliorie.normalizzaAccessibilitaLive({ stati: elenco }).stati.forEach((voce) => stati.push(voce));
+        }
+      } catch (errore) { /* senza Worker resta il feed operatore */ }
+    }
+    const perId = new Map();
+    stati.forEach((voce) => {
+      const precedente = perId.get(voce.id);
+      if (!precedente || Number(voce.ts || 0) >= Number(precedente.ts || 0)) perId.set(voce.id, voce);
+    });
+    accessibilitaStato.live = Migliorie.normalizzaAccessibilitaLive({
+      aggiornato: new Date().toISOString(),
+      fonte: 'Dati operatore e segnalazioni della comunità',
+      stati: Array.from(perId.values())
+    });
+    accessibilitaStato.liveTs = Date.now();
+    accessibilitaStato.liveErrore = null;
+    try { scrivi(K_ACCESSIBILITA_LIVE, JSON.stringify({ ts: accessibilitaStato.liveTs, dati: accessibilitaStato.live })); } catch (errore) { /* storage pieno */ }
+    if (vistaAttiva === 'orari' && fermataLive()) renderLive();
+    else if (vistaAttiva === 'percorso' && (stepFreePreferito() || accessibilitaPreferita()) &&
+      (sel.partenza || sel.destinazione)) renderPercorso();
+  }
+
+  function impostaStepFree(attivo) {
+    scrivi(K_STEP_FREE, attivo ? '1' : '0');
+    const check = $('check-step-free');
+    if (check && check.checked !== !!attivo) check.checked = !!attivo;
+    if (sel.partenza && sel.destinazione) {
+      routing.chiave = null;
+      routing.recupero = null;
+      routing.recuperoChiave = null;
+      calcolaPercorso();
+    } else renderPercorso();
+    mostraToast(attivo
+      ? 'Percorsi step-free: escluse le fermate con guasto live o dato non accessibile'
+      : 'Filtro step-free spento');
+  }
+
+  function htmlAccessibilitaFermata(fermata) {
+    if (!Accessibilita || !fermata) return '';
+    const record = Accessibilita.record(accessibilitaStato.dati, fermata.id);
+    const live = statoAccessibilitaLive(fermata.id);
+    const liveTesto = live
+      ? 'Ascensore ' + Migliorie.etichettaStatoAccessibilita(live.ascensore) +
+        (live.accesso && live.accesso !== 'sconosciuto' ? ' · accesso ' + Migliorie.etichettaStatoAccessibilita(live.accesso) : '') +
+        (live.ts ? ' · ' + new Date(live.ts).toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' }) : '') +
+        (live.fonte ? ' · ' + live.fonte : '')
+      : 'Nessuno stato live recente: non significa che l\'ascensore funzioni.';
+    return '<div class="access-fermata">' +
+      '<div class="access-fermata-testa">' + Icone.svg('accessibility', 15) +
+      '<b>Accessibilità della fermata</b></div>' +
+      '<p>' + esc(Accessibilita.descrizione(record, 'it')) + '</p>' +
+      '<p class="' + (live && Migliorie.stepFree(live) === false ? 'access-live-guasto' : '') + '">' + esc(liveTesto) + '</p>' +
+      '<div class="access-segnala">' +
+      '<button type="button" class="btn btn-tenue" data-azione="access-live-guasto" data-fermata="' + esc(fermata.id) + '">Segnala ascensore guasto</button>' +
+      '<button type="button" class="btn btn-tenue" data-azione="access-live-ok" data-fermata="' + esc(fermata.id) + '">Segnala funzionante</button>' +
+      '</div>' +
+      '<p class="micro">Le segnalazioni della comunità non sono verificate dall\'operatore e valgono solo se recenti.</p>' +
+      '</div>';
+  }
+
+  async function segnalaAccessibilita(fermata, stato) {
+    if (!fermata || !window.Push || typeof Push.segnalaAccessibilita !== 'function') {
+      mostraToast('Segnalazioni live non disponibili: manca il collegamento al servizio');
+      return;
+    }
+    try {
+      const esito = await Push.segnalaAccessibilita(fermata.id, stato);
+      if (!esito || esito.esito === 'errore') throw new Error('segnalazione non inviata');
+      const voce = {
+        id: String(fermata.id), stato: stato, ascensore: stato,
+        fonte: 'Segnalazione della comunità', ts: Date.now(), conferme: 1
+      };
+      const elenco = (accessibilitaStato.live ? accessibilitaStato.live.stati.slice() : [])
+        .filter((v) => v.id !== voce.id).concat([voce]);
+      accessibilitaStato.live = Migliorie.normalizzaAccessibilitaLive({ stati: elenco });
+      accessibilitaStato.liveTs = Date.now();
+      try { scrivi(K_ACCESSIBILITA_LIVE, JSON.stringify({ ts: accessibilitaStato.liveTs, dati: accessibilitaStato.live })); } catch (errore) { /* pieno */ }
+      renderLive();
+      mostraToast(stato === 'guasto' ? 'Ascensore segnalato guasto' : 'Ascensore segnalato funzionante');
+    } catch (errore) {
+      mostraToast('Segnalazione non inviata: riprova quando sei online');
+    }
+  }
+
   // Solo le fermate dichiarate non accessibili vengono escluse. Quelle
   // sconosciute restano neutrali: manca il dato, non la possibilità di salire.
   function esclusioniPercorso() {
-    return accessibilitaPreferita() ? fermateNonAccessibili() : [];
+    const base = (accessibilitaPreferita() || stepFreePreferito()) ? fermateNonAccessibili() : [];
+    if (!stepFreePreferito()) return base;
+    return base.concat(fermateLiveNonStepFree());
   }
 
   function opzioniFermate() {
@@ -1283,10 +1462,14 @@
   }
 
   function htmlAccessibilitaPercorso(esito) {
-    if (!accessibilitaPreferita() || !Accessibilita) return '';
+    if ((!accessibilitaPreferita() && !stepFreePreferito()) || !Accessibilita) return '';
     const ids = idsPercorso(esito);
     if (!ids.length) return '';
     const riepilogo = Accessibilita.riepilogo(accessibilitaStato.dati, ids);
+    const liveGuaste = ids.filter((id) => {
+      const live = statoAccessibilitaLive(id);
+      return live && Migliorie && Migliorie.stepFree(live) === false;
+    });
     let testo;
     if (!riepilogo.noti) {
       testo = 'Filtro attivo, ma nessuna fermata del percorso ha un dato verificato: non è stata esclusa nessuna fermata sconosciuta.';
@@ -1297,6 +1480,12 @@
     } else {
       testo = 'Tutte le fermate del percorso hanno un dato verificato (' +
         Accessibilita.etichetta(riepilogo.livello) + ').';
+    }
+    if (liveGuaste.length) {
+      testo += ' Step-free: ' + liveGuaste.length +
+        (liveGuaste.length === 1 ? ' fermata con ascensore o accesso guasto.' : ' fermate con ascensore o accesso guasto.');
+    } else if (stepFreePreferito()) {
+      testo += ' Step-free: nessun guasto live recente sulle fermate del percorso; le fermate senza dato restano neutre.';
     }
     return '<div class="access-riepilogo">' + Icone.svg('accessibility', 15) +
       '<span><b>Accessibilità</b> ' + esc(testo) + '</span></div>';
@@ -1315,8 +1504,9 @@
         ? 'Escluse ' + escluse + (escluse === 1 ? ' fermata dichiarata non accessibile.' : ' fermate dichiarate non accessibili.')
         : 'Nessuna fermata ha un dato «non accessibile»: le sconosciute restano neutrali e non vengono escluse.') +
       '</p>' +
-      '<div class="access-step-free"><label><input type="checkbox" disabled> Percorso step-free</label>' +
-      '<span class="micro">Non disponibile: serve il grafo verificato di ingressi, binari e ascensori. Il dataset attuale non lo contiene.</span></div>' +
+      '<div class="access-step-free"><label for="check-step-free"><input type="checkbox" id="check-step-free"' +
+      (stepFreePreferito() ? ' checked' : '') + '> Percorso step-free</label>' +
+      '<span class="micro">Usa gli stati live recenti di ascensore, accesso e banchina. Un guasto recente esclude la fermata; un dato assente resta neutro. La copertura dipende dalle fonti disponibili.</span></div>' +
       '</div>';
   }
 
@@ -1676,6 +1866,7 @@
       nascondiAvvisoMappa();
       aggiungiLivelliPercorso();
       aggiornaMarker();
+      aggiornaInterruzioni();
       inquadra(false);
       disegnaTracciato();
       const scala = $('mappa-scala');
@@ -3450,10 +3641,73 @@
     }).catch(() => { /* il browser può non esporre getNotifications */ });
   }
 
+  function statoFeedbackAvvisi() {
+    const salvato = leggiJSON(K_FEEDBACK_AVVISI);
+    return Migliorie ? Migliorie.normalizzaFeedback(salvato) : (salvato || {});
+  }
+
+  function salvaFeedbackAvvisi(stato) {
+    try { scrivi(K_FEEDBACK_AVVISI, JSON.stringify(stato)); } catch (errore) { /* storage pieno */ }
+    aggiornaNotaFeedbackAvvisi();
+  }
+
+  function avvisiSilenziati() {
+    return !!(Migliorie && Migliorie.silenzioAttivo(statoFeedbackAvvisi(), Date.now()));
+  }
+
+  function registraFeedbackAvviso(esito, tipo, chiave) {
+    if (!Migliorie) return;
+    salvaFeedbackAvvisi(Migliorie.registraFeedback(statoFeedbackAvvisi(), tipo, esito, chiave, Date.now()));
+  }
+
+  function mostraFeedbackAvviso() {
+    const box = $('feedback-avviso');
+    if (!box || !ultimoAvvisoConfermato) return;
+    box.hidden = false;
+    const testo = $('feedback-avviso-testo');
+    if (testo) testo.textContent = 'Era corretto? «' + (ultimoAvvisoConfermato.titolo || 'Avviso') + '»';
+    clearTimeout(timerFeedbackAvviso);
+    timerFeedbackAvviso = setTimeout(() => {
+      box.hidden = true;
+      ultimoAvvisoConfermato = null;
+    }, 12000);
+  }
+
+  function rispondiFeedbackAvviso(corretto) {
+    if (!ultimoAvvisoConfermato) return;
+    registraFeedbackAvviso(corretto ? 'corretto' : 'errato', ultimoAvvisoConfermato.tipo, ultimoAvvisoConfermato.chiave);
+    const box = $('feedback-avviso');
+    if (box) box.hidden = true;
+    ultimoAvvisoConfermato = null;
+    clearTimeout(timerFeedbackAvviso);
+    mostraToast(corretto ? 'Grazie: avviso confermato' : 'Grazie: segnalazione registrata');
+  }
+
+  function silenziaAvvisi(minuti) {
+    if (!Migliorie) return;
+    salvaFeedbackAvvisi(Migliorie.silenzia(statoFeedbackAvvisi(), minuti || 15, Date.now()));
+    const box = $('feedback-avviso');
+    if (box) box.hidden = true;
+    ultimoAvvisoConfermato = null;
+    mostraToast('Avvisi visivi in pausa per ' + (minuti || 15) + ' minuti');
+  }
+
+  function aggiornaNotaFeedbackAvvisi() {
+    const nota = $('menu-avvisi-feedback-nota');
+    if (!nota || !Migliorie) return;
+    nota.textContent = Migliorie.riepilogoFeedback(statoFeedbackAvvisi()).testo;
+    const silenzio = $('menu-avvisi-silenzia');
+    if (silenzio) {
+      const attivo = Migliorie.silenzioAttivo(statoFeedbackAvvisi(), Date.now());
+      silenzio.textContent = attivo ? 'Avvisi in pausa' : 'Silenzia 15 minuti';
+      silenzio.disabled = attivo;
+    }
+  }
+
   // Un avviso alla volta: se ne arriva un secondo mentre il primo è aperto,
   // aspetta il suo turno invece di sovrascriverlo. Nessun timer lo cancella.
   function avvisoViaggio(tipo, titolo, testo, nota, chiave) {
-    if (!avvisiVisiviAttivi()) return false;
+    if (!avvisiVisiviAttivi() || avvisiSilenziati()) return false;
     const k = chiave || (tipo + ':' + titolo);
     if (navigazione.avvisiFatti[k]) return false;
     navigazione.avvisiFatti[k] = true;
@@ -3476,6 +3730,7 @@
   function mostraAvvisoVisivo(opzioni) {
     const overlay = $('avviso-visivo');
     if (!overlay) return;
+    registraFeedbackAvviso('mostrato', opzioni.tipo, opzioni.chiave || opzioni.titolo);
     avvisoVisivoStato.corrente = opzioni;
     // Con più avvisi in coda il focus originale non va perso: il pulsante
     // dell'avviso precedente sta per sparire.
@@ -3515,6 +3770,16 @@
     chiudiNotificaAvviso(avvisoVisivoStato.tag);
     const overlay = $('avviso-visivo');
     if (overlay) overlay.hidden = true;
+    const confermato = avvisoVisivoStato.corrente;
+    if (confermato && confermato.chiave) {
+      registraFeedbackAvviso('confermato', confermato.tipo, confermato.chiave);
+      ultimoAvvisoConfermato = {
+        tipo: confermato.tipo,
+        chiave: confermato.chiave,
+        titolo: confermato.titolo || 'Avviso'
+      };
+      mostraFeedbackAvviso();
+    }
     const focus = avvisoVisivoStato.focus;
     avvisoVisivoStato.corrente = null;
     avvisoVisivoStato.tag = null;
@@ -3522,7 +3787,7 @@
       try { focus.focus(); } catch (errore) { /* il nodo può essere sparito */ }
     }
     const prossimo = avvisoVisivoStato.coda.shift();
-    if (prossimo) setTimeout(() => { if (navigazione.attiva) mostraAvvisoVisivo(prossimo); }, 150);
+    if (prossimo) setTimeout(() => mostraAvvisoVisivo(prossimo), 150);
   }
 
   function chiudiAvvisoVisivo(tutto) {
@@ -3536,7 +3801,7 @@
       return;
     }
     const prossimo = avvisoVisivoStato.coda.shift();
-    if (prossimo) setTimeout(() => { if (navigazione.attiva) mostraAvvisoVisivo(prossimo); }, 150);
+    if (prossimo) setTimeout(() => mostraAvvisoVisivo(prossimo), 150);
   }
 
   function annunciaNavigazione(passo, allaSalita, arrivato) {
@@ -3640,6 +3905,48 @@
       ? nomeLuogo(sel.destinazione)
       : 'arrivo previsto' + quando + quanto);
     annunciaNavigazione(passo, allaSalita, arrivato);
+    aggiornaBusNav();
+    try {
+      scrivi(K_NAV, JSON.stringify({
+        attiva: true,
+        indice: navigazione.indice,
+        ts: Date.now(),
+        da: routing.esito ? idLuogoGuardia(routing.esito.da) : '',
+        a: routing.esito ? idLuogoGuardia(routing.esito.a) : ''
+      }));
+    } catch (errore) { /* storage pieno */ }
+  }
+
+  function offriRipresaNavigazione() {
+    const salvato = leggiJSON(K_NAV);
+    if (!salvato || !salvato.attiva || Date.now() - (Number(salvato.ts) || 0) > 4 * 3600 * 1000) return;
+    if (navigazione.attiva) return;
+    const box = $('riprendi-nav');
+    if (box) box.hidden = false;
+  }
+
+  function riprendiNavigazione() {
+    const box = $('riprendi-nav');
+    if (box) box.hidden = true;
+    if (navigazione.attiva) return;
+    if (!sel.partenza || !sel.destinazione) {
+      ripristinaTratta();
+      aggiornaMarker();
+    }
+    if (!sel.partenza || !sel.destinazione) {
+      mostraToast('Scegli di nuovo partenza e destinazione');
+      return;
+    }
+    routing.giorno = oggiISO();
+    routing.orario = oraAdesso();
+    routing.modo = 'partenza';
+    routing.adesso = true;
+    routing.chiave = null;
+    calcolaPercorso();
+    setTimeout(() => {
+      if (routing.stato === 'ok') avviaNavigazione();
+      else mostraToast('Percorso non più disponibile: ricalcola il viaggio');
+    }, 1800);
   }
 
   // Un passo alla volta: un fix solo non deve bruciare due istruzioni come
@@ -3685,6 +3992,7 @@
       }
     }
     disegnaNavigazione();
+    aggiornaBusNav();
   }
 
   // Una fermata prima della discesa: vibrazione breve e testo per chi usa il
@@ -3998,8 +4306,144 @@
     if (box) box.hidden = true;
   }
 
+  function eventoPushNormalizzato(dati) {
+    if (!Migliorie) return dati || null;
+    return Migliorie.eventoDaPayload(dati || {});
+  }
+
+  function pulisciQueryEvento() {
+    if (!window.history || !history.replaceState) return;
+    const url = new URL(location.href);
+    ['evento', 'sessione', 'tipo', 'titolo', 'testo', 'corpo', 'nota', 'linea', 'prossimaLinea', 'fermata', 'indice', 'alternativa']
+      .forEach((chiave) => url.searchParams.delete(chiave));
+    history.replaceState(history.state, '', url.pathname + (url.search ? url.search : '') + url.hash);
+  }
+
+  // Il tocco su una notifica del Worker porta qui: se riguarda un cambio o una
+  // cancellazione si ricostruisce una sola alternativa con la stessa card del
+  // reroute locale; gli altri avvisi restano avvisi persistenti.
+  async function elaboraEventoPushInAttesa() {
+    const evento = eventoPushInAttesa;
+    if (!evento || !evento.evento || !Migliorie) return;
+    if (routing.stato !== 'ok' || !routing.esito || !sel.destinazione || reroute.calcolo) {
+      // La notifica può arrivare prima che percorso e sessione siano pronti:
+      // riprova per qualche secondo invece di perdere il tocco.
+      if (eventoPushTentativi < 5) {
+        eventoPushTentativi += 1;
+        setTimeout(elaboraEventoPushInAttesa, 2000);
+      }
+      return;
+    }
+    eventoPushTentativi = 0;
+    eventoPushInAttesa = null;
+    const guardia = leggiJSON(K_GUARDIA);
+    const sessione = Migliorie.eventoDellaSessione(evento, guardia);
+    if (!sessione.valido) {
+      mostraAvvisoVisivo({
+        tipo: 'info',
+        titolo: evento.titolo || 'Avviso di viaggio',
+        testo: evento.testo || 'Questo avviso riguarda un altro viaggio.',
+        nota: 'Aggiorna il percorso per vedere le alternative di adesso.',
+        chiave: 'push-sessione-' + evento.evento
+      });
+      pulisciQueryEvento();
+      return;
+    }
+    const tappe = routing.esito.tappe || [];
+    const indice = Number.isInteger(evento.indice) && evento.indice >= 0 && evento.indice < tappe.length
+      ? evento.indice
+      : tappe.findIndex((tappa) => String(tappa.linea) === String(evento.linea));
+    const tappa = indice >= 0 ? tappe[indice] : null;
+    const tipoTesto = String(evento.tipo || '') + ' ' + String(evento.titolo || '') + ' ' + String(evento.testo || '');
+    const eCancellazione = /guardia-cancell|cancell|non disponibile|non parte/i.test(tipoTesto);
+    const eCambio = /guardia-cambio|cambio/i.test(tipoTesto);
+    if ((eCancellazione || eCambio) && tappa) {
+      const origine = eCambio ? (fermataPerId(tappa.a) || origineReroute(tappa)) : origineReroute(tappa);
+      const vietate = [];
+      if (eCancellazione && evento.linea) vietate.push(evento.linea);
+      if (eCambio) {
+        const successiva = tappe[indice + 1];
+        const lineaDaEvitare = evento.prossimaLinea || (successiva && successiva.linea);
+        if (lineaDaEvitare) vietate.push(lineaDaEvitare);
+      }
+      const eventoReroute = {
+        tipo: eCambio ? 'cambio' : 'cancellata',
+        chiave: 'push:' + evento.evento,
+        titolo: evento.titolo || (eCambio ? 'Cambio a rischio' : 'Corsa cancellata'),
+        testo: evento.testo || 'Il viaggio salvato non è più percorribile.',
+        origine: origine || sel.partenza,
+        vietate: vietate,
+        escludi: []
+      };
+      if (!reroute.ignorati[eventoReroute.chiave] && eventoReroute.origine) {
+        reroute.calcolo = true;
+        const esito = await calcolaAlternativaReroute(eventoReroute);
+        reroute.calcolo = false;
+        if (esito) {
+          reroute.proposto = {
+            evento: eventoReroute,
+            esito: esito,
+            dettaglio: testoAlternativaReroute(esito),
+            esterno: true
+          };
+          mostraReroute();
+          pulisciQueryEvento();
+          return;
+        }
+      }
+      mostraAvvisoVisivo({
+        tipo: 'cancellata',
+        titolo: evento.titolo || 'Corsa non disponibile',
+        testo: evento.testo || 'Nessuna alternativa trovata da questa fermata.',
+        nota: 'Il percorso attuale non è cambiato. Ricalcola per cercare un\'altra soluzione.',
+        chiave: 'push-senza-alternativa-' + evento.evento
+      });
+      pulisciQueryEvento();
+      return;
+    }
+    const chiave = 'push:' + evento.evento;
+    if (navigazione.avvisiFatti[chiave]) {
+      pulisciQueryEvento();
+      return;
+    }
+    navigazione.avvisiFatti[chiave] = true;
+    const opzioni = {
+      tipo: evento.tipo.indexOf('cambio') >= 0 ? 'cambio' : (evento.tipo.indexOf('ritardo') >= 0 ? 'ritardo' : 'info'),
+      titolo: evento.titolo || 'Avviso di viaggio',
+      testo: evento.testo || '',
+      nota: evento.nota || 'Resta finché non tocchi «Ho capito».',
+      chiave: chiave
+    };
+    if (avvisoVisivoStato.corrente) avvisoVisivoStato.coda.push(opzioni);
+    else mostraAvvisoVisivo(opzioni);
+    pulisciQueryEvento();
+  }
+
+  function riceviEventoPush(dati) {
+    const evento = eventoPushNormalizzato(dati);
+    if (!evento || !evento.evento) return;
+    eventoPushInAttesa = evento;
+    eventoPushTentativi = 0;
+    if (routing.stato === 'ok') void elaboraEventoPushInAttesa();
+    else setTimeout(elaboraEventoPushInAttesa, 2000);
+  }
+
+  async   function aggiornaStatoRete() {
+    const offline = typeof navigator.onLine === 'boolean' && !navigator.onLine;
+    const navBanner = $('nav-offline');
+    if (navBanner) navBanner.hidden = !(offline && navigazione.attiva);
+    const pill = $('pill-offline');
+    if (pill) pill.hidden = !offline;
+  }
+
   async function controllaReroute() {
     if (!navigazione.attiva || reroute.calcolo || reroute.proposto) return;
+    // In tunnel non si chiede niente e non si dichiara un cambio perso: si
+    // riprova al ritorno della rete, con lo stesso percorso salvato.
+    if (typeof navigator.onLine === 'boolean' && !navigator.onLine) {
+      aggiornaStatoRete();
+      return;
+    }
     if (routing.stato !== 'ok' || !routing.esito) return;
     try {
       await Promise.all([caricaLivePercorso(true), caricaLiveTappe(true)]);
@@ -4109,6 +4553,8 @@
       return;
     }
     navigazione.attiva = true;
+    const riprendi = $('riprendi-nav');
+    if (riprendi) riprendi.hidden = true;
     navigazione.passi = passi;
     navigazione.indice = 0;
     voceNavigazione.ultimo = null;
@@ -4147,6 +4593,35 @@
       enableHighAccuracy: true, timeout: 15000, maximumAge: 2000
     });
     avviaControlloReroute();
+    aggiornaStatoRete();
+    mostraInvitoAvvisi();
+  }
+
+  // L'invito arriva dove serve davvero: all'avvio della prima navigazione,
+  // non all'apertura dell'app. «Non ora» non lo ripete.
+  function mostraInvitoAvvisi() {
+    if (avvisiVisiviAttivi() || leggi(K_INVITO_AVVISI) === '1') return;
+    const box = $('invito-avvisi');
+    if (box) box.hidden = false;
+  }
+
+  function chiudiInvitoAvvisi(perSempre) {
+    const box = $('invito-avvisi');
+    if (box) box.hidden = true;
+    if (perSempre) scrivi(K_INVITO_AVVISI, '1');
+  }
+
+  function provaAvviso() {
+    const prova = {
+      tipo: 'prova',
+      titolo: 'Prova avviso',
+      testo: 'Se vedi questo banner e senti la vibrazione, gli avvisi di viaggio funzionano.',
+      nota: 'Questa è solo una prova: non cambia il percorso.',
+      chiave: 'prova-' + Date.now()
+    };
+    if (avvisoVisivoStato.corrente) avvisoVisivoStato.coda.push(prova);
+    else mostraAvvisoVisivo(prova);
+    chiudiInvitoAvvisi(true);
   }
 
   function fermaNavigazione(silenzioso) {
@@ -4175,8 +4650,16 @@
     navigazione.inquadrato = false;
     document.body.classList.remove('in-navigazione');
     impostaContesto(sel.partenza && sel.destinazione ? 'viaggio' : 'ricerca');
-    $('nav').hidden = true;
+        $('nav').hidden = true;
     $('nav-fondo').hidden = true;
+    const navOffline = $('nav-offline');
+    if (navOffline) navOffline.hidden = true;
+    const navBus = $('nav-bus');
+    if (navBus) navBus.hidden = true;
+    const navBox = $('nav');
+    if (navBox) navBox.classList.remove('con-bus');
+    if (busNavMarker) { try { busNavMarker.remove(); } catch (errore) { /* già rimosso */ } busNavMarker = null; }
+    try { localStorage.removeItem(K_NAV); } catch (errore) { /* storage negato */ }
     segmentiProgresso();
     // La mappa torna piana e a nord: inclinazione e rotazione erano solo per
     // la guida. Anche il 3D manuale si spegne, così i gesti tornano quelli
@@ -5080,6 +5563,36 @@
     if (corpo) corpo.scrollTop = 0;
   }
 
+  // La notifica può aprire l'app da spenta: la guardia salvata contiene ancora
+  // partenza, arrivo, giorno e prima corsa del viaggio a cui si riferisce.
+  function riprendiGuardiaInSessione() {
+    if (sel.partenza && sel.destinazione) return true;
+    const guardia = leggiJSON(K_GUARDIA);
+    if (!guardia || !Array.isArray(guardia.tappe) || !guardia.tappe.length) return false;
+    const prima = guardia.tappe[0];
+    const ultima = guardia.tappe[guardia.tappe.length - 1];
+    const partenza = fermataPerId(prima.da);
+    const destinazione = fermataPerId(ultima.a);
+    if (!partenza || !destinazione) return false;
+    sel.partenza = partenza;
+    sel.destinazione = destinazione;
+    impostaInput('partenza');
+    impostaInput('destinazione');
+    routing.giorno = guardia.giorno || oggiISO();
+    routing.orario = hhmm(Number(prima.partenza) || 0);
+    routing.modo = 'partenza';
+    routing.adesso = false;
+    routing.chiave = null;
+    routing.stato = 'idle';
+    routing.esito = null;
+    routing.opzioni = [];
+    routing.aperto = -1;
+    salvaQuando();
+    salvaTratta();
+    aggiornaMarker();
+    return true;
+  }
+
   // Le fermate si salvano per id, gli indirizzi per coordinate (l'id è finto).
   function luogoSalvato(luogo) {
     if (!luogo) return null;
@@ -5282,6 +5795,9 @@
       '</select></div>' +
       '<label class="pref-toggle"><input type="checkbox" id="check-meno-cammino"' +
       (menoCammino() ? ' checked' : '') + '><span>Preferisci meno cammino</span></label>' +
+      '<label class="pref-toggle"><input type="checkbox" id="check-affidabile"' +
+      (affidabilePreferito() ? ' checked' : '') + '><span>Preferisci le corse affidabili</span></label>' +
+      '<p class="micro pref-nota-affidabile">Confronta lo storico locale delle linee, sempre entro il 15% dal percorso più veloce. Senza dati sufficienti resta neutro.</p>' +
       htmlOpzioneAccessibilita() + '</div>';
   }
 
@@ -5635,7 +6151,6 @@
   // notifica sola per fermata e per giorno, un quarto d'ora prima.
   const ULTIMA_SOGLIA = 15;
   const K_ULTIME = 'tperzc_ultime_v1';
-  const K_FERIALE = 'tperzc_feriale_v1';
 
   function ultimaCorsaDaFermata(fermata) {
     const indice = lineeIndice();
@@ -5851,8 +6366,15 @@
     // Anche se la prima gamba è già partita, le gambe successive possono
     // ancora avere un cambio o una cancellazione da controllare: il
     // pianificatore scarta solo le voci che non sono più programmabili.
+    const precedente = leggiJSON(K_GUARDIA);
+    const sessione = precedente && precedente.sessione &&
+      precedente.giorno === routing.giorno &&
+      Date.now() - (Number(precedente.creato) || 0) < 12 * 3600 * 1000
+      ? String(precedente.sessione)
+      : (Migliorie ? Migliorie.nuovoIdSessione(Date.now()) : 'v' + Date.now().toString(36));
     const guardia = {
       creato: Date.now(),
+      sessione: sessione,
       giorno: routing.giorno,
       etichetta: (nomeLuogoGuardia(routing.esito.da) || 'Partenza') + ' → ' +
         (nomeLuogoGuardia(routing.esito.a) || 'Destinazione'),
@@ -5881,7 +6403,8 @@
       giorno: guardia.giorno,
       camminoSecondi: guardia.camminoIniziale,
       pioggiaProbabilita: pioggia,
-      alternativa: guardia.alternativa
+      alternativa: guardia.alternativa,
+      sessione: guardia.sessione
     });
   }
 
@@ -5951,7 +6474,10 @@
     const validi = preferitiValidi();
     const ora = /^\d{2}:\d{2}$/.test(String(salvato.ora || '')) ? String(salvato.ora) : '07:35';
     const slot = validi.some((voce) => voce.slot === salvato.slot) ? salvato.slot : (validi[0] || {}).slot || '';
-    return { attivo: !!salvato.attivo && !!slot, ora: ora, slot: slot, ultimo: String(salvato.ultimo || '') };
+    const viaggio = salvato.viaggio && salvato.viaggio.da && salvato.viaggio.a
+      ? { da: String(salvato.viaggio.da), a: String(salvato.viaggio.a) }
+      : null;
+    return { attivo: !!salvato.attivo && !!slot, ora: ora, slot: slot, ultimo: String(salvato.ultimo || ''), viaggio: viaggio };
   }
 
   function scriviFeriale(valori) {
@@ -6099,6 +6625,184 @@
     mostraToast(attivo
       ? testoUI('Promemoria feriale attivo', 'Weekday reminder on')
       : testoUI('Promemoria feriale spento', 'Weekday reminder off'));
+  }
+
+  function salvaPendolarismo() {
+    if (routing.stato !== 'ok' || !routing.esito) {
+      mostraToast('Calcola prima il viaggio che fai ogni mattina');
+      return;
+    }
+    const tappe = routing.esito.tappe || [];
+    const prima = tappe[0];
+    const ultima = tappe[tappe.length - 1];
+    const da = prima && idLuogoGuardia(prima.da);
+    const a = ultima && idLuogoGuardia(ultima.a);
+    if (!da || !a) {
+      mostraToast('Il viaggio deve partire e arrivare a una fermata');
+      return;
+    }
+    scriviFeriale({ viaggio: { da: da, a: a }, attivo: true });
+    renderFeriale();
+    renderPendolarismo();
+    sincronizzaPush();
+    mostraToast('Viaggio feriale salvato: il briefing usa questa tratta');
+  }
+
+  function lineePendolarismo() {
+    const config = ferialeConfig();
+    if (config.viaggio && routing.stato === 'ok' && routing.esito) {
+      const tappe = routing.esito.tappe || [];
+      if (tappe.length && idLuogoGuardia(tappe[0].da) === config.viaggio.da) {
+        return Migliorie ? Migliorie.lineeDiEsito(routing.esito) : [];
+      }
+    }
+    const guardia = leggiJSON(K_GUARDIA);
+    return guardia && Array.isArray(guardia.tappe)
+      ? guardia.tappe.map((tappa) => tappa.linea).filter(Boolean)
+      : [];
+  }
+
+  function renderPendolarismo() {
+    const nota = $('menu-pendolarismo-nota');
+    if (!nota) return;
+    const config = ferialeConfig();
+    if (!config.viaggio) {
+      nota.textContent = 'Nessun viaggio salvato: calcola la tratta Casa → Lavoro e tocca «Salva come viaggio feriale» nel riepilogo.';
+      return;
+    }
+    const da = fermataPerId(config.viaggio.da);
+    const a = fermataPerId(config.viaggio.a);
+    const riepilogo = Migliorie
+      ? Migliorie.riepilogoSettimana(storicoRitardi(), lineePendolarismo(), Date.now())
+      : { testo: '' };
+    nota.textContent = (da ? nomeBreve(da.nome) : config.viaggio.da) + ' → ' +
+      (a ? nomeBreve(a.nome) : config.viaggio.a) + '. ' + (riepilogo.testo || '');
+    const box = $('menu-pendolarismo-riepilogo');
+    if (box) {
+      box.innerHTML = (riepilogo.perLinea || []).map((voce) =>
+        '<span class="pendolarismo-linea"><b>' + esc(voce.linea) + '</b> · ' +
+        esc(voce.n + ' corse') + ' · mediana ' +
+        (voce.mediana >= 0 ? '+' : '−') + Math.abs(Math.round(voce.mediana / 60)) + ' min</span>'
+      ).join('');
+    }
+  }
+
+  // Il briefing del mattino è una card, non un'altra notifica: arriva una volta
+  // al giorno, solo nei giorni feriali e se c'è un viaggio salvato.
+  function forseBriefingPendolarismo() {
+    const config = ferialeConfig();
+    if (!config.attivo || !config.viaggio || !Migliorie) return;
+    const adesso = new Date();
+    if ((adesso.getDay() + 6) % 7 > 4) return;
+    const ora = adesso.getHours();
+    if (ora < 5 || ora > 11) return;
+    const oggi = oggiISO();
+    if (leggi(K_BRIEFING) === oggi) return;
+    if (routing.stato !== 'ok' || !routing.esito) return;
+    const tappe = routing.esito.tappe || [];
+    if (!tappe.length || idLuogoGuardia(tappe[0].da) !== config.viaggio.da) return;
+    const riepilogo = Migliorie.riepilogoSettimana(storicoRitardi(), lineePendolarismo(), Date.now());
+    const testo = Migliorie.testoBriefingPendolarismo(routing.esito, riepilogo);
+    scrivi(K_BRIEFING, oggi);
+    mostraAvvisoVisivo({
+      tipo: 'briefing',
+      titolo: 'Buongiorno: il tuo viaggio',
+      testo: testo,
+      nota: 'Il briefing del mattino usa il viaggio feriale salvato e lo storico delle linee.',
+      chiave: 'briefing-' + oggi
+    });
+  }
+
+  /* ------------------------------------------------------------------ *
+   * Interruzioni verificate e alternative sulla mappa
+   * ------------------------------------------------------------------ */
+  let interruzioniMarker = [];
+
+  function interruzioniAttive() {
+    if (!Migliorie || !Avvisi) return [];
+    const dati = avvisiStato.dati;
+    const elenco = dati && Array.isArray(dati.avvisi) ? dati.avvisi : [];
+    return Migliorie.interruzioni(elenco, oggiISO());
+  }
+
+  function aggiornaInterruzioni() {
+    const elenco = interruzioniAttive();
+    const bottone = $('btn-interruzioni');
+    if (bottone) {
+      bottone.hidden = !elenco.length;
+      const badge = $('btn-interruzioni-badge');
+      if (badge) badge.textContent = elenco.length > 9 ? '9+' : String(elenco.length);
+    }
+    if (elenco.length) disegnaInterruzioni(elenco, false);
+    else pulisciInterruzioniMappa();
+  }
+
+  function pulisciInterruzioniMappa() {
+    interruzioniMarker.forEach((marker) => { try { marker.remove(); } catch (errore) { /* già rimossi */ } });
+    interruzioniMarker = [];
+  }
+
+  function disegnaInterruzioni(elenco, inquadra) {
+    pulisciInterruzioniMappa();
+    if (!mappa || typeof mappa.addTo !== 'function') return;
+    const viste = new Set();
+    (elenco || []).forEach((voce) => {
+      (voce.fermate || []).forEach((id) => {
+        if (viste.has(id)) return;
+        const fermata = fermataPerId(id);
+        if (!fermata || fermata.lat == null || fermata.lon == null) return;
+        viste.add(id);
+        const nodo = document.createElement('button');
+        nodo.type = 'button';
+        nodo.className = 'marker-interruzione';
+        nodo.setAttribute('aria-label', 'Interruzione a ' + nomeBreve(fermata.nome));
+        nodo.innerHTML = iconaSicura('triangle-alert', 16);
+        nodo.addEventListener('click', () => mostraInterruzioni());
+        const marker = new maplibregl.Marker({ element: nodo, anchor: 'center' })
+          .setLngLat([fermata.lon, fermata.lat])
+          .addTo(mappa);
+        interruzioniMarker.push(marker);
+      });
+    });
+    if (inquadra && interruzioniMarker.length) {
+      const confini = interruzioniMarker.map((m) => m.getLngLat());
+      const lng = confini.map((c) => c.lng);
+      const lat = confini.map((c) => c.lat);
+      mappa.fitBounds([[Math.min.apply(null, lng), Math.min.apply(null, lat)],
+        [Math.max.apply(null, lng), Math.max.apply(null, lat)]], { padding: 70, maxZoom: 15 });
+    }
+  }
+
+  function mostraInterruzioni() {
+    const elenco = interruzioniAttive();
+    let html;
+    if (!elenco.length) {
+      html = '<p class="box">Nessuna interruzione verificata e attiva oggi. Gli avvisi non verificati restano separati.</p>';
+    } else {
+      html = '<p class="nota-piccola">Solo avvisi verificati con gravità alta e una parola di interruzione nel testo: non sono tutte le notizie TPER.</p><div class="interruzioni-elenco">' +
+        elenco.map((voce) => {
+          const linee = (voce.linee || []).length
+            ? '<p class="interruzione-linee">Linee: ' + esc(voce.linee.join(' · ')) + '</p>' : '';
+          const fermate = (voce.fermate || []).map((id) => {
+            const fermata = fermataPerId(id);
+            return fermata ? '<button type="button" class="chip-pref" data-interruzione-fermata="' + esc(id) + '">' + esc(nomeBreve(fermata.nome)) + '</button>' : '';
+          }).join(' ');
+          const alt = (voce.linee || []).length
+            ? '<button type="button" class="btn btn-primario" data-interruzione-alternativa="' + esc(voce.linee[0]) + '">Cerca alternativa senza ' + esc(voce.linee[0]) + '</button>'
+            : '';
+          return '<article class="interruzione">' +
+            '<h3>' + esc(voce.titolo) + '</h3>' +
+            (voce.testo ? '<p>' + esc(voce.testo) + '</p>' : '') + linee +
+            (fermate ? '<p class="interruzione-fermate">Fermate: ' + fermate + '</p>' : '') +
+            '<p class="interruzione-meta">' + esc(voce.fonte || 'Fonte non indicata') +
+            (voce.aggiornato ? ' · ' + esc(dataEstesa(voce.aggiornato)) : '') + '</p>' +
+            '<div class="interruzione-azioni">' + alt +
+            (voce.fonteUrl ? '<a class="btn btn-tenue" href="' + esc(voce.fonteUrl) + '" target="_blank" rel="noopener noreferrer">Fonte</a>' : '') +
+            '</div></article>';
+        }).join('') + '</div>';
+    }
+    apriPannello('pannello-interruzioni', 'Interruzioni sulla mappa', html);
+    disegnaInterruzioni(elenco, true);
   }
 
   /* ------------------------------------------------------------------ *
@@ -6812,6 +7516,24 @@
       pannello.addEventListener('keydown', (evento) => {
         if (evento.key === 'Escape') pannello.hidden = true;
       });
+      pannello.addEventListener('click', (evento) => {
+        const alternativa = evento.target.closest('[data-interruzione-alternativa]');
+        if (alternativa) {
+          const linea = alternativa.getAttribute('data-interruzione-alternativa');
+          pannello.hidden = true;
+          if (linea) {
+            routing.chiave = null;
+            calcolaPercorso({ evita: [linea] });
+            mostraToast('Cerco un percorso senza la linea ' + linea);
+          }
+          return;
+        }
+        const fermata = evento.target.closest('[data-interruzione-fermata]');
+        if (fermata) {
+          const trovata = fermataPerId(fermata.getAttribute('data-interruzione-fermata'));
+          if (trovata) { pannello.hidden = true; apriOrari(trovata); }
+        }
+      });
     }
     pannello.setAttribute('aria-label', titolo);
     pannello.querySelector('h2').textContent = titolo;
@@ -7351,6 +8073,7 @@
       font: leggi(K_FONT_LEGGIBILE) === 'sì',
       tema: document.documentElement.getAttribute('data-tema') === 'scuro',
       voce: !!window.speechSynthesis && vocePreferita(),
+      avvisiVisivi: avvisiVisiviAttivi(),
       accessibilita: accessibilitaPreferita(),
       menoCammino: menoCammino(),
       semplice: leggi(K_SEMPLICE) === 'sì'
@@ -7470,6 +8193,8 @@
         rigaInterruttoreOnboarding('voce', 'Voce durante la navigazione',
           supportata ? 'Legge a voce i prossimi passi del viaggio, se la attivi.' : 'Questo browser non supporta la sintesi vocale.',
           scelte.voce, !supportata) +
+        rigaInterruttoreOnboarding('avvisiVisivi', 'Avvisi visivi e vibrazione',
+          'Banner e vibrazione per discesa, cambio, ritardo e cancellazione.', scelte.avvisiVisivi) +
         '</div>' +
         '<p class="ob-nota">Orari, fermate e avvisi restano sempre scritti e leggibili sullo schermo: la voce è in più.</p>' +
         '<p class="ob-nota">Se non senti, attiva «Avvisi visivi e vibrazione» nelle Impostazioni: banner e vibrazione accompagnano discesa, cambio, ritardo e cancellazione.</p>';
@@ -7507,7 +8232,12 @@
       if (scelte.font) voci.push('Caratteri leggibili attivi');
       voci.push(scelte.tema ? 'Tema scuro' : 'Tema chiaro');
     }
-    if (ha('udito')) voci.push(scelte.voce ? 'Voce di navigazione attiva' : 'Voce di navigazione spenta');
+    if (ha('udito')) {
+      voci.push(scelte.voce ? 'Voce di navigazione attiva' : 'Voce di navigazione spenta');
+    }
+    if (onboarding.bisogni.length || scelte.avvisiVisivi) {
+      voci.push(scelte.avvisiVisivi ? 'Avvisi visivi e vibrazione attivi' : 'Avvisi visivi e vibrazione spenti');
+    }
     if (ha('accessibilita')) {
       voci.push(scelte.accessibilita ? 'Fermate non accessibili evitate' : 'Fermate non accessibili incluse');
       voci.push(scelte.menoCammino ? 'Meno cammino attivo' : 'Percorso più rapido');
@@ -7530,7 +8260,9 @@
       '<div class="ob-riep-riga"><b>Scelte</b><span>' + necessita + '</span></div>' +
       '<div class="ob-riep-riga"><b>Impostazioni</b><ul class="ob-riep-lista">' +
       voci.map((voce) => '<li>' + voce + '</li>').join('') + '</ul></div>' +
-      '</div>';
+      '</div>' +
+      rigaInterruttoreOnboarding('avvisiVisivi', 'Avvisi visivi e vibrazione',
+        'Banner e vibrazione per discesa, cambio, ritardo e cancellazione. Puoi provarli dalle Impostazioni.', scelte.avvisiVisivi);
   }
 
   function aggiornaOnboarding() {
@@ -7575,6 +8307,9 @@
     if (checkAccessibilita) checkAccessibilita.checked = false;
     scrivi(K_VOCE, '0');
     spegniVoce();
+    scrivi(K_AVVISI_VISIVI, '0');
+    aggiornaAvvisiVisiviToggle();
+    chiudiAvvisoVisivo(true);
     aggiornaControlliVoce();
   }
 
@@ -7592,6 +8327,7 @@
     // subito».
     if (!onboarding.bisogni.length) {
       applicaProfiloMinimale();
+      if (scelte.avvisiVisivi) void impostaAvvisiVisivi(true, true);
       chiudiOnboarding();
       mostraToast('Profilo predefinito attivo');
       return;
@@ -7607,6 +8343,9 @@
       if (!scelte.voce) spegniVoce();
       aggiornaControlliVoce();
     }
+    // Gli avvisi visivi si scelgono nel riepilogo per tutti, non solo per chi
+    // ha dichiarato un bisogno uditivo.
+    void impostaAvvisiVisivi(!!scelte.avvisiVisivi, true);
     if (ha('accessibilita')) {
       scrivi(K_ACCESSIBILITA, scelte.accessibilita ? '1' : '0');
       scrivi(K_MENO_CAMMINO, scelte.menoCammino ? '1' : '0');
@@ -7815,6 +8554,12 @@
         impostaAccessibilita(checkAccessibilita.checked);
       });
     }
+    const checkStepFree = $('check-step-free');
+    if (checkStepFree) {
+      checkStepFree.addEventListener('change', () => {
+        if (checkStepFree.isConnected) impostaStepFree(checkStepFree.checked);
+      });
+    }
     const inputMaxCambi = $('input-max-cambi');
     if (inputMaxCambi) {
       inputMaxCambi.addEventListener('change', () => {
@@ -7825,6 +8570,12 @@
     if (checkMenoCammino) {
       checkMenoCammino.addEventListener('change', () => {
         if (checkMenoCammino.isConnected) impostaMenoCammino(checkMenoCammino.checked);
+      });
+    }
+    const checkAffidabile = $('check-affidabile');
+    if (checkAffidabile) {
+      checkAffidabile.addEventListener('change', () => {
+        if (checkAffidabile.isConnected) impostaAffidabile(checkAffidabile.checked);
       });
     }
     const inputCamminata = $('input-camminata');
@@ -7990,7 +8741,9 @@
       '<button type="button" class="btn btn-tenue" data-azione="salva-viaggio">Salva</button>' +
       '<button type="button" class="btn btn-tenue btn-icona" data-azione="condividi-eta" aria-label="Condividi percorso, data e ora">' +
       iconaSicura('share-2', 17) + '</button>' +
-      '</div></div>';
+      '</div>' +
+      '<button type="button" class="link-mini pendolarismo-salva" data-azione="salva-pendolarismo">Salva come viaggio feriale</button>' +
+      '</div>';
   }
 
   // Un tratto a piedi è "stimato" quando OSRM non ha ancora dato la geometria:
@@ -10010,6 +10763,7 @@
   };
   let livePercorsoAbort = null;
   let timerPercorso = null;
+  let busNavMarker = null;
 
   // I treni hanno un GTFS-RT nazionale: si usa solo per il giorno corrente,
   // perché il feed descrive i treni di oggi. Senza modulo o senza feed si
@@ -10101,7 +10855,10 @@
       gps: !!veicolo,
       distanza: veicolo && fermata && fermata.lat != null && fermata.lon != null
         ? distanzaMetri(veicolo, fermata)
-        : null
+        : null,
+      lat: veicolo && Number.isFinite(Number(veicolo.lat)) ? Number(veicolo.lat) : null,
+      lon: veicolo && Number.isFinite(Number(veicolo.lon)) ? Number(veicolo.lon) : null,
+      ts: veicolo && Number(veicolo.ts) ? Number(veicolo.ts) : null
     };
   }
 
@@ -10280,6 +11037,41 @@
     }
     contenitore.innerHTML = tag + '<span class="live-testo">' + html + '</span>';
     contenitore.hidden = false;
+    aggiornaBusNav();
+  }
+
+  // «Dov'è il mio bus»: una riga nella navigazione e un marker sulla mappa,
+  // solo quando BusOne ha incrociato la corsa esatta. Senza posizione si dice
+  // il ritardo, mai una posizione inventata.
+  function aggiornaBusNav() {
+    const chip = $('nav-bus');
+    const tappa = navigazione.attiva ? primaCorsaPercorso() : null;
+    const bus = livePercorso.busOne;
+    if (!chip || !tappa || !bus || (!bus.gps && bus.ritardo == null)) {
+      if (chip) chip.hidden = true;
+      const box = $('nav');
+      if (box) box.classList.remove('con-bus');
+      if (busNavMarker) { try { busNavMarker.remove(); } catch (errore) { /* già rimosso */ } busNavMarker = null; }
+      return;
+    }
+    let testo = 'Bus ' + tappa.linea;
+    if (bus.gps && bus.distanza != null) testo += ' a ' + distanzaBreve(bus.distanza);
+    if (bus.ritardo != null && Math.abs(bus.ritardo) >= 120) {
+      testo += ' · ' + Math.round(Math.abs(bus.ritardo) / 60) + ' min di ' +
+        (bus.ritardo > 0 ? 'ritardo' : 'anticipo');
+    }
+    chip.textContent = testo;
+    chip.hidden = false;
+    const navBox = $('nav');
+    if (navBox) navBox.classList.add('con-bus');
+    if (bus.lat == null || bus.lon == null || !mappa) return;
+    if (!busNavMarker) {
+      const nodo = document.createElement('div');
+      nodo.className = 'bus-nav-marker';
+      nodo.innerHTML = '<span class="bus-nav-punto"></span><b>' + esc(tappa.linea) + '</b>';
+      busNavMarker = new maplibregl.Marker({ element: nodo, anchor: 'center' });
+    }
+    busNavMarker.setLngLat([bus.lon, bus.lat]).addTo(mappa);
   }
 
   async function caricaLivePercorso(forza) {
@@ -10526,6 +11318,8 @@
       r = Math.max(0.2, Math.min(0.95, r));
       rel = rel == null ? r : Math.min(rel, r);
       note += 1;
+      tappa.affidabilitaStorica = Math.round(r * 100) / 100;
+      tappa.affidabilitaOsservazioni = Number(stats.n) || 0;
       if (mediana >= 120) tappa.ritardoPrevisto = Math.round(mediana);
     });
     if (!note || rel == null) return;
@@ -10544,7 +11338,13 @@
     (esiti || []).forEach((esito) => {
       if (!esito || !Array.isArray(esito.tappe)) return;
       delete esito.affidabilitaStorica;
-      esito.tappe.forEach((tappa) => { if (tappa) delete tappa.ritardoPrevisto; });
+      esito.tappe.forEach((tappa) => {
+        if (tappa) {
+          delete tappa.ritardoPrevisto;
+          delete tappa.affidabilitaStorica;
+          delete tappa.affidabilitaOsservazioni;
+        }
+      });
       affidabilitaStorica(esito);
       // Il punteggio era stato calcolato prima di conoscere lo storico: va
       // rifatto, altrimenti la scelta resterebbe quella del solo orario.
@@ -11583,6 +12383,7 @@
         '<button type="button" class="btn btn-tenue" data-azione="fermata-indicazioni">Indicazioni</button>' +
         '</div>';
       html += tabFermataHTML();
+      html += htmlAccessibilitaFermata(fermata);
     }
     if (!fermata) {
       html += '<div class="box">Scegli una fermata.</div>';
@@ -12965,9 +13766,11 @@
     renderFeriale();
     renderMappa();
     renderNotificheMenu();
+    renderPendolarismo();
     renderSegnala();
     aggiornaSchermoToggle();
     aggiornaAvvisiVisiviToggle();
+    aggiornaNotaFeedbackAvvisi();
     const notaBackup = $('menu-esporta-nota');
     if (notaBackup) {
       const pacchetto = Utilita.esportaDati(window.localStorage);
@@ -13172,6 +13975,7 @@
     // può aprirla due volte, quindi manda la fermata qui.
     navigator.serviceWorker.addEventListener('message', (evento) => {
       const dati = evento.data || {};
+      if (dati.tipo === 'evento' && dati.evento) { riceviEventoPush(dati.evento); return; }
       if (dati.tipo === 'linea' && dati.nome) { apriLinea(dati.nome); return; }
       if (dati.tipo !== 'fermata') return;
       const fermata = fermataPerId(dati.id);
@@ -13262,6 +14066,8 @@
       if (mappa) mappa.zoomOut({ duration: durataMovimento(220) });
     });
     $('btn-3d').addEventListener('click', () => imposta3D(!mappa3d));
+    const btnInterruzioni = $('btn-interruzioni');
+    if (btnInterruzioni) btnInterruzioni.addEventListener('click', mostraInterruzioni);
     $('btn-bussola').addEventListener('click', () => {
       if (mappa) mappa.easeTo({ bearing: 0, duration: durataMovimento(350) });
     });
@@ -13360,6 +14166,43 @@
         impostaAvvisiVisivi(evento.target.checked);
       });
     }
+    const provaAvvisoBtn = $('menu-avvisi-prova');
+    if (provaAvvisoBtn) {
+      provaAvvisoBtn.addEventListener('click', async () => {
+        if (!avvisiVisiviAttivi()) await impostaAvvisiVisivi(true, true);
+        provaAvviso();
+      });
+    }
+    const silenziaBtn = $('menu-avvisi-silenzia');
+    if (silenziaBtn) silenziaBtn.addEventListener('click', () => silenziaAvvisi(15));
+    const feedbackSi = $('feedback-avviso-si');
+    if (feedbackSi) feedbackSi.addEventListener('click', () => rispondiFeedbackAvviso(true));
+    const feedbackNo = $('feedback-avviso-no');
+    if (feedbackNo) feedbackNo.addEventListener('click', () => rispondiFeedbackAvviso(false));
+    const feedbackChiudi = $('feedback-avviso-chiudi');
+    if (feedbackChiudi) feedbackChiudi.addEventListener('click', () => {
+      const box = $('feedback-avviso');
+      if (box) box.hidden = true;
+      ultimoAvvisoConfermato = null;
+      clearTimeout(timerFeedbackAvviso);
+    });
+    const invitoAttiva = $('invito-avvisi-attiva');
+    if (invitoAttiva) invitoAttiva.addEventListener('click', async () => {
+      await impostaAvvisiVisivi(true, true);
+      provaAvviso();
+    });
+    const invitoDopo = $('invito-avvisi-dopo');
+    if (invitoDopo) invitoDopo.addEventListener('click', () => chiudiInvitoAvvisi(true));
+    const riprendiBtn = $('riprendi-nav-avvia');
+    if (riprendiBtn) riprendiBtn.addEventListener('click', riprendiNavigazione);
+    const riprendiChiudi = $('riprendi-nav-chiudi');
+    if (riprendiChiudi) riprendiChiudi.addEventListener('click', () => {
+      const box = $('riprendi-nav');
+      if (box) box.hidden = true;
+      try { localStorage.removeItem(K_NAV); } catch (errore) { /* storage negato */ }
+    });
+    const invitoChiudi = $('invito-avvisi-chiudi');
+    if (invitoChiudi) invitoChiudi.addEventListener('click', () => chiudiInvitoAvvisi(true));
     const accessibilitaRiga = $('menu-accessibilita');
     if (accessibilitaRiga) {
       accessibilitaRiga.addEventListener('change', (evento) => {
@@ -13911,6 +14754,11 @@
           apriCerca('destinazione');
           return;
         }
+        if (azione === 'access-live-guasto' || azione === 'access-live-ok') {
+          const fermata = fermataPerId(pulsante.getAttribute('data-fermata'));
+          if (fermata) void segnalaAccessibilita(fermata, azione === 'access-live-guasto' ? 'guasto' : 'ok');
+          return;
+        }
         if (azione === 'dettagli') impostaSheet('piena');
         if (azione === 'linea-mappa') {
           disegnaLineaMappa();
@@ -13919,6 +14767,7 @@
         }
         if (azione === 'modifica-percorso') { modificaTrattaPercorso(); return; }
         if (azione === 'salva-viaggio') salvaViaggio();
+        if (azione === 'salva-pendolarismo') { salvaPendolarismo(); return; }
         if (azione === 'condividi-eta') condividiEta();
         if (azione === 'accetta-alternativa') { accettaRecuperoCambio(); return; }
         if (azione === 'annulla-alternativa') { ignoraRecuperoCambio(); return; }
@@ -14315,10 +15164,16 @@
     await caricaDati();
     caricaAvvisi();
     caricaAccessibilita();
+    caricaAccessibilitaLive();
     aggiornaControlliVoce();
     // La home non riapre il viaggio precedente: solo fermate e, se il browser
     // lo consente, la posizione attuale come partenza.
     const parametri = leggiUrl();
+    const eventoUrl = Migliorie ? Migliorie.eventoDaQuery(parametri) : null;
+    if (eventoUrl) {
+      eventoPushInAttesa = eventoUrl;
+      riprendiGuardiaInSessione();
+    }
     impostaInput('partenza');
     impostaInput('destinazione');
     if (parametri.get('condiviso') || parametri.get('url') || parametri.get('text') || parametri.get('title')) {
@@ -14338,6 +15193,15 @@
     renderPercorso();
     if (fermateFisse().length) preparaLinee();
     if (sel.partenza && sel.destinazione) calcolaPercorso();
+    if (eventoPushInAttesa) {
+      // Il calcolo è asincrono: si prova dopo il primo render e di nuovo se il
+      // dataset o la rete hanno risposto più tardi.
+      setTimeout(() => { void elaboraEventoPushInAttesa(); }, 900);
+      setTimeout(() => { void elaboraEventoPushInAttesa(); }, 2600);
+    } else {
+      setTimeout(forseBriefingPendolarismo, 3200);
+    }
+    setTimeout(offriRipresaNavigazione, 2400);
     impostaSheet(sel.partenza && sel.destinazione ? 'meta' : 'peek');
     if (!sel.partenza) setTimeout(partenzaDallaPosizione, 400);
     const lineaUrl = parametri.get('linea');
@@ -14357,7 +15221,12 @@
     // parte solo se il dataset pubblicato è cambiato.
     programmaAggiornamentoMezzanotte();
     setTimeout(() => aggiornaDatiGiornalieri(), 1500);
-    window.addEventListener('online', () => aggiornaDatiGiornalieri());
+    window.addEventListener('online', () => {
+      aggiornaStatoRete();
+      aggiornaDatiGiornalieri();
+      if (navigazione.attiva) void controllaReroute();
+    });
+    window.addEventListener('offline', aggiornaStatoRete);
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) return;
       assicuraQuando();
@@ -14367,6 +15236,7 @@
       aggiornaDatiGiornalieri();
       if (Date.now() - avvisiStato.ts > AVVISI_TTL) caricaAvvisi();
       if (Date.now() - accessibilitaStato.ts > ACCESSIBILITA_TTL) caricaAccessibilita();
+      if (Date.now() - accessibilitaStato.liveTs > ACCESSIBILITA_LIVE_TTL) caricaAccessibilitaLive();
     });
     mostraOnboarding();
     avviaAvvisi();
