@@ -621,7 +621,8 @@
   async function segnalaAccessibilita(fermata, stato) {
     if (!configurato()) return { esito: 'non-configurato' };
     try {
-      return await chiama('/accessibilita', { fermata: String(fermata || ''), stato: String(stato || '') });
+      const risposta = await chiama('/accessibilita', { fermata: String(fermata || ''), stato: String(stato || '') });
+      return Object.assign({ esito: 'ok' }, risposta || {});
     } catch (errore) {
       return esitoErrore(errore, '/accessibilita');
     }

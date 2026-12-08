@@ -1414,7 +1414,9 @@
     }
     try {
       const esito = await Push.segnalaAccessibilita(fermata.id, stato);
-      if (!esito || esito.esito === 'errore') throw new Error('segnalazione non inviata');
+      // Un Worker vecchio risponde 404 e la vecchia interfaccia lo scambiava per
+      // un invio riuscito: lo stato locale si aggiorna solo dopo un vero ok.
+      if (!esito || (esito.esito !== 'ok' && esito.ok !== true)) throw new Error('segnalazione non inviata');
       const voce = {
         id: String(fermata.id), stato: stato, ascensore: stato,
         fonte: 'Segnalazione della comunità', ts: Date.now(), conferme: 1
@@ -3686,6 +3688,9 @@
   function silenziaAvvisi(minuti) {
     if (!Migliorie) return;
     salvaFeedbackAvvisi(Migliorie.silenzia(statoFeedbackAvvisi(), minuti || 15, Date.now()));
+    // Anche gli avvisi già in coda rispettano il silenzio: non devono uscire
+    // uno dopo l'altro appena l'utente ha chiesto una pausa.
+    if (avvisoVisivoStato.coda) avvisoVisivoStato.coda.length = 0;
     const box = $('feedback-avviso');
     if (box) box.hidden = true;
     ultimoAvvisoConfermato = null;
