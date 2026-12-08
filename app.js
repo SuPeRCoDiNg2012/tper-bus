@@ -10396,18 +10396,21 @@
       const testo = esiti[0];
       if (segnale.aborted) return;
       livePercorso.busOne = esiti[1];
-      const trovato = arrivoDellaCorsa(parseHellobus(testo), tappa);
+      // Un feed vuoto o non gestito non dice che la corsa è sparita: senza
+      // questo controllo un errore di rete diventerebbe una falsa cancellazione.
+      const leggibile = !!(testo && !/NON GESTITA/i.test(testo));
+      const trovato = leggibile ? arrivoDellaCorsa(parseHellobus(testo), tappa) : null;
       const migliore = trovato ? trovato.corsa : null;
       const scarto = trovato ? trovato.scarto : 0;
       livePercorso.corsa = migliore;
       livePercorso.ritardo = migliore ? scarto : 0;
-      livePercorso.stato = migliore ? 'ok' : 'nessuna-corsa';
+      livePercorso.stato = migliore ? 'ok' : (leggibile ? 'nessuna-corsa' : 'errore');
       livePercorso.errore = null;
       livePercorso.ts = Date.now();
       if (migliore) {
         livePercorso.visto = true;
         livePercorso.mancanteDa = null;
-      } else if (livePercorso.visto && !livePercorso.mancanteDa) {
+      } else if (leggibile && livePercorso.visto && !livePercorso.mancanteDa) {
         // Non è una cancellazione dichiarata: è una corsa che prima c'era e
         // ora non compare più. Il testo dell'avviso lo dirà con prudenza.
         livePercorso.mancanteDa = Date.now();
