@@ -13125,10 +13125,10 @@
       } else {
         html += '<div class="box">Nessuna fermata.</div>';
       }
-    }
     box.innerHTML = html;
     if (peopleMover) aggiornaTempoRealeMex();
     aggiornaBannerAvvisi();
+  }
 
   // Stato della linea: servizio del giorno e avvisi attivi. Se gli avvisi non
   // sono raggiungibili lo dice, invece di far credere che non ce ne siano.
