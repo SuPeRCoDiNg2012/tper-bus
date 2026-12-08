@@ -414,7 +414,6 @@
   const ICONA_BUS = Icone.svg('bus-front', 18);
   const ICONA_TRENO = Icone.svg('train-front', 18);
   const ICONA_LUOGO = Icone.svg('map-pin', 18);
-  const ICONA_ACCESSIBILITA = Icone.svg('accessibility', 16);
   const ICONA_REFRESH = Icone.svg('refresh-cw', 18);
   const ICONA_INFO = Icone.svg('info', 18);
   // Una voce di ricerca si sceglie e chiude la lista: il segno giusto è un più.
@@ -1234,15 +1233,6 @@
     }
   }
 
-  function accessibilitaRecord(valore) {
-    const id = valore && typeof valore === 'object' ? valore.id : valore;
-    if (!Accessibilita) {
-      return { id: id, livello: 'sconosciuto', caratteristiche: {}, fonte: '', fonteUrl: '',
-        verificato: '', note: '', stazione: null, sconosciuto: true };
-    }
-    return Accessibilita.record(accessibilitaStato.dati, id);
-  }
-
   function accessibilitaPreferita() {
     return leggi(K_ACCESSIBILITA) === '1';
   }
@@ -1269,103 +1259,6 @@
       // divieto vale per i cambi, non per il punto da cui si parte.
       .filter((id, indice, tutte) => id && scelte.indexOf(id) < 0 && tutte.indexOf(id) === indice);
     return escluse.length ? { escludiFermate: escluse } : {};
-  }
-
-  function valoreCaratteristica(valore) {
-    if (valore === true) return 'Sì';
-    if (valore === false) return 'No';
-    return 'Non noto';
-  }
-
-  function linkFonte(recordValore, etichetta) {
-    if (!recordValore || !recordValore.fonteUrl) return '';
-    if (!/^https?:\/\//i.test(recordValore.fonteUrl)) return '';
-    return '<a href="' + esc(recordValore.fonteUrl) + '" target="_blank" rel="noopener noreferrer">' +
-      esc(etichetta || recordValore.fonte || 'Fonte') + '</a>';
-  }
-
-  function dettagliStazioneHTML(fermata, stazione) {
-    const ferroviaria = fermata && (fermata.tipo === 'treno' || fermata.tipo === 'entrambi');
-    if (!ferroviaria && !stazione) return '';
-    let html = '<details class="access-stazione"><summary>Dettagli della stazione</summary>';
-    if (!stazione) {
-      html += '<p class="micro">Nessun dettaglio verificato su ingressi, binari, ascensori, uscite e Sala Blu. ' +
-        'Non dedurli dalla presenza del treno.</p>';
-    } else {
-      const elenco = (titolo, voci) => {
-        if (!voci || !voci.length) return '';
-        return '<div class="access-gruppo"><span class="access-gruppo-titolo">' + esc(titolo) + '</span><ul>' +
-          voci.map((voce) => '<li>' + esc(voce.nome) +
-            (voce.accessibile === true ? ' · accessibile' : voce.accessibile === false ? ' · non accessibile' : ' · stato non noto') +
-            (voce.note ? ' · ' + esc(voce.note) : '') + '</li>').join('') + '</ul></div>';
-      };
-      html += elenco('Ingressi', stazione.ingressi) +
-        elenco('Binari', stazione.binari) +
-        elenco('Ascensori', stazione.ascensori) +
-        elenco('Uscite', stazione.uscite);
-      if (stazione.salaBlu) {
-        const sala = stazione.salaBlu;
-        html += '<div class="access-gruppo"><span class="access-gruppo-titolo">Sala Blu RFI</span><p>' +
-          (sala.disponibile === true ? 'Disponibile' : sala.disponibile === false ? 'Non disponibile' : 'Disponibilità non nota') +
-          (sala.orari ? ' · ' + esc(sala.orari) : '') +
-          (sala.telefono
-            ? ' · <a href="tel:' + esc(String(sala.telefono).replace(/[^+\d]/g, '')) + '">' + esc(sala.telefono) + '</a>'
-            : '') +
-          (sala.note ? '<br>' + esc(sala.note) : '') + '</p></div>';
-      }
-      if (stazione.stepFree != null) {
-        html += '<p class="micro">Percorso step-free dichiarato: <b>' +
-          (stazione.stepFree ? 'sì' : 'no') + '</b>. ' +
-          (stazione.note ? esc(stazione.note) : '') + '</p>';
-      }
-      if (stazione.fonte) {
-        html += '<p class="micro">Fonte stazione: ' + linkFonte(stazione, stazione.fonte) +
-          (stazione.verificato ? ' · verificato il ' + esc(dataEstesa(stazione.verificato)) : '') + '</p>';
-      }
-    }
-    if (ferroviaria) {
-      html += '<p class="micro">Fonti ufficiali RFI: ' +
-        '<a href="https://www.rfi.it/it/stazioni/pagine-stazioni/accessibilita.html" target="_blank" rel="noopener noreferrer">accessibilità delle stazioni</a> · ' +
-        '<a href="http://www.rfi.it/it/stazioni/pagine-stazioni/accessibilita/infoaccessibilita.html" target="_blank" rel="noopener noreferrer">Infoaccessibilità</a></p>';
-    }
-    return html + '</details>';
-  }
-
-  function bloccoAccessibilitaHTML(fermata) {
-    if (!fermata || !Accessibilita) return '';
-    const r = accessibilitaRecord(fermata);
-    const lingua = window.Lingua && Lingua.lingua() === 'en' ? 'en' : 'it';
-    const caratteristiche = Accessibilita.caratteristiche(r);
-    const nota = r.livello === 'sconosciuto'
-      ? (lingua === 'en'
-        ? 'No verified data. This does not mean the stop is inaccessible.'
-        : 'Nessun dato verificato. Non significa che la fermata non sia accessibile.')
-      : (r.note || (lingua === 'en'
-        ? 'Level verified by the official source below.'
-        : 'Livello verificato dalla fonte ufficiale qui sotto.'));
-    const fonte = r.fonte
-      ? '<p class="access-fonte">Fonte: ' + linkFonte(r, r.fonte) +
-        (r.verificato ? ' · verificata il ' + esc(dataEstesa(r.verificato)) : '') + '</p>'
-      : '<p class="access-fonte">Nessuna fonte verificata: il livello resta sconosciuto.</p>';
-    const griglia = Accessibilita.CARATTERISTICHE.map((voce) =>
-      '<div class="access-caratteristica"><span>' + esc(lingua === 'en' ? voce.en : voce.it) + '</span><b>' +
-      esc(valoreCaratteristica(caratteristiche[voce.chiave])) + '</b></div>').join('');
-    const segnala = Accessibilita.urlSegnalazione(r, fermata.nome);
-    return '<section class="access-card access-' + esc(r.livello) + '" aria-label="Accessibilità">' +
-      '<div class="access-testa"><span class="access-badge">' +
-        iconaSicura(r.livello === 'accessibile' ? 'circle-check' : r.livello === 'non-accessibile' ? 'circle-x' : 'circle-help', 15) +
-        esc(Accessibilita.etichetta(r.livello, lingua)) + '</span>' +
-        (r.livello === 'sconosciuto' ? '<span class="access-mancante">dato mancante</span>' : '') + '</div>' +
-      '<p class="access-desc">' + esc(nota) + '</p>' +
-      fonte +
-      '<details class="access-dettagli"><summary>Caratteristiche della fermata</summary>' +
-        '<div class="access-griglia">' + griglia + '</div>' +
-        '<p class="micro">Una caratteristica «Non noto» non è un «no»: significa che non è stata verificata.</p>' +
-      '</details>' +
-      dettagliStazioneHTML(fermata, r.stazione) +
-      '<p class="access-pedana">La pedana è del mezzo, non della fermata: il dato HelloBus non dice se la fermata è accessibile.</p>' +
-      '<a class="access-segnala" href="' + esc(segnala) + '" target="_blank" rel="noopener noreferrer">Segnala un dato che non torna</a>' +
-      '</section>';
   }
 
   function idsPercorso(esito) {
@@ -13313,10 +13206,6 @@
         if (azione === 'filtra-pedana') {
           orariGiorno.pedana = !orariGiorno.pedana;
           renderLive();
-          return;
-        }
-        if (azione === 'alterna-fermata-evita') {
-          alternaFermataEvitata(pulsante.getAttribute('data-fermata'));
           return;
         }
         if (azione === 'avviso-apri') {
