@@ -200,6 +200,43 @@ test('un evento chiude la fermata e il percorso la evita', () => {
   assert.equal(colpiti.length, 2);
 });
 
+test('l’affidabilità visibile mostra campione e finestra, senza inventare un verdetto', () => {
+  const elenco = [];
+  for (let i = 0; i < 5; i += 1) {
+    elenco.push({ linea: '25', giorno: 6, ora: 9, ritardo: 60, ts: Date.now() });
+  }
+  const tappe = [{ tipo: 3, linea: '25', partenza: 9 * 3600 }];
+  const giudizio = I.giudizioAffidabilita(elenco, tappe, 6);
+  assert.equal(giudizio.testo, 'Di solito in orario');
+  assert.equal(giudizio.n, 5);
+  assert.equal(giudizio.finestra, I.SOGLIE.GIORNI_STORICO);
+  assert.equal(giudizio.parziale, false);
+
+  const tappeDoppie = tappe.concat([{ tipo: 3, linea: '27', partenza: 9 * 3600 }]);
+  const parziale = I.giudizioAffidabilita(elenco, tappeDoppie, 6);
+  assert.equal(parziale.coperte, 1);
+  assert.equal(parziale.totale, 2);
+  assert.equal(parziale.parziale, true);
+
+  const vuoto = I.giudizioAffidabilita([], tappe, 6);
+  assert.equal(vuoto.testo, 'Dati insufficienti');
+  assert.equal(vuoto.n, 0);
+  assert.match(vuoto.dettaglio, /5 osservazioni/);
+
+  const lenta = [];
+  for (let i = 0; i < 5; i += 1) {
+    lenta.push({ linea: '25', giorno: 6, ora: 9, ritardo: 480, ts: Date.now() });
+  }
+  assert.equal(I.giudizioAffidabilita(lenta, tappe, 6).testo, 'Spesso +5–10 min');
+
+  const treno = [];
+  for (let i = 0; i < 5; i += 1) {
+    treno.push({ linea: 'REG', giorno: 6, ora: 9, ritardo: 60, ts: Date.now() });
+  }
+  assert.equal(I.giudizioAffidabilita(treno,
+    [{ tipo: 1, linea: 'REG', partenza: 9 * 3600 }], 6).n, 5);
+});
+
 test('la spiegazione ha al massimo due motivi e solo se cambia qualcosa', () => {
   const testo = I.spiegaConfronto(
     { cambi: 1, metriCammino: 100, arrivo: 3000 },

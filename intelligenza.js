@@ -216,6 +216,73 @@
     return statistiche(dellaLinea);
   }
 
+  /**
+   * Giudizio leggibile sullo storico di un'intera alternativa. Si ferma a
+   * «dati insufficienti» invece di trasformare cinque campioni in un verdetto:
+   * il numero di osservazioni e la finestra restano sempre visibili.
+   */
+  function giudizioAffidabilita(elenco, tappe, giorno) {
+    const corsa = (Array.isArray(tappe) ? tappe : [])
+      .filter((tappa) => tappa && tappa.linea);
+    const coperte = [];
+    corsa.forEach((tappa) => {
+      const stats = statisticheLinea(elenco, tappa.linea, giorno,
+        Math.floor(Number(tappa.partenza || 0) / 3600) % 24);
+      if (!stats || stats.n < SOGLIE.OSSERVAZIONI_MINIME || stats.mediana == null) return;
+      coperte.push({
+        linea: String(tappa.linea),
+        n: stats.n,
+        mediana: Math.max(0, Number(stats.mediana) || 0)
+      });
+    });
+    const totale = corsa.length;
+    if (!coperte.length) {
+      return {
+        testo: 'Dati insufficienti',
+        dettaglio: 'Servono almeno ' + SOGLIE.OSSERVAZIONI_MINIME +
+          ' osservazioni per corsa. Lo storico è locale e copre gli ultimi ' + SOGLIE.GIORNI_STORICO + ' giorni.',
+        classe: 'insufficiente',
+        n: 0,
+        finestra: SOGLIE.GIORNI_STORICO,
+        coperte: 0,
+        totale: totale,
+        parziale: totale > 0,
+        mediana: null
+      };
+    }
+    const mediana = Math.max.apply(null, coperte.map((voce) => voce.mediana));
+    const n = coperte.reduce((somma, voce) => somma + voce.n, 0);
+    let testo;
+    let classe;
+    if (mediana <= 120) {
+      testo = 'Di solito in orario';
+      classe = 'buona';
+    } else if (mediana <= 300) {
+      testo = 'Di solito +2–5 min';
+      classe = 'media';
+    } else if (mediana <= 600) {
+      testo = 'Spesso +5–10 min';
+      classe = 'scarsa';
+    } else {
+      testo = 'Spesso oltre 10 min';
+      classe = 'scarsa';
+    }
+    const parziale = coperte.length < totale;
+    return {
+      testo: testo,
+      dettaglio: testo + ': ' + n + ' osservazioni negli ultimi ' + SOGLIE.GIORNI_STORICO +
+        ' giorni' + (parziale ? ' su ' + coperte.length + ' di ' + totale + ' corse' : '') +
+        '. Dati dello storico locale del dispositivo, non un verdetto assoluto.',
+      classe: classe,
+      n: n,
+      finestra: SOGLIE.GIORNI_STORICO,
+      coperte: coperte.length,
+      totale: totale,
+      parziale: parziale,
+      mediana: mediana
+    };
+  }
+
   /* ------------------------------------------------------------------ *
    * Livello 3 — contesto: meteo, ora, giorno, eventi
    * ------------------------------------------------------------------ */
@@ -392,6 +459,7 @@
     statistiche,
     registraOsservazione,
     statisticheLinea,
+    giudizioAffidabilita,
     festivo,
     aggiustamentoMeteo,
     aggiustamentoOra,

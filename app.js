@@ -76,6 +76,7 @@
   const K_ACCESSIBILITA = 'tperzc_accessibilita_v1';
   const K_ACCESSIBILITA_DATI = 'tperzc_accessibilita_dati_v1';
   const K_VOCE = 'tperzc_voce_navigazione_v1';
+  const K_AVVISI_VISIVI = 'tperzc_avvisi_visivi_v1';
   const ACCESSIBILITA_TTL = 6 * 60 * 60 * 1000;
   const K_INDIRIZZI = 'tperzc_indirizzi_v2';
   // Storico delle osservazioni live: linea, giorno, ora e ritardo. La v2
@@ -358,8 +359,17 @@
   const navigazione = {
     attiva: false, watchId: null, ultima: null, precisione: null,
     passi: [], indice: 0, follow: true, inquadrato: false, ultimoVolo: 0, arrivo: null,
-    discesaAvvisata: null
+    discesaAvvisata: null, cambioAvvisato: null, avvisiFatti: {}
   };
+  // Una sola proposta di reroute per evento: il percorso non cambia finché
+  // l'utente non preme «Accetta». `ignorati` evita di riproporre lo stesso
+  // evento per tutta la navigazione.
+  const reroute = { proposto: null, ignorati: {}, calcolo: false };
+  let timerReroute = null;
+  let timerReroutePrimo = null;
+  // Un avviso alla volta, senza timer che lo facciano sparire: la coda serve
+  // solo quando due eventi arrivano insieme.
+  const avvisoVisivoStato = { corrente: null, coda: [], tag: null, focus: null };
   let markerUtente = null;
   let markerUtenteAggiunto = false;
   let gpsWatch = null;
@@ -3073,7 +3083,11 @@
   // Tornando sull'app la sveglia va richiesta di nuovo: il browser la scioglie
   // quando la scheda va in background.
   document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'visible' && navigazione.attiva) accendiSveglia();
+    if (document.visibilityState !== 'visible' || !navigazione.attiva) return;
+    accendiSveglia();
+    // Tornando sull'app si ricontrolla subito il viaggio: l'intervallo in
+    // background può essere stato sospeso dal sistema.
+    void controllaReroute();
   });
 
   // Scrive solo se il testo cambia: la barra è una live region e riscriverla a
@@ -3119,7 +3133,7 @@
         passi.push({ modo: 'piedi', azione: 'cammina', fermata: true, nome: nomeFermata(esito.tappe[0].da), punto: prima });
       }
     }
-    esito.tappe.forEach((tappa) => {
+    esito.tappe.forEach((tappa, indiceTappa) => {
       const arrivo = coordinateFermata(tappa.a);
       if (!arrivo) return;
       const salita = tappa.da ? coordinateFermata(tappa.da) : null;
@@ -3132,7 +3146,14 @@
         salita: salita,
         nomeSalita: tappa.da != null ? nomeFermata(tappa.da) : '',
         nome: nomeFermata(tappa.a),
-        punto: arrivo
+        punto: arrivo,
+        // Servono al controllo del viaggio: identificano la corsa esatta
+        // senza doverla cercare di nuovo per linea e orario.
+        tappaIndice: indiceTappa,
+        daId: tappa.da,
+        aId: tappa.a,
+        partenza: tappa.partenza,
+        arrivo: tappa.arrivo
       });
     });
     if (esito.camminoFinale > 0 && destinazione) {
@@ -3356,6 +3377,168 @@
     }
   }
 
+  /* ------------------------------------------------------------------ *
+   * Avvisi visivi e aptici, separati dalla voce
+   * ------------------------------------------------------------------ */
+  function avvisiVisiviAttivi() {
+    return leggi(K_AVVISI_VISIVI) === '1';
+  }
+
+  function notaAvvisiVisivi() {
+    const ua = navigator.userAgent || '';
+    const ios = /iPhone|iPad|iPod/.test(ua) ||
+      (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    if (ios) {
+      return 'Su iPhone vibrazione e notifiche in background funzionano solo con l\'app aggiunta alla Home e aperta. ' +
+        'Il banner resta la garanzia visiva; a schermo spento il sistema può sospendere la vibrazione.';
+    }
+    return 'Banner e vibrazione restano finché non confermi. A schermo spento il sistema può sospendere la vibrazione: ' +
+      'la notifica persistente resta, nei limiti del browser.';
+  }
+
+  function aggiornaAvvisiVisiviToggle() {
+    const riga = $('menu-avvisi-visivi');
+    if (riga) riga.checked = avvisiVisiviAttivi();
+    const nota = $('menu-avvisi-visivi-nota');
+    if (nota) nota.textContent = notaAvvisiVisivi();
+  }
+
+  async function impostaAvvisiVisivi(attivo, silenzioso) {
+    scrivi(K_AVVISI_VISIVI, attivo ? '1' : '0');
+    aggiornaAvvisiVisiviToggle();
+    if (!attivo) {
+      chiudiAvvisoVisivo(true);
+      if (!silenzioso) mostraToast('Avvisi visivi e vibrazione spenti');
+      return;
+    }
+    if (typeof Notification !== 'undefined' && Notification.permission === 'default') {
+      try { await Notification.requestPermission(); } catch (errore) { /* resta il banner */ }
+    }
+    if (!silenzioso) {
+      if (typeof Notification !== 'undefined' && Notification.permission === 'denied') {
+        mostraToast('Avvisi visivi attivi. Notifiche bloccate: resta il banner.');
+      } else {
+        mostraToast('Avvisi visivi e vibrazione attivi');
+      }
+    }
+  }
+
+  function patternAvviso(tipo) {
+    if (tipo === 'cambio') return [260, 100, 260, 100, 260];
+    if (tipo === 'cancellata') return [450, 150, 450, 150, 450];
+    if (tipo === 'ritardo') return [120, 60, 120, 60, 120];
+    if (tipo === 'chiusura') return [350, 100, 350];
+    if (tipo === 'reroute') return [300, 120, 300];
+    return [180, 80, 180];
+  }
+
+  function iconaAvviso(tipo) {
+    if (tipo === 'cambio') return 'arrow-up-down';
+    if (tipo === 'ritardo') return 'clock';
+    if (tipo === 'cancellata') return 'circle-x';
+    if (tipo === 'chiusura') return 'triangle-alert';
+    if (tipo === 'reroute') return 'navigation';
+    return 'map-pin';
+  }
+
+  function chiudiNotificaAvviso(tag) {
+    if (!tag || !navigator.serviceWorker || !navigator.serviceWorker.ready) return;
+    navigator.serviceWorker.ready.then((registrazione) =>
+      registrazione.getNotifications({ tag: tag })
+    ).then((elenco) => {
+      (elenco || []).forEach((notifica) => { try { notifica.close(); } catch (errore) { /* già chiusa */ } });
+    }).catch(() => { /* il browser può non esporre getNotifications */ });
+  }
+
+  // Un avviso alla volta: se ne arriva un secondo mentre il primo è aperto,
+  // aspetta il suo turno invece di sovrascriverlo. Nessun timer lo cancella.
+  function avvisoViaggio(tipo, titolo, testo, nota, chiave) {
+    if (!avvisiVisiviAttivi()) return false;
+    const k = chiave || (tipo + ':' + titolo);
+    if (navigazione.avvisiFatti[k]) return false;
+    navigazione.avvisiFatti[k] = true;
+    avvisoVisivo({ tipo: tipo, titolo: titolo, testo: testo, nota: nota, chiave: k });
+    return true;
+  }
+
+  function avvisoVisivo(opzioni) {
+    if (!opzioni) return;
+    if (avvisoVisivoStato.corrente) {
+      const chiave = opzioni.chiave || opzioni.titolo;
+      const giaInCoda = avvisoVisivoStato.coda.some((voce) =>
+        (voce.chiave || voce.titolo) === chiave);
+      if (!giaInCoda) avvisoVisivoStato.coda.push(opzioni);
+      return;
+    }
+    mostraAvvisoVisivo(opzioni);
+  }
+
+  function mostraAvvisoVisivo(opzioni) {
+    const overlay = $('avviso-visivo');
+    if (!overlay) return;
+    avvisoVisivoStato.corrente = opzioni;
+    // Con più avvisi in coda il focus originale non va perso: il pulsante
+    // dell'avviso precedente sta per sparire.
+    const attivo = document.activeElement;
+    if (!attivo || !overlay.contains(attivo)) avvisoVisivoStato.focus = attivo;
+    const titolo = $('avviso-visivo-titolo');
+    if (titolo) titolo.textContent = opzioni.titolo || 'Avviso';
+    const testo = $('avviso-visivo-testo');
+    if (testo) testo.textContent = opzioni.testo || '';
+    const nota = $('avviso-visivo-nota');
+    if (nota) nota.textContent = opzioni.nota || 'Resta finché non tocchi «Ho capito».';
+    const icona = $('avviso-visivo-ico');
+    if (icona) icona.innerHTML = iconaSicura(iconaAvviso(opzioni.tipo), 28);
+    overlay.hidden = false;
+    overlay.setAttribute('data-tipo', opzioni.tipo || 'info');
+    if (navigator.vibrate) {
+      try { navigator.vibrate(patternAvviso(opzioni.tipo)); } catch (errore) { /* niente */ }
+    }
+    const tag = 'viaggio-' + (opzioni.chiave || opzioni.tipo || 'avviso');
+    avvisoVisivoStato.tag = tag;
+    if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
+      void mostraNotifica(opzioni.titolo || 'Avviso di viaggio',
+        [opzioni.testo, opzioni.nota].filter(Boolean).join(' · '), '', tag,
+        { requireInteraction: true, silent: true, renotify: true });
+    }
+    const ok = $('avviso-visivo-ok');
+    if (ok) {
+      ok.onclick = () => confermaAvvisoVisivo();
+      setTimeout(() => {
+        if (overlay.hidden) return;
+        try { ok.focus(); } catch (errore) { /* niente */ }
+      }, 30);
+    }
+  }
+
+  function confermaAvvisoVisivo() {
+    chiudiNotificaAvviso(avvisoVisivoStato.tag);
+    const overlay = $('avviso-visivo');
+    if (overlay) overlay.hidden = true;
+    const focus = avvisoVisivoStato.focus;
+    avvisoVisivoStato.corrente = null;
+    avvisoVisivoStato.tag = null;
+    if (focus && typeof focus.focus === 'function') {
+      try { focus.focus(); } catch (errore) { /* il nodo può essere sparito */ }
+    }
+    const prossimo = avvisoVisivoStato.coda.shift();
+    if (prossimo) setTimeout(() => { if (navigazione.attiva) mostraAvvisoVisivo(prossimo); }, 150);
+  }
+
+  function chiudiAvvisoVisivo(tutto) {
+    chiudiNotificaAvviso(avvisoVisivoStato.tag);
+    const overlay = $('avviso-visivo');
+    if (overlay) overlay.hidden = true;
+    avvisoVisivoStato.corrente = null;
+    avvisoVisivoStato.tag = null;
+    if (tutto) {
+      avvisoVisivoStato.coda = [];
+      return;
+    }
+    const prossimo = avvisoVisivoStato.coda.shift();
+    if (prossimo) setTimeout(() => { if (navigazione.attiva) mostraAvvisoVisivo(prossimo); }, 150);
+  }
+
   function annunciaNavigazione(passo, allaSalita, arrivato) {
     if (!navigazione.attiva || !vocePreferita() || !passo) return;
     const chiave = [navigazione.indice, arrivato ? 'arrivo' : 'passo', allaSalita ? 'salita' : ''].join('|');
@@ -3381,6 +3564,7 @@
       ? distanzaInMetri(navigazione.ultima, passo.salita)
       : null;
     const allaSalita = distanzaSalita != null && distanzaSalita < NAV_SOGLIA_SALITA;
+    if (inCorsa && allaSalita) avvisaCambioLinea(passo, passi[indice - 1]);
 
     let titolo;
     let sotto;
@@ -3506,18 +3690,388 @@
     const chiave = passo.linea + '@' + passo.nome;
     if (navigazione.discesaAvvisata === chiave) return;
     navigazione.discesaAvvisata = chiave;
+    const breve = nomeFermataBreve(passo.nome, passo.modo);
+    const sotto = $('nav-sotto');
+    if (sotto) sotto.textContent = 'Scendi alla prossima: ' + breve;
+    if (vocePreferita()) parla(Voce.fraseDiscesa(passo, linguaVoce()));
+    if (avvisiVisiviAttivi()) {
+      avvisoViaggio('discesa', 'Scendi alla prossima',
+        breve + ' · ' + (passo.modo === 'treno' ? 'treno ' : 'bus ') + passo.linea,
+        'Resta finché non tocchi «Ho capito».', 'discesa-' + chiave);
+      return;
+    }
+    // Senza la modalità visiva resta la vibrazione breve: è l'unico canale
+    // aptico disponibile anche quando lo schermo è in tasca.
     if (navigator.vibrate) {
       try { navigator.vibrate([90, 60, 90]); } catch (errore) { /* niente vibrazione */ }
     }
-    const sotto = $('nav-sotto');
-    if (sotto) sotto.textContent = 'Scendi alla prossima: ' + nomeFermataBreve(passo.nome, passo.modo);
-    if (vocePreferita()) parla(Voce.fraseDiscesa(passo, linguaVoce()));
     // A schermo spento o app in background la vibrazione da sola non basta.
     if (document.hidden && typeof Notification !== 'undefined' && Notification.permission === 'granted') {
       void mostraNotifica('Scendi alla prossima',
-        nomeFermataBreve(passo.nome, passo.modo) + ' · ' + (passo.modo === 'treno' ? 'treno ' : 'bus ') + passo.linea,
+        breve + ' · ' + (passo.modo === 'treno' ? 'treno ' : 'bus ') + passo.linea,
         '', 'discesa-' + chiave);
     }
+  }
+
+  // Al cambio di linea l'avviso arriva quando ci si avvicina alla salita
+  // successiva, non quando la corsa precedente è già finita.
+  function avvisaCambioLinea(passo, precedente) {
+    if (!navigazione.attiva || !passo || passo.azione !== 'corsa') return;
+    if (!precedente || precedente.azione !== 'corsa') return;
+    if (String(precedente.linea) === String(passo.linea)) return;
+    const chiave = navigazione.indice + '@' + passo.linea;
+    if (navigazione.cambioAvvisato === chiave) return;
+    navigazione.cambioAvvisato = chiave;
+    const nome = nomeFermataBreve(passo.nomeSalita || passo.nome, passo.modo);
+    const testo = 'Scendi dalla ' + precedente.linea + ' e prendi ' +
+      (passo.modo === 'treno' ? 'il treno ' : 'la ') + passo.linea +
+      (passo.partenza != null ? ' alle ' + hhmm(passo.partenza) : '') + ' da ' + nome + '.';
+    avvisoViaggio('cambio', 'Cambia linea', testo,
+      'Resta finché non tocchi «Ho capito».', 'cambio-' + chiave);
+  }
+
+  function minutiAllaPartenza(tappa) {
+    if (!tappa || tappa.partenza == null) return null;
+    let secondi = Number(tappa.partenza) - secondiAdesso();
+    if (secondi < -12 * 3600) secondi += 24 * 3600;
+    return secondi / 60;
+  }
+
+  function tappaCorrenteNavigazione() {
+    if (!routing.esito || !Array.isArray(routing.esito.tappe)) return null;
+    for (let i = navigazione.indice; i < navigazione.passi.length; i += 1) {
+      const passo = navigazione.passi[i];
+      if (passo && passo.azione === 'corsa' && passo.tappaIndice != null) {
+        return routing.esito.tappe[passo.tappaIndice] || null;
+      }
+    }
+    return null;
+  }
+
+  function origineReroute(tappa) {
+    const corrente = tappaCorrenteNavigazione();
+    const sullaCorsa = !!(tappa && corrente && tappa === corrente);
+    if (sullaCorsa && posizioneUtente) {
+      return { id: 'posizione', nome: 'La tua posizione', tipo: 'entrambi',
+        lat: posizioneUtente.lat, lon: posizioneUtente.lon };
+    }
+    if (tappa && tappa.da) {
+      const fermata = fermataPerId(tappa.da);
+      if (fermata) return fermata;
+    }
+    if (posizioneUtente) {
+      return { id: 'posizione', nome: 'La tua posizione', tipo: 'entrambi',
+        lat: posizioneUtente.lat, lon: posizioneUtente.lon };
+    }
+    return sel.partenza;
+  }
+
+  function disturboPercorso() {
+    if (!Avvisi || !avvisiStato.dati || !routing.esito) return null;
+    const tappe = routing.esito.tappe || [];
+    const linee = tappe.map((tappa) => String(tappa.linea));
+    const fermate = [];
+    tappe.forEach((tappa) => {
+      if (tappa.da) fermate.push(String(tappa.da));
+      if (tappa.a) fermate.push(String(tappa.a));
+    });
+    const attivi = Avvisi.attivi(avvisiStato.dati);
+    return attivi.filter((avviso) => {
+      if (avviso.gravita !== 'alta') return false;
+      const testo = String(avviso.titolo || '') + ' ' + String(avviso.testo || '');
+      if (!/chius|sospes|soppress|non effettuat|deviat/i.test(testo)) return false;
+      const fermataColpita = (avviso.fermate || []).some((id) => fermate.indexOf(String(id)) !== -1);
+      const lineaColpita = (avviso.linee || []).some((linea) =>
+        linee.some((nostra) => Avvisi.coincideLinea(linea, nostra)));
+      return fermataColpita || lineaColpita;
+    })[0] || null;
+  }
+
+  // Rileva un solo evento per volta. Il cambio perso ha la precedenza perché
+  // è già un fatto misurato; poi la cancellazione, la chiusura e il ritardo.
+  function rilevaEventoReroute() {
+    if (!routing.esito || !Array.isArray(routing.esito.tappe)) return null;
+    const tappe = routing.esito.tappe;
+    const info = ritardiPercorso();
+    if (info && info.cambioPerso && info.cambioDa) {
+      const tappaPersa = tappe.filter((tappa) => String(tappa.linea) === String(info.lineaPersa))[0];
+      const origine = fermataPerId(info.cambioDa);
+      if (origine) {
+        return {
+          tipo: 'cambio',
+          chiave: 'cambio-perso-' + info.lineaPersa + '-' + (tappaPersa ? tappaPersa.partenza : ''),
+          titolo: 'Cambio perso',
+          testo: 'La coincidenza per la ' + info.lineaPersa + ' non ti aspetta con il ritardo attuale.',
+          origine: origine,
+          vietate: [info.lineaPersa],
+          escludi: []
+        };
+      }
+    }
+    const corrente = tappaCorrenteNavigazione();
+    for (let indice = 0; indice < tappe.length; indice += 1) {
+      const tappa = tappe[indice];
+      if (!tappa || (!tappa.cancellataLive && !tappa.mancanteLive)) continue;
+      // Per un bus la sparizione vale solo vicino alla partenza: lontano nel
+      // tempo può essere solo un feed che non lo elenca ancora.
+      const esplicita = !!tappa.cancellataLive;
+      const allaPartenza = minutiAllaPartenza(tappa);
+      if (!esplicita && allaPartenza != null && (allaPartenza > 45 || allaPartenza < -10)) continue;
+      // Una cancellazione esplicita su una gamba già passata non serve più,
+      // a meno che sia proprio la corsa su cui siamo.
+      if (esplicita && tappa !== corrente && allaPartenza != null && allaPartenza < -10) continue;
+      const origine = origineReroute(tappa);
+      if (!origine) continue;
+      return {
+        tipo: 'cancellata',
+        chiave: 'cancellata-' + indice + '-' + tappa.linea + '-' + tappa.partenza,
+        titolo: esplicita ? 'Corsa cancellata' : 'Corsa non disponibile',
+        testo: 'La ' + tappa.linea + ' delle ' + hhmm(tappa.partenza) +
+          (esplicita ? ' è cancellata.' : ' non risulta più in servizio.'),
+        origine: origine,
+        vietate: [tappa.linea],
+        escludi: []
+      };
+    }
+    const prima = tappe[0];
+    if (prima && corrente === prima && prima.tipo !== 1 && prima.tipo !== 2 &&
+        livePercorso.stato === 'nessuna-corsa' && livePercorso.mancanteDa &&
+        Date.now() - livePercorso.mancanteDa >= 45000 &&
+        minutiAllaPartenza(prima) <= 45 && minutiAllaPartenza(prima) >= -10) {
+      const origine = origineReroute(prima);
+      if (origine) {
+        return {
+          tipo: 'cancellata',
+          chiave: 'mancante-' + prima.linea + '-' + prima.partenza,
+          titolo: 'Corsa non disponibile',
+          testo: 'La ' + prima.linea + ' delle ' + hhmm(prima.partenza) + ' non risulta più in servizio.',
+          origine: origine,
+          vietate: [prima.linea],
+          escludi: []
+        };
+      }
+    }
+    const disturbo = disturboPercorso();
+    if (disturbo) {
+      const tappa = tappe.filter((voce) =>
+        (disturbo.fermate || []).indexOf(String(voce.da)) !== -1 ||
+        (disturbo.fermate || []).indexOf(String(voce.a)) !== -1)[0] || tappe[0];
+      const origine = origineReroute(tappa);
+      if (origine) {
+        const fermataChiusa = (disturbo.fermate || []).filter((id) =>
+          tappe.some((voce) => String(voce.da) === String(id) || String(voce.a) === String(id)))[0];
+        const nome = fermataChiusa ? nomeLuogo(fermataPerId(fermataChiusa)) : '';
+        return {
+          tipo: 'chiusura',
+          chiave: 'disturbo-' + disturbo.id,
+          titolo: fermataChiusa ? 'Fermata chiusa' : 'Linea interrotta',
+          testo: fermataChiusa
+            ? 'La fermata ' + nome + ' è chiusa o non servita.'
+            : 'La linea ' + (disturbo.linee || []).join(', ') + ' è sospesa o deviata.',
+          origine: origine,
+          vietate: disturbo.linee || [],
+          escludi: disturbo.fermate || []
+        };
+      }
+    }
+    // Anche un ritardo grave su una gamba intermedia merita l'avviso, non solo
+    // l'ultima: si guardano le corse non ancora concluse.
+    const indiceCorrente = corrente ? tappe.indexOf(corrente) : -1;
+    if (indiceCorrente >= 0 && liveTappe.esito === routing.esito) {
+      let grave = null;
+      tappe.forEach((tappa, indice) => {
+        if (indice < indiceCorrente) return;
+        const valore = (liveTappe.valori || [])[indice];
+        if (valore != null && valore >= 600 && (!grave || valore > grave.ritardo)) {
+          grave = { tappa: tappa, ritardo: valore };
+        }
+      });
+      if (grave) {
+        return {
+          tipo: 'ritardo',
+          chiave: 'ritardo-grave',
+          titolo: 'Ritardo grave',
+          testo: 'La ' + grave.tappa.linea + ' accumula ' + Math.round(grave.ritardo / 60) + ' minuti di ritardo.',
+          soloAvviso: true
+        };
+      }
+    }
+    if (info && info.ultimo >= 600) {
+      const ultima = tappe[tappe.length - 1];
+      return {
+        tipo: 'ritardo',
+        chiave: 'ritardo-grave',
+        titolo: 'Ritardo grave',
+        testo: 'L\'arrivo è previsto con ' + Math.round(info.ultimo / 60) + ' minuti di ritardo.',
+        soloAvviso: true
+      };
+    }
+    if (livePercorso.stato === 'ok' && livePercorso.ritardo >= 600 && prima && corrente === prima) {
+      return {
+        tipo: 'ritardo',
+        chiave: 'ritardo-grave',
+        titolo: 'Ritardo grave',
+        testo: 'La ' + prima.linea + ' accumula ' + Math.round(livePercorso.ritardo / 60) + ' minuti di ritardo.',
+        soloAvviso: true
+      };
+    }
+    return null;
+  }
+
+  async function calcolaAlternativaReroute(evento) {
+    if (!evento || !evento.origine || !sel.destinazione) return null;
+    if (typeof TPERRouting === 'undefined') return null;
+    try {
+      if (typeof TPERRouting.disponibile === 'function' && !TPERRouting.disponibile()) await caricaOrari();
+      const da = candidatiPercorso(evento.origine);
+      const a = routing.candidatiDestinazione || candidatiPercorso(sel.destinazione);
+      if (!da.length || !a.length) return null;
+      const opzioni = Object.assign({
+        maxCambi: maxCambiPreferito(),
+        camminoMax: camminata * 60,
+        vietate: evento.vietate || []
+      }, opzioniFermate());
+      if (evento.escludi && evento.escludi.length) {
+        opzioni.escludiFermate = (opzioni.escludiFermate || []).concat(evento.escludi);
+      }
+      const esito = TPERRouting.calcola(da, a, new Date(), opzioni);
+      if (!esito || esito.errore || !Array.isArray(esito.tappe) || !esito.tappe.length) return null;
+      // Se il motore ha ancora in cache la linea appena cancellata, la scarta:
+      // meglio nessuna proposta che una proposta inutilizzabile.
+      if ((evento.vietate || []).some((linea) =>
+        esito.tappe.some((tappa) => String(tappa.linea) === String(linea)))) return null;
+      const arrivo = esito.arrivo + (esito.camminoFinale || 0);
+      const arrivoAttuale = routing.esito ? routing.esito.arrivo + (routing.esito.camminoFinale || 0) : null;
+      if (arrivoAttuale != null && arrivo - arrivoAttuale > 1800) return null;
+      return esito;
+    } catch (errore) {
+      return null;
+    }
+  }
+
+  function testoAlternativaReroute(esito) {
+    const prima = esito && esito.tappe && esito.tappe[0];
+    if (!prima) return '';
+    const linea = String(prima.linea);
+    const mezzo = prima.tipo === 1 || prima.tipo === 2 ? 'il treno '
+      : (linea.toUpperCase() === 'MEX' ? 'il people mover ' : 'la ');
+    const da = prima.da ? nomeLuogo(fermataPerId(prima.da)) : '';
+    const arrivo = esito.arrivo + (esito.camminoFinale || 0);
+    const arrivoAttuale = routing.esito ? routing.esito.arrivo + (routing.esito.camminoFinale || 0) : null;
+    let confronto = 'arrivi alle ' + hhmm(arrivo);
+    if (arrivoAttuale != null) {
+      const delta = arrivo - arrivoAttuale;
+      if (delta <= -60) confronto = 'arrivi ' + Math.abs(Math.round(delta / 60)) + ' min prima';
+      else if (delta < 60) confronto = 'arrivi allo stesso orario';
+      else confronto = 'arrivi ' + Utilita.durata(Math.round(delta / 60)) + ' dopo';
+    }
+    const attesa = minutiAllaPartenza(prima);
+    const quando = attesa != null && attesa >= 1 && attesa <= 30
+      ? 'tra ' + Math.max(1, Math.round(attesa)) + ' min'
+      : 'alle ' + hhmm(prima.partenza);
+    return 'Prendi ' + mezzo + linea + ' ' + quando +
+      (da ? ' da ' + da : '') + ': ' + confronto + '.';
+  }
+
+  function mostraReroute() {
+    const proposta = reroute.proposto;
+    const box = $('nav-reroute');
+    if (!proposta || !box) return;
+    const motivo = $('nav-reroute-motivo');
+    if (motivo) motivo.textContent = proposta.evento.titolo + ': ' + proposta.evento.testo;
+    const dettaglio = $('nav-reroute-dettaglio');
+    if (dettaglio) dettaglio.textContent = proposta.dettaglio;
+    const icona = $('nav-reroute-ico');
+    if (icona) icona.innerHTML = iconaSicura('navigation', 20);
+    box.hidden = false;
+  }
+
+  function nascondiReroute() {
+    const box = $('nav-reroute');
+    if (box) box.hidden = true;
+  }
+
+  async function controllaReroute() {
+    if (!navigazione.attiva || reroute.calcolo || reroute.proposto) return;
+    if (routing.stato !== 'ok' || !routing.esito) return;
+    try {
+      await Promise.all([caricaLivePercorso(true), caricaLiveTappe(true)]);
+    } catch (errore) { /* senza rete si resta sul percorso attuale */ }
+    if (!navigazione.attiva) return;
+    const evento = rilevaEventoReroute();
+    if (!evento || reroute.ignorati[evento.chiave]) return;
+    if (evento.soloAvviso) {
+      avvisoViaggio(evento.tipo, evento.titolo, evento.testo,
+        'Resta finché non tocchi «Ho capito».', evento.chiave);
+      return;
+    }
+    avvisoViaggio(evento.tipo, evento.titolo, evento.testo,
+      'Resta finché non tocchi «Ho capito».', evento.chiave);
+    reroute.calcolo = true;
+    const esito = await calcolaAlternativaReroute(evento);
+    reroute.calcolo = false;
+    if (!navigazione.attiva || !esito) return;
+    const dettaglio = testoAlternativaReroute(esito);
+    if (!dettaglio) return;
+    reroute.proposto = { evento: evento, esito: esito, dettaglio: dettaglio };
+    mostraReroute();
+  }
+
+  function avviaControlloReroute() {
+    fermaControlloReroute();
+    timerReroute = setInterval(() => { void controllaReroute(); }, 45000);
+    timerReroutePrimo = setTimeout(() => { void controllaReroute(); }, 12000);
+  }
+
+  function fermaControlloReroute() {
+    if (timerReroute) { clearInterval(timerReroute); timerReroute = null; }
+    if (timerReroutePrimo) { clearTimeout(timerReroutePrimo); timerReroutePrimo = null; }
+  }
+
+  function accettaReroute() {
+    const proposta = reroute.proposto;
+    if (!proposta) return;
+    const origine = proposta.evento.origine;
+    if (!origine) return;
+    if (navigazione.attiva) fermaNavigazione(true);
+    sel.partenza = origine;
+    impostaInput('partenza');
+    aggiornaMarker();
+    salvaTratta();
+    routing.giorno = oggiISO();
+    routing.orario = oraAdesso();
+    routing.adesso = true;
+    routing.modo = 'partenza';
+    salvaQuando();
+    routing.stato = 'ok';
+    routing.esito = proposta.esito;
+    routing.opzioni = [proposta.esito];
+    routing.aperto = 0;
+    routing.errore = null;
+    routing.chiave = sel.partenza.id + '|' + sel.destinazione.id + '|' + routing.giorno + '|' + routing.orario + '|' + routing.modo;
+    routing.suggerimento = null;
+    routing.avvisoRitardo = '';
+    routing.recupero = null;
+    routing.recuperoChiave = null;
+    routing.recuperoCaricamento = false;
+    liveTappe.chiave = null;
+    liveTappe.valori = [];
+    liveTappe.esito = null;
+    reroute.proposto = null;
+    nascondiReroute();
+    renderPercorso();
+    disegnaPercorso();
+    avviaNavigazione();
+    mostraToast('Nuovo percorso attivo');
+  }
+
+  function ignoraReroute() {
+    const proposta = reroute.proposto;
+    if (!proposta) return;
+    reroute.ignorati[proposta.evento.chiave] = true;
+    reroute.proposto = null;
+    nascondiReroute();
+    mostraToast('Percorso invariato');
   }
 
   function erroreNavigazione(errore) {
@@ -3554,6 +4108,13 @@
     // Navigazione nuova, avviso nuovo: anche se la fermata di discesa è la
     // stessa del viaggio precedente, la vibrazione deve rifarsi sentire.
     navigazione.discesaAvvisata = null;
+    navigazione.cambioAvvisato = null;
+    navigazione.avvisiFatti = {};
+    reroute.proposto = null;
+    reroute.ignorati = {};
+    reroute.calcolo = false;
+    chiudiAvvisoVisivo(true);
+    nascondiReroute();
     navigazione.follow = true;
     navigazione.inquadrato = false;
     // Se il GPS ha già un fix si parte da lì, senza aspettare il primo
@@ -3578,6 +4139,7 @@
     navigazione.watchId = navigator.geolocation.watchPosition(aggiornaNavigazione, erroreNavigazione, {
       enableHighAccuracy: true, timeout: 15000, maximumAge: 2000
     });
+    avviaControlloReroute();
   }
 
   function fermaNavigazione(silenzioso) {
@@ -3595,6 +4157,12 @@
     navigazione.passi = [];
     navigazione.indice = 0;
     navigazione.discesaAvvisata = null;
+    navigazione.cambioAvvisato = null;
+    fermaControlloReroute();
+    reroute.proposto = null;
+    reroute.calcolo = false;
+    nascondiReroute();
+    chiudiAvvisoVisivo(true);
     spegniVoce();
     navigazione.arrivato = false;
     navigazione.inquadrato = false;
@@ -4959,18 +5527,18 @@
     scrivi(K_AVVISI, JSON.stringify(salvati));
   }
 
-  async function mostraNotifica(titolo, corpo, fermataId, tag) {
+  async function mostraNotifica(titolo, corpo, fermataId, tag, extra) {
     // L'ultima corsa arriva anche dal Worker: lo stesso tag sostituisce la
     // notifica gemella, ma senza un secondo avviso sonoro.
     const deduplica = /^ultima-/.test(String(tag || ''));
-    const opzioni = {
+    const opzioni = Object.assign({
       body: corpo,
       icon: './icons/icon-192.png',
       badge: './icons/icon-192.png',
       tag: tag || 'muovi-bologna-avviso',
       renotify: !deduplica,
       data: { fermata: fermataId || '' }
-    };
+    }, extra || {});
     try {
       const registrazione = await navigator.serviceWorker.ready;
       if (registrazione && registrazione.showNotification) {
@@ -6896,7 +7464,8 @@
           supportata ? 'Legge a voce i prossimi passi del viaggio, se la attivi.' : 'Questo browser non supporta la sintesi vocale.',
           scelte.voce, !supportata) +
         '</div>' +
-        '<p class="ob-nota">Orari, fermate e avvisi restano sempre scritti e leggibili sullo schermo: la voce è in più.</p>';
+        '<p class="ob-nota">Orari, fermate e avvisi restano sempre scritti e leggibili sullo schermo: la voce è in più.</p>' +
+        '<p class="ob-nota">Se non senti, attiva «Avvisi visivi e vibrazione» nelle Impostazioni: banner e vibrazione accompagnano discesa, cambio, ritardo e cancellazione.</p>';
     }
 
     if (id === 'accessibilita') {
@@ -7487,9 +8056,19 @@
           : '') +
         (piediStimati(e) ? ' · <span class="piedi-stimati">tempi a piedi stimati</span>' : '');
       const perche = indice === scelto ? percheScelta(e, opzioni) : '';
+      const affidabilita = giudizioAffidabilita(e);
+      const affidabilitaHTML = affidabilita
+        ? '<span class="affidabilita ' + affidabilita.classe + '" title="' + esc(affidabilita.dettaglio) + '">' +
+          esc(affidabilita.classe === 'insufficiente'
+            ? 'Dati insufficienti · ' + affidabilita.n + ' oss. / ' + affidabilita.finestra + ' gg'
+            : affidabilita.testo + ' · ' + affidabilita.n + ' oss. / ' + affidabilita.finestra + ' gg' +
+              (affidabilita.parziale ? ' · ' + affidabilita.coperte + '/' + affidabilita.totale + ' corse' : '')) +
+          '</span>'
+        : '';
       return '<button type="button" class="opzione-riga" data-opzione="' + indice + '" aria-current="' + (indice === scelto ? 'true' : 'false') + '">' +
         '<span class="testo"><span class="orari">' + hhmm(uscita) + ' → ' + hhmm(arrivo) + '</span>' +
         '<span class="meta">' + esc(meta) + note + '</span>' +
+        affidabilitaHTML +
         (perche ? '<span class="perche">Perché questa: ' + esc(perche) + '</span>' : '') +
         '</span>' +
         '<span class="linee">' + lineeBadge(e) + '</span></button>';
@@ -9417,7 +9996,10 @@
    * ------------------------------------------------------------------ */
   const livePercorso = {
     chiave: null, ts: 0, stato: 'idle', corsa: null, ritardo: 0,
-    caricamento: false, errore: null, mex: null, treno: null, busOne: null
+    caricamento: false, errore: null, mex: null, treno: null, busOne: null,
+    // Una corsa già vista che smette di comparire è un indizio di
+    // cancellazione; senza averla mai vista, l'assenza non dice nulla.
+    visto: false, mancanteDa: null
   };
   let livePercorsoAbort = null;
   let timerPercorso = null;
@@ -9444,7 +10026,11 @@
   // seconda gamba sposta l'arrivo o fa perdere il cambio, e la scheda deve
   // dirlo. `valori` è allineato a `routing.esito.tappe` (secondi, null = ignoto).
   const liveTappe = {
-    chiave: null, ts: 0, valori: [], caricamento: false, esito: null
+    chiave: null, ts: 0, valori: [], caricamento: false, esito: null,
+    // Per i bus non esiste una cancellazione esplicita: si ricorda quali
+    // corse erano state viste, così una sparizione può essere distinta da
+    // un dato che non è mai arrivato.
+    visto: [], mancanteDa: []
   };
   let liveTappeAbort = null;
 
@@ -9699,6 +10285,8 @@
       livePercorso.mex = null;
       livePercorso.treno = null;
       livePercorso.busOne = null;
+      livePercorso.visto = false;
+      livePercorso.mancanteDa = null;
       disegnaLivePercorso();
       return;
     }
@@ -9709,6 +10297,10 @@
         Date.now() - livePercorso.ts < 30000) {
         disegnaLivePercorso();
         return;
+      }
+      if (livePercorso.chiave !== chiaveMex) {
+        livePercorso.visto = false;
+        livePercorso.mancanteDa = null;
       }
       livePercorso.chiave = chiaveMex;
       livePercorso.caricamento = true;
@@ -9735,6 +10327,10 @@
     if (tappa.tipo === 1 || tappa.tipo === 2) {
       if (livePercorsoAbort) livePercorsoAbort.abort();
       const chiaveTreno = [tappa.da, tappa.a, tappa.linea, tappa.partenza].join('|');
+      if (livePercorso.chiave !== chiaveTreno) {
+        livePercorso.visto = false;
+        livePercorso.mancanteDa = null;
+      }
       livePercorso.chiave = chiaveTreno;
       livePercorso.corsa = null;
       livePercorso.mex = null;
@@ -9760,6 +10356,11 @@
       return;
     }
     const chiave = [tappa.da, tappa.linea, tappa.partenza].join('|');
+    if (livePercorso.chiave !== chiave) {
+      // Corsa diversa: l'assenza osservata sulla precedente non vale più.
+      livePercorso.visto = false;
+      livePercorso.mancanteDa = null;
+    }
     if (!forza && livePercorso.chiave === chiave && livePercorso.stato === 'ok' &&
       Date.now() - livePercorso.ts < 60000) {
       disegnaLivePercorso();
@@ -9796,6 +10397,14 @@
       livePercorso.stato = migliore ? 'ok' : 'nessuna-corsa';
       livePercorso.errore = null;
       livePercorso.ts = Date.now();
+      if (migliore) {
+        livePercorso.visto = true;
+        livePercorso.mancanteDa = null;
+      } else if (livePercorso.visto && !livePercorso.mancanteDa) {
+        // Non è una cancellazione dichiarata: è una corsa che prima c'era e
+        // ora non compare più. Il testo dell'avviso lo dirà con prudenza.
+        livePercorso.mancanteDa = Date.now();
+      }
     } catch (errore) {
       if (segnale.aborted) return;
       livePercorso.stato = 'errore';
@@ -9877,6 +10486,17 @@
   // scelta del percorso. Una linea con mediana alta o molto dispersa pesa
   // meno; un cambio che il ritardo tipico rende più corto di 2 minuti è a
   // rischio anche prima di avere il dato del giorno.
+  // Giudizio visibile accanto alle alternative: è lo stesso storico che il
+  // motore usa per scegliere, ma qui diventa un'informazione confrontabile,
+  // con il numero di osservazioni e la finestra temporale. Sotto la soglia
+  // non si inventa una precisione: si dice «dati insufficienti».
+  function giudizioAffidabilita(esito) {
+    if (typeof Intelligenza === 'undefined' || typeof Intelligenza.giudizioAffidabilita !== 'function') return null;
+    const data = dataDaGiorno(routing.giorno);
+    const giorno = data ? data.getDay() : new Date().getDay();
+    return Intelligenza.giudizioAffidabilita(storicoRitardi(), esito && esito.tappe, giorno);
+  }
+
   function affidabilitaStorica(esito) {
     if (!esito || !Array.isArray(esito.tappe)) return;
     const data = dataDaGiorno(routing.giorno);
@@ -10041,6 +10661,9 @@
   // HelloBus lo dice, quella proposta non è più la migliore e si passa alla
   // successiva del pool (una volta sola: niente cicli di scarto).
   function scartaCorsaInRitardo() {
+    // Durante la navigazione nessun percorso cambia da solo: se il ritardo
+    // rompe il viaggio, lo propone `controllaReroute` e aspetta l'utente.
+    if (navigazione.attiva) return false;
     if (routing.avvisoRitardo) return false;
     const opzioni = routing.opzioni || [];
     const infoPercorso = ritardiPercorso();
@@ -10084,6 +10707,10 @@
       return;
     }
     const chiave = tappe.map((tappa) => [tappa.da, tappa.linea, tappa.partenza].join('|')).join(';');
+    if (liveTappe.chiave !== chiave) {
+      liveTappe.visto = [];
+      liveTappe.mancanteDa = [];
+    }
     if (!forza && liveTappe.chiave === chiave && Date.now() - liveTappe.ts < 60000) {
       disegnaLivePercorso();
       return;
@@ -10131,13 +10758,20 @@
     const valori = tappe.map((tappa, indice) => {
       if (tappa.tipo === 1 || tappa.tipo === 2) {
         const trovato = treniTrovati.get(indice);
+        // Solo il feed dei treni dichiara una cancellazione con certezza.
+        // Per i bus l'assenza di una corsa è un indizio, non una sentenza.
+        tappa.cancellataLive = !!(trovato && trovato.cancellata);
+        tappa.mancanteLive = false;
         if (!trovato || trovato.cancellata) return null;
         const scarto = trovato.arrivo != null ? trovato.arrivo : trovato.partenza;
         return scarto == null ? null : Math.round(scarto);
       }
+      delete tappa.cancellataLive;
       const testo = testi.get(tappa.da + '|' + tappa.linea);
-      if (!testo || /NON GESTITA/i.test(testo)) {
+      tappa.lettoLive = !!(testo && !/NON GESTITA/i.test(testo));
+      if (!tappa.lettoLive) {
         tappa.pedana = null;
+        tappa.mancanteLive = false;
         return null;
       }
       const trovato = arrivoDellaCorsa(parseHellobus(testo), tappa);
@@ -10145,6 +10779,22 @@
       tappa.pedana = trovato && trovato.corsa ? trovato.corsa.pedana : null;
       if (!trovato) return null;
       return Math.round(trovato.scarto);
+    });
+    // Una corsa bus già vista che sparisce dal feed per almeno 45 secondi è
+    // un indizio, non una sentenza. Se invece il feed non ha risposto, non si
+    // può dire nulla: il dato mancante non diventa una cancellazione.
+    tappe.forEach((tappa, indice) => {
+      if (tappa.tipo === 1 || tappa.tipo === 2) return;
+      if (valori[indice] != null) {
+        liveTappe.visto[indice] = true;
+        liveTappe.mancanteDa[indice] = null;
+        tappa.mancanteLive = false;
+      } else if (tappa.lettoLive && liveTappe.visto[indice]) {
+        if (!liveTappe.mancanteDa[indice]) liveTappe.mancanteDa[indice] = Date.now();
+        tappa.mancanteLive = Date.now() - liveTappe.mancanteDa[indice] >= 45000;
+      } else {
+        tappa.mancanteLive = false;
+      }
     });
     // Sulla prima corsa il dato BusOne vale più di HelloBus «Previsto»: quello
     // è l'orario, non un ritardo. Solo un arrivo DaSatellite già live resta.
@@ -12307,6 +12957,7 @@
     renderNotificheMenu();
     renderSegnala();
     aggiornaSchermoToggle();
+    aggiornaAvvisiVisiviToggle();
     const notaBackup = $('menu-esporta-nota');
     if (notaBackup) {
       const pacchetto = Utilita.esportaDati(window.localStorage);
@@ -12692,6 +13343,12 @@
     const voceRiga = $('menu-voce');
     if (voceRiga) {
       voceRiga.addEventListener('change', (evento) => { impostaVoce(evento.target.checked); });
+    }
+    const avvisiVisiviRiga = $('menu-avvisi-visivi');
+    if (avvisiVisiviRiga) {
+      avvisiVisiviRiga.addEventListener('change', (evento) => {
+        impostaAvvisiVisivi(evento.target.checked);
+      });
     }
     const accessibilitaRiga = $('menu-accessibilita');
     if (accessibilitaRiga) {
@@ -13428,6 +14085,16 @@
       if (azione === 'voce-navigazione') impostaVoce(!vocePreferita());
       if (azione === 'condividi-eta') condividiEta();
     });
+    const rerouteBox = $('nav-reroute');
+    if (rerouteBox) {
+      rerouteBox.addEventListener('click', (evento) => {
+        const pulsante = evento.target.closest('[data-azione]');
+        if (!pulsante) return;
+        const azione = pulsante.getAttribute('data-azione');
+        if (azione === 'reroute-accetta') accettaReroute();
+        if (azione === 'reroute-ignora') ignoraReroute();
+      });
+    }
 
     // La tastiera virtuale cambia solo l'altezza: il pannello non va riallineato,
     // altrimenti scorre fino alle azioni e copre il campo che si sta scrivendo.

@@ -718,6 +718,22 @@
   .nav-riepilogo span{font-size:11px;color:var(--testo-2);}
   .nav-fondo .btn{flex:0 0 auto;padding:0 18px;}
   .nav-fondo .btn-icona{width:44px;padding:0;}
+  .nav-reroute{position:fixed;left:12px;right:12px;bottom:calc(100px + env(safe-area-inset-bottom,0px));max-width:536px;max-height:calc(100dvh - 210px);overflow-y:auto;margin:0 auto;z-index:1201;background:var(--sup);border:2px solid var(--testo);border-radius:18px;box-shadow:var(--ombra-su);padding:14px 16px;display:flex;flex-direction:column;gap:10px;}
+  .nav-reroute[hidden]{display:none;}
+  .nav-reroute-testa{display:flex;align-items:flex-start;gap:10px;}
+  .nav-reroute-ico{width:36px;height:36px;border-radius:10px;background:var(--rosso);color:#fff;display:flex;align-items:center;justify-content:center;flex:0 0 auto;}
+  .nav-reroute-testo{display:flex;flex-direction:column;gap:3px;min-width:0;overflow-wrap:anywhere;}
+  .nav-reroute-testo b{font-size:14px;line-height:1.25;}
+  .nav-reroute-testo span{font-size:13px;line-height:1.35;}
+  .nav-reroute-testo small{font-size:11px;color:var(--testo-2);}
+  .nav-reroute-azioni{display:flex;gap:8px;justify-content:flex-end;}
+  .nav-reroute-azioni .btn{min-height:44px;padding:0 16px;}
+  @media (min-width:720px){
+    .nav-reroute{max-width:560px;bottom:calc(82px + env(safe-area-inset-bottom,0px));}
+  }
+  @media (max-width:600px){
+    .nav-reroute{bottom:calc(100px + env(safe-area-inset-bottom,0px));}
+  }
   .pin-utente{position:relative;width:24px;height:24px;pointer-events:none;}
   .pin-utente-punto{position:absolute;inset:4px;border-radius:50%;background:var(--rosso);border:2.5px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.3);}
   .pin-utente-alone{position:absolute;inset:0;border-radius:50%;background:rgba(193,18,31,.18);animation:alone 2.4s ease-out infinite;}
@@ -755,6 +771,11 @@
   .opzione-riga .orari{font-size:17px;font-weight:700;}
   .opzione-riga .meta{white-space:normal;line-height:1.35;display:-webkit-box;-webkit-line-clamp:1;-webkit-box-orient:vertical;overflow:hidden;}
   .opzione-riga .linee{margin-top:2px;}
+  .opzione-riga .affidabilita{display:block;margin-top:3px;font-size:10.5px;line-height:1.3;font-weight:600;color:var(--testo-2);white-space:normal;}
+  .opzione-riga .affidabilita.buona{color:var(--ok-testo);}
+  .opzione-riga .affidabilita.media{color:var(--attenzione-testo);}
+  .opzione-riga .affidabilita.scarsa{color:var(--rosso-testo);}
+  .opzione-riga .affidabilita.insufficiente{font-weight:500;font-style:italic;}
 
   /* Caricamento dei suggerimenti: righe grigie, non un testo che salta. */
   .skeleton-riga{display:flex;align-items:center;gap:12px;min-height:56px;padding:8px 0;}
@@ -826,6 +847,18 @@
   .mappa-attesa{position:fixed;inset:0;background:var(--campo);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;color:var(--testo-2);font-size:13px;transition:opacity .3s ease;z-index:1;}
   .mappa-attesa.fuori{opacity:0;pointer-events:none;}
   .mappa-attesa img{width:48px;height:48px;opacity:.45;}
+
+  /* Avviso di viaggio non sonoro: resta finché non viene confermato. */
+  .avviso-visivo{position:fixed;inset:0;z-index:2000;background:#000;color:#fff;display:flex;align-items:center;justify-content:center;padding:24px;}
+  .avviso-visivo[hidden]{display:none;}
+  .avviso-visivo-box{width:100%;max-width:460px;background:#000;border:3px solid #fff;border-radius:18px;padding:22px 20px;text-align:center;box-shadow:0 20px 60px rgba(0,0,0,.6);}
+  .avviso-visivo-ico{width:56px;height:56px;margin:0 auto 12px;border-radius:14px;background:var(--rosso);color:#fff;display:flex;align-items:center;justify-content:center;}
+  .avviso-visivo-occhiello{display:block;margin-bottom:6px;font-size:11px;font-weight:800;letter-spacing:.12em;opacity:.8;}
+  .avviso-visivo-titolo{margin:0 0 8px;font-size:24px;line-height:1.15;font-weight:800;}
+  .avviso-visivo-testo{margin:0 0 10px;font-size:16px;line-height:1.45;}
+  .avviso-visivo-nota{margin:0 0 18px;font-size:12px;line-height:1.4;color:#d6d6d6;}
+  .avviso-visivo-ok{width:100%;min-height:52px;border:2px solid #fff;border-radius:12px;background:#fff;color:#000;font:inherit;font-size:16px;font-weight:800;cursor:pointer;}
+  .avviso-visivo-ok:active{transform:scale(.99);}
 
   .onboarding{position:fixed;inset:0;z-index:1900;background:var(--sup);display:flex;flex-direction:column;padding:calc(24px + env(safe-area-inset-top,0px)) 20px calc(20px + env(safe-area-inset-bottom,0px));overflow:hidden;}
   .onboarding[hidden]{display:none;}
@@ -1241,6 +1274,21 @@
   <button type="button" class="btn btn-tenue" data-azione="ferma-navigazione">Termina</button>
 </div>
 
+<div class="nav-reroute" id="nav-reroute" hidden role="group" aria-live="polite" aria-label="Alternativa proposta">
+  <div class="nav-reroute-testa">
+    <span class="nav-reroute-ico" id="nav-reroute-ico" aria-hidden="true"></span>
+    <div class="nav-reroute-testo">
+      <b id="nav-reroute-motivo"></b>
+      <span id="nav-reroute-dettaglio"></span>
+      <small>Il percorso attuale non è cambiato.</small>
+    </div>
+  </div>
+  <div class="nav-reroute-azioni">
+    <button type="button" class="btn btn-primario" data-azione="reroute-accetta">Accetta</button>
+    <button type="button" class="btn btn-tenue" data-azione="reroute-ignora">Ignora</button>
+  </div>
+</div>
+
 <div class="onboarding" id="onboarding" hidden role="dialog" aria-modal="true" aria-labelledby="ob-titolo">
   <div class="ob-marchio"><img src="./icons/marchio.svg" alt="" width="22" height="22"><span>Muovi Bologna</span></div>
   <button type="button" class="icona ob-chiudi" id="ob-chiudi" aria-label="Chiudi la configurazione" hidden>
@@ -1377,6 +1425,12 @@
       <span class="spazio">Voce durante la navigazione</span>
       <span class="interruttore"><input type="checkbox" id="menu-voce"><span class="binario"></span></span>
     </label>
+    <label class="voce-menu" for="menu-avvisi-visivi">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M12 8v4"/><path d="M12 16h.01"/></svg>
+      <span class="spazio">Avvisi visivi e vibrazione</span>
+      <span class="interruttore"><input type="checkbox" id="menu-avvisi-visivi"><span class="binario"></span></span>
+    </label>
+    <p class="menu-nota-notifiche" id="menu-avvisi-visivi-nota">Banner a tutto schermo e vibrazione per discesa, cambio, ritardo e corsa cancellata. Su iPhone vibrazione e notifiche in background dipendono dal sistema: il banner resta la garanzia quando l'app è aperta.</p>
 
     <div class="menu-sezione">Aspetto</div>
     <label class="voce-menu" for="menu-testo-livello">
@@ -1607,5 +1661,15 @@
 <script src="./treni-live.js" defer></script>
 <script src="./lingua.js" defer></script>
 <script src="./app.min.js" defer></script>
+<div class="avviso-visivo" id="avviso-visivo" hidden role="alertdialog" aria-modal="true" aria-labelledby="avviso-visivo-titolo" aria-describedby="avviso-visivo-testo">
+  <div class="avviso-visivo-box">
+    <span class="avviso-visivo-ico" id="avviso-visivo-ico" aria-hidden="true"></span>
+    <span class="avviso-visivo-occhiello">AVVISO DI VIAGGIO</span>
+    <h2 class="avviso-visivo-titolo" id="avviso-visivo-titolo"></h2>
+    <p class="avviso-visivo-testo" id="avviso-visivo-testo"></p>
+    <p class="avviso-visivo-nota" id="avviso-visivo-nota"></p>
+    <button type="button" class="avviso-visivo-ok" id="avviso-visivo-ok">Ho capito</button>
+  </div>
+</div>
 </body>
 </html>
