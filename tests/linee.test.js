@@ -121,6 +121,21 @@ test('i tragitti di una fermata tengono tutti i versi e le varianti', () => {
   assert.deepEqual(Linee.tragittiAllaFermata(indice, 'B', 1).length, 1);
 });
 
+test('il tragitto contestuale parte dalla fermata scelta e ha gli orari della corsa', () => {
+  const linea = Linee.lineaDi(Linee.indice(orari), '20');
+  const tragitto = Linee.tragittoAllaFermata(linea, 'C', 'B');
+  assert.ok(tragitto);
+  assert.deepEqual(tragitto.fermate, ['A', 'B', 'C']);
+  const partenze = Linee.partenzeDaTragitto(tragitto, 'B', [0]);
+  assert.deepEqual(partenze.map((p) => p.secondi), [36300, 38100]);
+  assert.equal(Linee.partenzeDaTragitto(tragitto, 'C', [0]).length, 0);
+  assert.equal(Linee.tragittoAllaFermata(linea, 'Z', 'B'), null);
+  const corsa = Linee.dettaglioCorsa(orari, 0);
+  assert.deepEqual(corsa.fermate, ['A', 'B', 'C']);
+  assert.deepEqual(corsa.tempi, [36000, 36300, 36600]);
+  assert.equal(Linee.dettaglioCorsa(orari, 99), null);
+});
+
 test('le varianti SFM restano tutte, ma sulla stessa chiave di linea', () => {
   const dati = {
     fermate: ['A', 'B', 'C', 'D'],

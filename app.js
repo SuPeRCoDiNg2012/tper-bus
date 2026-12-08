@@ -424,7 +424,7 @@
   let ultimaRichiestaIndirizzi = 0;
   const suggerimenti = { token: 0, campo: null, query: '', gruppi: [], indirizzi: [], linee: [], caricamento: false, errore: false, modifica: false, area: null };
   // Linea aperta nella vista dedicata e provenienza della vista orari.
-  const lineaVista = { nome: null, capolinea: null };
+  const lineaVista = { nome: null, capolinea: null, fermata: null, ora: null, corsa: null, precedenti: false };
   let vistaRitorno = null;
   // Pannello del percorso com'era prima di aprire linea o orari: tornando
   // indietro si ritrova la stessa posizione, non sempre il pannello a metà.
@@ -9457,6 +9457,9 @@
       // La direzione fa parte dello stato: senza, tornando da una fermata la
       // linea ripartirebbe dal primo capolinea invece di quello scelto.
       if (lineaVista.capolinea != null) p.set('verso', String(lineaVista.capolinea));
+      // La fermata di origine della scheda linea non è la fermata aperta:
+      // senza un parametro suo, ricaricando si perdeva il contesto.
+      if (vistaAttiva === 'linea' && lineaVista.fermata) p.set('lineaFermata', lineaVista.fermata);
     }
     if (vistaAttiva === 'orari' && live.fermata) p.set('fermata', live.fermata.id);
     const q = p.toString();
@@ -9742,13 +9745,18 @@
       const linea = p.get('linea');
       const fermata = fermataPerId(p.get('fermata'));
       const verso = p.get('verso');
+      const lineaFermata = p.get('lineaFermata');
       lineaVista.nome = linea ? linea.toUpperCase() : null;
       lineaVista.capolinea = verso || null;
+      lineaVista.fermata = lineaFermata || null;
+      lineaVista.ora = null;
+      lineaVista.corsa = null;
+      lineaVista.precedenti = false;
       vistaRitorno = linea ? 'linea' : null;
       if (fermata) {
         apriOrari(fermata, { storia: false });
       } else if (lineaVista.nome) {
-        apriLinea(lineaVista.nome, { storia: false, verso: verso });
+        apriLinea(lineaVista.nome, { storia: false, verso: verso, fermata: lineaFermata });
       } else {
         // Tornando da linea o orari si riprende il pannello com'era: se era
         // tutto aperto non deve richiudersi a metà solo per il cambio vista.
@@ -12166,25 +12174,39 @@
       // La riga dice solo tre cose: linea, quanto manca, direzione. L'avviso a
       // due minuti resta un'icona senza testo; numero del bus, orario e
       // ripetizioni della direzione non aggiungono niente.
-      const direzione = (typeof Utilita !== 'undefined' && Utilita.direzioneCompatta)
-        ? Utilita.direzioneCompatta(arrivo.destinazione || '')
-        : (arrivo.destinazione || '');
-      const meta = direzione ? '→ ' + direzione : '';
       const quando = relativo
         ? (arrivo.minuti <= 0 ? 'ora' : Math.max(1, arrivo.minuti) + ' minuti')
         : 'alle ' + arrivo.ora;
+      const nota = arrivo.tipo === 'live' ? 'Tempo reale' : "Secondo l'orario previsto";
       const pedana = arrivo.pedana === true;
+      const base = baseLineaMappa(arrivo.linea);
+      const infoBase = perBase.get(base);
+      const direzioni = infoBase && infoBase.direzioni ? infoBase.direzioni : [];
+      // HelloBus a volte non manda la destinazione. La direzione della linea
+      // resta comunque quella del tabellone della fermata: meglio il nome del
+      // capolinea che una riga vuota.
+      const direzione = direzioni.filter((voce) => voce.nome === arrivo.destinazione)[0] ||
+        direzioni.filter((voce) => voce.prossima && voce.prossima.orario === arrivo.orario)[0] ||
+        direzioni[0] || null;
+      const meta = arrivo.destinazione || (direzione ? direzione.nome : '');
       return '<li class="arrivo-item">' +
         '<button type="button" class="arrivo' + (pedana ? ' con-pedana' : '') + '" data-linea-arrivo="' + esc(arrivo.linea) + '"' +
+        ' data-linea-direzione="' + esc(direzione ? direzione.id : '') + '"' +
+        ' data-linea-partenza="' + esc(arrivo.ora) + '"' +
+        (fermata ? ' data-linea-fermata="' + esc(fermata.id) + '"' : '') +
         (arrivo.tipo === 'live' ? ' data-live="1"' : '') +
         ' aria-label="Linea ' + esc(arrivo.linea) + ', ' + esc(quando) +
         (arrivo.destinazione ? ', direzione ' + esc(arrivo.destinazione) : '') +
         (pedana ? ', con pedana' : '') + '">' +
+        '<span class="arrivo-mezzo">' + Icone.svg(infoBase && (infoBase.tipo === 1 || infoBase.tipo === 2) ? 'train-front' : 'bus-front', 20) + '</span>' +
         '<span class="badge-linea"' + colore + '>' + esc(arrivo.linea) + '</span>' +
-        '<span class="arrivo-tempo">' + tempo + '</span>' +
-        (pedana ? '<span class="arrivo-pedana" title="Pedana presente sul mezzo">' + Icone.svg('accessibility', 14) + '</span>' : '') +
+        '<span class="arrivo-dest">' +
         '<span class="arrivo-meta"' + (arrivo.destinazione ? ' title="' + esc(arrivo.destinazione) + '"' : '') + '>' +
         esc(meta) + '</span>' +
+        '<span class="arrivo-nota">' + esc(nota) + '</span>' +
+        '</span>' +
+        '<span class="arrivo-tempo">' + tempo + '</span>' +
+        (pedana ? '<span class="arrivo-pedana" title="Pedana presente sul mezzo">' + Icone.svg('accessibility', 14) + '</span>' : '') +
         '</button>' +
         '<button type="button" class="arrivo-avviso' + (attivo ? ' attivo' : '') + '" data-azione="avvisa"' +
         ' data-avvisa-linea="' + esc(arrivo.linea) + '" data-avvisa-ora="' + esc(arrivo.ora) + '"' +
@@ -12221,13 +12243,15 @@
   function chipFiltroLinea(valore, testo, opzioni) {
     const o = opzioni || {};
     const attivo = (orariGiorno.linea || '') === valore;
-    const classe = 'chip-filtro' + (attivo ? ' attivo' : '') + (o.attiva === false ? ' inattiva' : '');
-    const pallino = o.colore
-      ? '<span class="chip-pallino" style="background:' + esc(o.colore) + '"></span>'
+    const classe = 'chip-filtro' + (o.colore ? ' con-colore' : '') +
+      (attivo ? ' attivo' : '') + (o.attiva === false ? ' inattiva' : '');
+    const stile = o.colore
+      ? ' style="--chip-colore:' + esc(o.colore) + ';--chip-testo:' +
+        esc(typeof Utilita !== 'undefined' && Utilita.testoSuColore ? Utilita.testoSuColore(o.colore, '#fff') : '#fff') + '"'
       : '';
-    return '<button type="button" class="' + classe + '"' +
+    return '<button type="button" class="' + classe + '"' + stile +
       ' data-linea="' + esc(valore) + '" aria-pressed="' + (attivo ? 'true' : 'false') + '">' +
-      pallino + esc(testo) + '</button>';
+      esc(testo) + '</button>';
   }
 
   function lineeSpecialiHTML(fermata) {
@@ -12271,7 +12295,9 @@
       const quando = info && info.attesa != null
         ? (info.attesa <= 0 ? 'in arrivo' : info.attesa + ' min')
         : 'orario non disponibile';
-      return '<button type="button" class="linea-riga" data-linea-arrivo="' + esc(voce.nome) + '">' +
+      return '<button type="button" class="linea-riga" data-linea-arrivo="' + esc(voce.nome) + '"' +
+        ' data-linea-fermata="' + esc(fermata.id) + '"' +
+        ' data-linea-direzione="' + esc(info && info.direzioni.length ? info.direzioni[0].id : '') + '">' +
         '<span class="badge-linea linea-badge"' + stile + '>' + esc(voce.nome) + '</span>' +
         '<span class="linea-riga-testo"><b>' + esc(capolinea ? '→ ' + capolinea : voce.nome) + '</b>' +
         '<small>Prossima corsa: ' + esc(quando) + '</small></span>' +
@@ -12383,9 +12409,11 @@
     if (fermata) {
       const ruolo = sel.partenza ? 'destinazione' : 'partenza';
       html += '<div class="orari-azioni">' +
-        '<button type="button" class="btn btn-primario" data-azione="fermata-usa" data-ruolo="' + ruolo + '">' +
-        (ruolo === 'partenza' ? 'Imposta come partenza' : 'Imposta come destinazione') + '</button>' +
-        '<button type="button" class="btn btn-tenue" data-azione="fermata-indicazioni">Indicazioni</button>' +
+        '<button type="button" class="btn btn-primario" data-azione="fermata-usa" data-ruolo="' + ruolo + '"' +
+        ' aria-label="' + (ruolo === 'partenza' ? 'Imposta come partenza' : 'Imposta come destinazione') + '">' +
+        Icone.svg('map-pin', 15) + '<span>' + (ruolo === 'partenza' ? 'Partenza' : 'Destinazione') + '</span></button>' +
+        '<button type="button" class="btn btn-tenue" data-azione="fermata-indicazioni">' +
+        Icone.svg('navigation', 15) + '<span>Indicazioni</span></button>' +
         '</div>';
       html += tabFermataHTML();
       html += htmlAccessibilitaFermata(fermata);
@@ -12791,6 +12819,76 @@
     return indice && lineaVista.nome ? Linee.lineaDi(indice, lineaVista.nome) : null;
   }
 
+  // Contesto della scheda linea aperta da una fermata: il tragitto che la
+  // tocca davvero, le prossime partenze da lì e gli orari della corsa scelta.
+  function lineaContesto() {
+    const linea = lineaCorrente();
+    const fermata = lineaVista.fermata ? fermataPerId(lineaVista.fermata) : null;
+    if (!linea || !fermata || typeof Linee.tragittoAllaFermata !== 'function') return null;
+    const attive = serviziDelGiorno();
+    const tragitto = Linee.tragittoAllaFermata(linea, lineaVista.capolinea, fermata.id, attive) ||
+      Linee.tragittoAllaFermata(linea, lineaVista.capolinea, fermata.id);
+    if (!tragitto) return null;
+    const corse = typeof Linee.partenzeDaTragitto === 'function'
+      ? Linee.partenzeDaTragitto(tragitto, fermata.id, attive)
+      : [];
+    const adesso = secondiMappa();
+    let scelta = -1;
+    if (lineaVista.corsa != null) {
+      scelta = corse.findIndex((corsa) => corsa.corsa === lineaVista.corsa);
+    }
+    if (scelta < 0 && lineaVista.ora) {
+      scelta = corse.findIndex((corsa) => hhmm(corsa.secondi) === lineaVista.ora);
+    }
+    if (scelta < 0) scelta = corse.findIndex((corsa) => corsa.secondi >= adesso - 60);
+    if (scelta < 0 && corse.length) scelta = corse.length - 1;
+    const partenza = scelta >= 0 ? corse[scelta] : null;
+    let dettaglio = null;
+    if (partenza && typeof Linee.dettaglioCorsa === 'function' &&
+        typeof TPERRouting !== 'undefined' && TPERRouting.orari) {
+      try { dettaglio = Linee.dettaglioCorsa(TPERRouting.orari(), partenza.corsa); } catch (errore) { dettaglio = null; }
+    }
+    let fermate = dettaglio ? dettaglio.fermate : tragitto.fermate;
+    let tempi = dettaglio ? dettaglio.tempi : null;
+    if (!dettaglio && partenza) {
+      const indice = tragitto.fermate.findIndex((id) => String(id) === String(fermata.id));
+      const base = tragitto.offsets[indice] || 0;
+      tempi = tragitto.offsets.map((offset) => partenza.secondi + offset - base);
+    }
+    const posizione = fermate.findIndex((id) => String(id) === String(fermata.id));
+    // Un orario prima di quello scelto resta visibile: cliccando la seconda
+    // scheda la fila non deve scivolare e cambiare le etichette sotto il dito.
+    const inizio = Math.max(0, Math.min(Math.max(0, scelta - 1), Math.max(0, corse.length - 4)));
+    // La tabella del gruppo può avere tempi di percorrenza leggermente diversi
+    // dalla singola corsa (stessa sequenza, minuti diversi). Le schede in alto
+    // usano l'orario vero della corsa, così coincidono con la timeline.
+    const tabs = corse.slice(inizio, inizio + 4).map((corsa) => {
+      let orario = null;
+      if (typeof Linee.dettaglioCorsa === 'function' && typeof TPERRouting !== 'undefined' && TPERRouting.orari) {
+        try {
+          const dettaglioCorsa = Linee.dettaglioCorsa(TPERRouting.orari(), corsa.corsa);
+          const indice = dettaglioCorsa
+            ? dettaglioCorsa.fermate.findIndex((id) => String(id) === String(fermata.id)) : -1;
+          if (indice >= 0 && dettaglioCorsa.tempi[indice] != null) orario = dettaglioCorsa.tempi[indice];
+        } catch (errore) { orario = null; }
+      }
+      return orario == null ? corsa : Object.assign({}, corsa, { secondi: orario });
+    });
+    return {
+      linea: linea,
+      fermata: fermata,
+      tragitto: tragitto,
+      corse: corse,
+      scelta: scelta,
+      partenza: partenza,
+      fermate: fermate,
+      tempi: tempi,
+      posizione: posizione,
+      tabs: tabs,
+      tabScelta: scelta - inizio
+    };
+  }
+
   function apriLinea(nome, opzioni) {
     const pulito = String(nome || '').trim().toUpperCase();
     if (!pulito) return;
@@ -12799,11 +12897,28 @@
       const linea = indice ? Linee.lineaDi(indice, pulito) : null;
       if (!linea) { mostraToast('Linea non disponibile'); return; }
       const versi = Linee.versi(linea);
-      const verso = opzioni && opzioni.verso != null
+      let verso = opzioni && opzioni.verso != null
         ? versi.filter((voce) => String(voce.capolinea) === String(opzioni.verso))[0]
         : null;
+      // La riga di una fermata può non dire la destinazione (HelloBus senza
+      // GTFS): in quel caso si sceglie il verso che contiene davvero la
+      // fermata, non il primo capitato.
+      if (!verso && opzioni && opzioni.fermata != null && typeof Linee.tragittoAllaFermata === 'function') {
+        const gruppo = Linee.tragittoAllaFermata(linea, null, String(opzioni.fermata), serviziDelGiorno());
+        const scelto = gruppo && versi.filter((voce) => String(voce.capolinea) === String(gruppo.capolinea))[0];
+        if (scelto) verso = scelto;
+      }
       lineaVista.nome = linea.nome;
       lineaVista.capolinea = verso ? verso.capolinea : (versi.length ? versi[0].capolinea : null);
+      // Se la linea è stata aperta da una fermata, la scheda parte da lì:
+      // niente capolinea di origine inventato e niente elenco di tutte le
+      // fermate dall'inizio. L'ora scelta resta quella della riga toccata.
+      const daFermata = opzioni && opzioni.fermata != null ? String(opzioni.fermata) : null;
+      lineaVista.fermata = daFermata && fermataPerId(daFermata) ? daFermata : null;
+      lineaVista.ora = lineaVista.fermata && opzioni && /^\d{2}:\d{2}$/.test(opzioni.ora || '')
+        ? opzioni.ora : null;
+      lineaVista.corsa = null;
+      lineaVista.precedenti = false;
       sospendiStatoPercorso();
       vistaRitorno = null;
       const daOverlay = overlayStoria;
@@ -12936,32 +13051,90 @@
     const stileLineaVista = coloreLineaVista
       ? ' style="background:' + esc(coloreLineaVista[0]) + ';color:' + esc(coloreLineaVista[1] || '#fff') + '"'
       : '';
-    let html = '<div class="linea-testa"><div>' +
-      '<div class="linea-titolo-riga"><h2 class="linea-nome">Linea ' +
-      '<span class="linea-titolo-badge"' + stileLineaVista + '>' +
-      esc(etichettaLinea(linea.nome, linea.tipo)) + '</span></h2></div>' +
-      '<p class="linea-pos">' + (peopleMover ? 'People mover' : treno ? 'Treno' : 'Bus') + ' · ' +
-      (ultima ? 'ultima corsa ' + esc(hhmm(ultima.secondi)) : 'nessun orario oggi') +
-      '</p>' + (frequenza ? '<p class="linea-frequenza">' + esc(frequenza) + '</p>' : '') +
-      '</div></div>';
-    if (peopleMover) {
-      html += '<div class="linea-live" id="mex-live" aria-live="polite">Tempo reale MEX…</div>';
+    const contesto = lineaContesto();
+    let html;
+    if (contesto) {
+      const capolinea = nomeFermataBreve(nomeFermata(lineaVista.capolinea), (fermataPerId(lineaVista.capolinea) || {}).tipo);
+      const da = nomeFermataBreve(contesto.fermata.nome, contesto.fermata.tipo);
+      // La scheda parte dalla fermata toccata: icona del mezzo, linea e
+      // destinazione sulla prima riga, provenienza sotto. Niente stato e
+      // niente tendina della direzione finché si sta leggendo una corsa.
+      html = '<div class="linea-testa linea-contesto"><div class="linea-contesto-blocco">' +
+        '<div class="linea-titolo-riga"><span class="linea-mezzo">' + Icone.svg(treno ? 'train-front' : 'bus-front', 22) + '</span>' +
+        '<span class="linea-titolo-badge"' + stileLineaVista + '>' +
+        esc(etichettaLinea(linea.nome, linea.tipo)) + '</span>' +
+        '<h2 class="linea-nome">' + esc(capolinea) + '</h2></div>' +
+        '<p class="linea-pos">da ' + esc(da) + '</p></div></div>';
+    } else {
+      html = '<div class="linea-testa"><div>' +
+        '<div class="linea-titolo-riga"><h2 class="linea-nome">Linea ' +
+        '<span class="linea-titolo-badge"' + stileLineaVista + '>' +
+        esc(etichettaLinea(linea.nome, linea.tipo)) + '</span></h2></div>' +
+        '<p class="linea-pos">' + (peopleMover ? 'People mover' : treno ? 'Treno' : 'Bus') + ' · ' +
+        (ultima ? 'ultima corsa ' + esc(hhmm(ultima.secondi)) : 'nessun orario oggi') +
+        '</p>' + (frequenza ? '<p class="linea-frequenza">' + esc(frequenza) + '</p>' : '') +
+        '</div></div>';
+      if (peopleMover) {
+        html += '<div class="linea-live" id="mex-live" aria-live="polite">Tempo reale MEX…</div>';
+      }
+      html += statoLineaHTML(linea, ultima);
     }
-    html += statoLineaHTML(linea, ultima);
     // Una sola tendina invece di una fila di chip da scorrere: le linee con
     // molte varianti (la 20 ne ha nove) restano leggibili e si scelgono con
     // un tocco, anche da tastiera.
-    if (versi.length > 1) {
+    if (!contesto && versi.length > 1) {
       html += '<label class="linea-direzione">' +
         '<select data-linea-verso aria-label="Direzione della linea">' +
         versi.map((voce) => '<option value="' + esc(voce.capolinea) + '"' +
           (String(voce.capolinea) === String(lineaVista.capolinea) ? ' selected' : '') + '>→ ' +
           esc(nomeFermataBreve(nomeFermata(voce.capolinea), (fermataPerId(voce.capolinea) || {}).tipo)) + '</option>').join('') +
         '</select></label>';
-    } else if (versi.length === 1) {
+    } else if (!contesto && versi.length === 1) {
       html += '<p class="linea-direzione-sola">→ ' + esc(nomeFermataBreve(nomeFermata(versi[0].capolinea), (fermataPerId(versi[0].capolinea) || {}).tipo)) + '</p>';
     }
-    if (fermate.length) {
+    if (contesto) {
+      const daFermata = nomeFermataBreve(contesto.fermata.nome, contesto.fermata.tipo);
+      if (contesto.tabs.length) {
+        html += '<div class="linea-orari" role="tablist" aria-label="Partenze da ' + esc(daFermata) + '">' +
+          contesto.tabs.map((corsa, indice) => {
+            const ora = hhmm(corsa.secondi);
+            const attivo = indice === contesto.tabScelta;
+            return '<button type="button" class="linea-orario' + (attivo ? ' attivo' : '') + '"' +
+              ' role="tab" aria-selected="' + (attivo ? 'true' : 'false') + '"' +
+              ' data-linea-ora="' + esc(ora) + '" data-linea-corsa="' + esc(corsa.corsa) + '">' +
+              esc(ora) + '</button>';
+          }).join('') + '</div>';
+      }
+      if (contesto.posizione > 0) {
+        html += '<button type="button" class="linea-precedenti" data-azione="linea-precedenti"' +
+          ' aria-expanded="' + (lineaVista.precedenti ? 'true' : 'false') + '">' +
+          Icone.svg('chevron-down', 18) + '<span>' +
+          (lineaVista.precedenti ? 'Nascondi fermate precedenti' : 'Mostra fermate precedenti') +
+          '</span></button>';
+      }
+      if (contesto.fermate.length) {
+        const inizio = !lineaVista.precedenti && contesto.posizione > 0 ? contesto.posizione : 0;
+        const coloreTimeline = coloreLineaVista ? coloreLineaVista[0] : 'var(--rosso-testo)';
+        html += '<ol class="linea-fermate linea-timeline" style="--linea-colore:' + esc(coloreTimeline) + '">' +
+          contesto.fermate.map((id, indice) => {
+            if (indice < inizio) return '';
+            const f = fermataPerId(id);
+            const capolinea = indice === contesto.fermate.length - 1;
+            const corrente = indice === contesto.posizione;
+            const classi = [capolinea ? 'capolinea' : '', corrente ? 'corrente' : ''].filter(Boolean).join(' ');
+            const orario = contesto.tempi && contesto.tempi[indice] != null ? hhmm(contesto.tempi[indice]) : '';
+            return '<li' + (classi ? ' class="' + classi + '"' : '') + '><button type="button" class="linea-fermata"' +
+              (corrente ? ' aria-current="true"' : '') + ' data-fermata-linea="' +
+              esc(id) + '"><span class="linea-testo"><span class="linea-stop">' +
+              esc(f ? nomeFermataBreve(f.nome, f.tipo) : id) + '</span>' +
+              '<span class="linea-meta">Secondo l\'orario previsto</span></span>' +
+              (orario ? '<span class="linea-ora">' + esc(orario) + '</span>' : '') +
+              '</button></li>';
+          }).join('') + '</ol>';
+      } else {
+        html += '<div class="box">Nessuna fermata.</div>';
+      }
+    } else if (fermate.length) {
       html += '<ol class="linea-fermate">' + fermate.map((id, indice) => {
         const f = fermataPerId(id);
         const capolinea = indice === fermate.length - 1;
@@ -12973,15 +13146,13 @@
           esc(f ? nomeFermataBreve(f.nome, f.tipo) : id) + '</span>' +
           '</span></button></li>';
       }).join('') + '</ol>';
+      html += '<div class="linea-azioni">' +
+        '<button type="button" class="btn btn-primario" data-azione="linea-mappa">Mostra sulla mappa</button>' +
+        '<button type="button" class="btn btn-tenue" data-linea-orari="' + esc(fermate[0]) + '">Orari</button>' +
+        '</div>';
     } else {
       html += '<div class="box">Nessuna fermata.</div>';
     }
-    html += '<div class="linea-azioni">' +
-      '<button type="button" class="btn btn-primario" data-azione="linea-mappa">Mostra sulla mappa</button>' +
-      (fermate.length
-        ? '<button type="button" class="btn btn-tenue" data-linea-orari="' + esc(fermate[0]) + '">Orari</button>'
-        : '') +
-      '</div>';
     box.innerHTML = html;
     if (peopleMover) aggiornaTempoRealeMex();
     aggiornaBannerAvvisi();
@@ -14690,11 +14861,26 @@
         }
         return;
       }
-      // Il corpo della riga porta alla linea; il chevron apre il dettaglio
-      // della corsa senza perdere l'accesso all'avviso.
+      const lineaOra = evento.target.closest('[data-linea-ora]');
+      if (lineaOra) {
+        lineaVista.ora = lineaOra.getAttribute('data-linea-ora');
+        const corsa = parseInt(lineaOra.getAttribute('data-linea-corsa'), 10);
+        lineaVista.corsa = isFinite(corsa) ? corsa : null;
+        lineaVista.precedenti = false;
+        renderLinea();
+        return;
+      }
+      // Il corpo della riga porta alla linea mantenendo la fermata e l'ora
+      // della corsa toccata: la scheda deve aprirsi già nel punto giusto.
       const lineaArrivo = evento.target.closest('[data-linea-arrivo]');
       if (lineaArrivo) {
-        apriLinea(lineaArrivo.getAttribute('data-linea-arrivo'));
+        const fermataRiga = lineaArrivo.getAttribute('data-linea-fermata') ||
+          (vistaAttiva === 'orari' && live.fermata ? live.fermata.id : null);
+        apriLinea(lineaArrivo.getAttribute('data-linea-arrivo'), {
+          fermata: fermataRiga,
+          verso: lineaArrivo.getAttribute('data-linea-direzione'),
+          ora: lineaArrivo.getAttribute('data-linea-partenza')
+        });
         return;
       }
       const lineaOrari = evento.target.closest('[data-linea-orari]');
@@ -14768,6 +14954,11 @@
         if (azione === 'linea-mappa') {
           disegnaLineaMappa();
           impostaSheet('peek');
+          return;
+        }
+        if (azione === 'linea-precedenti') {
+          lineaVista.precedenti = !lineaVista.precedenti;
+          renderLinea();
           return;
         }
         if (azione === 'modifica-percorso') { modificaTrattaPercorso(); return; }
@@ -15210,7 +15401,11 @@
     impostaSheet(sel.partenza && sel.destinazione ? 'meta' : 'peek');
     if (!sel.partenza) setTimeout(partenzaDallaPosizione, 400);
     const lineaUrl = parametri.get('linea');
-    if (lineaUrl) setTimeout(() => apriLinea(lineaUrl, { storia: false }), 350);
+    if (lineaUrl) setTimeout(() => apriLinea(lineaUrl, {
+      storia: false,
+      verso: parametri.get('verso'),
+      fermata: parametri.get('lineaFermata')
+    }), 350);
     // La mappa è stata creata prima che il layout fosse definitivo: senza un
     // resize il canvas resta vuoto finché la finestra non cambia dimensione.
     if (mappa) mappa.resize();

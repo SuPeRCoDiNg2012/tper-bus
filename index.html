@@ -1114,6 +1114,54 @@
   .linea-titolo-badge{flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;min-width:34px;height:26px;padding:0 9px;border-radius:8px;background:var(--rosso);color:#fff;font-size:14px;font-weight:700;line-height:1;letter-spacing:-.1px;}
   .linea-titolo-riga .linea-nome{min-width:0;}
 
+  /* ---------- Scheda fermata: righe da tabellone ---------- */
+  .sheet[data-contesto="fermata"] .orari-nome{font-size:24px;font-weight:650;letter-spacing:-.5px;}
+  .sheet[data-contesto="fermata"] .orari-azioni{margin:10px 0 4px;}
+  .sheet[data-contesto="fermata"] .orari-azioni .btn{min-height:38px;padding:0 14px;font-size:13px;gap:6px;}
+  .chip-filtro.con-colore{min-height:34px;padding:0 13px;background:var(--chip-colore,var(--rosso));color:var(--chip-testo,#fff);}
+  .chip-filtro.con-colore.attivo{background:var(--chip-colore,var(--rosso));color:var(--chip-testo,#fff);box-shadow:inset 0 0 0 2px #fff,0 0 0 2px var(--testo);}
+  .arrivo{grid-template-columns:22px 42px minmax(0,1fr) auto;gap:9px;min-height:64px;padding:9px 0;}
+  .arrivo.con-pedana{grid-template-columns:22px 42px minmax(0,1fr) auto 16px;}
+  .arrivo-mezzo{display:flex;align-items:center;justify-content:center;color:var(--testo);}
+  .arrivo-mezzo svg{width:19px;height:19px;}
+  .arrivo .badge-linea{min-width:40px;padding:5px 7px;font-size:13px;border-radius:7px;}
+  .arrivo-dest{display:flex;flex-direction:column;gap:1px;min-width:0;}
+  .arrivo .arrivo-meta{font-size:14.5px;font-weight:500;line-height:1.2;color:var(--testo);}
+  .arrivo-nota{display:block;font-size:11.5px;line-height:1.25;color:var(--testo-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .arrivo-tempo{display:flex;flex-direction:column;align-items:flex-end;justify-content:center;min-width:44px;font-size:21px;line-height:1;font-weight:600;letter-spacing:-.4px;}
+  .arrivo-tempo .unita{display:block;margin:3px 0 0;font-size:11px;font-weight:500;line-height:1.2;}
+  .arrivo-tempo .arrivo-alle{font-size:18px;font-weight:500;letter-spacing:-.2px;color:var(--testo);}
+  .arrivo-pedana{display:flex;align-items:center;justify-content:center;color:var(--testo-2);}
+
+  /* ---------- Scheda linea aperta da una fermata ---------- */
+  .linea-contesto .linea-contesto-blocco{min-width:0;}
+  .linea-contesto .linea-titolo-riga{gap:10px;}
+  .linea-mezzo{display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;color:var(--testo);}
+  .linea-contesto .linea-nome{min-width:0;font-size:22px;font-weight:600;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .linea-contesto .linea-pos{margin:5px 0 0;font-size:13px;}
+  .linea-contesto .linea-titolo-badge{min-width:32px;height:27px;font-size:14px;}
+  .linea-orari{display:flex;align-items:stretch;margin:2px -2px 0;border-bottom:1px solid var(--bordo);overflow-x:auto;scrollbar-width:none;}
+  .linea-orari::-webkit-scrollbar{display:none;}
+  .linea-orario{flex:1 0 64px;min-height:48px;padding:0 6px;border:0;border-bottom:2px solid transparent;background:transparent;color:var(--testo-2);font:inherit;font-size:14px;font-weight:600;font-variant-numeric:tabular-nums;cursor:pointer;}
+  .linea-orario.attivo{color:var(--testo);border-bottom-color:var(--rosso);}
+  .linea-precedenti{display:flex;align-items:center;gap:8px;width:100%;min-height:44px;padding:6px 2px;border:0;background:transparent;color:var(--testo);font:inherit;font-size:14px;font-weight:600;text-align:left;cursor:pointer;}
+  .linea-precedenti svg{flex:0 0 auto;color:var(--testo-2);transition:transform .18s ease;}
+  .linea-precedenti[aria-expanded="true"] svg{transform:rotate(180deg);}
+  .linea-timeline{margin-top:0;gap:0;}
+  .linea-timeline li{padding-left:30px;}
+  .linea-timeline li::before{left:8px;width:4px;background:var(--linea-colore,var(--bordo));opacity:.45;}
+  .linea-timeline li:first-child::before{top:0;}
+  .linea-timeline li::after{left:3px;width:14px;height:14px;margin-top:-7px;border:2px solid var(--linea-colore,var(--rosso-testo));background:var(--sup);box-shadow:0 0 0 2px var(--sup);}
+  .linea-timeline li.corrente::after{background:var(--sup);border-width:3px;box-shadow:0 0 0 2px var(--sup);}
+  .linea-timeline li.capolinea::after{background:var(--linea-colore,var(--rosso));}
+  .linea-timeline .linea-fermata{justify-content:space-between;align-items:center;gap:10px;min-height:58px;padding:8px 0;}
+  .linea-timeline .linea-testo{flex:1 1 auto;min-width:0;}
+  .linea-timeline .linea-stop{font-size:14.5px;font-weight:500;line-height:1.25;color:var(--testo);}
+  .linea-timeline li.corrente .linea-stop{font-size:16px;font-weight:650;color:var(--testo);}
+  .linea-timeline .linea-meta{font-size:11.5px;color:var(--testo-2);margin-top:1px;}
+  .linea-timeline .linea-ora{font-size:13px;font-weight:500;color:var(--testo);font-variant-numeric:tabular-nums;white-space:nowrap;}
+  .linea-timeline li.corrente .linea-ora{font-size:20px;font-weight:500;letter-spacing:-.4px;}
+
   /* ---------- Navigazione: barra alta e barra bassa fissa ---------- */
   .nav{left:0;right:0;top:0;max-width:none;margin:0;height:calc(56px + env(safe-area-inset-top,0px));padding:env(safe-area-inset-top,0px) 10px 0 6px;border-radius:0;border-bottom:1px solid var(--bordo);box-shadow:none;background:var(--sup);color:var(--testo);gap:8px;}
   .nav-ico{width:36px;height:36px;border-radius:10px;}

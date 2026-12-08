@@ -323,6 +323,41 @@ test('la freccia da una fermata aperta da link torna al percorso @smoke', async 
   await expect(page).not.toHaveURL(/fermata=/);
 });
 
+test('la riga della fermata ha icona, destinazione e tempo come un tabellone', async ({ page }) => {
+  await senzaRete(page, { hellobus: true });
+  await page.goto('/?fermata=2');
+  const riga = page.locator('.arrivo-item').filter({
+    has: page.locator('.badge-linea', { hasText: /^25$/ })
+  }).first();
+  await expect(riga).toBeVisible();
+  await expect(riga.locator('.arrivo-mezzo svg')).toHaveCount(1);
+  await expect(riga.locator('.arrivo-dest')).toBeVisible();
+  await expect(riga.locator('.arrivo-nota')).toHaveText(/Secondo l'orario previsto|Tempo reale/);
+  await expect(riga.locator('.arrivo-tempo')).toContainText(/min|ora|\d{2}:\d{2}/);
+});
+
+test('la linea aperta da una fermata parte da lì e mostra le corse con gli orari', async ({ page }) => {
+  await senzaRete(page, { hellobus: true });
+  await page.goto('/?fermata=2');
+  const riga = page.locator('.arrivo-item').filter({
+    has: page.locator('.badge-linea', { hasText: /^25$/ })
+  }).first();
+  await expect(riga).toBeVisible();
+  await riga.locator('.arrivo').click();
+  const vista = page.locator('#vista-linea');
+  await expect(vista).toBeVisible();
+  await expect(vista.locator('.linea-contesto')).toBeVisible();
+  await expect(vista.locator('.linea-pos')).toContainText('da ');
+  const tabs = vista.locator('.linea-orario');
+  await expect(tabs.first()).toBeVisible();
+  await expect(vista.locator('.linea-timeline .linea-ora').first()).toHaveText(/^\d{2}:\d{2}$/);
+  if (await tabs.count() > 1) {
+    await tabs.nth(1).click();
+    await expect(tabs.nth(1)).toHaveAttribute('aria-selected', 'true');
+  }
+  await expect(page).toHaveURL(/linea=/);
+});
+
 test('la direzione della linea resta dopo una fermata e il ritorno', async ({ page }) => {
   await senzaRete(page);
   await page.goto('/?linea=30');

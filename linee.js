@@ -200,6 +200,66 @@
   }
 
   /**
+   * Il tragitto di una linea che passa davvero da una fermata, nel verso
+   * scelto. `gruppoPrincipale` sceglie la variante più frequente: qui serve
+   * quella che contiene la fermata, altrimenti la scheda contestuale
+   * mostrerebbe un percorso che non tocca il punto da cui è stata aperta.
+   */
+  function tragittoAllaFermata(linea, capolinea, idFermata, attive) {
+    if (!linea || idFermata == null) return null;
+    let migliore = null;
+    linea.gruppi.forEach((gruppo) => {
+      if (capolinea && !stessoCapolinea(gruppo.capolinea, capolinea)) return;
+      if (gruppo.fermate.findIndex((id) => String(id) === String(idFermata)) < 0) return;
+      if (attive && !gruppo.corse.some((corsa) => attivo(corsa.servizio, attive))) return;
+      if (!migliore || gruppo.corse.length > migliore.corse.length) migliore = gruppo;
+    });
+    return migliore;
+  }
+
+  /** Partenze di un tragitto già scelto, dalla fermata indicata. */
+  function partenzeDaTragitto(tragitto, idFermata, attive) {
+    if (!tragitto) return [];
+    const k = tragitto.fermate.findIndex((id) => String(id) === String(idFermata));
+    if (k < 0 || k >= tragitto.fermate.length - 1) return [];
+    const elenco = [];
+    (tragitto.corse || []).forEach((corsa) => {
+      if (!attivo(corsa.servizio, attive)) return;
+      elenco.push({
+        secondi: corsa.inizio + tragitto.offsets[k],
+        corsa: corsa.corsa,
+        fermata: tragitto.fermate[k]
+      });
+    });
+    return elenco.sort((a, b) => a.secondi - b.secondi);
+  }
+
+  /**
+   * Fermate e orari assoluti di una corsa. Le corse compatte sono indici:
+   * qui tornano gli id delle fermate, così la scheda può mostrarli senza
+   * duplicare la decodifica del dataset.
+   */
+  function dettaglioCorsa(orari, indiceCorsa) {
+    if (!orari || !Array.isArray(orari.corse) || !Array.isArray(orari.fermate)) return null;
+    const voce = orari.corse[indiceCorsa];
+    if (!Array.isArray(voce) || voce.length < 4) return null;
+    const fermate = [];
+    const tempi = [];
+    let fermata = voce[2];
+    let tempo = voce[3];
+    fermate.push(orari.fermate[fermata]);
+    tempi.push(tempo);
+    for (let j = 4; j + 1 < voce.length; j += 2) {
+      fermata += voce[j];
+      tempo += voce[j + 1];
+      if (orari.fermate[fermata] == null) return null;
+      fermate.push(orari.fermate[fermata]);
+      tempi.push(tempo);
+    }
+    return { fermate: fermate, tempi: tempi };
+  }
+
+  /**
    * Elenco fermata coerente con gli orari: tiene l'ordine ufficiale, scarta le
    * linee che non hanno corse nel GTFS e aggiunge quelle presenti solo negli
    * orari (per esempio le notturne). Se il GTFS non ha nessuna linea per la
@@ -317,6 +377,9 @@
     fermateVerso: fermateVerso,
     corsaVerso: corsaVerso,
     partenze: partenze,
+    tragittoAllaFermata: tragittoAllaFermata,
+    partenzeDaTragitto: partenzeDaTragitto,
+    dettaglioCorsa: dettaglioCorsa,
     tragittiAllaFermata: tragittiAllaFermata,
     allineaLinee: allineaLinee,
     semplifica: semplifica,
