@@ -1384,7 +1384,28 @@
       : 'Filtro step-free spento');
   }
 
-  
+  function htmlAccessibilitaFermata(fermata) {
+    if (!Accessibilita || !fermata) return '';
+    const record = Accessibilita.record(accessibilitaStato.dati, fermata.id);
+    const live = statoAccessibilitaLive(fermata.id);
+    const liveTesto = live
+      ? 'Ascensore ' + Migliorie.etichettaStatoAccessibilita(live.ascensore) +
+        (live.accesso && live.accesso !== 'sconosciuto' ? ' · accesso ' + Migliorie.etichettaStatoAccessibilita(live.accesso) : '') +
+        (live.ts ? ' · ' + new Date(live.ts).toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' }) : '') +
+        (live.fonte ? ' · ' + live.fonte : '')
+      : 'Nessuno stato live recente: non significa che l\'ascensore funzioni.';
+    return '<div class="access-fermata">' +
+      '<div class="access-fermata-testa">' + Icone.svg('accessibility', 15) +
+      '<b>Accessibilità della fermata</b></div>' +
+      '<p>' + esc(Accessibilita.descrizione(record, 'it')) + '</p>' +
+      '<p class="' + (live && Migliorie.stepFree(live) === false ? 'access-live-guasto' : '') + '">' + esc(liveTesto) + '</p>' +
+      '<div class="access-segnala">' +
+      '<button type="button" class="btn btn-tenue" data-azione="access-live-guasto" data-fermata="' + esc(fermata.id) + '">Segnala ascensore guasto</button>' +
+      '<button type="button" class="btn btn-tenue" data-azione="access-live-ok" data-fermata="' + esc(fermata.id) + '">Segnala funzionante</button>' +
+      '</div>' +
+      '<p class="micro">Le segnalazioni della comunità non sono verificate dall\'operatore e valgono solo se recenti.</p>' +
+      '</div>';
+  }
 
   async function segnalaAccessibilita(fermata, stato) {
     if (!fermata || !window.Push || typeof Push.segnalaAccessibilita !== 'function') {
@@ -12395,6 +12416,7 @@
         Icone.svg('navigation', 15) + '<span>Indicazioni</span></button>' +
         '</div>';
       html += tabFermataHTML();
+      html += htmlAccessibilitaFermata(fermata);
     }
     if (!fermata) {
       html += '<div class="box">Scegli una fermata.</div>';
@@ -13072,15 +13094,8 @@
     }
     if (contesto) {
       const daFermata = nomeFermataBreve(contesto.fermata.nome, contesto.fermata.tipo);
-      // Frecce per navigazione orario
-      html += '<div class="linea-nav-orario" style="display:flex;gap:4px;justify-content:space-between;align-items:center;">' +
-        // Freccia sinistra per orario precedente
-        '<button type="button" class="linea-orario-nav" data-azione="linea-ora-precedente" aria-label="Orario precedente"' +
-          ' style="flex:0 0 32px;"' +
-          '>' +
-          Icone.svg('chevron-left', 16) + '</button>' +
-        // Lista degli orari
-        '<div class="linea-orari" role="tablist" aria-label="Partenze da ' + esc(daFermata) + '">' +
+      if (contesto.tabs.length) {
+        html += '<div class="linea-orari" role="tablist" aria-label="Partenze da ' + esc(daFermata) + '">' +
           contesto.tabs.map((corsa, indice) => {
             const ora = hhmm(corsa.secondi);
             const attivo = indice === contesto.tabScelta;
@@ -13088,13 +13103,7 @@
               ' role="tab" aria-selected="' + (attivo ? 'true' : 'false') + '"' +
               ' data-linea-ora="' + esc(ora) + '" data-linea-corsa="' + esc(corsa.corsa) + '">' +
               esc(ora) + '</button>';
-          }).join('') + '</div>' +
-        // Freccia destra per orario successivo
-        '<button type="button" class="linea-orario-nav" data-azione="linea-ora-successiva" aria-label="Orario successivo"' +
-          ' style="flex:0 0 32px;"' +
-          '>' +
-          Icone.svg('chevron-right', 16) + '</button>' +
-        '</div>';
+          }).join('') + '</div>';
       }
       if (contesto.posizione > 0) {
         html += '<button type="button" class="linea-precedenti" data-azione="linea-precedenti"' +
@@ -13125,10 +13134,25 @@
       } else {
         html += '<div class="box">Nessuna fermata.</div>';
       }
+    } else if (fermate.length) {
+      html += '<ol class="linea-fermate">' + fermate.map((id, indice) => {
+        const f = fermataPerId(id);
+        const capolinea = indice === fermate.length - 1;
+        const corrente = !!(live.fermata && String(live.fermata.id) === String(id));
+        const classi = [capolinea ? 'capolinea' : '', corrente ? 'corrente' : ''].filter(Boolean).join(' ');
+        return '<li' + (classi ? ' class="' + classi + '"' : '') + '><button type="button" class="linea-fermata"' +
+          (corrente ? ' aria-current="true"' : '') + ' data-fermata-linea="' +
+          esc(id) + '"><span class="linea-testo"><span class="linea-stop">' +
+          esc(f ? nomeFermataBreve(f.nome, f.tipo) : id) + '</span>' +
+          '</span></button></li>';
+      }).join('') + '</ol>';
+      html += '<div class="linea-azioni">' +
+        '<button type="button" class="btn btn-primario" data-azione="linea-mappa">Mostra sulla mappa</button>' +
+        '<button type="button" class="btn btn-tenue" data-linea-orari="' + esc(fermate[0]) + '">Orari</button>' +
+        '</div>';
+    } else {
+      html += '<div class="box">Nessuna fermata.</div>';
     }
-    box.innerHTML = html;
-    if (peopleMover) aggiornaTempoRealeMex();
-    if (avvisiStato.dati) {
     box.innerHTML = html;
     if (peopleMover) aggiornaTempoRealeMex();
     aggiornaBannerAvvisi();
@@ -14934,34 +14958,6 @@
         }
         if (azione === 'linea-precedenti') {
           lineaVista.precedenti = !lineaVista.precedenti;
-          renderLinea();
-          return;
-        }
-        if (azione === 'linea-ora-precedente') {
-          // Vai all'orario precedente nella lista dei tab
-          if (contesto && contesto.tabScelta > 0) {
-            contesto.tabScelta -= 1;
-          } else if (lineaVista.ora && contesto && contesto.tabs.length > 0) {
-            // Cerca l'orario corrente nella lista e vai al precedente
-            const idx = contesto.tabs.findIndex((c) => hhmm(c.secondi) === lineaVista.ora);
-            if (idx > 0) {
-              contesto.tabScelta = idx - 1;
-            }
-          }
-          renderLinea();
-          return;
-        }
-        if (azione === 'linea-ora-successiva') {
-          // Vai all'orario successivo nella lista dei tab
-          if (contesto && contesto.tabScelta < contesto.tabs.length - 1) {
-            contesto.tabScelta += 1;
-          } else if (lineaVista.ora && contesto && contesto.tabs.length > 0) {
-            // Cerca l'orario corrente nella lista e vai al successivo
-            const idx = contesto.tabs.findIndex((c) => hhmm(c.secondi) === lineaVista.ora);
-            if (idx >= 0 && idx < contesto.tabs.length - 1) {
-              contesto.tabScelta = idx + 1;
-            }
-          }
           renderLinea();
           return;
         }
