@@ -861,11 +861,26 @@
     if (riga && testo) riga.textContent = testo;
   }
 
+  // Lo splash resta almeno mezzo secondo: se i dati sono in cache l'apertura
+  // finisce in un lampo e l'animazione non si vedrebbe.
+  const avvioInizio = Date.now();
+  const AVVIO_MINIMO = 520;
+  let avvioChiudendo = false;
+
   function chiudiAvvio() {
     const avvio = $('avvio');
-    if (!avvio || avvio.classList.contains('fuori')) return;
-    avvio.classList.add('fuori');
-    setTimeout(() => { avvio.hidden = true; }, MENO_MOVIMENTO ? 0 : 300);
+    if (!avvio || avvioChiudendo) return;
+    avvioChiudendo = true;
+    const attesa = MENO_MOVIMENTO ? 0 : Math.max(0, AVVIO_MINIMO - (Date.now() - avvioInizio));
+    setTimeout(() => {
+      avvio.classList.add('fuori');
+      // La schermata si presenta mentre lo splash se ne va: la cascata fatta
+      // sotto lo splash sarebbe già finita.
+      document.body.classList.add('app-entrata');
+      const vista = $('vista-' + vistaAttiva);
+      if (vista) animaIngresso(vista, 'avvio:' + vistaAttiva);
+      setTimeout(() => { avvio.hidden = true; }, MENO_MOVIMENTO ? 0 : 320);
+    }, attesa);
   }
 
   function chiudiAttesaMappa() {
@@ -9452,18 +9467,21 @@
     if (routing.giorno) p.set('g', routing.giorno);
     if (!routing.adesso && routing.orario) p.set('o', routing.orario);
     if (routing.modo === 'arrivo') p.set('m', 'arrivo');
-    if (lineaVista.nome) {
+    // I parametri della linea valgono solo mentre la vista linea è aperta: una
+    // fermata raggiunta da lì resta un URL di fermata pulito, e il tasto
+    // indietro torna alla linea perché quella voce di cronologia li conserva.
+    if (vistaAttiva === 'linea' && lineaVista.nome) {
       p.set('linea', lineaVista.nome);
       // La direzione fa parte dello stato: senza, tornando da una fermata la
       // linea ripartirebbe dal primo capolinea invece di quello scelto.
       if (lineaVista.capolinea != null) p.set('verso', String(lineaVista.capolinea));
       // La fermata di origine della scheda linea non è la fermata aperta:
       // senza un parametro suo, ricaricando si perdeva il contesto.
-      if (vistaAttiva === 'linea' && lineaVista.fermata) p.set('lineaFermata', lineaVista.fermata);
+      if (lineaVista.fermata) p.set('lineaFermata', lineaVista.fermata);
       // La corsa scelta è parte dello stato: ricaricando si deve riaprire la
       // stessa partenza, non la prima corsa utile.
-      if (vistaAttiva === 'linea' && lineaVista.ora) p.set('lineaOra', lineaVista.ora);
-      if (vistaAttiva === 'linea' && lineaVista.corsa != null) p.set('lineaCorsa', String(lineaVista.corsa));
+      if (lineaVista.ora) p.set('lineaOra', lineaVista.ora);
+      if (lineaVista.corsa != null) p.set('lineaCorsa', String(lineaVista.corsa));
     }
     if (vistaAttiva === 'orari' && live.fermata) {
       p.set('fermata', live.fermata.id);
@@ -9753,28 +9771,19 @@
       salvaTratta();
       const linea = p.get('linea');
       const fermata = fermataPerId(p.get('fermata'));
-      const verso = p.get('verso');
-      const lineaFermata = p.get('lineaFermata');
-      const lineaOra = p.get('lineaOra');
-      const lineaCorsa = p.get('lineaCorsa');
-      lineaVista.nome = linea ? linea.toUpperCase() : null;
-      lineaVista.capolinea = verso || null;
-      lineaVista.fermata = lineaFermata || null;
-      lineaVista.ora = lineaOra || null;
-      lineaVista.corsa = lineaCorsa != null && lineaCorsa !== '' ? parseInt(lineaCorsa, 10) : null;
-      if (!Number.isFinite(lineaVista.corsa)) lineaVista.corsa = null;
-      lineaVista.precedenti = false;
+      // La vista linea si ricostruisce tutta in apriLinea: qui serve solo
+      // sapere se l'URL la chiede, per la freccia che ci deve tornare.
       vistaRitorno = linea ? 'linea' : null;
       if (fermata) {
         apriOrari(fermata, { storia: false });
         if (p.get('tab') === 'linee') mostraTabFermata('linee');
-      } else if (lineaVista.nome) {
-        apriLinea(lineaVista.nome, {
+      } else if (linea) {
+        apriLinea(linea, {
           storia: false,
-          verso: verso,
-          fermata: lineaFermata,
-          ora: lineaOra,
-          corsa: lineaVista.corsa
+          verso: p.get('verso'),
+          fermata: p.get('lineaFermata'),
+          ora: p.get('lineaOra'),
+          corsa: p.get('lineaCorsa')
         });
       } else {
         // Tornando da linea o orari si riprende il pannello com'era: se era
@@ -12291,17 +12300,31 @@
   }
 
   function tabFermataHTML() {
-    const orari = orariGiorno.tab !== 'linee';
     return '<div class="segmento-contesto" role="tablist" aria-label="Orari e linee della fermata">' +
       '<button type="button" role="tab" id="tab-fermata-orari" data-tab-fermata="orari"' +
-      ' aria-selected="' + (orari ? 'true' : 'false') + '"' +
-      ' aria-controls="pannello-fermata-orari" tabindex="' + (orari ? '0' : '-1') + '"' +
-      ' class="' + (orari ? 'attivo' : '') + '">Orari</button>' +
+      ' aria-controls="pannello-fermata-orari">Orari</button>' +
       '<button type="button" role="tab" id="tab-fermata-linee" data-tab-fermata="linee"' +
-      ' aria-selected="' + (orari ? 'false' : 'true') + '"' +
-      ' aria-controls="pannello-fermata-linee" tabindex="' + (orari ? '-1' : '0') + '"' +
-      ' class="' + (orari ? '' : 'attivo') + '">Linee</button>' +
+      ' aria-controls="pannello-fermata-linee">Linee</button>' +
       '</div>';
+  }
+
+  // Lo stato dei tab si applica da qui e da nessun'altra parte: il markup
+  // nasce neutro, così ridisegno e cambio tab non possono divergere.
+  function aggiornaTabFermata() {
+    ['orari', 'linee'].forEach((nome) => {
+      const attivo = orariGiorno.tab === nome;
+      const tab = $('tab-fermata-' + nome);
+      const pannello = $('pannello-fermata-' + nome);
+      if (tab) {
+        tab.classList.toggle('attivo', attivo);
+        tab.setAttribute('aria-selected', attivo ? 'true' : 'false');
+        tab.tabIndex = attivo ? 0 : -1;
+      }
+      if (pannello) pannello.hidden = !attivo;
+    });
+    // Posizione della pillola scorrevole nel CSS.
+    const lista = document.querySelector('.segmento-contesto');
+    if (lista) lista.dataset.tab = orariGiorno.tab;
   }
 
   // Cambiare tab non ricostruisce la fermata: i due pannelli sono già nel
@@ -12311,33 +12334,18 @@
     const valore = scelta === 'linee' ? 'linee' : 'orari';
     if (orariGiorno.tab === valore) return;
     orariGiorno.tab = valore;
-    const orari = valore !== 'linee';
-    const tabOrari = $('tab-fermata-orari');
-    const tabLinee = $('tab-fermata-linee');
-    const pannelloOrari = $('pannello-fermata-orari');
-    const pannelloLinee = $('pannello-fermata-linee');
-    if (tabOrari) {
-      tabOrari.setAttribute('aria-selected', orari ? 'true' : 'false');
-      tabOrari.setAttribute('tabindex', orari ? '0' : '-1');
-      tabOrari.classList.toggle('attivo', orari);
-    }
-    if (tabLinee) {
-      tabLinee.setAttribute('aria-selected', orari ? 'false' : 'true');
-      tabLinee.setAttribute('tabindex', orari ? '-1' : '0');
-      tabLinee.classList.toggle('attivo', !orari);
-    }
-    if (pannelloOrari) pannelloOrari.hidden = !orari;
-    if (pannelloLinee) pannelloLinee.hidden = orari;
+    aggiornaTabFermata();
+    // Il pannello che entra fa la cascata delle righe; tornare al tab già
+    // visto lo rifà, perché la chiave cambia con il tab.
+    const pannello = $('pannello-fermata-' + valore);
+    if (pannello) animaIngresso(pannello, 'tab-' + valore);
+    // Si porta la tablist in cima: il contenuto scelto resta subito visibile,
+    // senza il titolo e le azioni della fermata sopra.
     const corpo = $('sheet-corpo');
     const tablist = document.querySelector('.segmento-contesto');
     if (corpo && tablist) {
-      // Si porta la tablist in cima: il contenuto del tab resta subito
-      // visibile, senza il titolo e le azioni della fermata sopra.
       const base = corpo.getBoundingClientRect();
-      const testa = tablist.getBoundingClientRect();
-      corpo.scrollTop += testa.top - base.top - 8;
-    } else if (corpo) {
-      corpo.scrollTop = 0;
+      corpo.scrollTop += tablist.getBoundingClientRect().top - base.top - 8;
     }
     aggiornaScrim();
     aggiornaUrl('replace');
@@ -12512,15 +12520,15 @@
         pannelloOrari += arriviHTML() || '<div class="box">Nessun passaggio.</div>';
       }
       pannelloOrari += htmlAccessibilitaFermata(fermata);
-      const linee = orariGiorno.tab === 'linee';
       html += '<div class="pannello-fermata" id="pannello-fermata-orari" role="tabpanel"' +
-        ' aria-labelledby="tab-fermata-orari" tabindex="0"' + (linee ? ' hidden' : '') + '>' +
+        ' aria-labelledby="tab-fermata-orari" tabindex="0">' +
         pannelloOrari + '</div>';
       html += '<div class="pannello-fermata" id="pannello-fermata-linee" role="tabpanel"' +
-        ' aria-labelledby="tab-fermata-linee" tabindex="0"' + (linee ? '' : ' hidden') + '>' +
+        ' aria-labelledby="tab-fermata-linee" tabindex="0">' +
         lineeFermataHTML(fermata) + '</div>';
     }
     box.innerHTML = html;
+    if (fermata) aggiornaTabFermata();
     aggiornaScrim();
     if (vistaAttiva === 'orari' && fermata) aggiornaBusMappa(fermata);
     aggiornaBannerAvvisi();
@@ -13387,12 +13395,7 @@
     if (nome === 'linea') renderLinea();
     else pulisciLineaMappa();
     if (nome !== 'orari') pulisciBusMappa();
-    // Uscendo dalla linea la direzione non serve più: senza questo, gli orari
-    // aperti dalla home erediterrebbero il parametro `linea` e un ritorno
-    // sbagliato alla vista linea.
     if (nome === 'percorso') {
-      lineaVista.nome = null;
-      lineaVista.capolinea = null;
       vistaRitorno = null;
       if (cambiata) ultimaChiaveRiepilogo = '';
     }
@@ -14932,7 +14935,7 @@
       if (evento.key === 'End') indice = tabs.length - 1;
       const scelta = tabs[indice].getAttribute('data-tab-fermata');
       mostraTabFermata(scelta);
-      const nuovo = document.getElementById('tab-fermata-' + orariGiorno.tab);
+      const nuovo = document.getElementById('tab-fermata-' + scelta);
       if (nuovo) nuovo.focus();
     });
     $('sheet-corpo').addEventListener('click', (evento) => {
@@ -15533,14 +15536,6 @@
     setTimeout(offriRipresaNavigazione, 2400);
     impostaSheet(sel.partenza && sel.destinazione ? 'meta' : 'peek');
     if (!sel.partenza) setTimeout(partenzaDallaPosizione, 400);
-    const lineaUrl = parametri.get('linea');
-    if (lineaUrl) setTimeout(() => apriLinea(lineaUrl, {
-      storia: false,
-      verso: parametri.get('verso'),
-      fermata: parametri.get('lineaFermata'),
-      ora: parametri.get('lineaOra'),
-      corsa: parametri.get('lineaCorsa')
-    }), 350);
     // La mappa è stata creata prima che il layout fosse definitivo: senza un
     // resize il canvas resta vuoto finché la finestra non cambia dimensione.
     if (mappa) mappa.resize();
@@ -15584,17 +15579,23 @@
         applicaTrasformazione(traslazionePer(statoSheet), false);
       });
     }
-    // Notifica toccata: apre gli orari della fermata che l'ha generata.
-    const fermataAvviso = new URLSearchParams(location.search).get('fermata');
-    if (fermataAvviso) {
-      const fermata = fermataPerId(fermataAvviso);
+    // Un link apre direttamente la linea o la fermata, senza aggiungere una
+    // seconda voce di cronologia: la freccia in alto torna alla home.
+    if (parametri.get('linea')) {
+      setTimeout(() => apriLinea(parametri.get('linea'), {
+        storia: false,
+        verso: parametri.get('verso'),
+        fermata: parametri.get('lineaFermata'),
+        ora: parametri.get('lineaOra'),
+        corsa: parametri.get('lineaCorsa')
+      }), 350);
+    } else if (parametri.get('fermata')) {
+      const fermata = fermataPerId(parametri.get('fermata'));
       if (fermata) {
-        // Aperta da un link o da una notifica non deve creare una seconda
-        // voce di cronologia con lo stesso URL: la freccia in alto deve
-        // poter tornare alla home, non restare intrappolata sulla fermata.
         apriOrari(fermata, { storia: false });
         if (parametri.get('tab') === 'linee') mostraTabFermata('linee');
       }
+      // Un id che non esiste più non resta nell'URL a promettere una fermata.
       aggiornaUrl('replace');
     }
   }
