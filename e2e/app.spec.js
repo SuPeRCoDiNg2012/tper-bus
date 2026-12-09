@@ -377,6 +377,28 @@ test('la direzione della linea resta dopo una fermata e il ritorno', async ({ pa
   await expect(page.locator('[data-fermata-linea]').first()).toHaveText(nome);
 });
 
+test('la fermata aperta da una linea non porta linea e verso nell’URL', async ({ page }) => {
+  await senzaRete(page);
+  await page.goto('/?linea=30');
+  await expect(page.locator('#vista-linea')).toBeVisible({ timeout: 20000 });
+  const select = page.locator('[data-linea-verso]');
+  await select.selectOption({ index: 1 });
+  const verso = await select.inputValue();
+  // La linea ha davvero i suoi parametri: senza, il test non proverebbe nulla.
+  await expect.poll(async () => new URL(page.url()).searchParams.get('linea')).toBe('30');
+  await expect.poll(async () => new URL(page.url()).searchParams.get('verso')).toBe(verso);
+
+  await page.locator('.linea-timeline [data-fermata-linea]').first().click();
+  await expect(page.locator('#vista-orari')).toBeVisible();
+  const parametri = await page.evaluate(() => {
+    const p = new URLSearchParams(location.search);
+    return { fermata: p.get('fermata'), linea: p.get('linea'), verso: p.get('verso') };
+  });
+  expect(parametri.fermata).toBeTruthy();
+  expect(parametri.linea).toBe(null);
+  expect(parametri.verso).toBe(null);
+});
+
 test('la mappa offline mostra lo stato della cache nelle impostazioni @smoke', async ({ page }) => {
   await senzaRete(page);
   await page.goto('/');
@@ -1044,6 +1066,142 @@ test('la fermata mostra i passaggi e il tab Linee apre la linea', async ({ page 
   await page.locator('.linee-fermata .linea-riga').first().click();
   await expect(page.locator('#vista-linea')).toBeVisible();
   await expect(page.locator('#sheet')).toHaveAttribute('data-contesto', 'linea');
+});
+
+test('il tab della fermata resta nel reload e si cambia con le frecce', async ({ page }) => {
+  await senzaRete(page);
+  await page.goto('/?fermata=2');
+  await expect(page.locator('#vista-orari')).toBeVisible({ timeout: 20000 });
+  const orari = page.getByRole('tab', { name: 'Orari' });
+  const linee = page.getByRole('tab', { name: 'Linee' });
+  await expect(orari).toHaveAttribute('aria-selected', 'true');
+  await expect(page.locator('#pannello-fermata-orari')).toBeVisible();
+  await expect(page.locator('#pannello-fermata-linee')).toBeHidden();
+
+  await linee.click();
+  await expect(linee).toHaveAttribute('aria-selected', 'true');
+  await expect(page.locator('#pannello-fermata-linee')).toBeVisible();
+  await expect(page.locator('#pannello-fermata-orari')).toBeHidden();
+  await expect(page).toHaveURL(/[?&]tab=linee(&|$)/);
+
+  // Ricaricando si riapre lo stesso tab, non quello predefinito.
+  await page.reload();
+  await expect(page.locator('#vista-orari')).toBeVisible({ timeout: 20000 });
+  await expect(page.getByRole('tab', { name: 'Linee' })).toHaveAttribute('aria-selected', 'true');
+  await expect(page.locator('#pannello-fermata-linee')).toBeVisible();
+  await expect(page).toHaveURL(/[?&]tab=linee(&|$)/);
+
+  // Frecce, Home ed End: spostano fuoco e pannello, come una tablist vera.
+  await page.getByRole('tab', { name: 'Linee' }).focus();
+  await page.keyboard.press('ArrowLeft');
+  await expect(orari).toBeFocused();
+  await expect(orari).toHaveAttribute('aria-selected', 'true');
+  await expect(orari).toHaveAttribute('tabindex', '0');
+  await expect(page.locator('#pannello-fermata-orari')).toBeVisible();
+  await expect(page).not.toHaveURL(/[?&]tab=/);
+
+  await page.keyboard.press('ArrowRight');
+  await expect(linee).toBeFocused();
+  await expect(linee).toHaveAttribute('aria-selected', 'true');
+  await expect(page.locator('#pannello-fermata-linee')).toBeVisible();
+  await expect(page).toHaveURL(/[?&]tab=linee(&|$)/);
+
+  await page.keyboard.press('Home');
+  await expect(orari).toBeFocused();
+  await page.keyboard.press('End');
+  await expect(linee).toBeFocused();
+});
+
+test('il tab Linee della fermata resta dopo il ritorno dalla linea', async ({ page }) => {
+  await senzaRete(page);
+  await page.goto('/?fermata=2');
+  await expect(page.locator('#vista-orari')).toBeVisible({ timeout: 20000 });
+  await page.getByRole('tab', { name: 'Linee' }).click();
+  const riga = page.locator('#pannello-fermata-linee .linea-riga').first();
+  await expect(riga).toBeVisible();
+  const linea = await riga.getAttribute('data-linea-arrivo');
+  await riga.click();
+  await expect(page.locator('#vista-linea')).toBeVisible();
+  await expect(page).toHaveURL(/[?&]linea=/);
+
+  await page.goBack();
+  await expect(page.locator('#vista-orari')).toBeVisible();
+  await expect(page.getByRole('tab', { name: 'Linee' })).toHaveAttribute('aria-selected', 'true');
+  await expect(page.locator('#pannello-fermata-linee')).toBeVisible();
+  await expect(page).toHaveURL(/[?&]tab=linee(&|$)/);
+  // È la stessa fermata di prima, non una fermata qualsiasi.
+  await expect(page.locator('#pannello-fermata-linee .linea-riga').first())
+    .toHaveAttribute('data-linea-arrivo', linea);
+});
+
+test('la Santa Express porta al Polo Nord solo il 25 dicembre a mezzanotte', async ({ page }) => {
+  await senzaRete(page);
+  await page.goto('/?linea=SANTA%20EXPRESS');
+  const vista = page.locator('#vista-linea');
+  await expect(vista).toBeVisible({ timeout: 20000 });
+  await expect(vista.locator('.santa-badge')).toHaveText('SANTA EXPRESS');
+  await expect(vista).toContainText('solo il 25 dicembre, a mezzanotte');
+  await expect(vista.locator('.santa-timeline .linea-stop'))
+    .toHaveText(['Piazza Maggiore', 'Polo Nord']);
+  await expect(vista.locator('.santa-timeline .linea-ora'))
+    .toHaveText(['00:00', '00:15']);
+
+  // Il Polo Nord è una fermata vera: si apre e porta la linea nel tab Linee.
+  await vista.locator('[data-fermata-linea="SANTA-POLO"]').click();
+  await expect(page.locator('#vista-orari')).toBeVisible({ timeout: 20000 });
+  await expect(page.locator('.orari-nome')).toContainText('Polo Nord');
+  await page.getByRole('tab', { name: 'Linee' }).click();
+  const riga = page.locator('#pannello-fermata-linee .linea-riga', { hasText: 'SANTA EXPRESS' });
+  await expect(riga).toContainText('25 dicembre · mezzanotte');
+  await riga.click();
+  await expect(page.locator('#vista-linea')).toContainText('solo il 25 dicembre, a mezzanotte');
+
+  // Si trova anche cercando «Natale», senza sapere il nome della linea.
+  await page.goto('/');
+  await chiudiOnboarding(page);
+  await page.locator('#barra-percorso').click();
+  await page.locator('#cerca-input').fill('babbo natale');
+  await expect(page.locator('#overlay-lista .voce[data-linea="SANTA EXPRESS"]')).toBeVisible();
+});
+
+test('la corsa scelta nella linea resta dopo il reload e il ritorno', async ({ page }) => {
+  await senzaRete(page);
+  await page.goto('/?fermata=2');
+  await expect(page.locator('#vista-orari')).toBeVisible({ timeout: 20000 });
+  await page.getByRole('tab', { name: 'Linee' }).click();
+  await page.locator('#pannello-fermata-linee .linea-riga').first().click();
+  const vista = page.locator('#vista-linea');
+  await expect(vista).toBeVisible();
+  const tabs = vista.locator('.linea-orario');
+  await expect(tabs.nth(1)).toBeVisible({ timeout: 20000 });
+
+  // La seconda corsa: orario e corsa finiscono nell'URL e nella timeline.
+  await tabs.nth(1).click();
+  const attiva = vista.locator('.linea-orario.attivo');
+  await expect(attiva).toHaveCount(1);
+  const corsa = await attiva.getAttribute('data-linea-corsa');
+  const ora = await attiva.getAttribute('data-linea-ora');
+  await expect.poll(async () => new URL(page.url()).searchParams.get('lineaOra')).toBe(ora);
+  await expect.poll(async () => new URL(page.url()).searchParams.get('lineaCorsa')).toBe(corsa);
+  await expect(vista.locator('.linea-timeline li.corrente .linea-ora')).toHaveText(ora);
+
+  // Ricaricando si riapre la stessa corsa, con lo stesso orario di partenza.
+  await page.reload();
+  await expect(page.locator('#vista-linea')).toBeVisible({ timeout: 20000 });
+  await expect(page.locator('.linea-orario[data-linea-corsa="' + corsa + '"]'))
+    .toHaveAttribute('aria-selected', 'true');
+  await expect(page.locator('.linea-timeline li.corrente .linea-ora')).toHaveText(ora);
+
+  // Aprendo una fermata l'URL resta di fermata; il ritorno riporta la corsa.
+  await page.locator('.linea-timeline [data-fermata-linea]').first().click();
+  await expect(page.locator('#vista-orari')).toBeVisible();
+  await expect(page).toHaveURL(/[?&]fermata=/);
+  await expect(page).not.toHaveURL(/[?&]linea=/);
+  await page.goBack();
+  await expect(page.locator('#vista-linea')).toBeVisible();
+  await expect(page.locator('.linea-orario[data-linea-corsa="' + corsa + '"]'))
+    .toHaveAttribute('aria-selected', 'true');
+  await expect(page.locator('.linea-timeline li.corrente .linea-ora')).toHaveText(ora);
 });
 
 test('a 320 px la barra e i tre chip restano leggibili', async ({ page }) => {

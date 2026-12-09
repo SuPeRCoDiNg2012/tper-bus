@@ -425,6 +425,25 @@
   const suggerimenti = { token: 0, campo: null, query: '', gruppi: [], indirizzi: [], linee: [], caricamento: false, errore: false, modifica: false, area: null };
   // Linea aperta nella vista dedicata e provenienza della vista orari.
   const lineaVista = { nome: null, capolinea: null, fermata: null, ora: null, corsa: null, precedenti: false };
+  // Easter egg di Natale: la Santa Express esiste solo dentro l'app, con due
+  // fermate e una corsa sola. Non entra negli orari né nei percorsi veri, così
+  // non cambia i risultati dei viaggi.
+  const SANTA = {
+    nome: 'SANTA EXPRESS',
+    piazza: '100',
+    polo: 'SANTA-POLO',
+    partenza: 0,
+    arrivo: 15 * 60
+  };
+  const SANTA_POLO = {
+    id: SANTA.polo,
+    nome: 'Polo Nord',
+    tipo: 'bus',
+    zona: '999',
+    lat: 90,
+    lon: 0,
+    indirizzo: 'Polo Nord'
+  };
   let vistaRitorno = null;
   // Pannello del percorso com'era prima di aprire linea o orari: tornando
   // indietro si ritrova la stessa posizione, non sempre il pannello a metà.
@@ -460,6 +479,19 @@
 
   // Con "riduci movimento" attivo la mappa salta invece di volare.
   function durataMovimento(ms) { return MENO_MOVIMENTO ? 0 : ms; }
+
+  // Feedback tattile leggero sui comandi: 8 ms, non un avviso. Dove l'API non
+  // c'è (iPhone) o il sistema la blocca non succede niente.
+  function vibraTocco() {
+    if (typeof navigator === 'undefined' || !navigator.vibrate) return;
+    try { navigator.vibrate(8); } catch (errore) { /* niente */ }
+  }
+
+  document.addEventListener('pointerdown', (evento) => {
+    const bersaglio = evento.target;
+    if (!bersaglio || typeof bersaglio.closest !== 'function') return;
+    if (bersaglio.closest('button, [role="tab"], select, input[type="range"], #grab')) vibraTocco();
+  }, { passive: true });
   const ICONA_BUS = Icone.svg('bus-front', 18);
   const ICONA_TRENO = Icone.svg('train-front', 18);
   const ICONA_LUOGO = Icone.svg('map-pin', 18);
@@ -788,6 +820,7 @@
   // Codice palina e riferimento breve: servono a riconoscere la fermata sul posto.
   function riferimentoFermata(f) {
     if (!f) return '';
+    if (f.id === SANTA.polo) return 'Polo Nord · Babbo Natale';
     if (eIndirizzo(f)) return f.indirizzo || f.nome || 'Indirizzo';
     return 'Palina ' + f.id + (dettaglioFermata(f) ? ' · ' + dettaglioFermata(f) : '');
   }
@@ -1659,6 +1692,7 @@
   }
 
   function fermataPerId(id) {
+    if (id === SANTA.polo) return SANTA_POLO;
     return fermate.find((f) => f.id === id) || null;
   }
 
@@ -1678,6 +1712,8 @@
       // trovato la fermata per prefisso o sottostringa.
       else if (Utilita.vicina && q.length >= 4 && Utilita.vicina(nome, q)) tolleranti.push(f);
     });
+    // Il Polo Nord non sta nel dataset: si cerca solo per nome.
+    if (normalizza(SANTA_POLO.nome).includes(q)) inizio.unshift(SANTA_POLO);
     return inizio.concat(dentro, tolleranti).slice(0, 14);
   }
 
@@ -9732,43 +9768,50 @@
     return p;
   }
 
-  // Stato completo ricostruito dall'URL: serve al tasto indietro del browser.
-  // A differenza di leggiUrl, che all'avvio lascia la tratta salvata quando i
-  // parametri mancano, qui l'assenza di un capo significa che non c'era.
-  function applicaStatoUrl() {
+  // Unico lettore dell'URL: lo usano l'avvio (iniziale = true) e il tasto
+  // indietro (iniziale = false), così le due strade non divergono. All'avvio
+  // la tratta l'ha già letta leggiUrl: l'URL senza `da`/`a` non vuol dire
+  // «nessuna fermata», quindi lì non si tocca.
+  function applicaStatoUrl(iniziale) {
     const p = new URLSearchParams(location.search);
     ripristinandoStoria = true;
+    let scritto = false;
     try {
       if (navigazione.attiva) fermaNavigazione(true);
       if (!$('cerca').hidden) chiudiOverlay();
       if ($('drawer').classList.contains('aperto')) chiudiMenu();
       if (miniFermata) chiudiMini();
-      sel.partenza = luogoDaParam(p.get('da'));
-      sel.destinazione = luogoDaParam(p.get('a'));
-      impostaInput('partenza');
-      impostaInput('destinazione');
-      const g = p.get('g');
-      routing.giorno = /^\d{4}-\d{2}-\d{2}$/.test(g || '') ? g : oggiISO();
-      const o = p.get('o');
-      routing.adesso = !/^\d{2}:\d{2}$/.test(o || '');
-      routing.orario = routing.adesso ? oraAdesso() : o;
-      routing.modo = p.get('m') === 'arrivo' ? 'arrivo' : 'partenza';
-      if (routing.modo === 'arrivo') routing.adesso = false;
-      // Una risposta ancora in volo per lo stato precedente non deve
-      // sovrascrivere quello che il tasto indietro ha appena ripristinato.
-      routing.richiesta += 1;
-      routing.chiave = null;
-      routing.stato = 'idle';
-      routing.esito = null;
-      routing.opzioni = [];
-      routing.piedi = null;
-      routing.opzionePiedi = null;
-      routing.suggerimento = null;
-      routing.avvisoRitardo = '';
-      routing.aperto = -1;
-      salvaQuando();
-      aggiornaMarker();
-      salvaTratta();
+      if (!iniziale) {
+        sel.partenza = luogoDaParam(p.get('da'));
+        sel.destinazione = luogoDaParam(p.get('a'));
+        impostaInput('partenza');
+        impostaInput('destinazione');
+        const g = p.get('g');
+        routing.giorno = /^\d{4}-\d{2}-\d{2}$/.test(g || '') ? g : oggiISO();
+        const o = p.get('o');
+        routing.adesso = !/^\d{2}:\d{2}$/.test(o || '');
+        routing.orario = routing.adesso ? oraAdesso() : o;
+        routing.modo = p.get('m') === 'arrivo' ? 'arrivo' : 'partenza';
+        if (routing.modo === 'arrivo') routing.adesso = false;
+        // Una risposta ancora in volo per lo stato precedente non deve
+        // sovrascrivere quello che il tasto indietro ha appena ripristinato.
+        routing.richiesta += 1;
+        routing.chiave = null;
+        routing.stato = 'idle';
+        routing.esito = null;
+        routing.opzioni = [];
+        routing.piedi = null;
+        routing.opzionePiedi = null;
+        routing.suggerimento = null;
+        routing.avvisoRitardo = '';
+        routing.aperto = -1;
+        salvaQuando();
+        aggiornaMarker();
+        salvaTratta();
+      } else {
+        // Il pannello dietro la vista aperta dall'URL parte come in home.
+        impostaSheet(sel.partenza && sel.destinazione ? 'meta' : 'peek');
+      }
       const linea = p.get('linea');
       const fermata = fermataPerId(p.get('fermata'));
       // La vista linea si ricostruisce tutta in apriLinea: qui serve solo
@@ -9777,6 +9820,7 @@
       if (fermata) {
         apriOrari(fermata, { storia: false });
         if (p.get('tab') === 'linee') mostraTabFermata('linee');
+        scritto = true;
       } else if (linea) {
         apriLinea(linea, {
           storia: false,
@@ -9785,6 +9829,7 @@
           ora: p.get('lineaOra'),
           corsa: p.get('lineaCorsa')
         });
+        scritto = true;
       } else {
         // Tornando da linea o orari si riprende il pannello com'era: se era
         // tutto aperto non deve richiudersi a metà solo per il cambio vista.
@@ -9804,7 +9849,9 @@
     } finally {
       ripristinandoStoria = false;
     }
-    aggiornaUrl('replace');
+    // apriOrari e apriLinea scrivono già l'URL: all'avvio un replace qui
+    // toglierebbe `linea` mentre i dati stanno ancora arrivando.
+    if (!iniziale || !scritto) aggiornaUrl('replace');
     // Ripristinando una voce senza partenza (un link condiviso non contiene
     // mai il GPS) si riparte dalla posizione attuale, come in home.
     if (!sel.partenza && !p.get('da')) setTimeout(partenzaDallaPosizione, 250);
@@ -12137,6 +12184,8 @@
       : Array.from(new Set(uniti.map((voce) => String(voce.linea)))).sort();
     const perBase = new Map();
     lineeDellaFermata(fermata).forEach((voce) => {
+      // La Santa Express non ha arrivi oggi: resta nel tab Linee, non nel filtro.
+      if (voce.nome === SANTA.nome) return;
       perBase.set(voce.base, infoLineaFermata(fermata, voce.base));
     });
     lineeArrivi.forEach((nome) => {
@@ -12357,6 +12406,15 @@
     const linee = lineeDellaFermata(fermata);
     if (!linee.length) return '<div class="box">Nessuna linea con orari per questa fermata.</div>';
     return '<div class="linee-fermata">' + linee.map((voce) => {
+      if (voce.nome === SANTA.nome) {
+        return '<button type="button" class="linea-riga" data-linea-arrivo="' + esc(SANTA.nome) + '"' +
+          ' data-linea-fermata="' + esc(fermata.id) + '"' +
+          ' data-linea-direzione="' + esc(SANTA.polo) + '" data-linea-partenza="00:00">' +
+          '<span class="badge-linea linea-badge santa-badge">' + esc(SANTA.nome) + '</span>' +
+          '<span class="linea-riga-testo"><b>→ Polo Nord</b>' +
+          '<small>25 dicembre · mezzanotte</small></span>' +
+          Icone.svg('chevron-right', 16) + '</button>';
+      }
       const info = infoLineaFermata(fermata, voce.base);
       const colore = coloreLinea(voce.nome);
       const stile = colore ? ' style="background:' + esc(colore[0]) + ';color:' + esc(colore[1] || '#fff') + '"' : '';
@@ -12491,6 +12549,10 @@
         Icone.svg('navigation', 15) + '<span>Indicazioni</span></button>' +
         '</div>';
       html += tabFermataHTML();
+      if (fermata.id === SANTA.polo) {
+        html += '<p class="santa-nota">Unico collegamento: ' + esc(SANTA.nome) +
+          ', il 25 dicembre a mezzanotte da Piazza Maggiore.</p>';
+      }
     }
     if (!fermata) {
       html += '<div class="box">Scegli una fermata.</div>';
@@ -12845,7 +12907,24 @@
   function lineeIndice() {
     if (typeof Linee === 'undefined' || typeof TPERRouting === 'undefined' || !TPERRouting.orari) return null;
     const orari = TPERRouting.orari();
-    return orari ? Linee.indice(orari) : null;
+    const indice = orari ? Linee.indice(orari) : new Map();
+    return conSantaExpress(indice);
+  }
+
+  // La linea di Natale si aggiunge all'indice solo dentro l'app: niente
+  // tracciati, niente tempo reale, niente modifiche ai dati GTFS.
+  function conSantaExpress(indice) {
+    if (!indice || indice.has(SANTA.nome)) return indice;
+    const linea = { nome: SANTA.nome, tipo: 3, gruppi: new Map() };
+    linea.gruppi.set(SANTA.nome, {
+      fermate: [SANTA.piazza, SANTA.polo],
+      capolinea: SANTA.polo,
+      offsets: [SANTA.partenza, SANTA.arrivo],
+      corsa: -1,
+      corse: [{ servizio: -1, inizio: SANTA.partenza, corsa: -1 }]
+    });
+    indice.set(SANTA.nome, linea);
+    return indice;
   }
 
   function serviziDelGiorno() {
@@ -12890,7 +12969,7 @@
   function lineeSuggerite(testo) {
     const indice = lineeIndice();
     if (!indice || !String(testo || '').trim()) return [];
-    return Linee.cerca(indice, testo).map((voce) => ({
+    const elenco = Linee.cerca(indice, testo).map((voce) => ({
       nome: voce.nome,
       tipo: voce.tipo,
       capolinea: voce.versi.map((id) => {
@@ -12898,6 +12977,16 @@
         return f ? nomeFermataBreve(f.nome, f.tipo) : String(id);
       })
     }));
+    // La si trova anche cercando «Natale» o «Babbo Natale», non solo il nome.
+    if (!elenco.some((voce) => voce.nome === SANTA.nome) &&
+        /natale|babbo|polo/.test(normalizza(testo))) {
+      elenco.unshift({
+        nome: SANTA.nome,
+        tipo: 3,
+        capolinea: [nomeFermataBreve(SANTA_POLO.nome, SANTA_POLO.tipo)]
+      });
+    }
+    return elenco.slice(0, 8);
   }
 
   function lineaCorrente() {
@@ -13015,6 +13104,8 @@
       disegnaLineaMappa();
       aggiornaUrl(daOverlay ? 'replace' : (!opzioni || opzioni.storia !== false ? 'push' : 'replace'));
     };
+    // La corsa di Natale è scritta qui, non negli orari: si apre anche offline.
+    if (pulito === SANTA.nome) { apri(); return; }
     if (typeof TPERRouting === 'undefined' || !TPERRouting.carica) {
       mostraToast('Linee non disponibili');
       return;
@@ -13105,12 +13196,39 @@
     });
   }
 
+  function santaExpressHTML() {
+    const piazza = fermataPerId(SANTA.piazza);
+    const nomePiazza = piazza ? nomeFermataBreve(piazza.nome, piazza.tipo) : 'Piazza Maggiore';
+    return '<div class="linea-testa linea-contesto"><div class="linea-contesto-blocco">' +
+      '<div class="linea-titolo-riga"><span class="linea-mezzo">' + Icone.svg('bus-front', 22) + '</span>' +
+      '<span class="linea-titolo-badge santa-badge">' + esc(SANTA.nome) + '</span>' +
+      '<h2 class="linea-nome">Polo Nord</h2></div>' +
+      '<p class="linea-pos">' + esc(nomePiazza) + ' → Polo Nord · solo il 25 dicembre, a mezzanotte</p>' +
+      '</div></div>' +
+      '<ol class="linea-fermate linea-timeline santa-timeline">' +
+      '<li><button type="button" class="linea-fermata" data-fermata-linea="' + esc(SANTA.piazza) + '">' +
+      '<span class="linea-testo"><span class="linea-stop">' + esc(nomePiazza) + '</span>' +
+      '<span class="linea-meta">Partenza · 25 dicembre</span></span>' +
+      '<span class="linea-ora">00:00</span></button></li>' +
+      '<li class="capolinea"><button type="button" class="linea-fermata" data-fermata-linea="' + esc(SANTA.polo) + '">' +
+      '<span class="linea-testo"><span class="linea-stop">Polo Nord</span>' +
+      '<span class="linea-meta">Arrivo · con la slitta</span></span>' +
+      '<span class="linea-ora">00:15</span></button></li></ol>' +
+      '<div class="linea-azioni"><button type="button" class="btn btn-tenue" data-linea-orari="' + esc(SANTA.piazza) + '">Orari a ' + esc(nomePiazza) + '</button></div>' +
+      '<p class="santa-nota">Un solo viaggio all’anno. Se senti dei campanelli, è il tuo bus.</p>';
+  }
+
   function renderLinea() {
     const box = $('vista-linea');
     if (!box) return;
     const linea = lineaCorrente();
     if (!linea) {
       box.innerHTML = '<div class="box">Linea non disponibile.</div>';
+      return;
+    }
+    if (linea.nome === SANTA.nome) {
+      box.innerHTML = santaExpressHTML();
+      aggiornaBannerAvvisi();
       return;
     }
     const versi = Linee.versi(linea);
@@ -13301,6 +13419,8 @@
     if (vistaAttiva !== 'linea') return;
     const linea = lineaCorrente();
     if (!linea || typeof TPERRouting === 'undefined' || !TPERRouting.formaCorsa) return;
+    // La linea di Natale non ha un tracciato: la mappa resta dov'è.
+    if (linea.nome === SANTA.nome) { pulisciLineaMappa(); return; }
     if (!mappa || !mappa.isStyleLoaded()) {
       // Nessun limite di tentativi: finché la vista linea è aperta si aspetta
       // lo stile, anche su rete lenta. Uscendo dalla vista il controllo in
@@ -13556,7 +13676,7 @@
     // Comandi e attribuzione seguono il pannello: durante un'animazione sì,
     // durante il dito no, altrimenti arrivano dopo la mano.
     document.body.classList.toggle('pannello-animato', !!animato);
-    sheet.style.transition = animato ? 'transform .34s cubic-bezier(.22,.9,.28,1)' : 'none';
+    sheet.style.transition = animato ? 'transform .34s var(--ease)' : 'none';
     sheet.style.transform = 'translateY(' + traslazionePannello + 'px)';
     // Il pannello tradotto verso il basso lascia il fondo del corpo sotto il
     // bordo dello schermo: scorrendo fino in fondo gli ultimi elementi
@@ -15521,10 +15641,9 @@
     // La scelta delle zone torna com'era: si applica quando fermate e mappa
     // sono pronti, prima di disegnare la vista.
     applicaZone(leggi(K_ZONE) === '1', false);
-    mostraVista('percorso');
-    renderPercorso();
     if (fermateFisse().length) preparaLinee();
-    if (sel.partenza && sel.destinazione) calcolaPercorso();
+    // Lo stesso lettore dell'URL serve all'avvio e al tasto indietro.
+    applicaStatoUrl(true);
     if (eventoPushInAttesa) {
       // Il calcolo è asincrono: si prova dopo il primo render e di nuovo se il
       // dataset o la rete hanno risposto più tardi.
@@ -15534,8 +15653,6 @@
       setTimeout(forseBriefingPendolarismo, 3200);
     }
     setTimeout(offriRipresaNavigazione, 2400);
-    impostaSheet(sel.partenza && sel.destinazione ? 'meta' : 'peek');
-    if (!sel.partenza) setTimeout(partenzaDallaPosizione, 400);
     // La mappa è stata creata prima che il layout fosse definitivo: senza un
     // resize il canvas resta vuoto finché la finestra non cambia dimensione.
     if (mappa) mappa.resize();
@@ -15578,25 +15695,6 @@
         adattaAltezzaSheet();
         applicaTrasformazione(traslazionePer(statoSheet), false);
       });
-    }
-    // Un link apre direttamente la linea o la fermata, senza aggiungere una
-    // seconda voce di cronologia: la freccia in alto torna alla home.
-    if (parametri.get('linea')) {
-      setTimeout(() => apriLinea(parametri.get('linea'), {
-        storia: false,
-        verso: parametri.get('verso'),
-        fermata: parametri.get('lineaFermata'),
-        ora: parametri.get('lineaOra'),
-        corsa: parametri.get('lineaCorsa')
-      }), 350);
-    } else if (parametri.get('fermata')) {
-      const fermata = fermataPerId(parametri.get('fermata'));
-      if (fermata) {
-        apriOrari(fermata, { storia: false });
-        if (parametri.get('tab') === 'linee') mostraTabFermata('linee');
-      }
-      // Un id che non esiste più non resta nell'URL a promettere una fermata.
-      aggiornaUrl('replace');
     }
   }
 

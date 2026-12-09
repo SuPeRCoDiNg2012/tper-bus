@@ -42,6 +42,7 @@
     --r-sheet:20px;
     --r-card:14px;
     --barra:56px;
+    --ease:cubic-bezier(.4,0,.2,1);
     --peek:168px;
     --font:'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif;
     color-scheme:light;
@@ -94,6 +95,9 @@
   html,body{height:100%;margin:0;overflow:hidden;background:var(--sup);color:var(--testo);font-family:var(--font);-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility;}
   body{font-size:14px;line-height:1.5;}
   button,input,select,textarea{font-family:inherit;}
+  /* Ogni comando risponde con una transizione breve, non con uno scatto: la
+     curva è la stessa del resto dell'app (--ease, lenta all'inizio e alla fine). */
+  button,select,input,textarea{transition:background-color .2s var(--ease),color .2s var(--ease),border-color .2s var(--ease),box-shadow .2s var(--ease),transform .18s var(--ease);}
   h1,h2,h3{text-wrap:balance;}
   ::selection{background:var(--rosso);color:#fff;}
   svg{display:block;}
@@ -106,9 +110,9 @@
   #mappa.senza-mappa p{font-size:13px;color:var(--testo-2);background:var(--sup);border:1px solid var(--bordo);padding:12px 16px;border-radius:var(--r-card);max-width:280px;text-align:center;}
   /* Attribuzione e comandi stanno appoggiati al bordo del pannello: seguono
      --h-sheet, che si aggiorna nello stesso frame del pannello. */
-  .maplibregl-ctrl-bottom-left{bottom:calc(var(--h-sheet,168px) + 6px);z-index:900;transition:bottom .34s cubic-bezier(.22,.9,.28,1),opacity .16s ease;}
-  body.pannello-animato .maplibregl-ctrl-bottom-left{transition:bottom .34s cubic-bezier(.22,.9,.28,1),opacity .16s ease;}
-  body:not(.pannello-animato) .maplibregl-ctrl-bottom-left{transition:opacity .16s ease;}
+  .maplibregl-ctrl-bottom-left{bottom:calc(var(--h-sheet,168px) + 6px);z-index:900;transition:bottom .34s var(--ease),opacity .16s var(--ease);}
+  body.pannello-animato .maplibregl-ctrl-bottom-left{transition:bottom .34s var(--ease),opacity .16s var(--ease);}
+  body:not(.pannello-animato) .maplibregl-ctrl-bottom-left{transition:opacity .16s var(--ease);}
   body.pannello-alto .maplibregl-ctrl-bottom-left{opacity:0;pointer-events:none;}
   body.in-navigazione .maplibregl-ctrl-bottom-left{opacity:0;pointer-events:none;}
   /* L'attribuzione è obbligatoria e deve restare leggibile: 12px su una
@@ -122,7 +126,7 @@
   .maplibregl-ctrl-attrib a{color:var(--testo-2) !important;text-decoration:none;}
   .pin-mappa{cursor:pointer;}
   .pin-mappa.scelta{cursor:default;pointer-events:none;}
-  .pin-mappa svg{filter:drop-shadow(0 1px 2px rgba(0,0,0,.25));transition:transform .15s ease;}
+  .pin-mappa svg{filter:drop-shadow(0 1px 2px rgba(0,0,0,.25));transition:transform .15s var(--ease);}
   .pin-mappa:active svg{transform:scale(.95);}
 
   /* ---------- Top bar ---------- */
@@ -148,7 +152,7 @@
      keyframes CSS, così restano zero dipendenze e zero bundler. Il trigger è
      l'hover o la pressione del comando che contiene l'icona; il JS aggiunge
      `.ingresso` quando una schermata va composta a cascata. */
-  .lucide,.icona > svg,.mappa-btn > svg,.ico-indietro path{transition:transform .3s cubic-bezier(.34,1.56,.64,1),opacity .18s ease;}
+  .lucide,.icona > svg,.mappa-btn > svg,.ico-indietro path{transition:transform .3s var(--ease),opacity .18s var(--ease);}
   @media (hover:hover) and (pointer:fine){
     button:hover > svg,button:hover > .lucide,summary:hover .lucide{transform:translateY(-1px) scale(1.06);}
     button:hover > .ico-indietro{transform:translateX(-2px);}
@@ -157,26 +161,26 @@
     button:hover .lucide-chevron-right,button:hover .lucide-arrow-right{transform:translateX(3px);}
     button:hover .lucide-plus{transform:rotate(90deg);}
     button:hover .lucide-x{transform:rotate(90deg);}
-    button:hover .lucide-pencil{animation:ic-balla .5s ease;}
-    button:hover .lucide-bell,button:hover .lucide-bell-off{animation:ic-suona .8s cubic-bezier(.34,1.56,.64,1);}
-    button:hover .lucide-refresh-cw:not(.gira){animation:ic-ruota .7s cubic-bezier(.34,1.56,.64,1);}
-    button:hover .lucide-bus-front,button:hover .lucide-train-front{animation:ic-balla .55s ease;}
-    button:hover .lucide-map-pin,button:hover .lucide-map-pin-pieno{animation:ic-salta .55s cubic-bezier(.34,1.56,.64,1);}
-    button:hover .lucide-triangle-alert{animation:ic-balla .5s ease;}
-    button:hover .lucide-clock{animation:ic-batti .55s ease;}
-    button:hover .lucide-crosshair,button:hover .lucide-locate-fixed{animation:ic-batti .65s ease;}
-    button:hover .lucide-navigation{animation:ic-scatta .5s cubic-bezier(.34,1.56,.64,1);}
-    button:hover .lucide-house,button:hover .lucide-briefcase,button:hover .lucide-credit-card{animation:ic-entra .4s cubic-bezier(.34,1.56,.64,1);}
+    button:hover .lucide-pencil{animation:ic-balla .5s var(--ease);}
+    button:hover .lucide-bell,button:hover .lucide-bell-off{animation:ic-suona .8s var(--ease);}
+    button:hover .lucide-refresh-cw:not(.gira){animation:ic-ruota .7s var(--ease);}
+    button:hover .lucide-bus-front,button:hover .lucide-train-front{animation:ic-balla .55s var(--ease);}
+    button:hover .lucide-map-pin,button:hover .lucide-map-pin-pieno{animation:ic-salta .55s var(--ease);}
+    button:hover .lucide-triangle-alert{animation:ic-balla .5s var(--ease);}
+    button:hover .lucide-clock{animation:ic-batti .55s var(--ease);}
+    button:hover .lucide-crosshair,button:hover .lucide-locate-fixed{animation:ic-batti .65s var(--ease);}
+    button:hover .lucide-navigation{animation:ic-scatta .5s var(--ease);}
+    button:hover .lucide-house,button:hover .lucide-briefcase,button:hover .lucide-credit-card{animation:ic-entra .4s var(--ease);}
     /* pattern «path»: il tratto si ridisegna da capo. */
-    button:hover .lucide-info path,button:hover .lucide-triangle-alert path{stroke-dasharray:1;animation:ic-disegna .8s ease-in-out;}
+    button:hover .lucide-info path,button:hover .lucide-triangle-alert path{stroke-dasharray:1;animation:ic-disegna .8s var(--ease);}
     .voce:hover .lucide-plus{transform:rotate(90deg);}
     .voce:hover .lucide-chevron-right,.arrivo-item:hover .lucide-chevron-right{transform:translateX(3px);}
-    .avviso:hover .lucide-triangle-alert,.box:hover .lucide-info{animation:ic-balla .5s ease;}
-    #btn-geo:hover > svg{animation:ic-batti .7s ease;}
+    .avviso:hover .lucide-triangle-alert,.box:hover .lucide-info{animation:ic-balla .5s var(--ease);}
+    #btn-geo:hover > svg{animation:ic-batti .7s var(--ease);}
   }
   button:active > svg,button:active > .lucide{transform:scale(.88);}
   /* Pressione dei comandi: stessa molla delle icone, non un ease. */
-  .btn,.voce,.arrivo-item,.opzione,.b-conviene{transition:transform .18s cubic-bezier(.34,1.56,.64,1),background-color .18s ease,border-color .18s ease,box-shadow .18s ease;}
+  .btn,.voce,.arrivo-item,.opzione,.b-conviene{transition:transform .18s var(--ease),background-color .18s var(--ease),border-color .18s var(--ease),box-shadow .18s var(--ease);}
   .btn:active,.voce:active,.opzione:active{transform:scale(.98);}
 
   @keyframes ic-suona{0%{transform:rotate(0);}14%{transform:rotate(13deg);}32%{transform:rotate(-10deg);}50%{transform:rotate(7deg);}70%{transform:rotate(-4deg);}86%{transform:rotate(2deg);}100%{transform:rotate(0);}}
@@ -192,7 +196,7 @@
   /* Comparsa delle schermate e delle liste: una riga alla volta, 40 ms di
      scarto. Solo quando il JS mette `.ingresso`: il polling live non la ripete. */
   @keyframes riga-entra{from{opacity:0;transform:translateY(7px);}to{opacity:1;transform:none;}}
-  .ingresso > *{animation:riga-entra .4s cubic-bezier(.22,1,.36,1) both;}
+  .ingresso > *{animation:riga-entra .4s var(--ease) both;}
   .ingresso > *:nth-child(2){animation-delay:.04s;}
   .ingresso > *:nth-child(3){animation-delay:.08s;}
   .ingresso > *:nth-child(4){animation-delay:.12s;}
@@ -205,6 +209,7 @@
     button:hover > svg,button:hover > .lucide,button:active > svg,button:active > .lucide{transform:none !important;}
     .ingresso > *{animation:none !important;}
     .btn,.voce,.arrivo-item,.opzione{transition:none !important;}
+    button,select,input,textarea{transition:none !important;}
   }
   /* La barra è un contenitore trasparente: lo spazio vuoto non deve rubare
      i tocchi alla mappa. */
@@ -223,7 +228,7 @@
   .mappa-btn{position:fixed;right:12px;z-index:900;width:44px;height:44px;border:0;border-radius:14px;background:var(--sup);box-shadow:var(--ombra);display:flex;align-items:center;justify-content:center;color:var(--testo);cursor:pointer;bottom:calc(var(--h-sheet,168px) + 12px);}
 
   /* ---------- Mini-card fermata ---------- */
-  .mini{position:fixed;left:12px;right:12px;bottom:calc(var(--h-sheet,168px) + 12px);max-width:520px;margin:0 auto;z-index:950;background:var(--sup);border-radius:var(--r-card);box-shadow:var(--ombra);padding:14px 16px;animation:mini-in .18s ease;}
+  .mini{position:fixed;left:12px;right:12px;bottom:calc(var(--h-sheet,168px) + 12px);max-width:520px;margin:0 auto;z-index:950;background:var(--sup);border-radius:var(--r-card);box-shadow:var(--ombra);padding:14px 16px;animation:mini-in .18s var(--ease);}
   @keyframes mini-in{from{opacity:0;transform:scale(.96);}to{opacity:1;transform:scale(1);}}
   .mini-nome{font-size:16px;font-weight:600;letter-spacing:-.2px;margin:0 0 2px;padding-right:36px;}
   .mini-meta{font-size:13px;color:var(--testo-2);margin:0 0 12px;}
@@ -319,7 +324,7 @@
   .quando-campi input{flex:1;min-width:0;border:1px solid var(--bordo-2);background:var(--sup);border-radius:10px;padding:10px 12px;font:inherit;font-size:14px;color:var(--testo);}
   .quando-campi input::-webkit-calendar-picker-indicator{opacity:.5;}
   .segmento{display:flex;background:var(--campo);border-radius:10px;padding:3px;gap:3px;}
-  .segmento button{flex:1;min-height:44px;border:0;background:transparent;border-radius:8px;font-size:12px;font-weight:600;color:var(--testo-2);cursor:pointer;transition:background-color .2s ease,color .2s ease,box-shadow .2s ease,transform .15s ease;}
+  .segmento button{flex:1;min-height:44px;border:0;background:transparent;border-radius:8px;font-size:12px;font-weight:600;color:var(--testo-2);cursor:pointer;transition:background-color .2s var(--ease),color .2s var(--ease),box-shadow .2s var(--ease),transform .15s var(--ease);}
   .segmento button:active{transform:scale(.97);}
   .segmento button.attivo{background:var(--sup);color:var(--testo);box-shadow:var(--ombra);}
   .camminata{display:flex;align-items:center;gap:10px;}
@@ -355,7 +360,7 @@
   .nota-percorso{margin:0;font-size:12px;font-weight:500;color:var(--testo-2);}
   .badge-piano{display:inline-block;margin-left:8px;padding:2px 6px;border-radius:6px;background:var(--campo);color:var(--testo-2);font-size:11px;font-weight:600;vertical-align:middle;letter-spacing:0;}
   .badge-piano.rischio{background:transparent;color:var(--rosso-testo);border:1px solid var(--rosso-testo);}
-  .riepilogo{animation:micro-entra .15s ease-out;}
+  .riepilogo{animation:micro-entra .15s var(--ease);}
   @media (prefers-reduced-motion: reduce){.riepilogo{animation:none;}}
   @keyframes micro-entra{from{transform:translateY(3px);}to{transform:none;}}
   .altre{display:flex;align-items:center;justify-content:space-between;min-height:44px;border:0;border-top:1px solid var(--bordo);background:transparent;font-size:13px;font-weight:600;color:var(--testo);cursor:pointer;padding:0;margin-top:4px;width:100%;}
@@ -470,7 +475,7 @@
   .avviso{font-size:12px;line-height:1.5;color:var(--testo-2);background:var(--sup-2);border-radius:10px;padding:10px 12px;}
   .box{border:1px solid var(--bordo);border-radius:var(--r-card);padding:14px 16px;font-size:13px;line-height:1.5;color:var(--testo-2);}
   .schema{display:flex;flex-direction:column;gap:8px;}
-  .schema span{display:block;height:14px;border-radius:6px;background:var(--campo);animation:schema 1.3s ease-in-out infinite;}
+  .schema span{display:block;height:14px;border-radius:6px;background:var(--campo);animation:schema 1.3s var(--ease) infinite;}
   .schema span:nth-child(2){width:64%;}
   @keyframes schema{0%,100%{opacity:.6;}50%{opacity:1;}}
 
@@ -537,7 +542,7 @@
 
   /* ---------- Drawer menu ---------- */
   .velo{position:fixed;inset:0;background:rgba(0,0,0,.25);z-index:1200;}
-  .drawer{position:fixed;top:0;bottom:0;left:0;width:280px;max-width:82vw;background:var(--sup);z-index:1210;box-shadow:2px 0 4px rgba(0,0,0,.10);transform:translateX(-100%);transition:transform .28s cubic-bezier(.22,1,.36,1);display:flex;flex-direction:column;}
+  .drawer{position:fixed;top:0;bottom:0;left:0;width:280px;max-width:82vw;background:var(--sup);z-index:1210;box-shadow:2px 0 4px rgba(0,0,0,.10);transform:translateX(-100%);transition:transform .28s var(--ease);display:flex;flex-direction:column;}
   .drawer.aperto{transform:translateX(0);}
   .drawer-testa{display:flex;align-items:center;justify-content:space-between;padding:calc(10px + env(safe-area-inset-top,0px)) 8px 8px 16px;}
   .drawer-testa h2{font-size:18px;font-weight:700;letter-spacing:-.3px;margin:0;}
@@ -550,7 +555,7 @@
   .menu-sezione{font-size:11px;font-weight:600;color:var(--testo-2);padding:16px 16px 6px;}
   .menu-pieghevole summary{list-style:none;}
   .menu-pieghevole summary::-webkit-details-marker{display:none;}
-  .menu-pieghevole summary .freccia{color:var(--testo-2);transition:transform .18s ease;}
+  .menu-pieghevole summary .freccia{color:var(--testo-2);transition:transform .18s var(--ease);}
   .menu-pieghevole[open] summary .freccia{transform:rotate(180deg);}
   .menu-pieghevole:not([open]) > .voce-menu:not(summary){display:none;}
   .menu-pieghevole .voce-menu:not(summary){padding-left:32px;}
@@ -711,7 +716,7 @@
   .nav-destra span{font-size:11px;color:var(--testo-2);font-variant-numeric:tabular-nums;white-space:nowrap;}
   .nav-progresso{position:absolute;left:0;right:0;bottom:0;height:4px;display:flex;gap:2px;padding:0 4px;}
   .nav-progresso[hidden]{display:none;}
-  .nav-progresso i{flex:1;border-radius:2px;background:var(--bordo-2);transition:background .2s ease;}
+  .nav-progresso i{flex:1;border-radius:2px;background:var(--bordo-2);transition:background .2s var(--ease);}
   .nav-progresso i.fatto{background:var(--rosso);}
   .nav-fondo{position:fixed;left:0;right:0;bottom:0;max-width:560px;margin:0 auto;z-index:1200;background:var(--sup);border-top:1px solid var(--bordo);border-radius:var(--r-sheet) var(--r-sheet) 0 0;padding:14px 16px calc(14px + env(safe-area-inset-bottom,0px));display:flex;align-items:center;gap:10px;}
   .nav-riepilogo{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px;}
@@ -737,15 +742,15 @@
   }
   .pin-utente{position:relative;width:24px;height:24px;pointer-events:none;}
   .pin-utente-punto{position:absolute;inset:4px;border-radius:50%;background:var(--rosso);border:2.5px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.3);}
-  .pin-utente-alone{position:absolute;inset:0;border-radius:50%;background:rgba(193,18,31,.18);animation:alone 2.4s ease-out infinite;}
+  .pin-utente-alone{position:absolute;inset:0;border-radius:50%;background:rgba(193,18,31,.18);animation:alone 2.4s var(--ease) infinite;}
   @keyframes alone{0%{transform:scale(.7);opacity:.9;}70%{transform:scale(2.2);opacity:0;}100%{opacity:0;}}
   body.in-navigazione .barra,body.in-navigazione .mappa-btn,body.in-navigazione .sheet,body.in-navigazione .mini,body.in-navigazione .mappa-comandi{display:none !important;}
 
   /* ================== Rifiniture interfaccia ================== */
   /* Comandi sulla mappa in basso a destra: centra su di me e adatta il
      percorso. Sulla barra superiore restano solo menu, indietro e offline. */
-  .mappa-comandi{position:fixed;right:12px;z-index:900;display:flex;flex-direction:column;background:var(--sup);border-radius:14px;box-shadow:var(--ombra);overflow:hidden;bottom:calc(var(--h-sheet,168px) + 12px);transition:opacity .16s ease;}
-  body.pannello-animato .mappa-comandi{transition:bottom .34s cubic-bezier(.22,.9,.28,1),opacity .16s ease;}
+  .mappa-comandi{position:fixed;right:12px;z-index:900;display:flex;flex-direction:column;background:var(--sup);border-radius:14px;box-shadow:var(--ombra);overflow:hidden;bottom:calc(var(--h-sheet,168px) + 12px);transition:opacity .16s var(--ease);}
+  body.pannello-animato .mappa-comandi{transition:bottom .34s var(--ease),opacity .16s var(--ease);}
   body.pannello-alto .mappa-comandi{opacity:0;pointer-events:none;}
   body.in-navigazione .mappa-comandi{opacity:0;pointer-events:none;}
   .mappa-comandi .mappa-btn{position:static;bottom:auto;border-radius:0;box-shadow:none;background:transparent;}
@@ -755,7 +760,7 @@
   .mappa-strumenti .mappa-btn + .mappa-btn{border-top:1px solid var(--bordo);}
   .mappa-strumenti .mappa-btn.attivo{background:var(--campo);color:var(--rosso-testo);}
   .mappa-3d{font-size:10.5px;font-weight:800;letter-spacing:-.2px;}
-  .mappa-scala{position:fixed;left:12px;bottom:calc(var(--h-sheet,168px) + 30px);z-index:900;display:flex;align-items:flex-end;gap:5px;color:var(--testo-2);font-size:10px;font-weight:600;line-height:1;opacity:0;text-shadow:0 1px 2px var(--sup),0 0 4px var(--sup);pointer-events:none;transition:opacity .25s ease;}
+  .mappa-scala{position:fixed;left:12px;bottom:calc(var(--h-sheet,168px) + 30px);z-index:900;display:flex;align-items:flex-end;gap:5px;color:var(--testo-2);font-size:10px;font-weight:600;line-height:1;opacity:0;text-shadow:0 1px 2px var(--sup),0 0 4px var(--sup);pointer-events:none;transition:opacity .25s var(--ease);}
   .mappa-scala.visibile{opacity:.9;}
   .mappa-scala i{display:block;height:4px;border-left:2px solid currentColor;border-right:2px solid currentColor;border-bottom:2px solid currentColor;}
   .mappa-scala b{font-weight:700;white-space:nowrap;}
@@ -780,7 +785,7 @@
 
   /* Caricamento dei suggerimenti: righe grigie, non un testo che salta. */
   .skeleton-riga{display:flex;align-items:center;gap:12px;min-height:56px;padding:8px 0;}
-  .skeleton-riga span{display:block;height:12px;border-radius:6px;background:var(--campo);animation:schema 1.3s ease-in-out infinite;}
+  .skeleton-riga span{display:block;height:12px;border-radius:6px;background:var(--campo);animation:schema 1.3s var(--ease) infinite;}
   .skeleton-riga span:first-child{width:34px;height:34px;border-radius:9px;flex:0 0 auto;}
   .skeleton-riga span:nth-child(2){flex:1;}
   .skeleton-riga span:nth-child(3){width:22px;flex:0 0 auto;}
@@ -839,13 +844,13 @@
   .spunta-abb{display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;border-radius:50%;background:var(--rosso);color:#fff;vertical-align:middle;margin-left:8px;}
 
   /* ---------- Avvio, mappa in attesa, onboarding ---------- */
-  .avvio{position:fixed;inset:0;z-index:2000;background:var(--sup);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;transition:opacity .28s ease,transform .28s ease;}
+  .avvio{position:fixed;inset:0;z-index:2000;background:var(--sup);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;transition:opacity .28s var(--ease),transform .28s var(--ease);}
   .avvio.fuori{opacity:0;transform:scale(1.02);pointer-events:none;}
-  .avvio img{width:64px;height:64px;border-radius:16px;animation:avvio-logo .6s cubic-bezier(.22,1,.36,1) both;}
-  .avvio-titolo{font-size:18px;font-weight:700;letter-spacing:-.3px;margin:6px 0 0;animation:avvio-su .5s cubic-bezier(.22,1,.36,1) both .12s;}
-  .avvio-stato{font-size:13px;color:var(--testo-2);margin:0;animation:avvio-su .5s cubic-bezier(.22,1,.36,1) both .2s;}
-  .avvio-barra{position:relative;width:132px;height:3px;margin-top:14px;border-radius:999px;background:var(--bordo);overflow:hidden;animation:avvio-su .5s ease both .18s;}
-  .avvio-barra span{position:absolute;inset:0;border-radius:inherit;background:linear-gradient(90deg,transparent,var(--rosso-testo),transparent);animation:avvio-luce 1.1s ease-in-out infinite;}
+  .avvio img{width:64px;height:64px;border-radius:16px;animation:avvio-logo .6s var(--ease) both;}
+  .avvio-titolo{font-size:18px;font-weight:700;letter-spacing:-.3px;margin:6px 0 0;animation:avvio-su .5s var(--ease) both .12s;}
+  .avvio-stato{font-size:13px;color:var(--testo-2);margin:0;animation:avvio-su .5s var(--ease) both .2s;}
+  .avvio-barra{position:relative;width:132px;height:3px;margin-top:14px;border-radius:999px;background:var(--bordo);overflow:hidden;animation:avvio-su .5s var(--ease) both .18s;}
+  .avvio-barra span{position:absolute;inset:0;border-radius:inherit;background:linear-gradient(90deg,transparent,var(--rosso-testo),transparent);animation:avvio-luce 1.1s var(--ease) infinite;}
   @keyframes avvio-logo{from{opacity:0;transform:scale(.7) rotate(-8deg);}to{opacity:1;transform:none;}}
   @keyframes avvio-su{from{opacity:0;transform:translateY(8px);}to{opacity:1;transform:none;}}
   @keyframes avvio-luce{from{transform:translateX(-100%);}to{transform:translateX(100%);}}
@@ -853,11 +858,11 @@
      pannello in dissolvenza. La classe la mette chiudiAvvio, una volta sola. */
   @keyframes entra-alto{from{opacity:0;transform:translateY(-12px);}to{opacity:1;transform:none;}}
   @keyframes entra-fade{from{opacity:0;}to{opacity:1;}}
-  body.app-entrata .barra{animation:entra-alto .45s cubic-bezier(.22,1,.36,1) both;}
-  body.app-entrata .sheet{animation:entra-fade .55s ease both .04s;}
-  body.app-entrata .mappa-btn,body.app-entrata .zona-indicatore{animation:entra-fade .55s ease both .1s;}
+  body.app-entrata .barra{animation:entra-alto .45s var(--ease) both;}
+  body.app-entrata .sheet{animation:entra-fade .55s var(--ease) both .04s;}
+  body.app-entrata .mappa-btn,body.app-entrata .zona-indicatore{animation:entra-fade .55s var(--ease) both .1s;}
 
-  .mappa-attesa{position:fixed;inset:0;background:var(--campo);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;color:var(--testo-2);font-size:13px;transition:opacity .3s ease;z-index:1;}
+  .mappa-attesa{position:fixed;inset:0;background:var(--campo);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;color:var(--testo-2);font-size:13px;transition:opacity .3s var(--ease);z-index:1;}
   .mappa-attesa.fuori{opacity:0;pointer-events:none;}
   .mappa-attesa img{width:48px;height:48px;opacity:.45;}
 
@@ -936,7 +941,7 @@
   .log-errori .voce-log{border-top:1px solid var(--bordo);padding-top:6px;white-space:pre-wrap;overflow-wrap:anywhere;}
 
   /* Pallino del tempo reale: pulsa solo quando il dato è vero (non spento). */
-  .stato-live .punto:not(.off){animation:pulsa 2s ease-out infinite;}
+  .stato-live .punto:not(.off){animation:pulsa 2s var(--ease) infinite;}
   .stato-live{align-items:center;}
   .stato-live .link-mini{margin-left:auto;padding:0;}
   @keyframes pulsa{0%{box-shadow:0 0 0 0 rgba(193,18,31,.40);}70%{box-shadow:0 0 0 7px rgba(193,18,31,0);}100%{box-shadow:0 0 0 0 rgba(193,18,31,0);}}
@@ -1045,7 +1050,7 @@
   .contesto-ricerca{padding:2px 0 8px;}
   .contesto-ricerca h2{font-size:17px;font-weight:650;letter-spacing:-.3px;margin:0 0 10px;color:var(--testo);}
   .chip-ricerca-riga{display:flex;gap:8px;}
-  .chip-ricerca{flex:1 1 0;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;min-height:64px;padding:8px 6px;border:1px solid var(--bordo);border-radius:14px;background:var(--sup-2);color:var(--testo);font:inherit;font-size:12.5px;font-weight:600;letter-spacing:-.01em;cursor:pointer;transition:background-color .15s ease,border-color .15s ease;}
+  .chip-ricerca{flex:1 1 0;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;min-height:64px;padding:8px 6px;border:1px solid var(--bordo);border-radius:14px;background:var(--sup-2);color:var(--testo);font:inherit;font-size:12.5px;font-weight:600;letter-spacing:-.01em;cursor:pointer;transition:background-color .15s var(--ease),border-color .15s var(--ease);}
   .chip-ricerca svg{color:var(--rosso-testo);}
   .chip-ricerca span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
   .chip-ricerca:active{background:var(--campo);border-color:var(--bordo-2);}
@@ -1112,15 +1117,15 @@
   .sheet[data-contesto="fermata"] .orari-azioni .btn-tenue{flex:0 0 auto;}
   /* La pillola attiva scorre da un tab all'altro invece di comparire di colpo. */
   .segmento-contesto{position:relative;display:flex;gap:4px;padding:4px;margin:8px 0;border-radius:999px;background:var(--campo);}
-  .segmento-contesto::before{content:"";position:absolute;top:4px;left:4px;width:calc(50% - 6px);height:calc(100% - 8px);border-radius:999px;background:var(--sup);box-shadow:var(--ombra);transition:transform .28s cubic-bezier(.22,1,.36,1);}
+  .segmento-contesto::before{content:"";position:absolute;top:4px;left:4px;width:calc(50% - 6px);height:calc(100% - 8px);border-radius:999px;background:var(--sup);box-shadow:var(--ombra);transition:transform .28s var(--ease);}
   .segmento-contesto[data-tab="linee"]::before{transform:translateX(calc(100% + 4px));}
-  .segmento-contesto button{position:relative;z-index:1;flex:1;min-height:44px;border:0;border-radius:999px;background:transparent;color:var(--testo-2);font:inherit;font-size:13px;font-weight:600;cursor:pointer;transition:color .2s ease,transform .15s ease;}
+  .segmento-contesto button{position:relative;z-index:1;flex:1;min-height:44px;border:0;border-radius:999px;background:transparent;color:var(--testo-2);font:inherit;font-size:13px;font-weight:600;cursor:pointer;transition:color .2s var(--ease),transform .15s var(--ease);}
   .segmento-contesto button:active{transform:scale(.97);}
   .segmento-contesto button.attivo{background:transparent;color:var(--testo);box-shadow:none;}
   .pannello-fermata{display:flex;flex-direction:column;gap:12px;}
   .pannello-fermata[hidden]{display:none;}
   .linee-fermata{display:flex;flex-direction:column;margin-top:2px;}
-  .linea-riga{display:flex;align-items:center;gap:10px;width:100%;min-height:58px;padding:8px 0;border:0;border-top:1px solid var(--bordo);background:transparent;text-align:left;font:inherit;color:var(--testo);cursor:pointer;transition:background-color .18s ease;}
+  .linea-riga{display:flex;align-items:center;gap:10px;width:100%;min-height:58px;padding:8px 0;border:0;border-top:1px solid var(--bordo);background:transparent;text-align:left;font:inherit;color:var(--testo);cursor:pointer;transition:background-color .18s var(--ease);}
   .linea-riga:active{background:var(--campo);}
   .linea-badge{flex:0 0 auto;}
   .linea-riga-testo{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px;}
@@ -1164,12 +1169,12 @@
   .linea-contesto .linea-titolo-badge{min-width:32px;height:27px;font-size:14px;}
   .linea-orari{display:flex;align-items:stretch;margin:2px -2px 0;border-bottom:1px solid var(--bordo);overflow-x:auto;scrollbar-width:none;}
   .linea-orari::-webkit-scrollbar{display:none;}
-  .linea-orario{flex:1 0 64px;min-height:48px;padding:0 6px;border:0;border-bottom:2px solid transparent;background:transparent;color:var(--testo-2);font:inherit;font-size:14px;font-weight:600;font-variant-numeric:tabular-nums;cursor:pointer;transition:color .18s ease,border-color .18s ease,transform .15s ease;}
+  .linea-orario{flex:1 0 64px;min-height:48px;padding:0 6px;border:0;border-bottom:2px solid transparent;background:transparent;color:var(--testo-2);font:inherit;font-size:14px;font-weight:600;font-variant-numeric:tabular-nums;cursor:pointer;transition:color .18s var(--ease),border-color .18s var(--ease),transform .15s var(--ease);}
   .linea-orario:active{transform:scale(.96);}
   .linea-orario.attivo{color:var(--testo);border-bottom-color:var(--rosso);}
   .linea-nav-orario{display:flex;align-items:stretch;gap:2px;margin:2px -2px 0;}
   .linea-nav-orario .linea-orari{flex:1 1 auto;min-width:0;margin:0;}
-  .linea-freccia{flex:0 0 40px;min-width:40px;min-height:48px;border:0;border-radius:10px;background:transparent;color:var(--testo);display:inline-flex;align-items:center;justify-content:center;cursor:pointer;transition:background-color .18s ease,transform .15s ease,opacity .2s ease;}
+  .linea-freccia{flex:0 0 40px;min-width:40px;min-height:48px;border:0;border-radius:10px;background:transparent;color:var(--testo);display:inline-flex;align-items:center;justify-content:center;cursor:pointer;transition:background-color .18s var(--ease),transform .15s var(--ease),opacity .2s var(--ease);}
   .linea-freccia:active{background:var(--campo);transform:scale(.9);}
   .linea-freccia:disabled{opacity:.35;cursor:default;}
   @media (prefers-reduced-motion: reduce){
@@ -1179,7 +1184,7 @@
     .segmento button:active,.segmento-contesto button:active,.linea-orario:active,.linea-freccia:active{transform:none !important;}
   }
   .linea-precedenti{display:flex;align-items:center;gap:8px;width:100%;min-height:44px;padding:6px 2px;border:0;background:transparent;color:var(--testo);font:inherit;font-size:14px;font-weight:600;text-align:left;cursor:pointer;}
-  .linea-precedenti svg{flex:0 0 auto;color:var(--testo-2);transition:transform .18s ease;}
+  .linea-precedenti svg{flex:0 0 auto;color:var(--testo-2);transition:transform .18s var(--ease);}
   .linea-precedenti[aria-expanded="true"] svg{transform:rotate(180deg);}
   .linea-timeline{margin-top:0;gap:0;}
   .linea-timeline li{padding-left:30px;}
@@ -1195,6 +1200,11 @@
   .linea-timeline .linea-meta{font-size:11.5px;color:var(--testo-2);margin-top:1px;}
   .linea-timeline .linea-ora{font-size:13px;font-weight:500;color:var(--testo);font-variant-numeric:tabular-nums;white-space:nowrap;}
   .linea-timeline li.corrente .linea-ora{font-size:20px;font-weight:500;letter-spacing:-.4px;}
+  /* Santa Express: la linea di Natale che esiste solo dentro l'app. */
+  .linea-titolo-badge.santa-badge,.badge-linea.santa-badge{background:linear-gradient(135deg,#A5121F,#0B6B3A);color:#fff;font-size:11.5px;letter-spacing:.3px;white-space:nowrap;}
+  .santa-timeline{--linea-colore:#0B6B3A;}
+  .santa-nota{margin:4px 2px 0;padding:10px 12px;border:1px dashed rgba(11,107,58,.35);border-radius:12px;background:rgba(11,107,58,.08);font-size:12.5px;line-height:1.45;color:var(--testo-2);}
+  .santa-nota::before{content:"❄ ";color:#0B6B3A;font-weight:700;}
 
   /* ---------- Navigazione: barra alta e barra bassa fissa ---------- */
   .nav{left:0;right:0;top:0;max-width:none;margin:0;height:calc(56px + env(safe-area-inset-top,0px));padding:env(safe-area-inset-top,0px) 10px 0 6px;border-radius:0;border-bottom:1px solid var(--bordo);box-shadow:none;background:var(--sup);color:var(--testo);gap:8px;}
