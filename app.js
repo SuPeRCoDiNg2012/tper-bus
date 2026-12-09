@@ -1384,7 +1384,28 @@
       : 'Filtro step-free spento');
   }
 
-  
+  function htmlAccessibilitaFermata(fermata) {
+    if (!Accessibilita || !fermata) return '';
+    const record = Accessibilita.record(accessibilitaStato.dati, fermata.id);
+    const live = statoAccessibilitaLive(fermata.id);
+    const liveTesto = live
+      ? 'Ascensore ' + Migliorie.etichettaStatoAccessibilita(live.ascensore) +
+        (live.accesso && live.accesso !== 'sconosciuto' ? ' · accesso ' + Migliorie.etichettaStatoAccessibilita(live.accesso) : '') +
+        (live.ts ? ' · ' + new Date(live.ts).toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' }) : '') +
+        (live.fonte ? ' · ' + live.fonte : '')
+      : 'Nessuno stato live recente: non significa che l\'ascensore funzioni.';
+    return '<div class="access-fermata">' +
+      '<div class="access-fermata-testa">' + Icone.svg('accessibility', 15) +
+      '<b>Accessibilità della fermata</b></div>' +
+      '<p>' + esc(Accessibilita.descrizione(record, 'it')) + '</p>' +
+      '<p class="' + (live && Migliorie.stepFree(live) === false ? 'access-live-guasto' : '') + '">' + esc(liveTesto) + '</p>' +
+      '<div class="access-segnala">' +
+      '<button type="button" class="btn btn-tenue" data-azione="access-live-guasto" data-fermata="' + esc(fermata.id) + '">Segnala ascensore guasto</button>' +
+      '<button type="button" class="btn btn-tenue" data-azione="access-live-ok" data-fermata="' + esc(fermata.id) + '">Segnala funzionante</button>' +
+      '</div>' +
+      '<p class="micro">Le segnalazioni della comunità non sono verificate dall\'operatore e valgono solo se recenti.</p>' +
+      '</div>';
+  }
 
   async function segnalaAccessibilita(fermata, stato) {
     if (!fermata || !window.Push || typeof Push.segnalaAccessibilita !== 'function') {
@@ -9439,8 +9460,17 @@
       // La fermata di origine della scheda linea non è la fermata aperta:
       // senza un parametro suo, ricaricando si perdeva il contesto.
       if (vistaAttiva === 'linea' && lineaVista.fermata) p.set('lineaFermata', lineaVista.fermata);
+      // La corsa scelta è parte dello stato: ricaricando si deve riaprire la
+      // stessa partenza, non la prima corsa utile.
+      if (vistaAttiva === 'linea' && lineaVista.ora) p.set('lineaOra', lineaVista.ora);
+      if (vistaAttiva === 'linea' && lineaVista.corsa != null) p.set('lineaCorsa', String(lineaVista.corsa));
     }
-    if (vistaAttiva === 'orari' && live.fermata) p.set('fermata', live.fermata.id);
+    if (vistaAttiva === 'orari' && live.fermata) {
+      p.set('fermata', live.fermata.id);
+      // Anche il tab è stato della fermata: tornando indietro si riapre
+      // quello che si stava guardando.
+      if (orariGiorno.tab === 'linee') p.set('tab', 'linee');
+    }
     const q = p.toString();
     const indirizzo = location.pathname + (q ? '?' + q : '') + location.hash;
     try {
@@ -9725,17 +9755,27 @@
       const fermata = fermataPerId(p.get('fermata'));
       const verso = p.get('verso');
       const lineaFermata = p.get('lineaFermata');
+      const lineaOra = p.get('lineaOra');
+      const lineaCorsa = p.get('lineaCorsa');
       lineaVista.nome = linea ? linea.toUpperCase() : null;
       lineaVista.capolinea = verso || null;
       lineaVista.fermata = lineaFermata || null;
-      lineaVista.ora = null;
-      lineaVista.corsa = null;
+      lineaVista.ora = lineaOra || null;
+      lineaVista.corsa = lineaCorsa != null && lineaCorsa !== '' ? parseInt(lineaCorsa, 10) : null;
+      if (!Number.isFinite(lineaVista.corsa)) lineaVista.corsa = null;
       lineaVista.precedenti = false;
       vistaRitorno = linea ? 'linea' : null;
       if (fermata) {
         apriOrari(fermata, { storia: false });
+        if (p.get('tab') === 'linee') mostraTabFermata('linee');
       } else if (lineaVista.nome) {
-        apriLinea(lineaVista.nome, { storia: false, verso: verso, fermata: lineaFermata });
+        apriLinea(lineaVista.nome, {
+          storia: false,
+          verso: verso,
+          fermata: lineaFermata,
+          ora: lineaOra,
+          corsa: lineaVista.corsa
+        });
       } else {
         // Tornando da linea o orari si riprende il pannello com'era: se era
         // tutto aperto non deve richiudersi a metà solo per il cambio vista.
@@ -12184,8 +12224,8 @@
         esc(meta) + '</span>' +
         '<span class="arrivo-nota">' + esc(nota) + '</span>' +
         '</span>' +
-        '<span class="arrivo-tempo">' + tempo + '</span>' +
         (pedana ? '<span class="arrivo-pedana" title="Pedana presente sul mezzo">' + Icone.svg('accessibility', 14) + '</span>' : '') +
+        '<span class="arrivo-tempo">' + tempo + '</span>' +
         '</button>' +
         '<button type="button" class="arrivo-avviso' + (attivo ? ' attivo' : '') + '" data-azione="avvisa"' +
         ' data-avvisa-linea="' + esc(arrivo.linea) + '" data-avvisa-ora="' + esc(arrivo.ora) + '"' +
@@ -12251,14 +12291,56 @@
   }
 
   function tabFermataHTML() {
+    const orari = orariGiorno.tab !== 'linee';
     return '<div class="segmento-contesto" role="tablist" aria-label="Orari e linee della fermata">' +
-      '<button type="button" role="tab" data-tab-fermata="orari" aria-selected="' +
-      (orariGiorno.tab === 'orari' ? 'true' : 'false') + '"' +
-      ' class="' + (orariGiorno.tab === 'orari' ? 'attivo' : '') + '">Orari</button>' +
-      '<button type="button" role="tab" data-tab-fermata="linee" aria-selected="' +
-      (orariGiorno.tab === 'linee' ? 'true' : 'false') + '"' +
-      ' class="' + (orariGiorno.tab === 'linee' ? 'attivo' : '') + '">Linee</button>' +
+      '<button type="button" role="tab" id="tab-fermata-orari" data-tab-fermata="orari"' +
+      ' aria-selected="' + (orari ? 'true' : 'false') + '"' +
+      ' aria-controls="pannello-fermata-orari" tabindex="' + (orari ? '0' : '-1') + '"' +
+      ' class="' + (orari ? 'attivo' : '') + '">Orari</button>' +
+      '<button type="button" role="tab" id="tab-fermata-linee" data-tab-fermata="linee"' +
+      ' aria-selected="' + (orari ? 'false' : 'true') + '"' +
+      ' aria-controls="pannello-fermata-linee" tabindex="' + (orari ? '-1' : '0') + '"' +
+      ' class="' + (orari ? '' : 'attivo') + '">Linee</button>' +
       '</div>';
+  }
+
+  // Cambiare tab non ricostruisce la fermata: i due pannelli sono già nel
+  // DOM e si mostra solo quello scelto. Così non si perde lo scorrimento
+  // né si richiede di nuovo il tempo reale.
+  function mostraTabFermata(scelta) {
+    const valore = scelta === 'linee' ? 'linee' : 'orari';
+    if (orariGiorno.tab === valore) return;
+    orariGiorno.tab = valore;
+    const orari = valore !== 'linee';
+    const tabOrari = $('tab-fermata-orari');
+    const tabLinee = $('tab-fermata-linee');
+    const pannelloOrari = $('pannello-fermata-orari');
+    const pannelloLinee = $('pannello-fermata-linee');
+    if (tabOrari) {
+      tabOrari.setAttribute('aria-selected', orari ? 'true' : 'false');
+      tabOrari.setAttribute('tabindex', orari ? '0' : '-1');
+      tabOrari.classList.toggle('attivo', orari);
+    }
+    if (tabLinee) {
+      tabLinee.setAttribute('aria-selected', orari ? 'false' : 'true');
+      tabLinee.setAttribute('tabindex', orari ? '-1' : '0');
+      tabLinee.classList.toggle('attivo', !orari);
+    }
+    if (pannelloOrari) pannelloOrari.hidden = !orari;
+    if (pannelloLinee) pannelloLinee.hidden = orari;
+    const corpo = $('sheet-corpo');
+    const tablist = document.querySelector('.segmento-contesto');
+    if (corpo && tablist) {
+      // Si porta la tablist in cima: il contenuto del tab resta subito
+      // visibile, senza il titolo e le azioni della fermata sopra.
+      const base = corpo.getBoundingClientRect();
+      const testa = tablist.getBoundingClientRect();
+      corpo.scrollTop += testa.top - base.top - 8;
+    } else if (corpo) {
+      corpo.scrollTop = 0;
+    }
+    aggiornaScrim();
+    aggiornaUrl('replace');
   }
 
   // Il secondo tab non è un secondo elenco di arrivi: sono le linee che
@@ -12270,13 +12352,19 @@
       const info = infoLineaFermata(fermata, voce.base);
       const colore = coloreLinea(voce.nome);
       const stile = colore ? ' style="background:' + esc(colore[0]) + ';color:' + esc(colore[1] || '#fff') + '"' : '';
-      const capolinea = info && info.direzioni.length ? info.direzioni[0].nome : '';
+      const direzione = info && info.direzioni.length
+        ? (info.prossima
+          ? info.direzioni.filter((voceDirezione) => String(voceDirezione.id) === String(info.prossima.capolineaId))[0] || info.direzioni[0]
+          : info.direzioni[0])
+        : null;
+      const capolinea = direzione ? direzione.nome : '';
       const quando = info && info.attesa != null
         ? (info.attesa <= 0 ? 'in arrivo' : info.attesa + ' min')
         : 'orario non disponibile';
       return '<button type="button" class="linea-riga" data-linea-arrivo="' + esc(voce.nome) + '"' +
         ' data-linea-fermata="' + esc(fermata.id) + '"' +
-        ' data-linea-direzione="' + esc(info && info.direzioni.length ? info.direzioni[0].id : '') + '">' +
+        ' data-linea-direzione="' + esc(direzione ? direzione.id : '') + '"' +
+        ' data-linea-partenza="' + esc(info && info.prossima ? hhmm(info.prossima.orario) : '') + '">' +
         '<span class="badge-linea linea-badge"' + stile + '>' + esc(voce.nome) + '</span>' +
         '<span class="linea-riga-testo"><b>' + esc(capolinea ? '→ ' + capolinea : voce.nome) + '</b>' +
         '<small>Prossima corsa: ' + esc(quando) + '</small></span>' +
@@ -12398,27 +12486,39 @@
     }
     if (!fermata) {
       html += '<div class="box">Scegli una fermata.</div>';
-    } else if (orariGiorno.tab === 'linee') {
-      html += lineeFermataHTML(fermata);
-    } else if (live.stato === 'senza-linee' || live.stato === 'non-gestita') {
-      html += '<div class="box">Solo orari programmati.</div>';
-      html += arriviHTML();
     } else {
-      if (!mappaAdesso()) {
-        html += '<div class="box">Orari programmati per ' +
-          esc(giornoMappa() === oggiISO() ? 'oggi' : dataEstesa(giornoMappa())) +
-          ' alle ' + esc(oraMappa()) + '.</div>';
+      // I due tab sono due pannelli veri: restano entrambi nel DOM e si
+      // nasconde quello non scelto. Il tab Linee non eredita più il blocco
+      // accessibilità, che appartiene agli orari della fermata.
+      let pannelloOrari;
+      if (live.stato === 'senza-linee' || live.stato === 'non-gestita') {
+        pannelloOrari = '<div class="box">Solo orari programmati.</div>' + arriviHTML();
+      } else {
+        pannelloOrari = '';
+        if (!mappaAdesso()) {
+          pannelloOrari += '<div class="box">Orari programmati per ' +
+            esc(giornoMappa() === oggiISO() ? 'oggi' : dataEstesa(giornoMappa())) +
+            ' alle ' + esc(oraMappa()) + '.</div>';
+        }
+        // Avviso attivo: una riga sola, senza notifiche di sistema.
+        if (live.avvisa) {
+          const vicino = live.items.filter((a) => a.linea === live.avvisa.linea && a.ora === live.avvisa.ora)[0];
+          const quanti = vicino ? minutiA(vicino.ora) : null;
+          pannelloOrari += '<div class="avviso-attivo">' + (quanti != null && quanti <= 2
+            ? 'Bus ' + esc(live.avvisa.linea) + ' a ' + Math.max(0, quanti) + ' min'
+            : 'Avviso: ' + esc(live.avvisa.linea) + ' alle ' + esc(live.avvisa.ora)) + '</div>';
+        }
+        // Un solo elenco: prima le corse reali, poi quelle programmate.
+        pannelloOrari += arriviHTML() || '<div class="box">Nessun passaggio.</div>';
       }
-      // Avviso attivo: una riga sola, senza notifiche di sistema.
-      if (live.avvisa) {
-        const vicino = live.items.filter((a) => a.linea === live.avvisa.linea && a.ora === live.avvisa.ora)[0];
-        const quanti = vicino ? minutiA(vicino.ora) : null;
-        html += '<div class="avviso-attivo">' + (quanti != null && quanti <= 2
-          ? 'Bus ' + esc(live.avvisa.linea) + ' a ' + Math.max(0, quanti) + ' min'
-          : 'Avviso: ' + esc(live.avvisa.linea) + ' alle ' + esc(live.avvisa.ora)) + '</div>';
-      }
-      // Un solo elenco: prima le corse reali, poi quelle programmate.
-      html += arriviHTML() || '<div class="box">Nessun passaggio.</div>';
+      pannelloOrari += htmlAccessibilitaFermata(fermata);
+      const linee = orariGiorno.tab === 'linee';
+      html += '<div class="pannello-fermata" id="pannello-fermata-orari" role="tabpanel"' +
+        ' aria-labelledby="tab-fermata-orari" tabindex="0"' + (linee ? ' hidden' : '') + '>' +
+        pannelloOrari + '</div>';
+      html += '<div class="pannello-fermata" id="pannello-fermata-linee" role="tabpanel"' +
+        ' aria-labelledby="tab-fermata-linee" tabindex="0"' + (linee ? '' : ' hidden') + '>' +
+        lineeFermataHTML(fermata) + '</div>';
     }
     box.innerHTML = html;
     aggiornaScrim();
@@ -12895,7 +12995,8 @@
       lineaVista.fermata = daFermata && fermataPerId(daFermata) ? daFermata : null;
       lineaVista.ora = lineaVista.fermata && opzioni && /^\d{2}:\d{2}$/.test(opzioni.ora || '')
         ? opzioni.ora : null;
-      lineaVista.corsa = null;
+      const corsaScelta = opzioni && opzioni.corsa != null ? parseInt(opzioni.corsa, 10) : NaN;
+      lineaVista.corsa = Number.isFinite(corsaScelta) ? corsaScelta : null;
       lineaVista.precedenti = false;
       sospendiStatoPercorso();
       vistaRitorno = null;
@@ -13044,11 +13145,14 @@
         '<h2 class="linea-nome">' + esc(capolinea) + '</h2></div>' +
         '<p class="linea-pos">da ' + esc(da) + '</p></div></div>';
     } else {
-      html = '<div class="linea-testa"><div>' +
-        '<div class="linea-titolo-riga"><h2 class="linea-nome">Linea ' +
+      const capolineaVista = nomeFermataBreve(nomeFermata(lineaVista.capolinea), (fermataPerId(lineaVista.capolinea) || {}).tipo);
+      html = '<div class="linea-testa linea-contesto"><div class="linea-contesto-blocco">' +
+        '<div class="linea-titolo-riga"><span class="linea-mezzo">' + Icone.svg(treno ? 'train-front' : 'bus-front', 22) + '</span>' +
         '<span class="linea-titolo-badge"' + stileLineaVista + '>' +
-        esc(etichettaLinea(linea.nome, linea.tipo)) + '</span></h2></div>' +
-        '<p class="linea-pos">' + (peopleMover ? 'People mover' : treno ? 'Treno' : 'Bus') + ' · ' +
+        esc(etichettaLinea(linea.nome, linea.tipo)) + '</span>' +
+        '<h2 class="linea-nome">' + esc(capolineaVista) + '</h2></div>' +
+        '<p class="linea-pos">Linea ' + esc(linea.nome) + ' · ' +
+        (peopleMover ? 'People mover' : treno ? 'Treno' : 'Bus') + ' · ' +
         (ultima ? 'ultima corsa ' + esc(hhmm(ultima.secondi)) : 'nessun orario oggi') +
         '</p>' + (frequenza ? '<p class="linea-frequenza">' + esc(frequenza) + '</p>' : '') +
         '</div></div>';
@@ -13072,15 +13176,14 @@
     }
     if (contesto) {
       const daFermata = nomeFermataBreve(contesto.fermata.nome, contesto.fermata.tipo);
-      // Frecce per navigazione orario
-      html += '<div class="linea-nav-orario" style="display:flex;gap:4px;justify-content:space-between;align-items:center;">' +
-        // Freccia sinistra per orario precedente
-        '<button type="button" class="linea-orario-nav" data-azione="linea-ora-precedente" aria-label="Orario precedente"' +
-          ' style="flex:0 0 32px;"' +
-          '>' +
-          Icone.svg('chevron-left', 16) + '</button>' +
-        // Lista degli orari
-        '<div class="linea-orari" role="tablist" aria-label="Partenze da ' + esc(daFermata) + '">' +
+      if (contesto.tabs.length) {
+        const puoPrima = contesto.scelta > 0;
+        const puoDopo = contesto.scelta < contesto.corse.length - 1;
+        html += '<div class="linea-nav-orario">' +
+          '<button type="button" class="linea-freccia" data-azione="linea-ora-precedente"' +
+          (puoPrima ? '' : ' disabled') + ' aria-label="Orario precedente">' +
+          Icone.svg('chevron-left', 18) + '</button>' +
+          '<div class="linea-orari" role="tablist" aria-label="Partenze da ' + esc(daFermata) + '">' +
           contesto.tabs.map((corsa, indice) => {
             const ora = hhmm(corsa.secondi);
             const attivo = indice === contesto.tabScelta;
@@ -13088,13 +13191,12 @@
               ' role="tab" aria-selected="' + (attivo ? 'true' : 'false') + '"' +
               ' data-linea-ora="' + esc(ora) + '" data-linea-corsa="' + esc(corsa.corsa) + '">' +
               esc(ora) + '</button>';
-          }).join('') + '</div>' +
-        // Freccia destra per orario successivo
-        '<button type="button" class="linea-orario-nav" data-azione="linea-ora-successiva" aria-label="Orario successivo"' +
-          ' style="flex:0 0 32px;"' +
-          '>' +
-          Icone.svg('chevron-right', 16) + '</button>' +
-        '</div>';
+          }).join('') +
+          '</div>' +
+          '<button type="button" class="linea-freccia" data-azione="linea-ora-successiva"' +
+          (puoDopo ? '' : ' disabled') + ' aria-label="Orario successivo">' +
+          Icone.svg('chevron-right', 18) + '</button>' +
+          '</div>';
       }
       if (contesto.posizione > 0) {
         html += '<button type="button" class="linea-precedenti" data-azione="linea-precedenti"' +
@@ -13125,6 +13227,26 @@
       } else {
         html += '<div class="box">Nessuna fermata.</div>';
       }
+    } else if (fermate.length) {
+      const coloreGenerico = coloreLineaVista ? coloreLineaVista[0] : 'var(--rosso-testo)';
+      html += '<ol class="linea-fermate linea-timeline" style="--linea-colore:' + esc(coloreGenerico) + '">' + fermate.map((id, indice) => {
+        const f = fermataPerId(id);
+        const capolinea = indice === fermate.length - 1;
+        const corrente = !!(live.fermata && String(live.fermata.id) === String(id));
+        const classi = [capolinea ? 'capolinea' : '', corrente ? 'corrente' : ''].filter(Boolean).join(' ');
+        return '<li' + (classi ? ' class="' + classi + '"' : '') + '><button type="button" class="linea-fermata"' +
+          (corrente ? ' aria-current="true"' : '') + ' data-fermata-linea="' +
+          esc(id) + '"><span class="linea-testo"><span class="linea-stop">' +
+          esc(f ? nomeFermataBreve(f.nome, f.tipo) : id) + '</span>' +
+          '</span></button></li>';
+      }).join('') + '</ol>';
+      html += '<div class="linea-azioni">' +
+        '<button type="button" class="btn btn-primario" data-azione="linea-mappa">Mostra sulla mappa</button>' +
+        '<button type="button" class="btn btn-tenue" data-linea-orari="' + esc(fermate[0]) + '">Orari</button>' +
+        '</div>';
+    } else {
+      html += '<div class="box">Nessuna fermata.</div>';
+    }
     box.innerHTML = html;
     if (peopleMover) aggiornaTempoRealeMex();
     aggiornaBannerAvvisi();
@@ -14785,9 +14907,33 @@
       const verso = evento.target.closest('[data-linea-verso]');
       if (!verso) return;
       lineaVista.capolinea = verso.value;
+      // La corsa scelta appartiene alla direzione precedente: senza azzerarla
+      // la scheda resterebbe su un orario che non esiste più.
+      lineaVista.ora = null;
+      lineaVista.corsa = null;
+      lineaVista.precedenti = false;
       renderLinea();
       disegnaLineaMappa();
       aggiornaUrl('replace');
+    });
+    // I tab si cambiano anche da tastiera, come una tablist vera: frecce,
+    // Home ed End spostano il fuoco e aprono il pannello scelto.
+    $('sheet-corpo').addEventListener('keydown', (evento) => {
+      const tab = evento.target.closest('[data-tab-fermata]');
+      if (!tab) return;
+      if (['ArrowLeft', 'ArrowRight', 'Home', 'End'].indexOf(evento.key) < 0) return;
+      evento.preventDefault();
+      const tabs = Array.from(document.querySelectorAll('[data-tab-fermata]'));
+      let indice = tabs.indexOf(tab);
+      if (indice < 0) return;
+      if (evento.key === 'ArrowLeft') indice = (indice + tabs.length - 1) % tabs.length;
+      if (evento.key === 'ArrowRight') indice = (indice + 1) % tabs.length;
+      if (evento.key === 'Home') indice = 0;
+      if (evento.key === 'End') indice = tabs.length - 1;
+      const scelta = tabs[indice].getAttribute('data-tab-fermata');
+      mostraTabFermata(scelta);
+      const nuovo = document.getElementById('tab-fermata-' + orariGiorno.tab);
+      if (nuovo) nuovo.focus();
     });
     $('sheet-corpo').addEventListener('click', (evento) => {
       if (sopprimiClick) { evento.preventDefault(); evento.stopPropagation(); sopprimiClick = false; return; }
@@ -14840,6 +14986,7 @@
         lineaVista.corsa = isFinite(corsa) ? corsa : null;
         lineaVista.precedenti = false;
         renderLinea();
+        aggiornaUrl('replace');
         return;
       }
       // Il corpo della riga porta alla linea mantenendo la fermata e l'ora
@@ -14863,8 +15010,7 @@
       }
       const tabFermata = evento.target.closest('[data-tab-fermata]');
       if (tabFermata) {
-        orariGiorno.tab = tabFermata.getAttribute('data-tab-fermata');
-        renderLive();
+        mostraTabFermata(tabFermata.getAttribute('data-tab-fermata'));
         return;
       }
       const pulsante = evento.target.closest('[data-azione]');
@@ -14928,36 +15074,23 @@
           impostaSheet('peek');
           return;
         }
+        if (azione === 'linea-ora-precedente' || azione === 'linea-ora-successiva') {
+          const contesto = lineaContesto();
+          if (contesto && contesto.corse.length) {
+            const passo = azione === 'linea-ora-precedente' ? -1 : 1;
+            const nuovo = Math.max(0, Math.min(contesto.corse.length - 1, contesto.scelta + passo));
+            if (nuovo !== contesto.scelta) {
+              lineaVista.corsa = contesto.corse[nuovo].corsa;
+              lineaVista.ora = hhmm(contesto.corse[nuovo].secondi);
+              lineaVista.precedenti = false;
+              renderLinea();
+              aggiornaUrl('replace');
+            }
+          }
+          return;
+        }
         if (azione === 'linea-precedenti') {
           lineaVista.precedenti = !lineaVista.precedenti;
-          renderLinea();
-          return;
-        }
-        if (azione === 'linea-ora-precedente') {
-          // Vai all'orario precedente nella lista dei tab
-          if (contesto && contesto.tabScelta > 0) {
-            contesto.tabScelta -= 1;
-          } else if (lineaVista.ora && contesto && contesto.tabs.length > 0) {
-            // Cerca l'orario corrente nella lista e vai al precedente
-            const idx = contesto.tabs.findIndex((c) => hhmm(c.secondi) === lineaVista.ora);
-            if (idx > 0) {
-              contesto.tabScelta = idx - 1;
-            }
-          }
-          renderLinea();
-          return;
-        }
-        if (azione === 'linea-ora-successiva') {
-          // Vai all'orario successivo nella lista dei tab
-          if (contesto && contesto.tabScelta < contesto.tabs.length - 1) {
-            contesto.tabScelta += 1;
-          } else if (lineaVista.ora && contesto && contesto.tabs.length > 0) {
-            // Cerca l'orario corrente nella lista e vai al successivo
-            const idx = contesto.tabs.findIndex((c) => hhmm(c.secondi) === lineaVista.ora);
-            if (idx >= 0 && idx < contesto.tabs.length - 1) {
-              contesto.tabScelta = idx + 1;
-            }
-          }
           renderLinea();
           return;
         }
@@ -15404,7 +15537,9 @@
     if (lineaUrl) setTimeout(() => apriLinea(lineaUrl, {
       storia: false,
       verso: parametri.get('verso'),
-      fermata: parametri.get('lineaFermata')
+      fermata: parametri.get('lineaFermata'),
+      ora: parametri.get('lineaOra'),
+      corsa: parametri.get('lineaCorsa')
     }), 350);
     // La mappa è stata creata prima che il layout fosse definitivo: senza un
     // resize il canvas resta vuoto finché la finestra non cambia dimensione.
@@ -15458,6 +15593,7 @@
         // voce di cronologia con lo stesso URL: la freccia in alto deve
         // poter tornare alla home, non restare intrappolata sulla fermata.
         apriOrari(fermata, { storia: false });
+        if (parametri.get('tab') === 'linee') mostraTabFermata('linee');
       }
       aggiornaUrl('replace');
     }

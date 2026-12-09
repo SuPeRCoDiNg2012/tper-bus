@@ -9,7 +9,7 @@ test('tutte le icone UI sono Lucide inline e non Material', () => {
     'x', 'arrow-up-down', 'credit-card', 'crosshair', 'locate-fixed', 'maximize',
     'bus-front', 'train-front', 'navigation', 'map-pin', 'map-pin-pieno', 'footprints',
     'accessibility', 'eye', 'ear', 'sparkles', 'circle-check', 'circle-x', 'circle-help', 'volume-2', 'volume-x',
-    'share-2', 'refresh-cw', 'info', 'chevron-down', 'chevron-right',
+    'share-2', 'refresh-cw', 'info', 'chevron-down', 'chevron-left', 'chevron-right',
     'triangle-alert', 'clock', 'plus', 'pencil', 'person-standing', 'house', 'briefcase',
     'bell', 'bell-off', 'flag', 'mic', 'arrow-up', 'arrow-down', 'map', 'trash-2'
   ];

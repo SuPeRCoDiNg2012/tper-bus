@@ -968,8 +968,8 @@
   .avviso-meta{font-size:11.5px !important;}
   .avviso-nota{font-size:11.5px !important;font-style:italic;}
   .avviso-link{display:inline-flex;align-items:center;min-height:44px;margin-top:4px;font-size:13px;font-weight:600;color:var(--rosso-testo);text-decoration:underline;text-underline-offset:3px;}
-  .arrivo-pedana{display:flex;align-items:center;gap:3px;font-size:10.5px;font-weight:600;color:var(--testo-2);float:left;}
-  .live-pedana{display:flex;align-items:center;gap:3px;font-weight:600;float:left;}
+  .arrivo-pedana{display:inline-flex;align-items:center;gap:3px;flex:0 0 auto;font-size:10.5px;font-weight:600;color:var(--testo-2);}
+  .live-pedana{display:inline-flex;align-items:center;gap:3px;font-weight:600;}
   .pedana-assente{color:var(--rosso-testo);font-weight:600;}
   .pedana-ignota{color:var(--testo-2);font-style:italic;}
   .nota-pedana{margin:6px 2px 0;font-size:11.5px;line-height:1.4;color:var(--testo-2);}
@@ -1100,6 +1100,8 @@
   .segmento-contesto{display:flex;gap:4px;padding:4px;margin:8px 0;border-radius:999px;background:var(--campo);}
   .segmento-contesto button{flex:1;min-height:44px;border:0;border-radius:999px;background:transparent;color:var(--testo-2);font:inherit;font-size:13px;font-weight:600;cursor:pointer;}
   .segmento-contesto button.attivo{background:var(--sup);color:var(--testo);box-shadow:var(--ombra);}
+  .pannello-fermata{display:flex;flex-direction:column;gap:12px;}
+  .pannello-fermata[hidden]{display:none;}
   .linee-fermata{display:flex;flex-direction:column;margin-top:2px;}
   .linea-riga{display:flex;align-items:center;gap:10px;width:100%;min-height:58px;padding:8px 0;border:0;border-top:1px solid var(--bordo);background:transparent;text-align:left;font:inherit;color:var(--testo);cursor:pointer;}
   .linea-badge{flex:0 0 auto;}
@@ -1120,8 +1122,8 @@
   .sheet[data-contesto="fermata"] .orari-azioni .btn{min-height:38px;padding:0 14px;font-size:13px;gap:6px;}
   .chip-filtro.con-colore{min-height:34px;padding:0 13px;background:var(--chip-colore,var(--rosso));color:var(--chip-testo,#fff);}
   .chip-filtro.con-colore.attivo{background:var(--chip-colore,var(--rosso));color:var(--chip-testo,#fff);box-shadow:inset 0 0 0 2px #fff,0 0 0 2px var(--testo);}
-  .arrivo{grid-template-columns:22px 42px minmax(0,1fr) auto;gap:9px;min-height:64px;padding:9px 0;}
-  .arrivo.con-pedana{grid-template-columns:22px 42px minmax(0,1fr) auto 16px;}
+  .arrivo{grid-template-columns:22px 42px minmax(0,1fr) 16px auto;gap:9px;min-height:64px;padding:9px 0;}
+  .arrivo.con-pedana{grid-template-columns:22px 42px minmax(0,1fr) 16px auto;}
   .arrivo-mezzo{display:flex;align-items:center;justify-content:center;color:var(--testo);}
   .arrivo-mezzo svg{width:19px;height:19px;}
   .arrivo .badge-linea{min-width:40px;padding:5px 7px;font-size:13px;border-radius:7px;}
@@ -1131,7 +1133,7 @@
   .arrivo-tempo{display:flex;flex-direction:column;align-items:flex-end;justify-content:center;min-width:44px;font-size:21px;line-height:1;font-weight:600;letter-spacing:-.4px;}
   .arrivo-tempo .unita{display:block;margin:3px 0 0;font-size:11px;font-weight:500;line-height:1.2;}
   .arrivo-tempo .arrivo-alle{font-size:18px;font-weight:500;letter-spacing:-.2px;color:var(--testo);}
-  .arrivo-pedana{display:flex;align-items:center;justify-content:center;color:var(--testo-2);}
+  .arrivo-pedana{display:flex;align-items:center;justify-content:center;width:16px;color:var(--testo-2);}
 
   /* ---------- Scheda linea aperta da una fermata ---------- */
   .linea-contesto .linea-contesto-blocco{min-width:0;}
@@ -1144,6 +1146,11 @@
   .linea-orari::-webkit-scrollbar{display:none;}
   .linea-orario{flex:1 0 64px;min-height:48px;padding:0 6px;border:0;border-bottom:2px solid transparent;background:transparent;color:var(--testo-2);font:inherit;font-size:14px;font-weight:600;font-variant-numeric:tabular-nums;cursor:pointer;}
   .linea-orario.attivo{color:var(--testo);border-bottom-color:var(--rosso);}
+  .linea-nav-orario{display:flex;align-items:stretch;gap:2px;margin:2px -2px 0;}
+  .linea-nav-orario .linea-orari{flex:1 1 auto;min-width:0;margin:0;}
+  .linea-freccia{flex:0 0 40px;min-width:40px;min-height:48px;border:0;border-radius:10px;background:transparent;color:var(--testo);display:inline-flex;align-items:center;justify-content:center;cursor:pointer;}
+  .linea-freccia:active{background:var(--campo);}
+  .linea-freccia:disabled{opacity:.35;cursor:default;}
   .linea-precedenti{display:flex;align-items:center;gap:8px;width:100%;min-height:44px;padding:6px 2px;border:0;background:transparent;color:var(--testo);font:inherit;font-size:14px;font-weight:600;text-align:left;cursor:pointer;}
   .linea-precedenti svg{flex:0 0 auto;color:var(--testo-2);transition:transform .18s ease;}
   .linea-precedenti[aria-expanded="true"] svg{transform:rotate(180deg);}
