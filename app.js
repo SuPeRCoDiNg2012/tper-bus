@@ -445,6 +445,57 @@
     lon: 0,
     indirizzo: 'Polo Nord'
   };
+  // Easter egg per il Primo Aprile
+  const APRIL_FOOLS = {
+    nome: 'APRIL FOOLS BUS',
+    piazza: 'APRIL',
+    polo: 'APRIL-FOOL',
+    partenza: 0,
+    arrivo: 15 * 60
+  };
+  const APRIL_FOOLS_STOP = {
+    id: 'APRIL-FOOL',
+    nome: 'Polo April Fools',
+    tipo: 'bus',
+    zona: '000',
+    lat: 44.494373,
+    lon: 11.343674,
+    indirizzo: 'Via delle Burle'
+  };
+  // Easter egg per Halloween
+  const HALLWEEN = {
+    nome: 'HALLOWEEN EXPRESS',
+    piazza: '100',
+    polo: 'HALLOWEEN-TOWER',
+    partenza: 0,
+    arrivo: 15 * 60
+  };
+  const HALLWEEN_STOP = {
+    id: 'HALLOWEEN-TOWER',
+    nome: 'Torre Stregata',
+    tipo: 'bus',
+    zona: '999',
+    lat: 91,
+    lon: 0,
+    indirizzo: 'Castello di Halloween'
+  };
+  // Easter egg per Capodanno
+  const CAPODANNO = {
+    nome: 'CAPODANNO BUS',
+    piazza: '100',
+    polo: 'CAPODANNO-SOLE',
+    partenza: 0,
+    arrivo: 15 * 60
+  };
+  const CAPODANNO_STOP = {
+    id: 'CAPODANNO-SOLE',
+    nome: 'Sole di Mezzanotte',
+    tipo: 'bus',
+    zona: '999',
+    lat: 95,
+    lon: 0,
+    indirizzo: 'Piazza del Capodanno'
+  };
   let vistaRitorno = null;
   // Pannello del percorso com'era prima di aprire linea o orari: tornando
   // indietro si ritrova la stessa posizione, non sempre il pannello a metà.
