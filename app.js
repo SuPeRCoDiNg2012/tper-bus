@@ -2114,17 +2114,21 @@
     if (!mappa) return;
     // Sulla scheda di una fermata le altre fermate sono rumore: resta solo il
     // pin di quella scelta, oltre ai bus in arrivo.
+    // fermate-punti rimangono sempre visibili per permettere di cliccare le fermate,    // mentre fermate-nomi si nascondono in orari per ridurre il rumore.
     const sola = vistaAttiva === 'orari' && !navigazione.attiva;
-    const visibili = !navigazione.attiva && !(sel.partenza && sel.destinazione) && !sola;
-    const valore = visibili ? 'visible' : 'none';
-    ['fermate-punti', 'fermate-nomi'].forEach((id) => {
-      if (mappa.getLayer(id)) mappa.setLayoutProperty(id, 'visibility', valore);
+    // fermate-punti: visibili eccetto quando in orari senza percorso selezionato
+    const visibiliPunti = !navigazione.attiva && !(sel.partenza && sel.destinazione) && !sola;
+    // fermate-nomi: si nascondono in orari per ridurre il rumore
+    const visibiliNomi = !navigazione.attiva && !(sel.partenza && sel.destinazione) && !sola;
+    ['fermate-punti'].forEach((id) => {
+      if (mappa.getLayer(id)) mappa.setLayoutProperty(id, visibiliPunti ? 'visible' : 'none');
     });
-    // Con l'overlay delle zone acceso i cerchi dei raggruppamenti coprono
-    // proprio le aree che si vogliono leggere: restano le fermate singole,
-    // non i gruppi.
-    const voceZone = $('menu-zone');
-    const cluster = visibili && !(voceZone && voceZone.checked) ? 'visible' : 'none';
+    ['fermate-nomi'].forEach((id) => {
+      if (mappa.getLayer(id)) mappa.setLayoutProperty(id, visibiliNomi ? 'visible' : 'none');
+    });
+    // Con l'overlay delle zone acceso i cerchi dei raggruppamenti coprono    // proprio le aree che si vogliono leggere: restano le fermate singole,
+    // non i gruppi.    const voceZone = $('menu-zone');
+    const cluster = visibiliPunti && !(voceZone && voceZone.checked) ? 'visible' : 'none';
     ['fermate-cluster', 'fermate-cluster-numero'].forEach((id) => {
       if (mappa.getLayer(id)) mappa.setLayoutProperty(id, 'visibility', cluster);
     });
@@ -8532,25 +8536,9 @@
     const da = fermataPerId(config.viaggio.da);
     const a = fermataPerId(config.viaggio.a);
     if (!da || !a) return '';
-    const secondi = secondiDelGiorno(adesso);
-    const bus = prossimoBusDa(da, oggiISO(), secondi);
-    if (!bus) return '';
-    const fra = Math.max(0, Math.round((bus.orario - secondi) / 60));
-    if (fra > 120) return '';
     const nomeDa = nomeFermataBreve(da.nome, da.tipo);
     const nomeA = nomeFermataBreve(a.nome, a.tipo);
-    return '<div class="rituale">' +
-      '<div class="rituale-occhiello">' + Icone.svg('sparkles', 13) +
-      'Il tuo viaggio di oggi</div>' +
-      '<div class="rituale-tratta">' + esc(nomeDa) + ' → ' + esc(nomeA) + '</div>' +
-      '<div class="rituale-bus"><span>Prossima partenza' +
-      ' <b>' + esc(hhmm(bus.orario)) + '</b></span>' +
-      '<span class="rituale-tempo">' +
-      (fra <= 0 ? 'ora' : 'tra ' + fra + ' min') +
-      '</span></div>' +
-      '<button type="button" class="btn btn-primario rituale-azione" data-azione="apri-rituale">' +
-      'Apri il viaggio</button>' +
-      '</div>';
+    return '<div class="rituale">' +      '<div class="rituale-occhiello">' + Icone.svg('sparkles', 13) +      'Il tuo viaggio di oggi</div>' +      '<div class="rituale-tratta">' + esc(nomeDa) + ' → ' + esc(nomeA) + '</div>' +      '<div class="rituale-bus"><span>Prossima partenza</span></div>' +      '<button type="button" class="btn btn-primario rituale-azione" data-azione="apri-rituale">' +      'Apri il viaggio</button>' +      '</div>';
   }
 
   // Home contestuale: niente modulo di ricerca nel pannello (la ricerca sta
@@ -13809,6 +13797,8 @@
     aggiornaScrim();
     aggiornaBarra();
     aggiornaBannerAvvisi();
+    // Aggiorna la visibilità delle fermate sulla mappa quando si cambia vista
+    if (cambiata) aggiornaVisibilitaFermate();
   }
 
   // Salva il pannello del percorso solo quando si lascia davvero la vista

@@ -1,0 +1,41 @@
+{
+  "schema": 1,
+  "generato": "2026-12-09",
+  "evento": "SANTA EXPRESS",
+  "attivo": true,
+  "tipo": "evento-stagionale",
+  "validita": {
+    "inizio": "2026-12-15",
+    "fine": "2026-12-31",
+    "finestraOraria": {
+      "inizio": "09:00",
+      "fine": "18:00"
+    }
+  },
+  "fermate": [
+    {
+      "id": "BO0001",
+      "nome": "Bologna - Piazza Maggiore",
+      "tipo": "bus",
+      "zona": "500"
+    },
+    {
+      "id": "BO0033",
+      "nome": "Imola - Stazione",
+      "tipo": "treno",
+      "zona": "510"
+    }
+  ],
+  "corse": [
+    {
+      "linea": "100",
+      "da": "BO0001",
+      "a": "BO0033",
+      "orarioPartenza": "10:00",
+      "orarioArrivo": "10:45",
+      "giorni": ["domenica", "festivo"]
+    }
+  ],
+  "nota": "Corse speciali natalizie: Bologna → Imola, solo domeniche e festivi",
+  "colore": "#FF0000"
+}
