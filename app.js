@@ -65,6 +65,7 @@
   const K_AFFIDABILE = 'tperzc_affidabile_v1';
   const K_FERMATE_EVITATE = 'tperzc_fermate_evitate_v1';
   const K_ABBONAMENTO = 'tperzc_abbonamento_v1';
+  const K_BIGLIETTO = 'tperzc_biglietto_v1';
   const K_EVITATE = 'tperzc_linee_evitate_v1';
   const K_PROXY = 'tperzc_proxy';
   const K_RELAY = 'tperzc_relay';
@@ -8518,6 +8519,40 @@
     if (sel.destinazione) { azzeraNavigazione(); return; }
   }
 
+  // Il viaggio di ogni mattina: una card sola, in cima alla home, solo quando
+  // il viaggio feriale è attivo e il prossimo bus è davvero vicino. Non è un
+  // premio da collezionare: è un promemoria utile, che sparisce da solo.
+  function ritualeHTML() {
+    const config = ferialeConfig();
+    if (!config.attivo || !config.viaggio) return '';
+    const adesso = new Date();
+    if ((adesso.getDay() + 6) % 7 > 4) return '';
+    const ora = adesso.getHours();
+    if (ora < 5 || ora > 11) return '';
+    const da = fermataPerId(config.viaggio.da);
+    const a = fermataPerId(config.viaggio.a);
+    if (!da || !a) return '';
+    const secondi = secondiDelGiorno(adesso);
+    const bus = prossimoBusDa(da, oggiISO(), secondi);
+    if (!bus) return '';
+    const fra = Math.max(0, Math.round((bus.orario - secondi) / 60));
+    if (fra > 120) return '';
+    const nomeDa = nomeFermataBreve(da.nome, da.tipo);
+    const nomeA = nomeFermataBreve(a.nome, a.tipo);
+    return '<div class="rituale">' +
+      '<div class="rituale-occhiello">' + Icone.svg('sparkles', 13) +
+      'Il tuo viaggio di oggi</div>' +
+      '<div class="rituale-tratta">' + esc(nomeDa) + ' → ' + esc(nomeA) + '</div>' +
+      '<div class="rituale-bus"><span>Prossima partenza' +
+      ' <b>' + esc(hhmm(bus.orario)) + '</b></span>' +
+      '<span class="rituale-tempo">' +
+      (fra <= 0 ? 'ora' : 'tra ' + fra + ' min') +
+      '</span></div>' +
+      '<button type="button" class="btn btn-primario rituale-azione" data-azione="apri-rituale">' +
+      'Apri il viaggio</button>' +
+      '</div>';
+  }
+
   // Home contestuale: niente modulo di ricerca nel pannello (la ricerca sta
   // nella barra), solo le tre scorciatoie che si usano davvero.
   function renderContestoRicercaHTML() {
@@ -8530,6 +8565,7 @@
         Icone.svg(icona, 20) + '<span>' + esc(etichetta) + '</span></button>';
     };
     return '<div class="contesto-ricerca">' +
+      ritualeHTML() +
       '<h2>Cosa vuoi fare?</h2>' +
       '<div class="chip-ricerca-riga">' +
       chip('casa', 'Casa', 'house') +
@@ -8732,7 +8768,8 @@
       const stile = !treno && tappa.colore
         ? ' style="background:' + esc(tappa.colore) + ';color:' + esc(Utilita.testoSuColore(tappa.colore, tappa.coloreTesto)) + '"'
         : '';
-      return '<span class="linea' + (treno ? ' treno' : '') + '"' + stile + '>' + esc(tappa.linea) + '</span>';
+      const mex = String(tappa.linea).toUpperCase() === 'MEX';
+      return '<span class="linea' + (treno ? ' treno' : '') + (mex ? ' mex' : '') + '"' + stile + '>' + esc(tappa.linea) + '</span>';
     }).join('');
   }
 
@@ -8745,6 +8782,43 @@
       ' → ' + esc(nomeLuogo(sel.destinazione)) + '</span>' +
       '<span class="riep-modifica-azione">' + iconaSicura('pencil', 13) + 'Modifica</span>' +
       '</button>';
+  }
+
+  // Le zone attraversate dal percorso, nell'ordine in cui si incontrano. Si
+  // mostrano solo quando il confine esiste: una tratta urbana non ha bisogno
+  // di una seconda riga che ripeta il biglietto.
+  function zonePercorso(e) {
+    const zone = [];
+    const aggiungi = (f) => {
+      if (!f || f.zona == null || f.zona === '') return;
+      const z = String(f.zona);
+      if (zone.indexOf(z) === -1) zone.push(z);
+    };
+    aggiungi(sel.partenza);
+    (e && Array.isArray(e.tappe) ? e.tappe : []).forEach((tappa) => {
+      aggiungi(fermataPerId(tappa.da));
+      aggiungi(fermataPerId(tappa.a));
+    });
+    aggiungi(sel.destinazione);
+    return zone;
+  }
+
+  function zonePercorsoHTML(e, r) {
+    const zone = zonePercorso(e);
+    if (zone.length < 2) return '';
+    const chip = (z) => {
+      const classe = Tariffe.isZonaUrbana(z) ? 'urbana' : (/^50[1-9]$/.test(z) ? 'neutra' : 'extra');
+      return '<span class="zona-pill ' + classe + '">Zona ' + esc(z) + '</span>';
+    };
+    const biglietto = r && r.prezzo === 0
+      ? 'Coperto dall\'abbonamento'
+      : (r && r.prodotto ? r.prodotto : '');
+    return '<div class="zone-percorso" aria-label="Zone tariffarie del percorso: ' +
+      esc(zone.join(', ')) + '">' +
+      '<span class="zone-etichetta">Zone</span>' +
+      zone.map(chip).join('<span class="zone-confine" aria-hidden="true">→</span>') +
+      (biglietto ? '<span class="zone-biglietto">' + esc(biglietto) + '</span>' : '') +
+      '</div>';
   }
 
   function htmlRiepilogo(r) {
@@ -8786,6 +8860,7 @@
       '<div class="riep-titolo">' + Utilita.durata(totaleMinuti(e)) + (prezzo ? ' · ' + esc(prezzo) + spunta : '') + htmlAvvisoPiano(e) + '</div>' +
       '<div class="riep-orari">' + hhmm(uscita) + ' → ' + hhmm(arrivo) + '</div>' +
       '<div class="riep-linee">' + lineeBadge(e) + '</div>' +
+      zonePercorsoHTML(e, r) +
       '<div class="riep-meta">' + esc(meta) + '</div>' +
       htmlAlternative() +
       htmlAccessibilitaPercorso(e) +
@@ -8923,6 +8998,74 @@
     disegnaPercorso();
   }
 
+  // Biglietto convalidato dall'utente: l'app non vende e non convalida, tiene
+  // solo il conto alla rovescia. Il dato resta sul telefono.
+  function bigliettoAttivo() {
+    const salvato = leggiJSON(K_BIGLIETTO);
+    if (!salvato || !salvato.expiresAt || !salvato.validatedAt) return null;
+    return salvato;
+  }
+
+  function salvaBigliettoAttivo(r) {
+    if (!r || !r.validita || !(r.prezzo > 0)) return null;
+    const zone = [];
+    [sel.partenza, sel.destinazione].forEach((f) => {
+      if (f && f.zona != null && zone.indexOf(String(f.zona)) === -1) zone.push(String(f.zona));
+    });
+    const adesso = Date.now();
+    const attivo = {
+      title: r.prodotto || r.titolo || 'Biglietto',
+      zones: zone,
+      validatedAt: adesso,
+      expiresAt: adesso + Number(r.validita) * 60000,
+      validita: Number(r.validita),
+      notified: false
+    };
+    scrivi(K_BIGLIETTO, JSON.stringify(attivo));
+    return attivo;
+  }
+
+  function bigliettoTimerHTML(r) {
+    if (!r || !r.validita || !(r.prezzo > 0)) return '';
+    const attivo = bigliettoAttivo();
+    if (attivo && attivo.expiresAt > Date.now()) {
+      const minuti = Math.max(0, Math.ceil((attivo.expiresAt - Date.now()) / 60000));
+      return '<div class="b-timer" role="status">' +
+        '<span>Valido fino alle <b>' + esc(orarioCorto(new Date(attivo.expiresAt))) + '</b></span>' +
+        '<span class="b-timer-resta">' + minuti + ' min</span>' +
+        '<button type="button" class="link-mini" data-azione="annulla-biglietto">Annulla</button>' +
+        '</div>';
+    }
+    if (attivo) {
+      return '<div class="b-timer scaduto">Biglietto scaduto. ' +
+        '<button type="button" class="link-mini" data-azione="convalida-biglietto">Nuovo</button></div>';
+    }
+    return '<button type="button" class="btn btn-tenue b-convalida" data-azione="convalida-biglietto">Ho convalidato</button>';
+  }
+
+  function controllaScadenzaBiglietto() {
+    const attivo = bigliettoAttivo();
+    if (!attivo || attivo.notified) return;
+    const resta = attivo.expiresAt - Date.now();
+    if (resta <= 0 || resta > 5 * 60000) return;
+    attivo.notified = true;
+    scrivi(K_BIGLIETTO, JSON.stringify(attivo));
+    const minuti = Math.max(1, Math.ceil(resta / 60000));
+    if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
+      void mostraNotifica('Biglietto in scadenza', 'Scade tra ' + minuti + ' minuti', '', 'biglietto');
+    } else {
+      mostraToast('Biglietto in scadenza tra ' + minuti + ' minuti');
+    }
+  }
+
+  function aggiornaBigliettoUI() {
+    const box = $('b-timer');
+    if (!box) return;
+    const r = tariffaCorrente();
+    box.innerHTML = bigliettoTimerHTML(r);
+    controllaScadenzaBiglietto();
+  }
+
   function bigliettoHTML(r) {
     if (!r) return '';
     const nota = r.prezzo === 0 ? '' : (r.prezzoNota || '');
@@ -8941,6 +9084,7 @@
       ? '<p class="b-conviene">Serve un secondo biglietto (' +
         esc(euro(r.prezzoTotale)) + ' in tutto).</p>'
       : '';
+    const timer = bigliettoTimerHTML(r);
     return '<details class="biglietto">' +
       '<summary><span class="b-stato">' + esc(prodotto) + '</span>' +
       '<span class="b-nota">' + esc(validita) + '</span>' +
@@ -8949,6 +9093,7 @@
       (nota ? '<span class="b-nota">' + esc(nota) + '</span>' : '') +
       compra +
       quantita +
+      (timer ? '<div id="b-timer">' + timer + '</div>' : '') +
       (r.avviso ? '<p>' + esc(r.avviso) + '</p>' : '') +
       '<div class="riga b-riga"><span class="etichetta">Ho l\'abbonamento urbano</span>' +
       '<span class="interruttore"><input type="checkbox" id="check-abbonamento"' + (abbonamento ? ' checked' : '') +
@@ -10827,6 +10972,8 @@
   function avviaOrologio() {
     if (orologio) return;
     orologio = setInterval(() => {
+      controllaScadenzaBiglietto();
+      aggiornaBigliettoUI();
       if (routing.modo === 'arrivo') return;
       if (!routing.adesso) return;
       if (routing.giorno !== oggiISO()) return;
@@ -12174,6 +12321,25 @@
     });
   }
 
+  // Dopo l'ultima corsa l'elenco non deve restare muto: dice quando torna il
+  // primo bus, senza inventare un orario se domani non c'è servizio.
+  function fineServizioHTML(fermata) {
+    if (!fermata || live.stato !== 'ok' || giornoMappa() !== oggiISO() || !mappaAdesso()) return '';
+    const adesso = secondiDelGiorno(new Date());
+    const oggi = partenzeDelGiorno(fermata);
+    if (!oggi.length) return '';
+    if (oggi.some((voce) => voce.orario >= adesso)) return '';
+    const domani = new Date();
+    domani.setHours(12, 0, 0, 0);
+    domani.setDate(domani.getDate() + 1);
+    const prima = prossimoBusDa(fermata, isoDi(domani), 0);
+    return '<div class="fine-servizio">Nessun altro bus oggi.' +
+      (prima
+        ? ' Prima corsa domani alle <b>' + esc(hhmm(prima.orario)) + '</b> · linea ' + esc(prima.linea) + '.'
+        : ' Domani non ci sono corse.') +
+      '</div>';
+  }
+
   function arriviHTML() {
     const fermata = fermataLive();
     let uniti = arriviUniti(fermata);
@@ -12229,19 +12395,59 @@
           Icone.svg('accessibility', 14) + ' Solo con pedana</button></div>'
         : '') + lineeSpecialiHTML(fermata);
     if (!uniti.length) {
-      return filtro + (orariGiorno.pedana
-        ? '<div class="box">Nessuna corsa con pedana confermata. Le altre corse non dicono se la pedana c’è: togli il filtro per vederle.</div>'
-        : '');
+      if (orariGiorno.pedana) {
+        return filtro + '<div class="box">Nessuna corsa con pedana confermata. Le altre corse non dicono se la pedana c’è: togli il filtro per vederle.</div>';
+      }
+      return filtro + (orariGiorno.linea ? '' : fineServizioHTML(fermata));
     }
     const oggi = giornoMappa() === oggiISO();
+    const dataVista = dataDaGiorno(giornoMappa()) || new Date();
+    const giornoSettimana = dataVista.getDay();
+    const coperte = new Set(uniti.filter((voce) => voce.tipo === 'live')
+      .map((voce) => baseLineaMappa(voce.linea)));
+    const cacheStime = new Map();
+    // Intervallo solo quando c'è uno storico sufficiente: una corsa senza
+    // osservazioni resta un orario, non un numero inventato.
+    const intervalloDi = (arrivo, base) => {
+      if (!oggi || arrivo.tipo === 'live' || arrivo.minuti > 30) return null;
+      if (typeof Intelligenza === 'undefined' || !Intelligenza.statisticheLinea) return null;
+      const oraBand = parseInt(String(arrivo.ora).slice(0, 2), 10);
+      if (!isFinite(oraBand)) return null;
+      const chiave = arrivo.linea + '|' + oraBand;
+      let stats = cacheStime.get(chiave);
+      if (stats === undefined) {
+        stats = Intelligenza.statisticheLinea(storicoRitardi(), arrivo.linea, giornoSettimana, oraBand);
+        cacheStime.set(chiave, stats);
+      }
+      const minimo = Intelligenza.SOGLIE && Intelligenza.SOGLIE.OSSERVAZIONI_MINIME
+        ? Intelligenza.SOGLIE.OSSERVAZIONI_MINIME : 5;
+      if (!stats || stats.n < minimo || stats.mediana == null) return null;
+      const centro = arrivo.minuti + Number(stats.mediana) / 60;
+      const larghezza = Math.min(20, Math.max(1, Number(stats.mad || 120) / 60));
+      const basso = Math.max(0, Math.round(centro - larghezza));
+      const alto = Math.max(basso + 1, Math.round(centro + larghezza));
+      if (basso > MINUTI_RELATIVI || alto - basso < 2) return null;
+      return { basso: basso, alto: alto, confidence: stats.affidabilita, n: stats.n };
+    };
     return filtro + '<ul class="lista-arrivi">' + uniti.map((arrivo) => {
       // Relativo solo per le corse vicine e solo se si guarda oggi: «tra 50
       // min» riferito a un altro giorno non vuol dire niente.
       const relativo = oggi && arrivo.minuti <= MINUTI_RELATIVI;
+      const base = baseLineaMappa(arrivo.linea);
+      const intervallo = intervalloDi(arrivo, base);
+      const finestra = intervallo ? [intervallo.basso, intervallo.alto] : null;
+      const nonVisto = oggi && arrivo.tipo !== 'live' && arrivo.minuti >= 0 &&
+        arrivo.minuti <= 2 && coperte.has(base);
+      arrivo.window = finestra;
+      arrivo.confidence = intervallo ? intervallo.confidence : (arrivo.tipo === 'live' ? 1 : null);
+      arrivo.lastSeen = arrivo.tipo === 'live' ? (live.ts || null) : null;
+      arrivo.source = intervallo ? 'storico' : (arrivo.tipo === 'live' ? 'live' : 'orario');
       const tempo = relativo
-        ? (arrivo.minuti <= 0
-          ? 'ora'
-          : Math.max(1, arrivo.minuti) + '<span class="unita">min</span>')
+        ? (finestra
+          ? finestra[0] + '–' + finestra[1] + '<span class="unita">min</span>'
+          : (arrivo.minuti <= 0
+            ? 'ora'
+            : Math.max(1, arrivo.minuti) + '<span class="unita">min</span>'))
         : '<span class="arrivo-alle">' + esc(arrivo.ora) + '</span>';
       const voce = coloreLinea(arrivo.linea);
       const colore = voce
@@ -12251,12 +12457,14 @@
       // La riga dice solo tre cose: linea, quanto manca, direzione. L'avviso a
       // due minuti resta un'icona senza testo; numero del bus, orario e
       // ripetizioni della direzione non aggiungono niente.
-      const quando = relativo
+      const quandoBase = relativo
         ? (arrivo.minuti <= 0 ? 'ora' : Math.max(1, arrivo.minuti) + ' minuti')
         : 'alle ' + arrivo.ora;
-      const nota = arrivo.tipo === 'live' ? 'Tempo reale' : "Secondo l'orario previsto";
+      const quando = (finestra
+        ? 'tra ' + finestra[0] + ' e ' + finestra[1] + ' minuti'
+        : quandoBase) + (nonVisto ? ', non ancora visto' : '');
+      const nota = nonVisto ? 'Non ancora visto' : (arrivo.tipo === 'live' ? 'Tempo reale' : "Secondo l'orario previsto");
       const pedana = arrivo.pedana === true;
-      const base = baseLineaMappa(arrivo.linea);
       const infoBase = perBase.get(base);
       const direzioni = infoBase && infoBase.direzioni ? infoBase.direzioni : [];
       // HelloBus a volte non manda la destinazione. La direzione della linea
@@ -12272,6 +12480,10 @@
         ' data-linea-partenza="' + esc(arrivo.ora) + '"' +
         (fermata ? ' data-linea-fermata="' + esc(fermata.id) + '"' : '') +
         (arrivo.tipo === 'live' ? ' data-live="1"' : '') +
+        ' data-window="' + (finestra ? finestra.join('-') : '') + '"' +
+        ' data-confidence="' + (arrivo.confidence != null ? esc(arrivo.confidence) : '') + '"' +
+        ' data-last-seen="' + (arrivo.lastSeen ? esc(arrivo.lastSeen) : '') + '"' +
+        ' data-source="' + esc(arrivo.source) + '"' +
         ' aria-label="Linea ' + esc(arrivo.linea) + ', ' + esc(quando) +
         (arrivo.destinazione ? ', direzione ' + esc(arrivo.destinazione) : '') +
         (pedana ? ', con pedana' : '') + '">' +
@@ -12283,7 +12495,9 @@
         '<span class="arrivo-nota">' + esc(nota) + '</span>' +
         '</span>' +
         (pedana ? '<span class="arrivo-pedana" title="Pedana presente sul mezzo">' + Icone.svg('accessibility', 14) + '</span>' : '') +
-        '<span class="arrivo-tempo">' + tempo + '</span>' +
+        '<span class="arrivo-tempo"' + (intervallo
+          ? ' title="Intervallo stimato dallo storico: ' + intervallo.n + ' osservazioni"'
+          : '') + '>' + tempo + '</span>' +
         '</button>' +
         '<button type="button" class="arrivo-avviso' + (attivo ? ' attivo' : '') + '" data-azione="avvisa"' +
         ' data-avvisa-linea="' + esc(arrivo.linea) + '" data-avvisa-ora="' + esc(arrivo.ora) + '"' +
@@ -15230,6 +15444,27 @@
           vaiVicino();
           return;
         }
+        if (azione === 'apri-rituale') {
+          const config = ferialeConfig();
+          const da = config.viaggio ? fermataPerId(config.viaggio.da) : null;
+          const a = config.viaggio ? fermataPerId(config.viaggio.a) : null;
+          if (!da || !a) return;
+          ultimaChiaveRiepilogo = '';
+          sel.partenza = da;
+          sel.destinazione = a;
+          impostaInput('partenza');
+          impostaInput('destinazione');
+          aggiornaMarker();
+          salvaTratta();
+          routing.chiave = null;
+          mostraVista('percorso');
+          impostaSheet('meta');
+          inquadra();
+          renderPercorso();
+          calcolaPercorso();
+          aggiornaUrl('push');
+          return;
+        }
         if (azione === 'fermata-usa') {
           const fermata = live.fermata || miniFermata;
           if (fermata) selezionaFermata(pulsante.getAttribute('data-ruolo') || 'partenza', fermata);
@@ -15277,6 +15512,16 @@
         if (azione === 'modifica-percorso') { modificaTrattaPercorso(); return; }
         if (azione === 'salva-viaggio') salvaViaggio();
         if (azione === 'salva-pendolarismo') { salvaPendolarismo(); return; }
+        if (azione === 'convalida-biglietto') {
+          salvaBigliettoAttivo(tariffaCorrente());
+          aggiornaBigliettoUI();
+          return;
+        }
+        if (azione === 'annulla-biglietto') {
+          try { localStorage.removeItem(K_BIGLIETTO); } catch (errore) { /* storage negato */ }
+          aggiornaBigliettoUI();
+          return;
+        }
         if (azione === 'condividi-eta') condividiEta();
         if (azione === 'accetta-alternativa') { accettaRecuperoCambio(); return; }
         if (azione === 'annulla-alternativa') { ignoraRecuperoCambio(); return; }
