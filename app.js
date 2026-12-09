@@ -1712,8 +1712,8 @@
       // trovato la fermata per prefisso o sottostringa.
       else if (Utilita.vicina && q.length >= 4 && Utilita.vicina(nome, q)) tolleranti.push(f);
     });
-    // Il Polo Nord non sta nel dataset: si cerca solo per nome.
-    if (normalizza(SANTA_POLO.nome).includes(q)) inizio.unshift(SANTA_POLO);
+    // Il Polo Nord non sta nel dataset: si cerca solo per nome, a Natale.
+    if (inPeriodoNatale() && normalizza(SANTA_POLO.nome).includes(q)) inizio.unshift(SANTA_POLO);
     return inizio.concat(dentro, tolleranti).slice(0, 14);
   }
 
@@ -12405,7 +12405,11 @@
   function lineeFermataHTML(fermata) {
     const linee = lineeDellaFermata(fermata);
     if (!linee.length) return '<div class="box">Nessuna linea con orari per questa fermata.</div>';
-    return '<div class="linee-fermata">' + linee.map((voce) => {
+    // La linea di Natale sta in cima: in una fermata con molte linee, in fondo
+    // non la vedrebbe nessuno.
+    const ordinate = linee.slice().sort((a, b) =>
+      (b.nome === SANTA.nome ? 1 : 0) - (a.nome === SANTA.nome ? 1 : 0));
+    return '<div class="linee-fermata">' + ordinate.map((voce) => {
       if (voce.nome === SANTA.nome) {
         return '<button type="button" class="linea-riga" data-linea-arrivo="' + esc(SANTA.nome) + '"' +
           ' data-linea-fermata="' + esc(fermata.id) + '"' +
@@ -12906,24 +12910,66 @@
    * ------------------------------------------------------------------ */
   function lineeIndice() {
     if (typeof Linee === 'undefined' || typeof TPERRouting === 'undefined' || !TPERRouting.orari) return null;
+    const natale = inPeriodoNatale();
     const orari = TPERRouting.orari();
-    const indice = orari ? Linee.indice(orari) : new Map();
-    return conSantaExpress(indice);
+    const indice = orari ? Linee.indice(orari) : (natale ? new Map() : null);
+    return indice && natale ? conSantaExpress(indice) : indice;
+  }
+
+  // La Santa Express si vede solo a dicembre, non tutto l'anno.
+  function inPeriodoNatale(adesso) {
+    return (adesso || new Date()).getMonth() === 11;
+  }
+
+  // La linea di Natale passa da ogni fermata: prima Piazza Maggiore, poi
+  // tutte le fermate del dataset, infine il Polo Nord. La lista si costruisce
+  // una volta per dataset, non a ogni disegno.
+  let santaFermateCache = null;
+  let santaFermateFonte = null;
+  function fermateSanta() {
+    if (santaFermateFonte === fermate && santaFermateCache) return santaFermateCache;
+    const visti = new Set();
+    const elenco = [];
+    const aggiungi = (id) => {
+      if (!id || visti.has(id)) return;
+      visti.add(id);
+      elenco.push(id);
+    };
+    aggiungi(SANTA.piazza);
+    (fermate || []).forEach((f) => { if (f) aggiungi(f.id); });
+    aggiungi(SANTA.polo);
+    santaFermateCache = elenco;
+    santaFermateFonte = fermate;
+    return elenco;
   }
 
   // La linea di Natale si aggiunge all'indice solo dentro l'app: niente
   // tracciati, niente tempo reale, niente modifiche ai dati GTFS.
   function conSantaExpress(indice) {
-    if (!indice || indice.has(SANTA.nome)) return indice;
-    const linea = { nome: SANTA.nome, tipo: 3, gruppi: new Map() };
-    linea.gruppi.set(SANTA.nome, {
-      fermate: [SANTA.piazza, SANTA.polo],
+    if (!indice) return indice;
+    const lista = fermateSanta();
+    const linea = indice.get(SANTA.nome);
+    if (linea) {
+      const attuale = linea.gruppi.get(SANTA.nome);
+      if (attuale && attuale.fermate === lista) return indice;
+      linea.gruppi.set(SANTA.nome, {
+        fermate: lista,
+        capolinea: SANTA.polo,
+        offsets: [0],
+        corsa: -1,
+        corse: [{ servizio: -1, inizio: SANTA.partenza, corsa: -1 }]
+      });
+      return indice;
+    }
+    const nuova = { nome: SANTA.nome, tipo: 3, gruppi: new Map() };
+    nuova.gruppi.set(SANTA.nome, {
+      fermate: lista,
       capolinea: SANTA.polo,
-      offsets: [SANTA.partenza, SANTA.arrivo],
+      offsets: [0],
       corsa: -1,
       corse: [{ servizio: -1, inizio: SANTA.partenza, corsa: -1 }]
     });
-    indice.set(SANTA.nome, linea);
+    indice.set(SANTA.nome, nuova);
     return indice;
   }
 
@@ -12978,7 +13024,7 @@
       })
     }));
     // La si trova anche cercando «Natale» o «Babbo Natale», non solo il nome.
-    if (!elenco.some((voce) => voce.nome === SANTA.nome) &&
+    if (inPeriodoNatale() && !elenco.some((voce) => voce.nome === SANTA.nome) &&
         /natale|babbo|polo/.test(normalizza(testo))) {
       elenco.unshift({
         nome: SANTA.nome,
@@ -13199,17 +13245,28 @@
   function santaExpressHTML() {
     const piazza = fermataPerId(SANTA.piazza);
     const nomePiazza = piazza ? nomeFermataBreve(piazza.nome, piazza.tipo) : 'Piazza Maggiore';
+    const lista = fermateSanta();
+    const corrente = lineaVista.fermata ? fermataPerId(lineaVista.fermata) : null;
+    // Se la linea è aperta da una fermata, la timeline parte da lì.
+    const partenza = corrente && corrente.id !== SANTA.polo ? corrente : piazza;
+    const daQui = !!(partenza && corrente && partenza.id === corrente.id);
+    const nomePartenza = partenza ? nomeFermataBreve(partenza.nome, partenza.tipo) : nomePiazza;
+    const metaPartenza = daQui ? 'Anche qui' : 'Partenza';
     return '<div class="linea-testa linea-contesto"><div class="linea-contesto-blocco">' +
       '<div class="linea-titolo-riga"><span class="linea-mezzo">' + Icone.svg('bus-front', 22) + '</span>' +
       '<span class="linea-titolo-badge santa-badge">' + esc(SANTA.nome) + '</span>' +
       '<h2 class="linea-nome">Polo Nord</h2></div>' +
-      '<p class="linea-pos">' + esc(nomePiazza) + ' → Polo Nord · solo il 25 dicembre, a mezzanotte</p>' +
+      '<p class="linea-pos">' + esc(nomePiazza) + ' → Polo Nord · ferma in tutte le ' + lista.length +
+      ' fermate · solo il 25 dicembre, a mezzanotte</p>' +
       '</div></div>' +
       '<ol class="linea-fermate linea-timeline santa-timeline">' +
-      '<li><button type="button" class="linea-fermata" data-fermata-linea="' + esc(SANTA.piazza) + '">' +
-      '<span class="linea-testo"><span class="linea-stop">' + esc(nomePiazza) + '</span>' +
-      '<span class="linea-meta">Partenza · 25 dicembre</span></span>' +
+      '<li' + (daQui ? ' class="corrente"' : '') + '><button type="button" class="linea-fermata" data-fermata-linea="' +
+      esc(partenza ? partenza.id : SANTA.piazza) + '">' +
+      '<span class="linea-testo"><span class="linea-stop">' + esc(nomePartenza) + '</span>' +
+      '<span class="linea-meta">' + esc(metaPartenza) + ' · 25 dicembre</span></span>' +
       '<span class="linea-ora">00:00</span></button></li>' +
+      '<li class="santa-tutte"><span class="linea-testo"><span class="linea-stop">… e tutte le altre fermate</span>' +
+      '<span class="linea-meta">Basta salire: passa di qui</span></span></li>' +
       '<li class="capolinea"><button type="button" class="linea-fermata" data-fermata-linea="' + esc(SANTA.polo) + '">' +
       '<span class="linea-testo"><span class="linea-stop">Polo Nord</span>' +
       '<span class="linea-meta">Arrivo · con la slitta</span></span>' +
