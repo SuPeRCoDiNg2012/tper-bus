@@ -9580,6 +9580,14 @@
     if (meta) meta.textContent = metaFermata(f);
     const arrivi = $('mini-arrivi');
     if (arrivi) arrivi.innerHTML = prossimiPassaggiHTML(f);
+    // Gli orari possono non essere ancora in memoria: la card si apre subito e
+    // si riempie quando arrivano, invece di restare su «Orari non disponibili».
+    if (arrivi && typeof TPERRouting !== 'undefined' && TPERRouting.disponibile &&
+        !TPERRouting.disponibile()) {
+      caricaOrari().then(() => {
+        if (miniFermata === f) arrivi.innerHTML = prossimiPassaggiHTML(f);
+      }).catch(() => { /* resta «Orari non disponibili» */ });
+    }
     box.hidden = false;
     document.body.classList.add('contesto-fermata');
     impostaContesto('fermata');

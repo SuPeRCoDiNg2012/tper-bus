@@ -607,6 +607,13 @@ test('senza il modulo dell’intelligenza il criterio combinato non inventa pesi
   assert.equal(routing.migliore([uno, due], { criterio: 'combinato' }), due);
 });
 
+test('senza orari caricati i servizi del giorno sono un elenco vuoto', () => {
+  // Primo tocco su una fermata prima che gli orari siano in memoria: il motore
+  // non deve lanciare un errore, o la scheda della fermata non si apre.
+  assert.equal(TPERRouting.disponibile(), false);
+  assert.deepEqual(TPERRouting.serviziDelGiorno('20261210'), []);
+});
+
 test('il criterio «meno cammino» usa i metri a piedi, non il costo combinato', () => {
   const corto = { punteggio: { tempoTotale: 900, metriCammino: 120, costoOttimizzato: 500, costoCombinato: 480 } };
   const lungo = { punteggio: { tempoTotale: 880, metriCammino: 900, costoOttimizzato: 450, costoCombinato: 430 } };

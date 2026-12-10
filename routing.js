@@ -130,6 +130,10 @@
   }
 
   function serviziAttivi(chiave) {
+    // Dataset non ancora caricato: nessun servizio del giorno. Senza questa
+    // uscita il primo tocco su una fermata andava in errore e la scheda non
+    // si apriva.
+    if (!dati) return new Set();
     const data = new Date(
       parseInt(chiave.slice(0, 4), 10),
       parseInt(chiave.slice(4, 6), 10) - 1,
