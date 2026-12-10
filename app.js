@@ -13647,12 +13647,13 @@
         esc(partenza ? partenza.id : '') + '">Orari a ' + esc(nomePartenza) + '</button></div>' + nota;
     }
     // Servizio senza fermata simbolica: scheda corta con la sola corsa.
+    const quante = servizio.stops === 'all' ? 'Tutte le fermate' : lista.length + ' fermate';
     return '<div class="linea-testa linea-contesto"><div class="linea-contesto-blocco">' +
       '<div class="linea-titolo-riga"><span class="linea-mezzo">' + Icone.svg('bus-front', 22) + '</span>' +
       '<span class="linea-titolo-badge servizio-badge" style="--servizio-colore:' +
       esc(servizio.color || '#0B6B3A') + '">' + esc(servizio.name) + '</span>' + lettera +
       '<h2 class="linea-nome">' + esc(destinazione) + '</h2></div>' +
-      '<p class="linea-pos">' + lista.length + ' fermate · solo il ' + esc(data) + ', ' + esc(quando) + '</p>' +
+      '<p class="linea-pos">' + esc(quante) + ' · solo il ' + esc(data) + ', ' + esc(quando) + '</p>' +
       '</div></div>' +
       '<ol class="linea-fermate linea-timeline servizio-timeline">' +
       '<li class="corrente"><span class="linea-testo"><span class="linea-stop">' + esc(data) + '</span>' +

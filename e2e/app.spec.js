@@ -1231,6 +1231,32 @@ test('Halloween Express compare ovunque solo il 30 e 31 ottobre', async ({ page 
   await expect(page.locator('#pannello-fermata-linee')).not.toContainText('HALLOWEEN EXPRESS');
 });
 
+test('Stelle Express compare solo la notte di San Lorenzo', async ({ page }) => {
+  await senzaRete(page);
+  await page.clock.setFixedTime(new Date('2026-08-10T22:00:00'));
+  for (const id of ['100', '2', '10002']) {
+    await page.goto('/?fermata=' + id);
+    await expect(page.locator('#vista-orari')).toBeVisible({ timeout: 20000 });
+    await page.getByRole('tab', { name: 'Linee' }).click();
+    await expect(page.locator('#pannello-fermata-linee')).toContainText('STELLE EXPRESS');
+  }
+
+  await page.clock.setFixedTime(new Date('2026-08-11T12:00:00'));
+  await page.goto('/?fermata=100');
+  await expect(page.locator('#vista-orari')).toBeVisible({ timeout: 20000 });
+  await page.getByRole('tab', { name: 'Linee' }).click();
+  await expect(page.locator('#pannello-fermata-linee')).not.toContainText('STELLE EXPRESS');
+});
+
+test('San Valentino Express ora è attivo a febbraio', async ({ page }) => {
+  await senzaRete(page);
+  await page.clock.setFixedTime(new Date('2026-02-14T12:00:00'));
+  await page.goto('/?fermata=100');
+  await expect(page.locator('#vista-orari')).toBeVisible({ timeout: 20000 });
+  await page.getByRole('tab', { name: 'Linee' }).click();
+  await expect(page.locator('#pannello-fermata-linee')).toContainText('SAN VALENTINO EXPRESS');
+});
+
 test('la scorciatoia Casa apre gli arrivi della fermata di casa', async ({ page }) => {
   await senzaRete(page);
   await page.addInitScript(() => {

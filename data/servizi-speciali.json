@@ -121,6 +121,141 @@
       "keywords": ["maratona", "stadio", "corsa"]
     },
     {
+      "id": "primavera",
+      "enabled": true,
+      "name": "PRIMAVERA EXPRESS",
+      "color": "#4D7C0F",
+      "badge": "G",
+      "window": { "from": "03-20", "to": "03-20" },
+      "stops": "all",
+      "destination": "Giardini Margherita",
+      "runs": [
+        { "departure": "03-20T07:30", "note": "Equinozio di primavera" }
+      ],
+      "note": "Il primo giro della stagione. Non ufficiale.",
+      "keywords": ["primavera", "equinozio", "giardini"]
+    },
+    {
+      "id": "estate",
+      "enabled": true,
+      "name": "ESTATE EXPRESS",
+      "color": "#B45309",
+      "badge": "E",
+      "window": { "from": "06-21", "to": "06-21" },
+      "stops": "all",
+      "destination": "Colli Bolognesi",
+      "runs": [
+        { "departure": "06-21T19:00", "note": "Solstizio d’estate" }
+      ],
+      "note": "La sera più lunga dell’anno. Non ufficiale.",
+      "keywords": ["estate", "solstizio", "colli"]
+    },
+    {
+      "id": "autunno",
+      "enabled": true,
+      "name": "AUTUNNO EXPRESS",
+      "color": "#9A3412",
+      "badge": "A",
+      "window": { "from": "09-22", "to": "09-22" },
+      "stops": "all",
+      "destination": "Giardini Margherita",
+      "runs": [
+        { "departure": "09-22T18:00", "note": "Equinozio d’autunno" }
+      ],
+      "note": "Foglie a bordo. Non ufficiale.",
+      "keywords": ["autunno", "equinozio", "foglie"]
+    },
+    {
+      "id": "inverno",
+      "enabled": true,
+      "name": "INVERNO EXPRESS",
+      "color": "#1D4ED8",
+      "badge": "I",
+      "window": { "from": "12-21", "to": "12-21" },
+      "stops": "all",
+      "destination": "Piazza Maggiore",
+      "runs": [
+        { "departure": "12-21T16:30", "note": "Solstizio d’inverno" }
+      ],
+      "note": "Il giro più corto dell’anno. Non ufficiale.",
+      "keywords": ["inverno", "solstizio", "natale"]
+    },
+    {
+      "id": "san-giovanni",
+      "enabled": true,
+      "name": "SAN GIOVANNI EXPRESS",
+      "color": "#A21CAF",
+      "badge": "J",
+      "window": { "from": "06-24", "to": "06-24" },
+      "stops": "all",
+      "destination": "Porta Saragozza",
+      "runs": [
+        { "departure": "06-24T20:00", "note": "Notte di San Giovanni" }
+      ],
+      "note": "La notte dei falò. Non ufficiale.",
+      "keywords": ["san giovanni", "giugno", "falò"]
+    },
+    {
+      "id": "san-martino",
+      "enabled": true,
+      "name": "SAN MARTINO EXPRESS",
+      "color": "#7C2D12",
+      "badge": "Z",
+      "window": { "from": "11-11", "to": "11-11" },
+      "stops": "all",
+      "destination": "Colli Bolognesi",
+      "runs": [
+        { "departure": "11-11T17:00", "note": "Estate di San Martino" }
+      ],
+      "note": "Un’ultima giornata di sole. Non ufficiale.",
+      "keywords": ["san martino", "novembre", "colli"]
+    },
+    {
+      "id": "stelle",
+      "enabled": true,
+      "name": "STELLE EXPRESS",
+      "color": "#3730A3",
+      "badge": "T",
+      "window": { "from": "08-10", "to": "08-10" },
+      "stops": "all",
+      "destination": "Colli Bolognesi",
+      "runs": [
+        { "departure": "08-10T22:00", "note": "Notte di San Lorenzo" }
+      ],
+      "note": "Corse per chi guarda in su. Non ufficiale.",
+      "keywords": ["stelle", "san lorenzo", "colli", "agosto"]
+    },
+    {
+      "id": "vigilia",
+      "enabled": true,
+      "name": "VIGILIA EXPRESS",
+      "color": "#0F766E",
+      "badge": "Y",
+      "window": { "from": "12-24", "to": "12-24" },
+      "stops": "all",
+      "destination": "Piazza Maggiore",
+      "runs": [
+        { "departure": "12-24T22:00", "note": "Vigilia di Natale" }
+      ],
+      "note": "Un giro prima della mezzanotte. Non ufficiale.",
+      "keywords": ["vigilia", "natale", "mezzanotte"]
+    },
+    {
+      "id": "san-valentino",
+      "enabled": true,
+      "name": "SAN VALENTINO EXPRESS",
+      "color": "#C2185B",
+      "badge": "V",
+      "window": { "from": "02-13", "to": "02-15" },
+      "stops": "all",
+      "destination": "Piazza Maggiore",
+      "runs": [
+        { "departure": "02-14T19:00", "note": "San Valentino" }
+      ],
+      "note": "Due biglietti, un solo giro. Non ufficiale.",
+      "keywords": ["valentino", "amore", "febbraio"]
+    },
+    {
       "id": "befana",
       "enabled": false,
       "name": "BEFANA EXPRESS",
@@ -134,21 +269,6 @@
       ],
       "note": "Pronta da attivare a gennaio. Non ufficiale.",
       "keywords": ["befana", "epifania"]
-    },
-    {
-      "id": "san-valentino",
-      "enabled": false,
-      "name": "SAN VALENTINO EXPRESS",
-      "color": "#C2185B",
-      "badge": "V",
-      "window": { "from": "02-13", "to": "02-15" },
-      "stops": "all",
-      "destination": "Piazza Maggiore",
-      "runs": [
-        { "departure": "02-14T19:00", "note": "San Valentino" }
-      ],
-      "note": "Pronta da attivare a febbraio. Non ufficiale.",
-      "keywords": ["valentino", "amore"]
     },
     {
       "id": "pasqua",
@@ -209,6 +329,36 @@
       ],
       "note": "Finestra evento, da impostare a mano. Non ufficiale.",
       "keywords": ["motor show", "fiera", "auto"]
+    },
+    {
+      "id": "san-giuseppe",
+      "enabled": false,
+      "name": "SAN GIUSEPPE EXPRESS",
+      "color": "#166534",
+      "badge": "U",
+      "window": { "from": "03-19", "to": "03-19" },
+      "stops": "all",
+      "destination": "Porta Saragozza",
+      "runs": [
+        { "departure": "03-19T17:00", "note": "Festa di San Giuseppe" }
+      ],
+      "note": "Pronta da attivare a marzo. Non ufficiale.",
+      "keywords": ["san giuseppe", "marzo", "papà"]
+    },
+    {
+      "id": "immacolata",
+      "enabled": false,
+      "name": "IMMACOLATA EXPRESS",
+      "color": "#1E3A8A",
+      "badge": "D",
+      "window": { "from": "12-08", "to": "12-08" },
+      "stops": "all",
+      "destination": "Piazza Maggiore",
+      "runs": [
+        { "departure": "12-08T10:00", "note": "Immacolata" }
+      ],
+      "note": "Pronta da attivare a dicembre. Non ufficiale.",
+      "keywords": ["immacolata", "dicembre"]
     }
   ]
 }
