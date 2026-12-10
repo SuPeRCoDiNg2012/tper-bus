@@ -3,8 +3,8 @@
 // Le richieste verso altri domini (mappa, relay degli orari live) non vengono intercettate:
 // gli orari in tempo reale non devono mai arrivare dalla cache.
 
-const CACHE_STATICA = 'muovi-bologna-static-v364';
-const CACHE_DATI = 'muovi-bologna-data-v364';
+const CACHE_STATICA = 'muovi-bologna-static-v366';
+const CACHE_DATI = 'muovi-bologna-data-v366';
 // Mappa: cache non versionata, così la zona salvata sopravvive agli aggiornamenti
 // dell'app. Non entra in pulisciCacheVecchie (che guarda solo i nomi -vN).
 const CACHE_MAPPA = 'muovi-bologna-mappa';
@@ -24,6 +24,7 @@ const ASSET_STATICI = [
   './pluscode.js',
   './voce.js',
   './stato-servizi.js',
+  './deviazioni.js',
   './mappa-cache.js',
   './routing.js',
   './posizioni.js',
@@ -70,6 +71,7 @@ const ASSET_DATI = [
   './data/tracciati.json',
   './data/tracciati.json.gz',
   './data/avvisi.json',
+  './data/notizie.json',
   './data/servizi-speciali.json',
   './data/accessibilita.json',
   './data/accessibilita-live.json',
@@ -318,6 +320,7 @@ self.addEventListener('fetch', (event) => {
     url.pathname.endsWith('/migliorie.js') ||
     url.pathname.endsWith('/indirizzi.js') || url.pathname.endsWith('/pluscode.js') ||
     url.pathname.endsWith('/voce.js') || url.pathname.endsWith('/stato-servizi.js') ||
+    url.pathname.endsWith('/deviazioni.js') ||
     url.pathname.endsWith('/mappa-cache.js') || url.pathname.endsWith('/vista-percorso.js') ||
     url.pathname.endsWith('/icone.js') || url.pathname.endsWith('/push.js') ||
     url.pathname.endsWith('/vendor/maplibre-gl.js') || url.pathname.endsWith('/vendor/maplibre-gl.css') ||

@@ -1,0 +1,400 @@
+{
+  "schema": 1,
+  "aggiornato": "2026-12-10",
+  "fonti": [
+    {
+      "id": "prima-pagina",
+      "nome": "Prima pagina",
+      "url": "https://www.tper.it/rss.xml",
+      "ok": true,
+      "errore": "",
+      "notizie": 34
+    },
+    {
+      "id": "bologna",
+      "nome": "Bologna",
+      "url": "https://www.tper.it/taxonomy/term/33/all/rss.xml",
+      "ok": true,
+      "errore": "",
+      "notizie": 5
+    },
+    {
+      "id": "ferrara",
+      "nome": "Ferrara",
+      "url": "https://www.tper.it/taxonomy/term/34/all/rss.xml",
+      "ok": true,
+      "errore": "",
+      "notizie": 1
+    },
+    {
+      "id": "ferrovia",
+      "nome": "Linee ferroviarie",
+      "url": "https://www.tper.it/linee-ferroviarie/rss.xml",
+      "ok": true,
+      "errore": "",
+      "notizie": 0
+    }
+  ],
+  "notizie": [
+    {
+      "id": "tper-775f33b45c06",
+      "titolo": "Sciopero generale nazionale di venerdì 4 dicembre: modalità per i servizi Tper",
+      "link": "https://www.tper.it/sciopero4dicembre2026",
+      "data": "2026-11-24",
+      "fonte": "Prima pagina",
+      "fonteId": "prima-pagina",
+      "sommario": "SERVIZI DI BUS TPER DI BOLOGNA E FERRARA NON GARANTITI DALLE ORE 8.30 ALLE ORE 16.30 E DALLE ORE 19.30 A FINE SERVIZIO"
+    },
+    {
+      "id": "tper-8af4c4cdaa02",
+      "titolo": "Sciopero generale nazionale CGIL di venerdì 20 novembre: modalità per i servizi Tper",
+      "link": "https://www.tper.it/sciopero20novembre2026",
+      "data": "2026-11-13",
+      "fonte": "Prima pagina",
+      "fonteId": "prima-pagina",
+      "sommario": "Servizi di bus Tper di Bologna e Ferrara non garantiti dalle ore 8:30 alle 16:30 e dalle ore 19:30 a fine servizio Per venerdì 20 novembre l’organizzazione sindacale CGIL ha proclamato uno sciopero generale nazionale di…"
+    },
+    {
+      "id": "tper-9e7aea36cb04",
+      "titolo": "Programma Idrogeno - PNRR / AGGIORNAMENTO",
+      "link": "https://www.tper.it/content/programma-idrogeno-pnrr-aggiornamento",
+      "data": "2026-10-28",
+      "fonte": "Prima pagina",
+      "fonteId": "prima-pagina",
+      "sommario": "PROSEGUE L'INSERIMENTO DI BUS A IDEOGENO IN LINEA PER DUE INCONVENIENTI TECNICI IL CRONOPROGRAMMA REGISTRA 30 GIORNI DI RITARDO Tper prosegue il percorso di messa in esercizio progressivo dei 127 autobus a idrogeno già…"
+    },
+    {
+      "id": "tper-d91e81cf50ef",
+      "titolo": "Commemorazione dei defunti: potenziati i servizi di bus per tre cimiteri",
+      "link": "https://www.tper.it/cimiteri2026",
+      "data": "2026-10-20",
+      "fonte": "Prima pagina",
+      "fonteId": "prima-pagina",
+      "sommario": "A Bologna sabato 31 ottobre e lunedì 2 novembre sarà attiva la linea 76 per il cimitero della Certosa; nei giorni 1 e 2 novembre servizi dedicati di bus per i cimiteri di Imola e Porretta Terme"
+    },
+    {
+      "id": "tper-08a4d15ca530",
+      "titolo": "Giro dell’Emilia 2026: deviazioni e modifiche al servizio di sabato 3 ottobre",
+      "link": "https://www.tper.it/giro-emilia-2026-deviazioni-bus",
+      "data": "2026-09-30",
+      "fonte": "Prima pagina",
+      "fonteId": "prima-pagina",
+      "sommario": ""
+    },
+    {
+      "id": "tper-3e4cc60acf88",
+      "titolo": "Insieme per il lavoro: fino all'11 ottobre aperte le candidature per il corso gratuito per autisti di bus",
+      "link": "https://www.tper.it/content/insieme-il-lavoro-fino-all11-ottobre-aperte-le-candidature-il-corso-gratuito-autisti-di-bus",
+      "data": "2026-09-22",
+      "fonte": "Prima pagina",
+      "fonteId": "prima-pagina",
+      "sommario": "Autisti di bus: nuova edizione del corso gratuito per lavorare in Tper. Candidature aperte fino a domenica 11 ottobre Il corso è promosso da Insieme per il lavoro, Tper e la Fondazione Aldini Valeriani Partirà a…"
+    },
+    {
+      "id": "tper-1e206691bc62",
+      "titolo": "Carta del docente, disponibile la vendita online dei titoli Tper",
+      "link": "https://www.tper.it/news/carta-del-docente-online",
+      "data": "2026-09-17",
+      "fonte": "Bologna",
+      "fonteId": "bologna",
+      "sommario": "Da oggi è possibile utilizzare la Carta del docente per acquistare titoli di viaggio Tper nei bacini di Bologna e Ferrara . Tper ha completato sia la registrazione presso il portale nazionale del Ministero sia le…"
+    },
+    {
+      "id": "tper-f31d97554a08",
+      "titolo": "Martedì 15 settembre in vigore l'orario invernale Tper: le principali novità",
+      "link": "https://www.tper.it/content/martedi-15-settembre-vigore-lorario-invernale-tper-le-principali-novita",
+      "data": "2026-09-13",
+      "fonte": "Prima pagina",
+      "fonteId": "prima-pagina",
+      "sommario": "Come ogni anno, la prima campanella delle scuole trova pronti gli studenti, che riprendono le lezioni, ma anche i bus Tper, che ritornano a pieno regime dopo la riduzione estiva dei servizi"
+    },
+    {
+      "id": "tper-d9da046f1ea9",
+      "titolo": "Dal 15 settembre è attiva la linea 449 (S. Giorgio di Piano SFM - Z.I. Bentivoglio - Ca' de Fabbri - Z.I. Minerbio)",
+      "link": "https://www.tper.it/nuova-linea-449-dal-15-09-2026",
+      "data": "2026-09-08",
+      "fonte": "Prima pagina",
+      "fonteId": "prima-pagina",
+      "sommario": "Martedì 15 settembre entra in funzione la nuova linea 449 che, dal lunedì al venerdì, collega la stazione di San Giorgio di Piano con l’Ospedale e la zona industriale di Bentivoglio, Cà de Fabbri e la zona industriale…"
+    },
+    {
+      "id": "tper-e840ba87e311",
+      "titolo": "San Benedetto Val di Sambro: abbonamento bus agevolato per raggiungere la stazione",
+      "link": "https://www.tper.it/news/abbonamento-bus-agevolato-san-benedetto-vds",
+      "data": "2026-08-17",
+      "fonte": "Bologna",
+      "fonteId": "bologna",
+      "sommario": "Dal 1° settembre 2026 , in seguito alla temporanea chiusura per lavori del parcheggio della stazione ferroviaria di San Benedetto Val di Sambro , sarà disponibile un’agevolazione per favorire l’utilizzo del bus per…"
+    },
+    {
+      "id": "tper-3813fe255aab",
+      "titolo": "Martedì 28 luglio: breve chiusura del call center",
+      "link": "https://www.tper.it/content/martedi-28-luglio-breve-chiusura-del-call-center",
+      "data": "2026-07-27",
+      "fonte": "Prima pagina",
+      "fonteId": "prima-pagina",
+      "sommario": "Nella giornata di martedì 28 luglio , il call center resterà chiuso al pubblico dalle ore 13:20 alle ore 13:40 per consentire lo svolgimento di alcuni aggiornamenti tecnici. Il servizio riprenderà regolarmente al…"
+    },
+    {
+      "id": "tper-7f55aaabd672",
+      "titolo": "Ferrara, sospensione temporanea della vendita in biglietteria",
+      "link": "https://www.tper.it/content/ferrara-sospensione-temporanea-della-vendita-biglietteria",
+      "data": "2026-07-20",
+      "fonte": "Prima pagina",
+      "fonteId": "prima-pagina",
+      "sommario": "A causa di un’interruzione della fornitura di energia elettrica, necessaria per consentire lavori di manutenzione, martedì 21 giugno la biglietteria di Ferrara sospenderà le attività di vendita dalle ore 8:30 alle ore…"
+    },
+    {
+      "id": "tper-94ce3da4228c",
+      "titolo": "Shareholders approve Tper’s financial statements",
+      "link": "https://www.tper.it/content/shareholders-approve-tpers-financial-statements",
+      "data": "2026-07-20",
+      "fonte": "Prima pagina",
+      "fonteId": "prima-pagina",
+      "sommario": "The company’s profit has been fully allocated to reserves to further strengthen Tper’s economic and financial solidity and support its investment capacity for future challenges in sustainable mobility, digitalisation…"
+    },
+    {
+      "id": "tper-46845bd7bef3",
+      "titolo": "Deviazione linea extraurbana 345 S.M.Codifiume – Molinella – Ferrara",
+      "link": "https://www.tper.it/content/deviazione-linea-extraurbana-345-smcodifiume-molinella-ferrara",
+      "data": "2026-07-16",
+      "fonte": "Ferrara",
+      "fonteId": "ferrara",
+      "sommario": "A seguito del provvedimento assunto dalla Città Metropolitana di Bologna che, a partire dal giorno 16 luglio 2026, vieta il transito ai veicoli superiori a 7.5 Ton sulla SP5 tra Alberino e Molinella in corrispondenza di…"
+    },
+    {
+      "id": "tper-5e0c779396c0",
+      "titolo": "Concerto di Zucchero a Bologna: servizi bus potenziati dalla Stazione allo Stadio",
+      "link": "https://www.tper.it/zucchero-2026",
+      "data": "2026-07-02",
+      "fonte": "Prima pagina",
+      "fonteId": "prima-pagina",
+      "sommario": "In occasione del concerto di Zucchero , lunedì 6 luglio sarà effettuato un servizio supplementare di bus dal piazzale antistante la Stazione Centrale di Bologna con corse ogni 20 minuti attive dalle ore 17:00 alle ore…"
+    },
+    {
+      "id": "tper-b4bc1d552480",
+      "titolo": "Deviazioni Massarenti dal 29 giugno",
+      "link": "https://www.tper.it/news/deviazioni-massarenti",
+      "data": "2026-06-24",
+      "fonte": "Prima pagina",
+      "fonteId": "prima-pagina",
+      "sommario": "Interessate le linee 14, 25, 36, 60, 61, 89, 94, 99, 200, 205, 206, 211, 237, 242, 243, 257, 273, N4, N8 e sostitutivo FBP A causa dei lavori di rifacimento del sottofondo stradale in via Massarenti , nel tratto…"
+    },
+    {
+      "id": "tper-cd51d91fef45",
+      "titolo": "Concerti di Max Pezzali a Bologna: servizi di bus potenziati dalla Stazione allo Stadio",
+      "link": "https://www.tper.it/max-pezzali-2026",
+      "data": "2026-06-23",
+      "fonte": "Prima pagina",
+      "fonteId": "prima-pagina",
+      "sommario": "In occasione dei due concerti di Max Pezzali , sabato 27 e domenica 28 giugno , sarà effettuato un servizio supplementare di bus dal piazzale antistante la Stazione Centrale di Bologna con corse ogni 20 minuti attive…"
+    },
+    {
+      "id": "tper-5a637ad762d0",
+      "titolo": "Lunedì 15 giugno SCIOPERO di 8 dei dipendenti Tper del bacino di Bologna",
+      "link": "https://www.tper.it/sciopero15giugno2026",
+      "data": "2026-06-14",
+      "fonte": "Prima pagina",
+      "fonteId": "prima-pagina",
+      "sommario": "SERVIZI DI BUS TPER NON GARANTITI DALLE ORE 8.30 ALLE ORE 16.30 NEL BACINO METROPOLITANO DI"
+    },
+    {
+      "id": "tper-dae2109da790",
+      "titolo": "Concerto di Tiziano Ferro a Bologna: servizi bus potenziati dalla Stazione allo Stadio",
+      "link": "https://www.tper.it/tizianoferro2026",
+      "data": "2026-06-11",
+      "fonte": "Prima pagina",
+      "fonteId": "prima-pagina",
+      "sommario": "In occasione del concerto di Tiziano Ferro , domenica 14 giugno, sarà effettuato un servizio supplementare di bus dal piazzale antistante la Stazione Centrale di Bologna con corse ogni 20 minuti attive dalle ore 17:00…"
+    },
+    {
+      "id": "tper-59b598f32bf9",
+      "titolo": "I conti del 2025 confermano la solidità di Tper",
+      "link": "https://www.tper.it/2025-accounts-confirm-Tper-financial-solidity",
+      "data": "2026-06-11",
+      "fonte": "Prima pagina",
+      "fonteId": "prima-pagina",
+      "sommario": "Il progetto di bilancio, che sarà sottoposto all’approvazione dei Soci, segna un utile di 12 milioni: la performance beneficia di partite straordinarie non ripetibili frutto di un approccio contabile e gestionale…"
+    },
+    {
+      "id": "tper-baf940b9ae00",
+      "titolo": "Run 5.30 Bologna: deviazioni bus il 12 giugno 2026",
+      "link": "https://www.tper.it/news/run-530-deviazioni-bus-bologna-12-giugno-2026",
+      "data": "2026-06-10",
+      "fonte": "Prima pagina",
+      "fonteId": "prima-pagina",
+      "sommario": "Dalle 4.00 alle 7.00 di venerdì 12 giugno 2026 alcune linee bus modificheranno il proprio percorso per consentire lo svolgimento della manifestazione podistica Run 5.30 nel centro di"
+    },
+    {
+      "id": "tper-f8e142bc17d0",
+      "titolo": "Concerto dei Metallica a Bologna: deviazioni bus e servizio supplementare dalla Stazione",
+      "link": "https://www.tper.it/metallica2026",
+      "data": "2026-06-01",
+      "fonte": "Prima pagina",
+      "fonteId": "prima-pagina",
+      "sommario": "Mercoledì 3 giugno, in occasione del concerto dei Metallica , sarà attivato un servizio supplementare di bus per raggiungere lo Stadio. Le corse partiranno dal piazzale antistante la Stazione Centrale di Bologna e…"
+    },
+    {
+      "id": "tper-0c45e5d1987b",
+      "titolo": "Hydrogen buses make their Bologna debut",
+      "link": "https://www.tper.it/hydrogen-buses-make-their-Bologna-debut",
+      "data": "2026-05-25",
+      "fonte": "Prima pagina",
+      "fonteId": "prima-pagina",
+      "sommario": "Bologna, 25 May 2026 Zero-emission mobility continues to gather pace Hydrogen buses make their Bologna debut today With the authorisation process for the advanced refuelling facility at the Via Battindarno depot…"
+    },
+    {
+      "id": "tper-564797d5b330",
+      "titolo": "Sciopero generale nazionale di venerdì 29 maggio: modalità per i servizi Tper",
+      "link": "https://www.tper.it/sciopero29maggio2026",
+      "data": "2026-05-15",
+      "fonte": "Prima pagina",
+      "fonteId": "prima-pagina",
+      "sommario": "I servizi bus Tper di Bologna e Ferrara potrebbero non essere garantiti dalle 8.30 alle 16.30 e dalle 19.30 a fine servizio"
+    },
+    {
+      "id": "tper-a42c23ee5ff9",
+      "titolo": "Modifiche della vialità per la 9ª tappa del Giro d’Italia",
+      "link": "https://www.tper.it/news/giro-italia-2026",
+      "data": "2026-05-14",
+      "fonte": "Prima pagina",
+      "fonteId": "prima-pagina",
+      "sommario": "n occasione dello svolgimento della 9ª tappa del 109° Giro d’Italia , con partenza da Cervia e arrivo al Corno alle Scale, nelle giornate di sabato 16, domenica 17 e lunedì 18 maggio 2026 sono previste modifiche alla…"
+    },
+    {
+      "id": "tper-194ea4db0cdb",
+      "titolo": "Sciopero generale nazionale USB di lunedì 18 maggio: modalità per i servizi Tper",
+      "link": "https://www.tper.it/sciopero18maggio2026",
+      "data": "2026-05-08",
+      "fonte": "Prima pagina",
+      "fonteId": "prima-pagina",
+      "sommario": "SERVIZI DI BUS TPER DI BOLOGNA E FERRARA NON GARANTITI DALLE ORE 8.30 ALLE ORE 16.30 E DALLE ORE 19.30 A FINE SERVIZIO Per l’intera giornata di lunedì 18 maggio l’organizzazione sindacale USB ha proclamato uno sciopero…"
+    },
+    {
+      "id": "tper-bfc463aaba5f",
+      "titolo": "TICO arriva a Bologna: scienza e tecnologia nei quartieri",
+      "link": "https://www.tper.it/news/tico",
+      "data": "2026-05-04",
+      "fonte": "Prima pagina",
+      "fonteId": "prima-pagina",
+      "sommario": "Tper tra i partner del progetto"
+    },
+    {
+      "id": "tper-09c64b0f0d72",
+      "titolo": "17 Aprile 2026: Giornata mondiale del trasporto pubblico",
+      "link": "https://www.tper.it/news/giornata-mondiale-trasporto-pubblico",
+      "data": "2026-04-14",
+      "fonte": "Prima pagina",
+      "fonteId": "prima-pagina",
+      "sommario": ""
+    },
+    {
+      "id": "tper-f801b98e016d",
+      "titolo": "Callcenter Tper non raggiungibile per intervento programmato, giovedi 02 aprile",
+      "link": "https://www.tper.it/content/callcenter-tper-non-raggiungibile-intervento-programmato-giovedi-02-aprile",
+      "data": "2026-04-01",
+      "fonte": "Prima pagina",
+      "fonteId": "prima-pagina",
+      "sommario": "Per un intervento programmato il callcenter Tper che risponde allo 051 290290 non sarà raggiungibile dalle ore 13:00 alle ore 14:00 del 02/04/2026"
+    },
+    {
+      "id": "tper-3eaab13e4f54",
+      "titolo": "Servizio invernale non scolastico: variazioni dal 2 al 7 aprile 2026",
+      "link": "https://www.tper.it/news/variazioni-servizio-invernale-non-scolastico-bologna-aprile-2026",
+      "data": "2026-03-26",
+      "fonte": "Prima pagina",
+      "fonteId": "prima-pagina",
+      "sommario": "Dal 2 al 7 aprile 2026 è attivo il servizio invernale non scolastico . Durante questo periodo il servizio è adattato alla sospensione delle attività scolastiche"
+    },
+    {
+      "id": "tper-960dd0df405a",
+      "titolo": "Incidenti di martedì 17 marzo sulla linea 19",
+      "link": "https://www.tper.it/incidenti-17-marzo",
+      "data": "2026-03-18",
+      "fonte": "Prima pagina",
+      "fonteId": "prima-pagina",
+      "sommario": "In relazione agli incidenti che nella mattinata di martedì 17 marzo a Bologna hanno interessato due bus Tper della linea 19, l'azienda esprime vicinanza e conforto ai conducenti coinvolti negli episodi e a tutte le…"
+    },
+    {
+      "id": "tper-5fe02a2d0f9e",
+      "titolo": "Referendum del 22 e 23 marzo: attiva la navetta 941 per il Rosa Luxemburg",
+      "link": "https://www.tper.it/referendum2026",
+      "data": "2026-03-18",
+      "fonte": "Prima pagina",
+      "fonteId": "prima-pagina",
+      "sommario": "Al fine di consentire un’opportunità di trasporto pubblico a chi si deve recare ai seggi referendari attivi presso l’I.I.S. Rosa Luxemburg, Tper ha istituito, come di consuetudine per ogni consultazione elettorale, la…"
+    },
+    {
+      "id": "tper-ac86daadf6bb",
+      "titolo": "Seconda edizione del Forum dei giovani e delle giovani per il trasporto pubblico",
+      "link": "https://www.tper.it/forum-giovani-tpl-2026",
+      "data": "2026-03-16",
+      "fonte": "Prima pagina",
+      "fonteId": "prima-pagina",
+      "sommario": "150 studenti al Tecnopolo DAMA a confronto con gli esperti Tper e con la presidente Gualtieri, in vista della prima Giornata Mondiale del Trasporto Pubblico Il trasporto pubblico urbano non è fatto solo di linee, orari…"
+    },
+    {
+      "id": "tper-cba1302c4ceb",
+      "titolo": "Variazioni di percorso nel centro di Bologna da lunedì 23 marzo",
+      "link": "https://www.tper.it/variazioni-bus-dal-23-marzo-2026",
+      "data": "2026-03-16",
+      "fonte": "Prima pagina",
+      "fonteId": "prima-pagina",
+      "sommario": "Da lunedì 23 marzo 2026 sono previste alcune modifiche ai percorsi di diverse linee bus nel centro di Bologna. Via San Felice: tornano le linee 19, 35, 61 e 86 Dalle ore 14:00 , le linee 19, 35, 61 e 86 in direzione…"
+    },
+    {
+      "id": "tper-4048b04474c0",
+      "titolo": "I bus a idrogeno presto in servizio a Bologna",
+      "link": "https://www.tper.it/bus-idrogeno-Bologna",
+      "data": "2026-03-12",
+      "fonte": "Prima pagina",
+      "fonteId": "prima-pagina",
+      "sommario": "Trasporto pubblico a emissioni zero Bologna, 11 marzo 2026 — La primavera porterà a Bologna un’aria più pulita con il debutto degli autobus a idrogeno di Tper. Questi mezzi a zero emissioni sosterranno l’obiettivo della…"
+    },
+    {
+      "id": "tper-6406fc976233",
+      "titolo": "Dal 1° marzo 2026 cambia la pre-autorizzazione per i pagamenti contactless a bordo",
+      "link": "https://www.tper.it/pagamenti-contactless-preautorizzazione-1-marzo-2026",
+      "data": "2026-03-03",
+      "fonte": "Bologna",
+      "fonteId": "bologna",
+      "sommario": "Se paghi il viaggio con carta contactless direttamente a bordo autobus, dal 1° marzo 2026 cambia il sistema di pre-autorizzazione. L’importo pre-autorizzato potrà variare da 0 euro fino a 2,30 euro , in base al circuito…"
+    },
+    {
+      "id": "tper-fcb4defd707a",
+      "titolo": "💡 Tper aderisce a M’illumino di Meno 2026",
+      "link": "https://www.tper.it/content/tper-aderisce-millumino-di-meno-2026",
+      "data": "2026-02-16",
+      "fonte": "Prima pagina",
+      "fonteId": "prima-pagina",
+      "sommario": "Redazione TPER Anche Tper partecipa all’edizione 2026 di M’illumino di Meno , la Giornata nazionale del risparmio energetico e degli stili di vita sostenibili promossa da Rai Radio 2 . Lo facciamo con alcuni gesti…"
+    },
+    {
+      "id": "tper-18d6dab2457b",
+      "titolo": "Chiusura punto Tper – Silla",
+      "link": "https://www.tper.it/news/chiusura-punto-tper-silla",
+      "data": "2026-02-16",
+      "fonte": "Prima pagina",
+      "fonteId": "prima-pagina",
+      "sommario": "Redazione TPER Si informa che il Punto Tper di Silla , nel Comune di Castel di Casio, resterà chiuso al pubblico dal 16 al 20 novembre e nella giornata del 26 novembre 2026 . Il servizio riprenderà regolarmente dal…"
+    },
+    {
+      "id": "tper-29af7268e5b2",
+      "titolo": "Ecoticket gratuito per caregiver familiari a Bologna",
+      "link": "https://www.tper.it/content/ecoticket-gratuito-caregiver-familiari-bologna",
+      "data": "2026-02-06",
+      "fonte": "Bologna",
+      "fonteId": "bologna",
+      "sommario": "Il Comune di Bologna offre ai caregiver familiari registrati un Ecoticket gratuito per viaggiare sui mezzi urbani Tper. Il titolo, caricato su tessera \"Mi Muovo\", copre 20 giorni di viaggio entro 10 mesi. Possono…"
+    },
+    {
+      "id": "tper-b1ef2d85aebc",
+      "titolo": "Deviazioni del servizio: resta aggiornato prima di partire",
+      "link": "https://www.tper.it/content/deviazioni-del-servizio-resta-aggiornato-prima-di-partire",
+      "data": "2026-02-05",
+      "fonte": "Bologna",
+      "fonteId": "bologna",
+      "sommario": ""
+    }
+  ]
+}

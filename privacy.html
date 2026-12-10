@@ -52,7 +52,7 @@
   <ul>
     <li><b>Preferenze</b>: abbonamento urbano, linee da evitare, soglia a piedi, massimo cambi, preferenza per meno cammino e fermate da evitare.</li>
     <li><b>Tratta e luoghi</b>: ultimo percorso, fermate recenti, preferiti (casa, lavoro). Solo nomi e identificativi delle fermate.</li>
-    <li><b>Cache</b>: orari, elenco fermate, indice degli indirizzi di Bologna e tempi a piedi, per non riscaricarli ogni volta.</li>
+    <li><b>Cache</b>: orari, elenco fermate, indice degli indirizzi di Bologna, tempi a piedi, notizie e deviazioni, per non riscaricarli ogni volta.</li>
     <li><b>Segnalazioni</b>: un identificativo casuale del browser, usato solo per non far inviare due volte la stessa segnalazione.</li>
     <li><b>Log errori</b>: gli ultimi errori tecnici dell'app, visibili solo a te nel pannello «admin».</li>
   </ul>
@@ -70,6 +70,7 @@
     <tr><th>Fornitore</th><th>Cosa riceve</th><th>Perché</th></tr>
     <tr><td>TPER — HelloBus, via relay pubblico</td><td>Fermata, linea, orario richiesto</td><td>Arrivi in tempo reale</td></tr>
     <tr><td>BusOne — GTFS-RT TPER e Trenitalia</td><td>Richiesta del feed, indirizzo IP</td><td>Posizioni GPS e ritardi dei bus; ritardi dei treni</td></tr>
+    <tr><td>RSSmixer — widget «Deviazioni TPER» della pagina TPER</td><td>Richiesta del feed, indirizzo IP</td><td>Deviazioni e aggiornamenti TPER</td></tr>
     <tr><td>Nominatim (OpenStreetMap)</td><td>Il testo cercato, solo se l'indice locale non trova l'indirizzo</td><td>Luoghi e indirizzi fuori Bologna o non presenti nell'indice locale; un indirizzo di Bologna trovato nell'indice resta sul telefono</td></tr>
     <tr><td>Valhalla (OpenStreetMap, FOSSGIS)</td><td>Coordinate dei punti</td><td>Percorsi a piedi</td></tr>
     <tr><td>OpenFreeMap</td><td>Coordinate della porzione di mappa</td><td>Cartografia</td></tr>
@@ -87,7 +88,7 @@
   </ul>
 
   <h2>Trasferimenti fuori dall'Unione europea</h2>
-  <p>I fornitori elencati sopra sono società con sede anche negli Stati Uniti (Cloudflare, unpkg) e possono trattare la richiesta fuori dall'UE sulla base delle clausole contrattuali standard della Commissione europea. Non vengono trasferiti dati tuoi conservati: solo la singola richiesta tecnica.</p>
+  <p>I fornitori elencati sopra sono società con sede anche negli Stati Uniti (Cloudflare, unpkg, Vercel per RSSmixer) e possono trattare la richiesta fuori dall'UE sulla base delle clausole contrattuali standard della Commissione europea. Non vengono trasferiti dati tuoi conservati: solo la singola richiesta tecnica.</p>
 
   <h2>Conservazione</h2>
   <p>I dati locali durano finché non aggiorni l'app o non li cancelli. Gli orari e le geometrie restano in cache finché il service worker non li rinnova. Non conserviamo nulla che ti riguardi su un server.</p>
@@ -114,7 +115,7 @@
     <a href="termini.html">Termini</a>
     <a href="cookie.html">Cookie</a>
     <a href="note-legali.html">Note legali</a>
-    <span class="aggiornata">Ultimo aggiornamento: 29 novembre 2026</span>
+    <span class="aggiornata">Ultimo aggiornamento: 10 dicembre 2026</span>
   </footer>
 </main>
 </div>
@@ -135,7 +136,7 @@
   <ul>
     <li><b>Preferences</b>: urban pass, lines to avoid, walking threshold, maximum changes, walk-less preference and stops to avoid.</li>
     <li><b>Route and places</b>: last route, recent stops, favourites (home, work). Only stop names and identifiers.</li>
-    <li><b>Cache</b>: times, stop list, Bologna address index and walking times, so they don't have to be re-downloaded.</li>
+    <li><b>Cache</b>: times, stop list, Bologna address index, walking times, news and diversions, so they don't have to be re-downloaded.</li>
     <li><b>Reports</b>: a random browser id, used only to avoid sending the same report twice.</li>
     <li><b>Error log</b>: the app's last technical errors, visible only to you in the "admin" panel.</li>
   </ul>
@@ -153,6 +154,7 @@
     <tr><th>Provider</th><th>What it receives</th><th>Why</th></tr>
     <tr><td>TPER — HelloBus, via public relay</td><td>Stop, line, requested time</td><td>Live arrivals</td></tr>
     <tr><td>BusOne — TPER and Trenitalia GTFS-RT</td><td>Feed request, IP address</td><td>Bus GPS positions and delays; train delays</td></tr>
+    <tr><td>RSSmixer — TPER page «Deviazioni TPER» widget</td><td>Feed request, IP address</td><td>TPER diversions and updates</td></tr>
     <tr><td>Nominatim (OpenStreetMap)</td><td>The searched text, only when the local index has no match</td><td>Places and addresses outside Bologna or not in the local index; a Bologna address found in the index stays on your phone</td></tr>
     <tr><td>Valhalla (OpenStreetMap, FOSSGIS)</td><td>Point coordinates</td><td>Walking routes</td></tr>
     <tr><td>OpenFreeMap</td><td>Coordinates of the map portion</td><td>Cartography</td></tr>
@@ -170,7 +172,7 @@
   </ul>
 
   <h2>Transfers outside the European Union</h2>
-  <p>The providers listed above are companies with headquarters also in the United States (Cloudflare, unpkg) and may process the request outside the EU on the basis of the European Commission's standard contractual clauses. No data you have stored is transferred: only the single technical request.</p>
+  <p>The providers listed above are companies with headquarters also in the United States (Cloudflare, unpkg, Vercel for RSSmixer) and may process the request outside the EU on the basis of the European Commission's standard contractual clauses. No data you have stored is transferred: only the single technical request.</p>
 
   <h2>Retention</h2>
   <p>Local data lasts until you update the app or delete it. Times and geometries stay in cache until the service worker renews them. We keep nothing about you on a server.</p>
@@ -197,7 +199,7 @@
     <a href="termini.html">Terms</a>
     <a href="cookie.html">Cookie</a>
     <a href="note-legali.html">Legal notes</a>
-    <span class="aggiornata">Last updated: 29 November 2026</span>
+    <span class="aggiornata">Last updated: 10 December 2026</span>
   </footer>
 </main>
 </div>

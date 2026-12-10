@@ -94,7 +94,9 @@ function estraiTesto() {
   }
   const uscita = path.join(RADICE, '.tmp-pdf', 'vignola-table.txt');
   fs.mkdirSync(path.dirname(uscita), { recursive: true });
-  const esito = spawnSync('pdftotext', ['-table', '-enc', 'UTF-8', PDF, uscita], { encoding: 'utf8' });
+  // `-table` esiste solo nel pdftotext di Xpdf: poppler non lo ha e la CI
+  // installa proprio quello di Xpdf (xpdf-tools) prima della pipeline.
+  const esito = spawnSync(process.env.PDFTOTEXT || 'pdftotext', ['-table', '-enc', 'UTF-8', PDF, uscita], { encoding: 'utf8' });
   if (esito.error) {
     errore('pdftotext non disponibile (' + esito.error.message + '). Estrai il PDF e passa --testo.');
   }

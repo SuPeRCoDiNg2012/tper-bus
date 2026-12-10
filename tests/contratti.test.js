@@ -25,6 +25,24 @@ test('avvisi.json rispetta il contratto e non contiene voci senza fonte o validi
   });
 });
 
+test('notizie.json rispetta il contratto e i link restano su tper.it', () => {
+  const dati = leggi('notizie.json');
+  assert.equal(dati.schema, 1);
+  assert.match(dati.aggiornato, /^\d{4}-\d{2}-\d{2}$/);
+  assert.equal(dati.fonti.length, 4);
+  assert.ok(dati.notizie.length > 0);
+  assert.ok(dati.notizie.length <= 40);
+  dati.notizie.forEach((voce) => {
+    assert.ok(voce.titolo && voce.link && voce.data && voce.fonte, 'notizia incompleta');
+    assert.match(voce.link, /^https:\/\/(?:www\.)?tper\.it\//);
+    assert.match(voce.data, /^\d{4}-\d{2}-\d{2}$/);
+  });
+  const date = dati.notizie.map((voce) => voce.data);
+  assert.deepEqual(date, date.slice().sort().reverse(), 'notizie non ordinate');
+  const perFonte = dati.fonti.reduce((somma, voce) => somma + voce.notizie, 0);
+  assert.equal(perFonte, dati.notizie.length, 'conteggi per fonte non allineati');
+});
+
 test('accessibilita.json parte vuoto e non deduce un livello', () => {
   const dati = leggi('accessibilita.json');
   assert.equal(dati.schema, Accessibilita.SCHEMA);

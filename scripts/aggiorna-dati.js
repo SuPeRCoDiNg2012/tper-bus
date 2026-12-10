@@ -28,8 +28,11 @@
  *
  * REQUISITI
  *   Node.js 24 (la stessa versione della CI), Python 3, PyMuPDF, `unzip`,
- *   `pdftotext` (pacchetto poppler-utils) e rete. Su Ubuntu:
- *   `sudo apt-get install -y poppler-utils unzip && python3 -m pip install pymupdf`.
+ *   il `pdftotext` di Xpdf (xpdf-tools; la modalità `-table` non esiste in
+ *   poppler) e rete. La CI lo scarica da sola; in locale:
+ *   `curl -fsSL -o /tmp/xpdf.tar.gz https://dl.xpdfreader.com/xpdf-tools-linux-4.06.tar.gz`
+ *   `tar -xzf /tmp/xpdf.tar.gz -C /tmp && export PATH=/tmp/xpdf-tools-linux-4.06/bin64:$PATH`,
+ *   poi `python3 -m pip install pymupdf`.
  *
  * USO
  *   node scripts/aggiorna-dati.js
@@ -104,6 +107,7 @@ const FILE_DATI = [
   'linee-colori.json',
   'treni-corse.json',
   'avvisi.json',
+  'notizie.json',
   'indirizzi.json',
   'versione.json'
 ];
@@ -818,6 +822,18 @@ function faseAvvisi() {
   }
 }
 
+function faseNotizie() {
+  passo('Notizie TPER');
+  // Come gli avvisi: il RSS TPER non manda CORS, quindi la copia per l'app
+  // nasce qui. Se i feed non rispondono resta il file precedente e la
+  // pipeline continua: le notizie non devono bloccare orari e fermate.
+  try {
+    esegui(process.execPath, [path.join('scripts', 'aggiorna-notizie.js')]);
+  } catch (errore) {
+    console.warn('  notizie non aggiornate: ' + errore.message + ' · resta il file precedente');
+  }
+}
+
 function faseTest() {
   passo('Test dei dati');
   // Stesso comando di `npm test`, senza dipendere da npm (che su Windows è un .cmd).
@@ -922,6 +938,8 @@ async function main() {
     await faseTreni();
     faseCorrente = 'avvisi';
     faseAvvisi();
+    faseCorrente = 'notizie';
+    faseNotizie();
     faseCorrente = 'compressione';
     faseGzip();
     faseCorrente = 'controlli';

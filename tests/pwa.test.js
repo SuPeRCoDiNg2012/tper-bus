@@ -50,11 +50,12 @@ test('il service worker gestisce push e tocco sulla notifica', () => {
 });
 
 test('tutti i moduli dell’app sono in precache e in network-first', () => {
-  ['app.min.js', 'utilita.js', 'hellobus.js', 'avvisi.js', 'accessibilita.js', 'voce.js', 'push.js', 'stato-servizi.js', 'mappa-cache.js', 'vendor/maplibre-gl.js', 'vendor/maplibre-gl.css', 'index.html']
+  ['app.min.js', 'utilita.js', 'hellobus.js', 'avvisi.js', 'accessibilita.js', 'voce.js', 'push.js', 'stato-servizi.js', 'deviazioni.js', 'mappa-cache.js', 'vendor/maplibre-gl.js', 'vendor/maplibre-gl.css', 'index.html']
     .forEach((file) => {
       assert.ok(sw.includes("'./" + file + "'"), file + ' non è in precache');
     });
   assert.match(sw, /url\.pathname\.endsWith\('\/stato-servizi\.js'\)/);
+  assert.match(sw, /url\.pathname\.endsWith\('\/deviazioni\.js'\)/);
   assert.match(sw, /url\.pathname\.endsWith\('\/hellobus\.js'\)/);
   assert.match(sw, /url\.pathname\.endsWith\('\/avvisi\.js'\)/);
   assert.match(sw, /url\.pathname\.endsWith\('\/accessibilita\.js'\)/);

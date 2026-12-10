@@ -26,6 +26,7 @@ const FILE = [
   'app.js',
   'push.js',
   'stato-servizi.js',
+  'deviazioni.js',
   'mappa-cache.js',
   'treni-live.js',
   'busone.js',

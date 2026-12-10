@@ -159,7 +159,16 @@ Le fonti e i controlli di sicurezza:
 - **Verifica post-deploy**: dopo il push `npm run verifica-cdn` confronta il manifesto locale con quello pubblico (default `https://tper-bus.vercel.app/data/`, override `URL_CDN_DATI`) e riprova per qualche minuto: così una cache CDN ferma non resta invisibile.
 - **Niente commit inutili**: se il contenuto è identico a parte il campo `aggiornato`, il workflow non produce modifiche e non fa commit.
 
-Per lanciarlo in locale servono Node.js 24 (la stessa versione usata dalla CI), Python 3, PyMuPDF, `unzip` e `pdftotext` (`apt-get install -y poppler-utils unzip`, poi `python3 -m pip install pymupdf`), poi:
+Per lanciarlo in locale servono Node.js 24 (la stessa versione usata dalla CI), Python 3, PyMuPDF, `unzip` e il `pdftotext` di Xpdf: la modalità `-table` usata dai parser S1 e S2A non esiste in poppler, che pure fornisce un comando con lo stesso nome. La CI scarica `xpdf-tools-linux-4.06` e mette il suo `bin64` davanti al `PATH`; in locale:
+
+```bash
+curl -fsSL -o /tmp/xpdf.tar.gz https://dl.xpdfreader.com/xpdf-tools-linux-4.06.tar.gz
+tar -xzf /tmp/xpdf.tar.gz -C /tmp
+export PATH="/tmp/xpdf-tools-linux-4.06/bin64:$PATH"
+python3 -m pip install pymupdf
+```
+
+Poi:
 
 ```bash
 npm run dati          # oppure: node scripts/aggiorna-dati.js
@@ -242,7 +251,7 @@ La linea **S2A Bologna–Vignola** viene letta dal PDF ufficiale TPER, che vive 
 https://s3.eu-south-1.amazonaws.com/static.tper.it/orari/<data>treni/tper_trbovi.pdf
 ```
 
-La pipeline scopre l'URL con `scripts/url-pdf.js`: prova il sabato (e poi la domenica) prima dei cambi orari di giugno e dicembre (per esempio `20251213treni`) e usa il più recente che risponde; `URL_PDF_TRENI` forza un file diverso. Il periodo importato è in `scripts/periodi-validita.json` (`S2A`): lo script legge la validità dichiarata nel PDF e si ferma se non coincide, invece di importare corse con la periodicità sbagliata. Il PDF attuale è valido dal 14 dicembre 2025 al 12 dicembre 2026. Serve `pdftotext` (Xpdf o Poppler) per l'estrazione; in alternativa estrai il testo con `pdftotext -table -enc UTF-8` e passa `--testo` (il confronto con il PDF viene saltato se il testo non contiene l'intestazione).
+La pipeline scopre l'URL con `scripts/url-pdf.js`: prova il sabato (e poi la domenica) prima dei cambi orari di giugno e dicembre (per esempio `20251213treni`) e usa il più recente che risponde; `URL_PDF_TRENI` forza un file diverso. Il periodo importato è in `scripts/periodi-validita.json` (`S2A`): lo script legge la validità dichiarata nel PDF e si ferma se non coincide, invece di importare corse con la periodicità sbagliata. Il PDF attuale è valido dal 14 dicembre 2025 al 12 dicembre 2026. Serve il `pdftotext` di Xpdf (la modalità `-table` non esiste in poppler) per l'estrazione; in alternativa estrai il testo con `pdftotext -table -enc UTF-8` usando Xpdf e passa `--testo` (il confronto con il PDF viene saltato se il testo non contiene l'intestazione).
 
 ```bash
 # prova: non scrive nulla, stampa corse e validazioni
@@ -275,7 +284,7 @@ node scripts/aggiungi-s1.js --pdf .tmp-pdf/s1.pdf
 node scripts/aggiungi-s1.js --pdf .tmp-pdf/s1.pdf --scrivi
 ```
 
-Il periodo di validità è in `scripts/periodi-validita.json` (`S1`) e viene confrontato con quello dichiarato nel PDF: quando TPER pubblica il nuovo orario, aggiorna il file (e le fasce stagionali se cambiano) e sostituisci il PDF. Serve `pdftotext` (Poppler/Xpdf); in alternativa estrai il testo con `pdftotext -table -enc UTF-8` e passa `--testo`.
+Il periodo di validità è in `scripts/periodi-validita.json` (`S1`) e viene confrontato con quello dichiarato nel PDF: quando TPER pubblica il nuovo orario, aggiorna il file (e le fasce stagionali se cambiano) e sostituisci il PDF. Serve il `pdftotext` di Xpdf (la modalità `-table` non esiste in poppler); in alternativa estrai il testo con `pdftotext -table -enc UTF-8` usando Xpdf e passa `--testo`.
 
 ### Calcolo del percorso (bus e treni)
 

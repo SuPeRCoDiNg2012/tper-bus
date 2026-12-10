@@ -466,6 +466,84 @@ test('il pannello servizi distingue un HTTP 200 con contenuto non valido', async
   await expect(pannello.locator('.esito.degradato').first()).toBeVisible();
 });
 
+test('la sezione notizie mostra le notizie salvate e apre i link TPER', async ({ page }) => {
+  await senzaRete(page);
+  await page.route('**/data/notizie.json*', (route) => route.fulfill({
+    status: 200,
+    contentType: 'application/json',
+    body: JSON.stringify({
+      schema: 1,
+      aggiornato: '2026-12-10',
+      fonti: [],
+      notizie: [{
+        id: 'tper-prova',
+        titolo: 'Una notizia di prova',
+        link: 'https://www.tper.it/news/prova',
+        data: '2026-12-09',
+        fonte: 'Bologna',
+        fonteId: 'bologna',
+        sommario: 'Dettagli della notizia di prova.'
+      }]
+    })
+  }));
+  await page.goto('/');
+  await chiudiOnboarding(page);
+  await apriImpostazioni(page);
+  await page.locator('#menu-notizie').click();
+  const pannello = page.locator('#pannello-notizie');
+  await expect(pannello).toBeVisible();
+  await expect(pannello).toContainText('Notizie TPER');
+  await expect(pannello).toContainText('Aggiornate al');
+  await expect(pannello).toContainText('Una notizia di prova');
+  await expect(pannello).toContainText('Bologna');
+  const link = pannello.getByRole('link', { name: 'Una notizia di prova' });
+  await expect(link).toHaveAttribute('href', 'https://www.tper.it/news/prova');
+  await expect(link).toHaveAttribute('target', '_blank');
+});
+
+test('la sezione deviazioni mostra le voci e apre i link TPER e Telegram', async ({ page }) => {
+  await senzaRete(page);
+  await page.route('**/api/feed/**', (route) => route.fulfill({
+    status: 200,
+    contentType: 'application/json',
+    body: JSON.stringify({
+      name: 'Deviazioni TPER',
+      items: [
+        {
+          title: '# Bologna - chiusura di prova ...',
+          link: 'https://t.me/TperInfoViabilita/999',
+          isoDate: '2026-12-10T10:00:00+00:00',
+          contentSnippet: 'Linea 29 deviata per lavori.',
+          sourceTitle: 'Telegram'
+        },
+        {
+          title: 'Deviazione linea 345',
+          link: 'https://www.tper.it/content/deviazione-345',
+          isoDate: '2026-12-09T08:00:00+00:00',
+          contentSnippet: 'Percorso modificato fino a nuova disposizione.',
+          sourceTitle: 'Feed Tper Deviazioni'
+        }
+      ]
+    })
+  }));
+  await page.goto('/');
+  await chiudiOnboarding(page);
+  await apriImpostazioni(page);
+  await page.locator('#menu-deviazioni').click();
+  const pannello = page.locator('#pannello-deviazioni');
+  await expect(pannello).toBeVisible();
+  await expect(pannello).toContainText('Deviazioni e aggiornamenti');
+  await expect(pannello).toContainText('Bologna - chiusura di prova…');
+  await expect(pannello).toContainText('Linea 29 deviata per lavori.');
+  await expect(pannello).toContainText('Telegram');
+  await expect(pannello).toContainText('TPER');
+  const telegram = pannello.getByRole('link', { name: 'Bologna - chiusura di prova…' });
+  await expect(telegram).toHaveAttribute('href', 'https://t.me/TperInfoViabilita/999');
+  await expect(telegram).toHaveAttribute('target', '_blank');
+  const tper = pannello.getByRole('link', { name: 'Deviazione linea 345' });
+  await expect(tper).toHaveAttribute('href', 'https://www.tper.it/content/deviazione-345');
+});
+
 test('la zona di casa salva davvero stile e tasselli nella Cache API', async ({ page }) => {
   await senzaRete(page);
   await page.addInitScript(() => {

@@ -7903,6 +7903,198 @@
     });
   }
 
+  /* ------------------------------------------------------------------ *
+   * Notizie TPER
+   * ------------------------------------------------------------------ */
+  // I feed RSS di tper.it non mandano CORS: la pipeline notturna ne salva
+  // una copia in data/notizie.json. Qui si legge quella copia, con una
+  // cache locale per quando il telefono è senza rete.
+  const K_NOTIZIE = 'tperzc_notizie_v1';
+  const NOTIZIE_DURATA = 10 * 60 * 1000;
+
+  function notiziaData(iso) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(String(iso || ''))) return '';
+    const data = new Date(iso + 'T12:00:00');
+    if (Number.isNaN(data.getTime())) return '';
+    try {
+      return data.toLocaleDateString('it-IT', { day: 'numeric', month: 'short', year: 'numeric' });
+    } catch (e) {
+      return iso;
+    }
+  }
+
+  function linkNotizia(link) {
+    try {
+      const url = new URL(String(link || ''));
+      if (url.protocol !== 'https:') return '';
+      if (url.hostname !== 'tper.it' && !/\.tper\.it$/i.test(url.hostname)) return '';
+      return url.href;
+    } catch (e) {
+      return '';
+    }
+  }
+
+  function notizieSalvate() {
+    const salvato = leggiJSON(K_NOTIZIE);
+    if (!salvato || !salvato.dati || !Array.isArray(salvato.dati.notizie)) return null;
+    return salvato;
+  }
+
+  function apriNotizie() {
+    const pannello = apriPannello('pannello-notizie', 'Notizie TPER',
+      '<p class="menu-nota-notifiche" id="notizie-stato" aria-live="polite">Carico le notizie…</p>' +
+      '<ul class="notizie-elenco" id="notizie-elenco"></ul>' +
+      '<p class="menu-nota-notifiche">Notizie pubblicate da TPER. Restano salvate sul telefono per leggerle anche senza rete.</p>');
+    const stato = pannello.querySelector('#notizie-stato');
+    const elenco = pannello.querySelector('#notizie-elenco');
+    if (!stato || !elenco) return;
+    const salvato = notizieSalvate();
+
+    const mostra = (dati, nota) => {
+      const voci = (dati && Array.isArray(dati.notizie) ? dati.notizie : [])
+        .filter((voce) => voce && voce.titolo)
+        .slice(0, 40);
+      const quando = dati && notiziaData(dati.aggiornato);
+      stato.textContent = [quando ? 'Aggiornate al ' + quando : '', nota || ''].filter(Boolean).join(' · ');
+      if (!voci.length) {
+        elenco.innerHTML = '<li class="notizia"><p class="notizia-testo">Nessuna notizia.</p></li>';
+        return;
+      }
+      elenco.innerHTML = voci.map((voce) => {
+        const href = linkNotizia(voce.link);
+        const titolo = href
+          ? '<a href="' + esc(href) + '" target="_blank" rel="noopener noreferrer">' + esc(voce.titolo) + '</a>'
+          : '<span class="notizia-titolo">' + esc(voce.titolo) + '</span>';
+        const data = notiziaData(voce.data);
+        return '<li class="notizia">' + titolo +
+          '<p class="notizia-meta">' +
+          (data ? '<time datetime="' + esc(voce.data) + '">' + esc(data) + '</time>' : '') +
+          (voce.fonte ? '<span>·</span><span>' + esc(voce.fonte) + '</span>' : '') +
+          '</p>' +
+          (voce.sommario ? '<p class="notizia-testo">' + esc(voce.sommario) + '</p>' : '') +
+          '</li>';
+      }).join('');
+    };
+
+    const carica = () => {
+      stato.textContent = 'Carico le notizie…';
+      fetchConTimeout(baseDatiAggiornamento() + 'notizie.json', 8000, { tentativi: 1, cache: 'no-store' })
+        .then((risposta) => {
+          if (!risposta.ok) throw new Error('HTTP ' + risposta.status);
+          return risposta.json();
+        })
+        .then((dati) => {
+          if (!dati || !Array.isArray(dati.notizie)) throw new Error('formato non valido');
+          scrivi(K_NOTIZIE, JSON.stringify({ letto: Date.now(), dati: dati }));
+          mostra(dati, '');
+        })
+        .catch(() => {
+          if (salvato) {
+            mostra(salvato.dati, 'Notizie salvate: potrebbero non essere aggiornate.');
+            return;
+          }
+          stato.innerHTML = 'Notizie non disponibili. ' +
+            '<button type="button" class="notizie-riprova" id="notizie-riprova">Riprova</button>';
+          const riprova = stato.querySelector('#notizie-riprova');
+          if (riprova) riprova.addEventListener('click', carica);
+          elenco.innerHTML = '';
+        });
+    };
+
+    if (salvato) {
+      mostra(salvato.dati, '');
+      if (Date.now() - Number(salvato.letto) < NOTIZIE_DURATA) return;
+    }
+    carica();
+  }
+
+  /* ------------------------------------------------------------------ *
+   * Deviazioni e aggiornamenti TPER
+   * ------------------------------------------------------------------ */
+  // La pagina tper.it/node/20517 usa un widget RSSmixer con CORS. Qui si
+  // legge lo stesso JSON dal vivo, con una cache locale di dieci minuti.
+  const K_DEVIAZIONI = 'tperzc_deviazioni_v1';
+  const DEVIAZIONI_DURATA = 10 * 60 * 1000;
+
+  function deviazioniSalvate() {
+    const salvato = leggiJSON(K_DEVIAZIONI);
+    if (!salvato || !salvato.dati || !Array.isArray(salvato.dati.deviazioni)) return null;
+    return salvato;
+  }
+
+  function apriDeviazioni() {
+    const pannello = apriPannello('pannello-deviazioni', 'Deviazioni e aggiornamenti',
+      '<p class="menu-nota-notifiche" id="deviazioni-stato" aria-live="polite">Carico le deviazioni…</p>' +
+      '<ul class="notizie-elenco" id="deviazioni-elenco"></ul>' +
+      '<p class="menu-nota-notifiche">Deviazioni e aggiornamenti pubblicati da TPER. Restano salvati sul telefono per leggerli anche senza rete.</p>');
+    const stato = pannello.querySelector('#deviazioni-stato');
+    const elenco = pannello.querySelector('#deviazioni-elenco');
+    if (!stato || !elenco) return;
+    if (typeof Deviazioni === 'undefined') {
+      stato.textContent = 'Deviazioni non disponibili.';
+      return;
+    }
+    const salvato = deviazioniSalvate();
+
+    const mostra = (dati, nota) => {
+      const voci = (dati && Array.isArray(dati.deviazioni) ? dati.deviazioni : [])
+        .filter((voce) => voce && voce.titolo)
+        .slice(0, Deviazioni.MASSIME);
+      const quando = dati && Deviazioni.dataOra(dati.aggiornato);
+      stato.textContent = [quando ? 'Aggiornate al ' + quando : '', nota || ''].filter(Boolean).join(' · ');
+      if (!voci.length) {
+        elenco.innerHTML = '<li class="notizia"><p class="notizia-testo">Nessuna deviazione.</p></li>';
+        return;
+      }
+      elenco.innerHTML = voci.map((voce) => {
+        const href = Deviazioni.link(voce.link);
+        const titolo = href
+          ? '<a href="' + esc(href) + '" target="_blank" rel="noopener noreferrer">' + esc(voce.titolo) + '</a>'
+          : '<span class="notizia-titolo">' + esc(voce.titolo) + '</span>';
+        const data = Deviazioni.dataOra(voce.iso);
+        return '<li class="notizia">' + titolo +
+          '<p class="notizia-meta">' +
+          (data ? '<time datetime="' + esc(voce.iso) + '">' + esc(data) + '</time>' : '') +
+          (voce.fonte ? '<span>·</span><span>' + esc(voce.fonte) + '</span>' : '') +
+          '</p>' +
+          (voce.sommario ? '<p class="notizia-testo">' + esc(voce.sommario) + '</p>' : '') +
+          '</li>';
+      }).join('');
+    };
+
+    const carica = () => {
+      stato.textContent = 'Carico le deviazioni…';
+      fetchConTimeout(Deviazioni.API, 8000, { tentativi: 1, cache: 'no-store' })
+        .then((risposta) => {
+          if (!risposta.ok) throw new Error('HTTP ' + risposta.status);
+          return risposta.json();
+        })
+        .then((dati) => {
+          if (!dati || !Array.isArray(dati.items)) throw new Error('formato non valido');
+          const pulito = Deviazioni.normalizza(dati);
+          scrivi(K_DEVIAZIONI, JSON.stringify({ letto: Date.now(), dati: pulito }));
+          mostra(pulito, '');
+        })
+        .catch(() => {
+          if (salvato) {
+            mostra(salvato.dati, 'Deviazioni salvate: potrebbero non essere aggiornate.');
+            return;
+          }
+          stato.innerHTML = 'Deviazioni non disponibili. ' +
+            '<button type="button" class="notizie-riprova" id="deviazioni-riprova">Riprova</button>';
+          const riprova = stato.querySelector('#deviazioni-riprova');
+          if (riprova) riprova.addEventListener('click', carica);
+          elenco.innerHTML = '';
+        });
+    };
+
+    if (salvato) {
+      mostra(salvato.dati, '');
+      if (Date.now() - Number(salvato.letto) < DEVIAZIONI_DURATA) return;
+    }
+    carica();
+  }
+
   const DOMANDE_FREQUENTI = [
     ['L\'app è ufficiale TPER?', 'No: è un progetto indipendente che usa i dati aperti di TPER. Per comunicazioni ufficiali vale tper.it.'],
     ['Come segnalo un problema?', 'Apri una segnalazione su GitHub (voce Contatti nel menu del browser) indicando linea, fermata e ora: senza account non possiamo risalire a te, quindi serve che la scriva tu.'],
@@ -15150,6 +15342,8 @@
       });
     }
     $('menu-stato-servizio').addEventListener('click', apriStatoServizio);
+    $('menu-notizie').addEventListener('click', apriNotizie);
+    $('menu-deviazioni').addEventListener('click', apriDeviazioni);
     $('menu-dati').addEventListener('click', apriDatiPersonali);
     $('menu-faq').addEventListener('click', apriFaq);
     $('menu-sos').addEventListener('click', chiamaSos);

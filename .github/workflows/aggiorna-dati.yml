@@ -69,13 +69,27 @@ jobs:
         with:
           python-version: '3.12'
 
-      - name: Strumenti di sistema (pdftotext e unzip)
+      - name: Strumenti di sistema (unzip, librerie di Xpdf)
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends poppler-utils unzip
+          sudo apt-get install -y --no-install-recommends unzip libfontconfig1
 
       - name: PyMuPDF per le tabelle SFM
         run: python3 -m pip install --disable-pip-version-check pymupdf
+
+      # Il pdftotext di poppler non ha `-table`: i parser S1 e S2A usano quella
+      # modalità per tenere allineate le colonne dei treni. Il binario ufficiale
+      # di Xpdf la supporta ed è lo stesso formato con cui gli script sono nati.
+      - name: Xpdf (pdftotext -table)
+        run: |
+          curl -fsSL --retry 3 -o /tmp/xpdf-tools.tar.gz \
+            https://dl.xpdfreader.com/xpdf-tools-linux-4.06.tar.gz
+          echo '940c137cbd1856e45813da1a25c12e8dd3dc8997b8ea735feb858684603031e3  /tmp/xpdf-tools.tar.gz' | sha256sum -c -
+          tar -xzf /tmp/xpdf-tools.tar.gz -C /tmp
+          echo '/tmp/xpdf-tools-linux-4.06/bin64' >> "$GITHUB_PATH"
+
+      - name: Verifica pdftotext
+        run: pdftotext -v 2>&1 | grep -q 'xpdfreader'
 
       # La rete ferroviaria OSM cambia di rado: la cache evita di dipendere da
       # Overpass ogni notte (che a volte risponde 502). Cambiando il bbox o la
