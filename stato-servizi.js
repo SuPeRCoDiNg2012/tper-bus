@@ -16,7 +16,7 @@
     { id: 'push', nome: 'Notifiche ad app chiusa (Worker)', sogliaVecchio: 24 * 3600 * 1000 },
     { id: 'meteo', nome: 'Meteo (Open-Meteo)', sogliaVecchio: 30 * 60000 },
     { id: 'mappa', nome: 'Mappa (OpenFreeMap)', sogliaVecchio: 10 * 60000 },
-    { id: 'osrm', nome: 'Percorsi a piedi (OSRM)', sogliaVecchio: 10 * 60000 }
+    { id: 'piedi', nome: 'Percorsi a piedi (Valhalla)', sogliaVecchio: 10 * 60000 }
   ];
 
   // I tre feed che alimentano il tempo reale. Gli URL vivono qui per non

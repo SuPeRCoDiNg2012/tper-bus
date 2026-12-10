@@ -3061,7 +3061,7 @@
     return proiezione;
   }
 
-  // Percorsi pedonali: OSRM pubblico FOSSGIS, profilo foot. Le coordinate
+  // Percorsi pedonali: Valhalla pubblico FOSSGIS, profilo pedestrian. Le coordinate
   // vengono inviate solo per calcolare il tratto a piedi; il risultato resta
   // in cache locale e, se il servizio non risponde, si usa il segmento diritto.
   const K_PIEDI = 'tperzc_piedi_v4';
@@ -3096,14 +3096,14 @@
     return geometria && Piedi.valida(geometria, PIEDI_MAX_METRI) ? geometria : null;
   }
 
-  // OSRM pedonale è un servizio pubblico con limiti d'uso: un percorso chiede
+  // Valhalla pedonale è un servizio pubblico con limiti d'uso: un percorso chiede
   // una decina di tratti tutti insieme e il server risponde 429 (visto nei log).
   // Qui le richieste passano da una coda con una sola attiva e un secondo di
   // distanza, come chiede la policy del servizio demo; a un 429 si svuota la
   // coda per qualche secondo. I tratti restano diritti finché la geometria
   // arriva: nessun percorso si blocca per colpa del cammino.
   const piediCoda = { coda: [], attive: 0, massimo: 1, pausa: 0, sospesoFino: 0, timer: null };
-  const PIEDI_INTERVALLO = 1000;   // ms fra due richieste OSRM
+  const PIEDI_INTERVALLO = 1000;   // ms fra due richieste Valhalla
   const PIEDI_RIPROVA = 20000;     // ms dopo cui un errore di rete si può ritentare
 
   function accodaPiedi(chiave, esegui) {
@@ -7870,7 +7870,7 @@
       { id: 'push', nome: 'Notifiche ad app chiusa (Worker)', url: 'https://muovi-bologna-push.zeno-astolfi12.workers.dev/', controllo: (t) => JSON.parse(t).ok === true },
       { id: 'meteo', nome: 'Meteo (Open-Meteo)', url: 'https://api.open-meteo.com/v1/forecast?latitude=44.49&longitude=11.34&current=temperature_2m', controllo: (t) => !!JSON.parse(t).current },
       { id: 'mappa', nome: 'Mappa (OpenFreeMap)', url: stileMappa(), controllo: (t) => !!(JSON.parse(t).sources) },
-      { id: 'osrm', nome: 'Percorsi a piedi (OSRM)', url: 'https://router.project-osrm.org/route/v1/foot/11.3426,44.4949;11.3426,44.5058?overview=false', controllo: (t) => JSON.parse(t).code === 'Ok' }
+      { id: 'piedi', nome: 'Percorsi a piedi (Valhalla)', url: 'https://valhalla1.openstreetmap.de/status', controllo: (t) => !!JSON.parse(t).version }
     ];
     Promise.all(voci.map((voce) => provaServizio(voce))).then((esiti) => {
       const righe = esiti.map((esito) => {
@@ -9005,7 +9005,7 @@
       '</div>';
   }
 
-  // Un tratto a piedi è "stimato" quando OSRM non ha ancora dato la geometria:
+  // Un tratto a piedi è "stimato" quando Valhalla non ha ancora dato la geometria:
   // il tempo viene dalla distanza in linea d'aria e va dichiarato, non spacciato
   // per un dato di strada. La geometria può arrivare dopo, e l'etichetta sparisce.
   function fermataDi(valore) {
@@ -10371,7 +10371,7 @@
   }
 
   // A piedi fino a 2 km è un'alternativa vera, non solo il caso sotto i 400 m:
-  // si calcola con OSRM quando la geometria è in cache e si confronta col bus.
+  // si calcola con Valhalla quando la geometria è in cache e si confronta col bus.
   const PIEDI_ALTERNATIVA_MAX = 2000;
 
   function opzionePiedi() {
@@ -10682,9 +10682,9 @@
     return fermateOrari || new Set();
   }
 
-  // Cammino reale: la lunghezza della geometria OSRM quando è già in cache,
+  // Cammino reale: la lunghezza della geometria Valhalla quando è già in cache,
   // altrimenti la stima lineare con la maggiorazione della strada. Il tratto
-  // mancante si chiede in background (dove ha senso: chiedere OSRM per ogni
+  // mancante si chiede in background (dove ha senso: chiedere Valhalla per ogni
   // coppia di fermate sarebbe una raffica di richieste) e dal giro dopo i tempi
   // sono quelli veri. Ritorna secondi, come vuole il motore.
   function camminoReale(da, a, metriLineari, chiediOsm) {
@@ -14456,7 +14456,7 @@
     box.dataset.pronto = '1';
     box.innerHTML =
       '<div><h3>Tempo reale</h3><p>Gli arrivi dei bus arrivano da HelloBus, il servizio TPER. LIVE = posizione reale del bus. ORARIO = orario programmato. Per i treni, dove la stazione è coperta, il ritardo arriva dal GTFS-RT nazionale Trenitalia pubblicato da BusOne; altrove resta l\'orario programmato.</p></div>' +
-      '<div><h3>Dati</h3><p>Fermate, zone e linee: open data TPER / Regione Emilia-Romagna (CC BY 3.0 IT). Orari bus: GTFS TPER. Orari treni: GTFS Trenitalia (CC BY 4.0), conversione deryclem/trenitalia-gtfs. Ritardi treni: GTFS-RT Trenitalia via BusOne, uso non commerciale con attribuzione. Percorsi a piedi: OSRM / OpenStreetMap.</p>' +
+      '<div><h3>Dati</h3><p>Fermate, zone e linee: open data TPER / Regione Emilia-Romagna (CC BY 3.0 IT). Orari bus: GTFS TPER. Orari treni: GTFS Trenitalia (CC BY 4.0), conversione deryclem/trenitalia-gtfs. Ritardi treni: GTFS-RT Trenitalia via BusOne, uso non commerciale con attribuzione. Percorsi a piedi: Valhalla (OpenStreetMap) tramite FOSSGIS.</p>' +
       '<p>Treni coperti: Bologna C.le, Imola, Bologna–Pianoro, la S1 Bologna–Porretta e la S2A Bologna–Vignola.</p>' +
       '<p>Fermate aggiornate al ' + esc(aggiornato || 'non disponibile') + '. Prezzi indicativi: verifica su tper.it.</p>' +
       '<a href="https://www.tper.it" target="_blank" rel="noopener">Apri tper.it</a></div>' +

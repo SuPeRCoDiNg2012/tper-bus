@@ -52,6 +52,13 @@ test('il backoff cresce e si ferma al tetto', () => {
   assert.equal(Stato.attesaRetry(99, 30000, 600000), 600000);
 });
 
+test('i percorsi a piedi sono controllati su Valhalla, non sul vecchio OSRM', () => {
+  const piedi = Stato.SERVIZI.find((voce) => voce.id === 'piedi');
+  assert.ok(piedi, 'manca il servizio piedi');
+  assert.match(piedi.nome, /Valhalla/);
+  assert.equal(Stato.SERVIZI.some((voce) => voce.id === 'osrm'), false);
+});
+
 test('un registro vuoto non finge che vada tutto bene', () => {
   const r = Stato.riepilogo(Stato.crea(), 1000);
   assert.equal(r.stato, 'sconosciuto');

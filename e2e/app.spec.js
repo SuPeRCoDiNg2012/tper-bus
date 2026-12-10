@@ -461,6 +461,7 @@ test('il pannello servizi distingue un HTTP 200 con contenuto non valido', async
   const pannello = page.locator('#pannello-stato-servizio');
   await expect(pannello).toBeVisible();
   await expect(pannello).toContainText('Orari in tempo reale (HelloBus)');
+  await expect(pannello).toContainText('Percorsi a piedi (Valhalla)');
   await expect(pannello).toContainText('contenuto non valido');
   await expect(pannello.locator('.esito.degradato').first()).toBeVisible();
 });
