@@ -24,8 +24,112 @@
   <h1>Changelog</h1>
 </header>
 <main>
-  <p class="nota">Tutte le modifiche dall'inizio: 153 commit dal 22 al 29 novembre 2026, uno per voce. La sigla accanto apre il commit su GitHub. È la storia del codice, non un riassunto scritto dopo: le voci sono i messaggi dei commit.</p>
+  <p class="nota">Tutte le modifiche dall'inizio: 212 commit dal 22 novembre 2026 al 10 dicembre 2026, uno per voce. La sigla accanto apre il commit su GitHub. È la storia del codice, non un riassunto scritto dopo: le voci sono i messaggi dei commit.</p>
   <p class="nota">This log is in Italian, the language of the commit history it comes from.</p>
+  <section>
+    <h2>10 dicembre 2026</h2>
+    <ul class="voci">
+    <li>Notizie e deviazioni con le schede in stile TPER <a class="commit" href="https://github.com/SuPeRCoDiNg2012/tper-bus/commit/53a7e0b" target="_blank" rel="noopener">53a7e0b</a></li>
+    <li>Porta notizie e deviazioni nel menu ad hamburger <a class="commit" href="https://github.com/SuPeRCoDiNg2012/tper-bus/commit/056a05d" target="_blank" rel="noopener">056a05d</a></li>
+    <li>Aggiorna le notizie anche se la pipeline dei dati fallisce <a class="commit" href="https://github.com/SuPeRCoDiNg2012/tper-bus/commit/4081f04" target="_blank" rel="noopener">4081f04</a></li>
+    <li>Ripristina la pipeline con Xpdf e aggiunge notizie e deviazioni <a class="commit" href="https://github.com/SuPeRCoDiNg2012/tper-bus/commit/efbfb72" target="_blank" rel="noopener">efbfb72</a></li>
+    <li>Corregge il pannello servizi: i percorsi a piedi ora controllano Valhalla, non più OSRM <a class="commit" href="https://github.com/SuPeRCoDiNg2012/tper-bus/commit/0592d22" target="_blank" rel="noopener">0592d22</a></li>
+    <li>Scarica gli orari in sottofondo dopo il primo disegno, così la fermata è pronta al primo tocco <a class="commit" href="https://github.com/SuPeRCoDiNg2012/tper-bus/commit/860fa63" target="_blank" rel="noopener">860fa63</a></li>
+    <li>Aggiunge la pagina admin: accesso con segreto, stato delle iscrizioni, servizi speciali e notifica a tutti <a class="commit" href="https://github.com/SuPeRCoDiNg2012/tper-bus/commit/37987b3" target="_blank" rel="noopener">37987b3</a></li>
+    <li>Fix PIN fermata: la scheda si apre anche senza orari in memoria <a class="commit" href="https://github.com/SuPeRCoDiNg2012/tper-bus/commit/5953308" target="_blank" rel="noopener">5953308</a></li>
+    <li>Altri easter egg stagionali e annuali <a class="commit" href="https://github.com/SuPeRCoDiNg2012/tper-bus/commit/3264a07" target="_blank" rel="noopener">3264a07</a></li>
+    <li>Motore servizi speciali, Valhalla pedonale e scorciatoia Casa <a class="commit" href="https://github.com/SuPeRCoDiNg2012/tper-bus/commit/dcc52a4" target="_blank" rel="noopener">dcc52a4</a></li>
+    </ul>
+  </section>
+  <section>
+    <h2>9 dicembre 2026</h2>
+    <ul class="voci">
+    <li>Add Easter eggs for seasonal events: April Fools, Halloween, New Year <a class="commit" href="https://github.com/SuPeRCoDiNg2012/tper-bus/commit/9a537b1" target="_blank" rel="noopener">9a537b1</a></li>
+    <li>Implement roadmap quick wins: daily card time removed, serv. speciali.json, tests, UI fixes <a class="commit" href="https://github.com/SuPeRCoDiNg2012/tper-bus/commit/5f41f88" target="_blank" rel="noopener">5f41f88</a></li>
+    <li>Animazioni, card del viaggio di oggi e quick win della roadmap <a class="commit" href="https://github.com/SuPeRCoDiNg2012/tper-bus/commit/579d018" target="_blank" rel="noopener">579d018</a></li>
+    <li>La Santa Express si vede solo a dicembre <a class="commit" href="https://github.com/SuPeRCoDiNg2012/tper-bus/commit/22938e8" target="_blank" rel="noopener">22938e8</a></li>
+    <li>Morbida le animazioni, aggiunge la vibrazione e la Santa Express <a class="commit" href="https://github.com/SuPeRCoDiNg2012/tper-bus/commit/9f0ebb3" target="_blank" rel="noopener">9f0ebb3</a></li>
+    <li>Ritocca tab fermata e stato nell'URL, con animazioni <a class="commit" href="https://github.com/SuPeRCoDiNg2012/tper-bus/commit/89eb25d" target="_blank" rel="noopener">89eb25d</a></li>
+    <li>Refactor tab fermata e pagina linea: pannelli, frecce orario e stato nell'URL <a class="commit" href="https://github.com/SuPeRCoDiNg2012/tper-bus/commit/5b0fdcc" target="_blank" rel="noopener">5b0fdcc</a></li>
+    </ul>
+  </section>
+  <section>
+    <h2>8 dicembre 2026</h2>
+    <ul class="voci">
+    <li>Fix ReferenceError: box is not defined — move box.innerHTML inside renderLinea()\n\nThe renderLinea() function's closing brace was placed before 'box.innerHTML = html;',\ncausing 'box' (declared inside the function with const) to be referenced in\nthe global scope where it doesn't exist. Moved the closing brace to after\n'aggiornaBannerAvvisi()' so all DOM updates execute inside the function.\n\nCo-Authored-By: Codebuff &lt;noreply@codebuff.com&gt; <a class="commit" href="https://github.com/SuPeRCoDiNg2012/tper-bus/commit/f40dca7" target="_blank" rel="noopener">f40dca7</a></li>
+    <li>Fix Manifest: Enctype — add explicit enctype to share_target\n\nCo-Authored-By: Codebuff &lt;noreply@codebuff.com&gt; <a class="commit" href="https://github.com/SuPeRCoDiNg2012/tper-bus/commit/2c16069" target="_blank" rel="noopener">2c16069</a></li>
+    <li>Fix renderLinea(): remove broken if (avvisiStato.dati) block from UI commit 8758eb5 <a class="commit" href="https://github.com/SuPeRCoDiNg2012/tper-bus/commit/41a15ca" target="_blank" rel="noopener">41a15ca</a></li>
+    <li>Fix renderLinea(): remove broken if (avvisiStato.dati) block that broke minification and caused app hang <a class="commit" href="https://github.com/SuPeRCoDiNg2012/tper-bus/commit/fb553cc" target="_blank" rel="noopener">fb553cc</a></li>
+    <li>Modifiche UI: freccette navigazione orario linea e allineamento icone pedana <a class="commit" href="https://github.com/SuPeRCoDiNg2012/tper-bus/commit/8758eb5" target="_blank" rel="noopener">8758eb5</a></li>
+    <li>Allinea le schede fermata e linea al tabellone <a class="commit" href="https://github.com/SuPeRCoDiNg2012/tper-bus/commit/d2d3a75" target="_blank" rel="noopener">d2d3a75</a></li>
+    <li>Aggiorna lo stato live solo dopo un invio riuscito <a class="commit" href="https://github.com/SuPeRCoDiNg2012/tper-bus/commit/0641783" target="_blank" rel="noopener">0641783</a></li>
+    <li>Raccoglie dieci migliorie al viaggio in un unico flusso <a class="commit" href="https://github.com/SuPeRCoDiNg2012/tper-bus/commit/1924c30" target="_blank" rel="noopener">1924c30</a></li>
+    <li>Distingue un feed assente da una corsa sparita <a class="commit" href="https://github.com/SuPeRCoDiNg2012/tper-bus/commit/90342e0" target="_blank" rel="noopener">90342e0</a></li>
+    <li>Non annuncia la salita quando il cambio è già perso <a class="commit" href="https://github.com/SuPeRCoDiNg2012/tper-bus/commit/1d9a8e7" target="_blank" rel="noopener">1d9a8e7</a></li>
+    <li>Propone alternative durante il viaggio e avvisi non sonori <a class="commit" href="https://github.com/SuPeRCoDiNg2012/tper-bus/commit/48a1666" target="_blank" rel="noopener">48a1666</a></li>
+    <li>Rimuove il codice rimasto della vecchia scheda fermata <a class="commit" href="https://github.com/SuPeRCoDiNg2012/tper-bus/commit/39546c9" target="_blank" rel="noopener">39546c9</a></li>
+    </ul>
+  </section>
+  <section>
+    <h2>5 dicembre 2026</h2>
+    <ul class="voci">
+    <li>Fissa il menu a sinistra e sposta il GPS sotto i controlli mappa <a class="commit" href="https://github.com/SuPeRCoDiNg2012/tper-bus/commit/9b16da8" target="_blank" rel="noopener">9b16da8</a></li>
+    <li>Mostra solo l'icona della pedana negli arrivi <a class="commit" href="https://github.com/SuPeRCoDiNg2012/tper-bus/commit/2126730" target="_blank" rel="noopener">2126730</a></li>
+    <li>Semplifica la scheda della fermata <a class="commit" href="https://github.com/SuPeRCoDiNg2012/tper-bus/commit/b821cf2" target="_blank" rel="noopener">b821cf2</a></li>
+    <li>Riapre la configurazione iniziale dalle Impostazioni <a class="commit" href="https://github.com/SuPeRCoDiNg2012/tper-bus/commit/50a0797" target="_blank" rel="noopener">50a0797</a></li>
+    <li>Rifinisce l'interfaccia e rende la voce un'opzione facoltativa <a class="commit" href="https://github.com/SuPeRCoDiNg2012/tper-bus/commit/19d72c6" target="_blank" rel="noopener">19d72c6</a></li>
+    <li>Aggiunge il wizard di configurazione iniziale e rifinisce il percorso <a class="commit" href="https://github.com/SuPeRCoDiNg2012/tper-bus/commit/b86daf7" target="_blank" rel="noopener">b86daf7</a></li>
+    <li>Consolida barra, pannello percorso e accessibilità <a class="commit" href="https://github.com/SuPeRCoDiNg2012/tper-bus/commit/0597077" target="_blank" rel="noopener">0597077</a></li>
+    </ul>
+  </section>
+  <section>
+    <h2>4 dicembre 2026</h2>
+    <ul class="voci">
+    <li>Consolida dati offline, avvisi e controlli mappa <a class="commit" href="https://github.com/SuPeRCoDiNg2012/tper-bus/commit/03b5c23" target="_blank" rel="noopener">03b5c23</a></li>
+    </ul>
+  </section>
+  <section>
+    <h2>3 dicembre 2026</h2>
+    <ul class="voci">
+    <li>Passa la pipeline notturna a Node 24 <a class="commit" href="https://github.com/SuPeRCoDiNg2012/tper-bus/commit/176a921" target="_blank" rel="noopener">176a921</a></li>
+    <li>Porta la CI su Node 24 ed esegue anche i test PWA <a class="commit" href="https://github.com/SuPeRCoDiNg2012/tper-bus/commit/6eb0631" target="_blank" rel="noopener">6eb0631</a></li>
+    <li>Versiona screenshot e trascrizione del progetto <a class="commit" href="https://github.com/SuPeRCoDiNg2012/tper-bus/commit/82f53f6" target="_blank" rel="noopener">82f53f6</a></li>
+    <li>Automatizza test e diagnostica della pipeline dati <a class="commit" href="https://github.com/SuPeRCoDiNg2012/tper-bus/commit/a760e55" target="_blank" rel="noopener">a760e55</a></li>
+    <li>Versiona l'app Android per il Play Store <a class="commit" href="https://github.com/SuPeRCoDiNg2012/tper-bus/commit/b7f69d9" target="_blank" rel="noopener">b7f69d9</a></li>
+    </ul>
+  </section>
+  <section>
+    <h2>2 dicembre 2026</h2>
+    <ul class="voci">
+    <li>Aggiorna i dati a mezzanotte e irrobustisce la pipeline <a class="commit" href="https://github.com/SuPeRCoDiNg2012/tper-bus/commit/a13d499" target="_blank" rel="noopener">a13d499</a></li>
+    </ul>
+  </section>
+  <section>
+    <h2>1 dicembre 2026</h2>
+    <ul class="voci">
+    <li>Riserva il tetto delle guardie alle urgenze del viaggio <a class="commit" href="https://github.com/SuPeRCoDiNg2012/tper-bus/commit/dd8f91c" target="_blank" rel="noopener">dd8f91c</a></li>
+    <li>Estende la guardia del percorso a tutte le gambe <a class="commit" href="https://github.com/SuPeRCoDiNg2012/tper-bus/commit/f7ff8a9" target="_blank" rel="noopener">f7ff8a9</a></li>
+    <li>Verifica forma e freschezza dei feed in tempo reale <a class="commit" href="https://github.com/SuPeRCoDiNg2012/tper-bus/commit/7b9a695" target="_blank" rel="noopener">7b9a695</a></li>
+    <li>Aggiunge un outbox con retry e backoff alle notifiche push <a class="commit" href="https://github.com/SuPeRCoDiNg2012/tper-bus/commit/63cf81b" target="_blank" rel="noopener">63cf81b</a></li>
+    <li>Riconosce le cancellazioni treno senza fermate da un indice statico <a class="commit" href="https://github.com/SuPeRCoDiNg2012/tper-bus/commit/7b54b03" target="_blank" rel="noopener">7b54b03</a></li>
+    </ul>
+  </section>
+  <section>
+    <h2>30 novembre 2026</h2>
+    <ul class="voci">
+    <li>Allinea i parser push alle strutture reali dei feed TPER e Trenitalia <a class="commit" href="https://github.com/SuPeRCoDiNg2012/tper-bus/commit/79a73e4" target="_blank" rel="noopener">79a73e4</a></li>
+    <li>Implementa la guardia del viaggio con avvisi push per uscita, cambio e cancellazione <a class="commit" href="https://github.com/SuPeRCoDiNg2012/tper-bus/commit/743bdb4" target="_blank" rel="noopener">743bdb4</a></li>
+    <li>Aggiunge diagnostica push, mappa offline verificata e stato unico dei servizi <a class="commit" href="https://github.com/SuPeRCoDiNg2012/tper-bus/commit/69246e1" target="_blank" rel="noopener">69246e1</a></li>
+    <li>Corregge stato del percorso, ritorno da fermata e note mancanti <a class="commit" href="https://github.com/SuPeRCoDiNg2012/tper-bus/commit/7a28d1c" target="_blank" rel="noopener">7a28d1c</a></li>
+    <li>Porta il biglietto al checkout ufficiale <a class="commit" href="https://github.com/SuPeRCoDiNg2012/tper-bus/commit/aa0cd3b" target="_blank" rel="noopener">aa0cd3b</a></li>
+    <li>Riduci l'interfaccia all'essenziale <a class="commit" href="https://github.com/SuPeRCoDiNg2012/tper-bus/commit/a13a671" target="_blank" rel="noopener">a13a671</a></li>
+    <li>BusOne anche nella scheda percorso <a class="commit" href="https://github.com/SuPeRCoDiNg2012/tper-bus/commit/c9a45fc" target="_blank" rel="noopener">c9a45fc</a></li>
+    <li>Rigenera la mappa delle linee BusOne dai routes.txt <a class="commit" href="https://github.com/SuPeRCoDiNg2012/tper-bus/commit/ac6eb7c" target="_blank" rel="noopener">ac6eb7c</a></li>
+    <li>Rafforza l'incrocio BusOne contro il GPS sbagliato <a class="commit" href="https://github.com/SuPeRCoDiNg2012/tper-bus/commit/ba017e9" target="_blank" rel="noopener">ba017e9</a></li>
+    <li>Arrivi e bus essenziali: linea, minuti e direzione <a class="commit" href="https://github.com/SuPeRCoDiNg2012/tper-bus/commit/1f74bdf" target="_blank" rel="noopener">1f74bdf</a></li>
+    <li>Biglietto giusto e acquisto nel flusso <a class="commit" href="https://github.com/SuPeRCoDiNg2012/tper-bus/commit/372a104" target="_blank" rel="noopener">372a104</a></li>
+    </ul>
+  </section>
   <section>
     <h2>29 novembre 2026</h2>
     <ul class="voci">

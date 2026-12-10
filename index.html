@@ -714,6 +714,22 @@
   html[data-tema="scuro"] .avviso-card::before{background:#C98A00;}
   html[data-tema="scuro"] .avviso-ico{color:#F2C14E;}
   html[data-contrasto="alto"] .avviso-card{border:2px solid #000;}
+  /* Ricerca, filtri e azioni delle schede. */
+  .avvisi-filtri{margin:0 0 12px;}
+  .avvisi-cerca{width:100%;box-sizing:border-box;padding:10px 12px;border:1px solid var(--bordo-2);border-radius:10px;background:var(--campo);color:var(--testo);font:inherit;font-size:14px;}
+  .avvisi-scelte{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;}
+  .chip-avviso{min-height:36px;padding:0 12px;border:1px solid var(--bordo-2);border-radius:999px;background:var(--sup);color:var(--testo);font:inherit;font-size:12px;font-weight:600;cursor:pointer;}
+  .chip-avviso[aria-pressed="true"]{background:var(--rosso);border-color:var(--rosso);color:#FFF;}
+  .badge-nuovo{display:inline-flex;align-items:center;justify-content:center;min-width:22px;height:22px;padding:0 6px;border-radius:999px;background:var(--rosso);color:#FFF;font-size:11px;font-weight:700;}
+  .badge-nuovo[hidden]{display:none;}
+  .avviso-linea{border:0;cursor:pointer;font-family:inherit;}
+  .avviso-azioni{display:flex;align-items:center;gap:6px;flex:0 0 auto;}
+  .avviso-azione{display:inline-flex;align-items:center;justify-content:center;width:36px;height:36px;border:1px solid var(--bordo);border-radius:8px;background:var(--sup);color:var(--testo-2);cursor:pointer;}
+  .avviso-azione:hover,.avviso-azione[aria-pressed="true"]{color:var(--rosso);border-color:var(--rosso);}
+  .avviso-card.avviso-scaduta{opacity:.72;}
+  .avviso-card.avviso-scaduta::before{background:#9A9A9A;}
+  .avviso-tipo-scaduta{background:var(--campo);color:var(--testo-2);text-transform:uppercase;letter-spacing:.04em;}
+  html[data-contrasto="alto"] .chip-avviso,html[data-contrasto="alto"] .avviso-azione{border:2px solid #000;}
   .avviso-servizi{position:fixed;top:calc(var(--barra) + env(safe-area-inset-top,0px) + 52px);left:12px;right:12px;z-index:940;max-width:440px;margin:0 auto;padding:8px 12px;border-radius:10px;background:#FFF4D6;color:#5A3A00;font-size:12px;line-height:1.35;text-align:center;box-shadow:var(--ombra);}
   .avviso-servizi[hidden]{display:none;}
   .impostazioni-corpo input[type="search"]{width:100%;box-sizing:border-box;margin:2px 0 12px;padding:10px 12px;border:1px solid var(--bordo-2);border-radius:10px;background:var(--campo);color:var(--testo);font:inherit;}
@@ -1585,10 +1601,12 @@
     <button class="voce-menu" id="menu-notizie">
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 22h16a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2H8a2 2 0 0 0-2 2v14a2 2 0 0 1-2 2Z"/><path d="M18 14h-8M18 18h-8M18 6h-2M10 6h4M10 10h8"/></svg>
       <span class="spazio">Notizie TPER</span>
+      <span class="nota badge-nuovo" id="notizie-nuovi" hidden></span>
     </button>
     <button class="voce-menu" id="menu-deviazioni">
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19h6a4 4 0 0 0 4-4V9a4 4 0 0 1 4-4h2"/><path d="m18 3 2 2-2 2"/><circle cx="4" cy="19" r="2"/></svg>
       <span class="spazio">Deviazioni</span>
+      <span class="nota badge-nuovo" id="deviazioni-nuovi" hidden></span>
     </button>
 
   </div>

@@ -28,8 +28,14 @@ test('salta le parole fra «linea» e il numero', () => {
   assert.deepEqual(LineeTesto.linee('Linee bus deviate'), []);
 });
 
+test('legge anche «bus 27», «tram 14» e le barre', () => {
+  assert.deepEqual(LineeTesto.linee('Deviazione bus 27 e tram 14'), ['27', '14']);
+  assert.deepEqual(LineeTesto.linee('Interessate le linee 20/21'), ['20', '21']);
+});
+
 test('non confonde «in linea» con una linea', () => {
   assert.deepEqual(LineeTesto.linee('Prosegue l’inserimento di bus in linea per due guasti'), []);
+  assert.deepEqual(LineeTesto.linee('Potenziati i servizi di bus per tre cimiteri'), []);
   assert.deepEqual(LineeTesto.linee('Linea guida del progetto'), []);
 });
 

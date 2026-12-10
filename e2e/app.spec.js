@@ -551,6 +551,72 @@ test('la sezione deviazioni mostra le voci e apre i link TPER e Telegram', async
   await expect(tper).toHaveAttribute('href', 'https://www.tper.it/content/deviazione-345');
 });
 
+test('le deviazioni si filtrano sulle mie linee e si possono tenere', async ({ page }) => {
+  await senzaRete(page);
+  await page.addInitScript(() => {
+    try {
+      localStorage.setItem('tperzc_linee_evitate_v1', JSON.stringify(['29']));
+      localStorage.setItem('tperzc_deviazioni_visto_v1', String(Date.now()));
+    } catch (errore) { /* spazio pieno */ }
+  });
+  await page.route('**/api/feed/**', (route) => route.fulfill({
+    status: 200,
+    contentType: 'application/json',
+    body: JSON.stringify({
+      items: [
+        { title: 'Via Matteotti chiusa', link: 'https://t.me/TperInfoViabilita/1', isoDate: '2026-12-10T10:00:00+00:00', contentSnippet: 'Linea 29 deviata per lavori.', sourceTitle: 'Telegram' },
+        { title: 'Deviazione linea 345', link: 'https://www.tper.it/content/345', isoDate: '2026-12-09T08:00:00+00:00', contentSnippet: 'Percorso modificato.', sourceTitle: 'Feed Tper Deviazioni' }
+      ]
+    })
+  }));
+  await page.goto('/');
+  await chiudiOnboarding(page);
+  await apriMenu(page);
+  await page.locator('#menu-deviazioni').click();
+  const pannello = page.locator('#pannello-deviazioni');
+  const filtro = pannello.getByRole('button', { name: 'Le mie linee (1)' });
+  await expect(filtro).toHaveAttribute('aria-pressed', 'true');
+  await expect(pannello.locator('.avviso-card')).toHaveCount(1);
+  await expect(pannello).toContainText('Via Matteotti');
+  await filtro.click();
+  await expect(pannello.locator('.avviso-card')).toHaveCount(2);
+  const tieni = pannello.locator('[data-tieni]').first();
+  await tieni.click();
+  await expect(tieni).toHaveAttribute('aria-pressed', 'true');
+  const tenute = await page.evaluate(() => JSON.parse(localStorage.getItem('tperzc_avvisi_tenute_v1') || '{}'));
+  expect(Object.keys(tenute).length).toBe(1);
+  // La tessera della linea chiude il pannello e chiede la linea all'app.
+  await pannello.locator('[data-linea="345"]').click();
+  await expect(pannello).toBeHidden();
+});
+
+test('le notizie nuove mostrano il pallino nel menu finché non le apri', async ({ page }) => {
+  await senzaRete(page);
+  await page.addInitScript((letto) => {
+    try {
+      localStorage.setItem('tperzc_notizie_visto_v1', String(letto - 86400000));
+      localStorage.setItem('tperzc_notizie_v1', JSON.stringify({
+        letto: letto,
+        dati: {
+          schema: 1,
+          aggiornato: '2026-12-10',
+          fonti: [],
+          notizie: [{ id: 'prova', titolo: 'Una notizia di prova', link: 'https://www.tper.it/news/prova', data: '2026-12-10', fonte: 'Bologna' }]
+        }
+      }));
+    } catch (errore) { /* spazio pieno */ }
+  }, Date.now());
+  await page.goto('/');
+  await chiudiOnboarding(page);
+  const badge = page.locator('#notizie-nuovi');
+  await expect(badge).toBeVisible({ timeout: 9000 });
+  await expect(badge).toHaveText('1');
+  await apriMenu(page);
+  await page.locator('#menu-notizie').click();
+  await expect(page.locator('#pannello-notizie')).toContainText('Una notizia di prova');
+  await expect(badge).toBeHidden();
+});
+
 test('la zona di casa salva davvero stile e tasselli nella Cache API', async ({ page }) => {
   await senzaRete(page);
   await page.addInitScript(() => {

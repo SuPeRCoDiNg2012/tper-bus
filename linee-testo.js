@@ -6,11 +6,11 @@
 (function (globale) {
   'use strict';
 
-  // «linee 14, 25 e 36», «linea 345», «linee A e T2». Il prefisso può stare
-  // dopo qualche parola («linea extraurbana 345»): si salta quella coda.
-  const PREFISSO = /line[ae]\b\s*:?\s*/gi;
+  // «linee 14, 25 e 36», «linea 345», «linee A e T2», «bus 27». Il prefisso può
+  // stare dopo qualche parola («linea extraurbana 345»): si salta quella coda.
+  const PREFISSO = /\b(?:line[ae]|bus|tram)\b\s*:?\s*/gi;
   const CODICE = /^(?:\d{1,4}[A-Z]?|[A-Z][0-9]?)$/;
-  const ELENCO = /^((?:[A-Za-z0-9]{1,4})(?:(?:\s*(?:,|;|-)\s*|\s+(?:e|ed)\s+)[A-Za-z0-9]{1,4})*)/;
+  const ELENCO = /^((?:[A-Za-z0-9]{1,4})(?:(?:\s*(?:,|;|\/|-)\s*|\s+(?:e|ed)\s+)[A-Za-z0-9]{1,4})*)/;
   const MASSIME = 16;
 
   /** Le linee nominate nel testo, nell'ordine in cui compaiono. */
@@ -25,7 +25,7 @@
       const coda = t.slice(trovato.index + trovato[0].length).replace(/^(?:[a-zà-ù]+\s+){0,3}/, '');
       const elenco = ELENCO.exec(coda);
       if (!elenco) continue;
-      elenco[1].split(/\s*(?:,|;|-)\s*|\s+(?:e|ed)\s+/).forEach((codice) => {
+      elenco[1].split(/\s*(?:,|;|\/|-)\s*|\s+(?:e|ed)\s+/).forEach((codice) => {
         // Solo numeri o sigle maiuscole: «PEN», «linea» e altre parole restano fuori.
         if (!CODICE.test(codice) || gia[codice]) return;
         gia[codice] = true;

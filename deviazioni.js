@@ -49,6 +49,86 @@
     return base.replace(/[.,;:!?…-]+$/, '') + '…';
   }
 
+  const MESI = ['gennaio', 'febbraio', 'marzo', 'aprile', 'maggio', 'giugno',
+    'luglio', 'agosto', 'settembre', 'ottobre', 'novembre', 'dicembre'];
+
+  /**
+   * L'ultimo giorno scritto nel testo («fino al 13 dicembre»). Serve solo a
+   * mettere in fondo le voci finite: se il testo non lo dice, resta vuoto.
+   */
+  const DATA = '(\\d{1,2})\\s+(gennaio|febbraio|marzo|aprile|maggio|giugno|luglio|agosto|settembre|ottobre|novembre|dicembre)(?:\\s+(\\d{4}))?';
+
+  function scadenza(valore) {
+    const t = testo(valore).replace(/\s+/g, ' ');
+    // «fino al 13 dicembre», «entro il 13», «dal 1 al 13 dicembre».
+    const trovato = new RegExp('\\b(?:fino\\s+a(?:ll?[\'’]?)?|entro)\\s*(?:il\\s+)?' + DATA, 'i').exec(t) ||
+      new RegExp('\\bdal\\s+\\d{1,2}(?:\\s+(?:gennaio|febbraio|marzo|aprile|maggio|giugno|luglio|agosto|settembre|ottobre|novembre|dicembre))?\\s+al\\s+' + DATA, 'i').exec(t);
+    if (!trovato) return '';
+    const giorno = parseInt(trovato[1], 10);
+    const mese = MESI.indexOf(trovato[2].toLowerCase());
+    if (mese < 0 || giorno < 1 || giorno > 31) return '';
+    const anno = trovato[3] ? parseInt(trovato[3], 10) : new Date().getFullYear();
+    const data = new Date(anno, mese, giorno);
+    if (Number.isNaN(data.getTime())) return '';
+    return data.getFullYear() + '-' + String(data.getMonth() + 1).padStart(2, '0') +
+      '-' + String(data.getDate()).padStart(2, '0');
+  }
+
+  const paroleVuote = ['chiusa', 'chiuso', 'chiusura', 'per', 'lavori', 'deviazione',
+    'deviazioni', 'deviati', 'bus', 'in', 'e', 'di', 'del', 'della', 'dalle', 'dalla',
+    'manifestazione', 'urgenti', 'sensounico', 'senso', 'unico'];
+
+  /** La prima via o piazza nominata: serve a riconoscere lo stesso evento. */
+  function localita(testoAvviso) {
+    const t = testo(testoAvviso).replace(/\s+/g, ' ');
+    const trovato = /\b(via|viale|piazza|piazzale|strada|rotonda|porta|ponte|vicolo)\s+([a-zà-ù' ]{3,28})/i.exec(t);
+    if (!trovato) return '';
+    const parole = trovato[2].toLowerCase().replace(/[^a-zà-ù' ]/g, ' ').split(/\s+/)
+      .filter((parola) => parola && paroleVuote.indexOf(parola) < 0);
+    if (!parole.length) return '';
+    return (trovato[1] + ' ' + parole.slice(0, 2).join(' ')).toLowerCase();
+  }
+
+  function paroleChiave(testoAvviso) {
+    return new Set(testo(testoAvviso).toLowerCase()
+      .replace(/[^a-zà-ù0-9 ]/g, ' ').split(/\s+/)
+      .filter((parola) => parola.length > 3));
+  }
+
+  /** Quanto due titoli si somigliano, da 0 a 1. */
+  function somiglianza(a, b) {
+    const uno = paroleChiave(a);
+    const due = paroleChiave(b);
+    if (!uno.size || !due.size) return 0;
+    let comuni = 0;
+    uno.forEach((parola) => { if (due.has(parola)) comuni += 1; });
+    return comuni / (uno.size + due.size - comuni);
+  }
+
+  /**
+   * Telegram e il feed TPER raccontano lo stesso cantiere con parole diverse.
+   * Si uniscono solo se coincidono strada, periodo (quattro giorni) e almeno
+   * un terzo delle parole: meglio un doppione che due avvisi diversi fusi.
+   */
+  function unisciDoppioni(voci) {
+    const tenute = [];
+    voci.forEach((voce) => {
+      const luogo = localita(voce.titolo + ' ' + voce.sommario);
+      const doppia = luogo ? tenute.find((altra) => altra.luogo === luogo &&
+        Math.abs(altra.istante - voce.istante) <= 4 * 86400000 &&
+        somiglianza(altra.titolo + ' ' + altra.sommario, voce.titolo + ' ' + voce.sommario) >= 0.34) : null;
+      if (!doppia) {
+        tenute.push(Object.assign({}, voce, { luogo: luogo }));
+        return;
+      }
+      // Resta la voce più recente, con le linee lette da entrambi i testi.
+      doppia.testoUnito = (doppia.testoUnito || doppia.titolo + ' ' + doppia.sommario) + ' ' +
+        voce.titolo + ' ' + voce.sommario;
+      doppia.sommario = doppia.sommario || voce.sommario;
+    });
+    return tenute;
+  }
+
   /** Solo https verso il canale Telegram o un dominio TPER. */
   function link(valore) {
     try {
@@ -104,20 +184,22 @@
       visti[href] = true;
       const etichetta = fonte(voce.sourceTitle);
       const testoIntero = voce.content || voce.contentSnippet;
+      const riassunto = sommario(testoIntero, !!voce.content && etichetta === 'Telegram');
       voci.push({
         titolo: titoloPulito,
         link: href,
         istante: quando.getTime(),
         iso: quando.toISOString(),
         fonte: etichetta,
-        sommario: sommario(testoIntero, !!voce.content && etichetta === 'Telegram')
+        sommario: riassunto,
+        scadenza: scadenza(titoloPulito + ' ' + riassunto)
       });
     });
 
     voci.sort((a, b) => b.istante - a.istante);
     return {
       aggiornato: new Date().toISOString(),
-      deviazioni: voci.slice(0, MASSIME)
+      deviazioni: unisciDoppioni(voci).slice(0, MASSIME)
     };
   }
 
@@ -129,6 +211,9 @@
     link: link,
     dataOra: dataOra,
     fonte: fonte,
+    scadenza: scadenza,
+    localita: localita,
+    somiglianza: somiglianza,
     normalizza: normalizza
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = globale.Deviazioni;

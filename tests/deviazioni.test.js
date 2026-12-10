@@ -73,6 +73,26 @@ test('le voci si ordinano, non si duplicano e hanno la fonte giusta', () => {
   assert.ok(!Number.isNaN(new Date(dati.aggiornato).getTime()));
 });
 
+test('trova l’ultimo giorno solo quando il testo lo scrive', () => {
+  assert.equal(D.scadenza('Lavori fino al 13 dicembre 2026 in via Roma'), '2026-12-13');
+  assert.equal(D.scadenza('Chiuso fino all’8 dicembre'), new Date().getFullYear() + '-12-08');
+  assert.equal(D.scadenza('Deviazione in via Roma'), '');
+  assert.equal(D.scadenza('Lavori dal 1 al 13 dicembre 2026'), '2026-12-13');
+  assert.equal(D.scadenza('Lavori fino al 13 dicembre, poi si riapre'), '2026-12-13');
+});
+
+test('unisce lo stesso cantiere raccontato da Telegram e dal feed', () => {
+  const dati = D.normalizza({
+    items: [
+      { title: 'Via Matteotti chiusa per lavori', link: 'https://t.me/TperInfoViabilita/1', isoDate: '2026-12-10T10:00:00+00:00', contentSnippet: 'Bus deviati in via Matteotti per lavori urgenti.', sourceTitle: 'Telegram' },
+      { title: 'Deviazione via Matteotti per lavori urgenti', link: 'https://www.tper.it/content/matteotti', isoDate: '2026-12-09T10:00:00+00:00', contentSnippet: 'Bus deviati in via Matteotti per lavori urgenti.', sourceTitle: 'Feed Tper Deviazioni' },
+      { title: 'Via Indipendenza chiusa per manifestazione', link: 'https://www.tper.it/content/indipendenza', isoDate: '2026-12-10T09:00:00+00:00', contentSnippet: 'Bus deviati in via Indipendenza.', sourceTitle: 'Feed Tper Deviazioni' }
+    ]
+  });
+  assert.equal(dati.deviazioni.length, 2);
+  assert.equal(dati.deviazioni[0].link, 'https://t.me/TperInfoViabilita/1');
+});
+
 test('il limite è di 40 voci, dalla più recente', () => {
   const items = Array.from({ length: 45 }, (_, i) => ({
     title: 'Voce ' + i,

@@ -7913,6 +7913,9 @@
   // una copia in data/notizie.json. Qui si legge quella copia, con una
   // cache locale per quando il telefono è senza rete.
   const K_NOTIZIE = 'tperzc_notizie_v1';
+  const K_NOTIZIE_VISTO = 'tperzc_notizie_visto_v1';
+  const K_AVVISI_TENUTE = 'tperzc_avvisi_tenute_v1';
+  const K_AVVISI_MIE = 'tperzc_avvisi_mie_linee_v1';
   const NOTIZIE_DURATA = 10 * 60 * 1000;
 
   function notiziaData(iso) {
@@ -7955,16 +7958,105 @@
       const sfondo = colore && hex.test(colore[0]) ? colore[0] : '';
       const inchiostro = colore && hex.test(colore[1] || '') ? colore[1] : '#FFFFFF';
       const stile = sfondo ? ' style="background:' + sfondo + ';color:' + inchiostro + '"' : '';
-      return '<span class="avviso-linea"' + stile + '>' + esc(nome) + '</span>';
+      // La tessera è un tasto: un tocco apre gli orari della linea.
+      return '<button type="button" class="avviso-linea" data-linea="' + esc(nome) +
+        '" aria-label="Apri la linea ' + esc(nome) + '"' + stile + '>' + esc(nome) + '</button>';
     }).join('') + '</div>';
   }
 
-  function schedaAvviso(voce, meta, href) {
+  // Le linee che contano per questa persona: quelle evitate più quelle delle
+  // fermate preferite. Restano sul telefono, nessun dato parte.
+  function lineeMie() {
+    const insieme = new Set();
+    lineeEvitate().forEach((linea) => insieme.add(linea));
+    preferitiValidi().forEach((voce) => {
+      const fermata = fermataPerAvviso(voce.luogo);
+      if (!fermata) return;
+      lineeDellaFermata(fermata).forEach((linea) => {
+        if (linea && linea.base) insieme.add(String(linea.base).toUpperCase());
+      });
+    });
+    return Array.from(insieme);
+  }
+
+  function stessaLinea(a, b) {
+    const pulisci = (valore) => String(valore || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+    const uno = pulisci(a);
+    return !!uno && uno === pulisci(b);
+  }
+
+  function avvisiTenuti() {
+    const salvati = leggiJSON(K_AVVISI_TENUTE);
+    return salvati && typeof salvati === 'object' ? salvati : {};
+  }
+
+  function chiaveAvviso(voce) {
+    return String(voce.link || voce.id || voce.titolo || '');
+  }
+
+  function avvisoTenuto(voce) {
+    return !!avvisiTenuti()[chiaveAvviso(voce)];
+  }
+
+  function alternaAvvisoTenuto(voce, tipo) {
+    const salvati = avvisiTenuti();
+    const chiave = chiaveAvviso(voce);
+    if (salvati[chiave]) {
+      delete salvati[chiave];
+    } else {
+      const chiavi = Object.keys(salvati);
+      // I tenuti sono una nota personale, non un archivio: restano i più recenti.
+      while (chiavi.length >= 30) delete salvati[chiavi.shift()];
+      salvati[chiave] = {
+        titolo: voce.titolo || '',
+        sommario: voce.sommario || '',
+        link: voce.link || '',
+        iso: voce.iso || '',
+        data: voce.data || '',
+        fonte: voce.fonte || '',
+        scadenza: voce.scadenza || '',
+        tipo: tipo,
+        salvato: Date.now()
+      };
+    }
+    scrivi(K_AVVISI_TENUTE, JSON.stringify(salvati));
+    return !!salvati[chiave];
+  }
+
+  function vociTenute(tipo, gia) {
+    const adesso = Date.now();
+    return Object.keys(avvisiTenuti())
+      .map((chiave) => ({ chiave: chiave, voce: avvisiTenuti()[chiave] }))
+      .filter((riga) => riga.voce && riga.voce.tipo === tipo && !gia[chiaveAvviso(riga.voce)])
+      .sort((a, b) => Number(b.voce.salvato || 0) - Number(a.voce.salvato || 0))
+      .map((riga) => Object.assign({}, riga.voce, { tenuta: true, istanteTenuta: adesso }));
+  }
+
+  function statoMieLinee() {
+    return leggiJSON(K_AVVISI_MIE) !== '0';
+  }
+
+  function ascoltaTesto(testo) {
+    if (!('speechSynthesis' in window) || !testo) {
+      mostraToast('Questo telefono non ha la voce');
+      return;
+    }
+    window.speechSynthesis.cancel();
+    const frase = new SpeechSynthesisUtterance(testo);
+    frase.lang = 'it-IT';
+    window.speechSynthesis.speak(frase);
+  }
+
+  function schedaAvviso(voce, meta, href, opzioni) {
+    opzioni = opzioni || {};
+    const testo = voce.testoUnito || ((voce.titolo || '') + ' ' + (voce.sommario || ''));
+    const linee = tessereLinea(testo);
+    const chiave = chiaveAvviso(voce);
+    const tenuta = avvisoTenuto(voce);
     const titolo = href
       ? '<a class="avviso-titolo" href="' + esc(href) + '" target="_blank" rel="noopener noreferrer">' + esc(voce.titolo) + '</a>'
       : '<span class="avviso-titolo">' + esc(voce.titolo) + '</span>';
-    const linee = tessereLinea((voce.titolo || '') + ' ' + (voce.sommario || ''));
-    return '<li class="avviso-card">' +
+    return '<li class="avviso-card' + (opzioni.scaduta ? ' avviso-scaduta' : '') + '">' +
       '<div class="avviso-testa">' +
       '<svg class="avviso-ico" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0Z"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>' +
       titolo +
@@ -7972,71 +8064,237 @@
       '</div>' +
       (voce.sommario ? '<p class="avviso-testo">' + esc(voce.sommario) + '</p>' : '') +
       linee +
-      (meta || linee ? '<div class="avviso-piede">' +
-        '<span class="avviso-meta">' + (meta || '') + '</span>' +
-        (linee ? '<span class="avviso-tipo">Bus</span>' : '') +
-        '</div>' : '') +
+      '<div class="avviso-piede">' +
+      '<span class="avviso-meta">' + (meta || '') + '</span>' +
+      '<span class="avviso-azioni">' +
+      '<button type="button" class="avviso-azione" data-ascolta="' + esc(chiave) + '" aria-label="Ascolta questa voce">' +
+      '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 4.7a.7.7 0 0 0-1.2-.5L6.5 7.5H3a1 1 0 0 0-1 1v7a1 1 0 0 0 1 1h3.5l3.3 3.3a.7.7 0 0 0 1.2-.5z"/><path d="M16 9a5 5 0 0 1 0 6"/><path d="M19.4 18.4a9 9 0 0 0 0-12.8"/></svg></button>' +
+      '<button type="button" class="avviso-azione avviso-tieni" data-tieni="' + esc(chiave) + '" aria-pressed="' + (tenuta ? 'true' : 'false') +
+      '" aria-label="' + (tenuta ? 'Togli dai tenuti' : 'Tieni questa') + '">' +
+      '<svg width="18" height="18" viewBox="0 0 24 24" fill="' + (tenuta ? 'currentColor' : 'none') + '" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l2.8 5.7 6.2.9-4.5 4.4 1.1 6.2-5.6-2.9-5.6 2.9 1.1-6.2L3 9.6l6.2-.9z"/></svg></button>' +
+      (opzioni.scaduta ? '<span class="avviso-tipo avviso-tipo-scaduta">Scaduta</span>' :
+        (linee ? '<span class="avviso-tipo">Bus</span>' : '')) +
+      '</span>' +
+      '</div>' +
       '</li>';
   }
 
-  function apriNotizie() {
-    const pannello = apriPannello('pannello-notizie', 'Notizie TPER',
-      '<p class="menu-nota-notifiche" id="notizie-stato" aria-live="polite">Carico le notizie…</p>' +
-      '<ul class="notizie-elenco avvisi-elenco" id="notizie-elenco"></ul>' +
-      '<p class="menu-nota-notifiche">Notizie pubblicate da TPER. Restano salvate sul telefono per leggerle anche senza rete.</p>');
-    const stato = pannello.querySelector('#notizie-stato');
-    const elenco = pannello.querySelector('#notizie-elenco');
-    if (!stato || !elenco) return;
-    const salvato = notizieSalvate();
+  // Motore comune dei due pannelli: filtri, tenuti, scadute, tessere e voce.
+  function apriElencoAvvisi(cfg) {
+    const pannello = apriPannello(cfg.id, cfg.titolo, cfg.intro);
+    const statoEl = pannello.querySelector('#' + cfg.idStato);
+    const elenco = pannello.querySelector('#' + cfg.idElenco);
+    const filtri = pannello.querySelector('#' + cfg.idFiltri);
+    if (!statoEl || !elenco) return;
+    const stato = { mie: statoMieLinee() && lineeMie().length > 0, citta: '', cerca: '' };
+    let dati = null;
+    let nota = '';
+    const perChiave = {};
 
-    const mostra = (dati, nota) => {
-      const voci = (dati && Array.isArray(dati.notizie) ? dati.notizie : [])
-        .filter((voce) => voce && voce.titolo)
-        .slice(0, 40);
-      const quando = dati && notiziaData(dati.aggiornato);
-      stato.textContent = [quando ? 'Aggiornate al ' + quando : '', nota || ''].filter(Boolean).join(' · ');
-      if (!voci.length) {
-        elenco.innerHTML = '<li class="notizia"><p class="notizia-testo">Nessuna notizia.</p></li>';
+    const disegnaFiltri = () => {
+      const mie = lineeMie();
+      const citta = [['', 'Tutte'], ['bologna', 'Bologna'], ['ferrara', 'Ferrara']];
+      filtri.innerHTML =
+        '<input type="search" class="avvisi-cerca" id="' + cfg.id + '-cerca" ' +
+        'placeholder="Cerca via, linea o quartiere" aria-label="Cerca nelle voci" value="' + esc(stato.cerca) + '">' +
+        '<div class="avvisi-scelte" role="group" aria-label="Filtri delle voci">' +
+        (mie.length ? '<button type="button" class="chip-avviso" data-mie="1" aria-pressed="' + (stato.mie ? 'true' : 'false') + '">Le mie linee (' + mie.length + ')</button>' : '') +
+        citta.map(([valore, testo]) =>
+          '<button type="button" class="chip-avviso" data-citta="' + valore + '" aria-pressed="' + (stato.citta === valore ? 'true' : 'false') + '">' + testo + '</button>'
+        ).join('') +
+        '</div>' +
+        (mie.length ? '' : '<p class="menu-nota-notifiche">Aggiungi un preferito o una linea da evitare per usare «Le mie linee».</p>');
+    };
+
+    const aggiornaScelte = () => {
+      if (!filtri) return;
+      filtri.querySelectorAll('[data-mie]').forEach((tasto) => {
+        tasto.setAttribute('aria-pressed', stato.mie ? 'true' : 'false');
+      });
+      filtri.querySelectorAll('[data-citta]').forEach((tasto) => {
+        tasto.setAttribute('aria-pressed', tasto.getAttribute('data-citta') === stato.citta ? 'true' : 'false');
+      });
+    };
+
+    const disegna = () => {
+      const voci = cfg.voci(dati);
+      const quando = dati ? cfg.quando(dati) : '';
+      statoEl.textContent = [quando, nota].filter(Boolean).join(' · ');
+      const mie = lineeMie();
+      const oggi = oggiISO();
+      const attive = [];
+      const scadute = [];
+      const viste = {};
+
+      voci.forEach((voce) => {
+        const testo = voce.testoUnito || ((voce.titolo || '') + ' ' + (voce.sommario || ''));
+        viste[chiaveAvviso(voce)] = true;
+        if (stato.mie && mie.length) {
+          const nomi = typeof LineeTesto !== 'undefined' ? LineeTesto.linee(testo) : [];
+          if (!nomi.some((nome) => mie.some((mia) => stessaLinea(nome, mia)))) return;
+        }
+        if (stato.citta && testo.toLowerCase().indexOf(stato.citta) < 0) return;
+        if (stato.cerca && testo.toLowerCase().indexOf(stato.cerca) < 0) return;
+        perChiave[chiaveAvviso(voce)] = voce;
+        if (cfg.scadenza && voce.scadenza && voce.scadenza < oggi) scadute.push(voce);
+        else attive.push(voce);
+      });
+
+      // Le voci tenute restano in cima anche se la cache del feed si svuota.
+      const tenute = vociTenute(cfg.tipo, viste);
+      tenute.forEach((voce) => { perChiave[chiaveAvviso(voce)] = voce; });
+
+      const filtriAttivi = stato.mie || stato.citta || stato.cerca;
+      if (!attive.length && !scadute.length && !tenute.length) {
+        elenco.innerHTML = '<li class="notizia"><p class="notizia-testo">' +
+          (filtriAttivi ? 'Nessun risultato con questi filtri.' : cfg.vuoto) + '</p></li>';
         return;
       }
-      elenco.innerHTML = voci.map((voce) => {
-        const data = notiziaData(voce.data);
-        const meta = (data ? '<time datetime="' + esc(voce.data) + '">' + esc(data) + '</time>' : '') +
-          (voce.fonte ? '<span>·</span><span>' + esc(voce.fonte) + '</span>' : '');
-        return schedaAvviso(voce, meta, linkNotizia(voce.link));
-      }).join('');
+      const html = tenute.map((voce) => schedaAvviso(voce, cfg.meta(voce), cfg.href(voce), { tenuta: true }));
+      attive.forEach((voce) => {
+        html.push(schedaAvviso(voce, cfg.meta(voce), cfg.href(voce), {}));
+      });
+      scadute.forEach((voce) => {
+        html.push(schedaAvviso(voce, cfg.meta(voce), cfg.href(voce), { scaduta: true }));
+      });
+      elenco.innerHTML = html.join('');
     };
 
     const carica = () => {
-      stato.textContent = 'Carico le notizie…';
-      fetchConTimeout(baseDatiAggiornamento() + 'notizie.json', 8000, { tentativi: 1, cache: 'no-store' })
-        .then((risposta) => {
-          if (!risposta.ok) throw new Error('HTTP ' + risposta.status);
-          return risposta.json();
-        })
-        .then((dati) => {
-          if (!dati || !Array.isArray(dati.notizie)) throw new Error('formato non valido');
-          scrivi(K_NOTIZIE, JSON.stringify({ letto: Date.now(), dati: dati }));
-          mostra(dati, '');
-        })
-        .catch(() => {
-          if (salvato) {
-            mostra(salvato.dati, 'Notizie salvate: potrebbero non essere aggiornate.');
-            return;
-          }
-          stato.innerHTML = 'Notizie non disponibili. ' +
-            '<button type="button" class="notizie-riprova" id="notizie-riprova">Riprova</button>';
-          const riprova = stato.querySelector('#notizie-riprova');
-          if (riprova) riprova.addEventListener('click', carica);
-          elenco.innerHTML = '';
-        });
+      statoEl.textContent = cfg.testoCarico;
+      cfg.carica((nuovi, testoNota) => {
+        dati = nuovi;
+        nota = testoNota || '';
+        disegna();
+      }, () => {
+        if (dati) return;
+        statoEl.innerHTML = cfg.testoErrore + ' ' +
+          '<button type="button" class="notizie-riprova" id="' + cfg.id + '-riprova">Riprova</button>';
+        const riprova = statoEl.querySelector('#' + cfg.id + '-riprova');
+        if (riprova) riprova.addEventListener('click', carica);
+        elenco.innerHTML = '';
+      });
     };
 
+    if (filtri) {
+      disegnaFiltri();
+      filtri.addEventListener('input', (evento) => {
+        if (!evento.target.classList.contains('avvisi-cerca')) return;
+        stato.cerca = evento.target.value.trim().toLowerCase();
+        disegna();
+      });
+      filtri.addEventListener('click', (evento) => {
+        const mie = evento.target.closest('[data-mie]');
+        if (mie) {
+          stato.mie = !stato.mie;
+          scrivi(K_AVVISI_MIE, stato.mie ? '1' : '0');
+          aggiornaScelte();
+          disegna();
+          return;
+        }
+        const citta = evento.target.closest('[data-citta]');
+        if (citta) {
+          stato.citta = citta.getAttribute('data-citta');
+          aggiornaScelte();
+          disegna();
+        }
+      });
+    }
+
+    elenco.addEventListener('click', (evento) => {
+      const linea = evento.target.closest('[data-linea]');
+      if (linea) {
+        const nome = linea.getAttribute('data-linea');
+        pannello.hidden = true;
+        apriLinea(nome);
+        return;
+      }
+      const tieni = evento.target.closest('[data-tieni]');
+      if (tieni) {
+        const chiave = tieni.getAttribute('data-tieni');
+        const voce = perChiave[chiave];
+        if (!voce) return;
+        const oraTenuta = alternaAvvisoTenuto(voce, cfg.tipo);
+        tieni.setAttribute('aria-pressed', oraTenuta ? 'true' : 'false');
+        tieni.setAttribute('aria-label', oraTenuta ? 'Togli dai tenuti' : 'Tieni questa');
+        const icona = tieni.querySelector('svg');
+        if (icona) icona.setAttribute('fill', oraTenuta ? 'currentColor' : 'none');
+        mostraToast(oraTenuta ? 'Voce tenuta sul telefono' : 'Voce tolta dai tenuti');
+        return;
+      }
+      const ascolta = evento.target.closest('[data-ascolta]');
+      if (ascolta) {
+        const voce = perChiave[ascolta.getAttribute('data-ascolta')];
+        if (voce) ascoltaTesto([voce.titolo, voce.sommario].filter(Boolean).join('. '));
+      }
+    });
+
+    // Aprire il pannello vuol dire «ho visto»: il pallino sparisce.
+    scrivi(cfg.visto, String(Date.now()));
+    const badge = $(cfg.badge);
+    if (badge) badge.hidden = true;
+
+    const salvato = cfg.leggiCache();
     if (salvato) {
-      mostra(salvato.dati, '');
-      if (Date.now() - Number(salvato.letto) < NOTIZIE_DURATA) return;
+      dati = salvato.dati;
+      disegna();
+      if (Date.now() - Number(salvato.letto) < cfg.durata) return;
     }
     carica();
+  }
+
+  function apriNotizie() {
+    apriElencoAvvisi({
+      id: 'pannello-notizie',
+      idStato: 'notizie-stato',
+      idElenco: 'notizie-elenco',
+      idFiltri: 'notizie-filtri',
+      badge: 'notizie-nuovi',
+      visto: K_NOTIZIE_VISTO,
+      tipo: 'notizie',
+      titolo: 'Notizie TPER',
+      intro: '<div id="notizie-filtri"></div>' +
+        '<p class="menu-nota-notifiche" id="notizie-stato" aria-live="polite">Carico le notizie…</p>' +
+        '<ul class="notizie-elenco avvisi-elenco" id="notizie-elenco"></ul>' +
+        '<p class="menu-nota-notifiche">Notizie pubblicate da TPER. Restano salvate sul telefono per leggerle anche senza rete.</p>',
+      vuoto: 'Nessuna notizia.',
+      testoCarico: 'Carico le notizie…',
+      testoErrore: 'Notizie non disponibili.',
+      durata: NOTIZIE_DURATA,
+      scadenza: false,
+      voci: (dati) => (dati && Array.isArray(dati.notizie) ? dati.notizie : []).filter((voce) => voce && voce.titolo).slice(0, 40),
+      quando: (dati) => {
+        const data = dati && notiziaData(dati.aggiornato);
+        return data ? 'Aggiornate al ' + data : '';
+      },
+      meta: (voce) => {
+        const data = notiziaData(voce.data);
+        return (data ? '<time datetime="' + esc(voce.data) + '">' + esc(data) + '</time>' : '') +
+          (voce.fonte ? '<span>·</span><span>' + esc(voce.fonte) + '</span>' : '');
+      },
+      href: (voce) => linkNotizia(voce.link),
+      leggiCache: notizieSalvate,
+      carica: (fatto, fallito) => {
+        fetchConTimeout(baseDatiAggiornamento() + 'notizie.json', 8000, { tentativi: 1, cache: 'no-store' })
+          .then((risposta) => {
+            if (!risposta.ok) throw new Error('HTTP ' + risposta.status);
+            return risposta.json();
+          })
+          .then((dati) => {
+            if (!dati || !Array.isArray(dati.notizie)) throw new Error('formato non valido');
+            scrivi(K_NOTIZIE, JSON.stringify({ letto: Date.now(), dati: dati }));
+            fatto(dati, '');
+          })
+          .catch(() => {
+            const salvato = notizieSalvate();
+            if (salvato) {
+              fatto(salvato.dati, 'Notizie salvate: potrebbero non essere aggiornate.');
+              return;
+            }
+            fallito();
+          });
+      }
+    });
   }
 
   /* ------------------------------------------------------------------ *
@@ -8045,6 +8303,7 @@
   // La pagina tper.it/node/20517 usa un widget RSSmixer con CORS. Qui si
   // legge lo stesso JSON dal vivo, con una cache locale di dieci minuti.
   const K_DEVIAZIONI = 'tperzc_deviazioni_v1';
+  const K_DEVIAZIONI_VISTO = 'tperzc_deviazioni_visto_v1';
   const DEVIAZIONI_DURATA = 10 * 60 * 1000;
 
   function deviazioniSalvate() {
@@ -8054,68 +8313,130 @@
   }
 
   function apriDeviazioni() {
-    const pannello = apriPannello('pannello-deviazioni', 'Deviazioni e aggiornamenti',
-      '<p class="menu-nota-notifiche" id="deviazioni-stato" aria-live="polite">Carico le deviazioni…</p>' +
-      '<ul class="notizie-elenco avvisi-elenco" id="deviazioni-elenco"></ul>' +
-      '<p class="menu-nota-notifiche">Deviazioni e aggiornamenti pubblicati da TPER. Restano salvati sul telefono per leggerli anche senza rete.</p>');
-    const stato = pannello.querySelector('#deviazioni-stato');
-    const elenco = pannello.querySelector('#deviazioni-elenco');
-    if (!stato || !elenco) return;
     if (typeof Deviazioni === 'undefined') {
-      stato.textContent = 'Deviazioni non disponibili.';
+      apriPannello('pannello-deviazioni', 'Deviazioni e aggiornamenti',
+        '<p class="menu-nota-notifiche">Deviazioni non disponibili.</p>');
       return;
     }
-    const salvato = deviazioniSalvate();
-
-    const mostra = (dati, nota) => {
-      const voci = (dati && Array.isArray(dati.deviazioni) ? dati.deviazioni : [])
-        .filter((voce) => voce && voce.titolo)
-        .slice(0, Deviazioni.MASSIME);
-      const quando = dati && Deviazioni.dataOra(dati.aggiornato);
-      stato.textContent = [quando ? 'Aggiornate al ' + quando : '', nota || ''].filter(Boolean).join(' · ');
-      if (!voci.length) {
-        elenco.innerHTML = '<li class="notizia"><p class="notizia-testo">Nessuna deviazione.</p></li>';
-        return;
-      }
-      elenco.innerHTML = voci.map((voce) => {
+    apriElencoAvvisi({
+      id: 'pannello-deviazioni',
+      idStato: 'deviazioni-stato',
+      idElenco: 'deviazioni-elenco',
+      idFiltri: 'deviazioni-filtri',
+      badge: 'deviazioni-nuovi',
+      visto: K_DEVIAZIONI_VISTO,
+      tipo: 'deviazioni',
+      titolo: 'Deviazioni e aggiornamenti',
+      intro: '<div id="deviazioni-filtri"></div>' +
+        '<p class="menu-nota-notifiche" id="deviazioni-stato" aria-live="polite">Carico le deviazioni…</p>' +
+        '<ul class="notizie-elenco avvisi-elenco" id="deviazioni-elenco"></ul>' +
+        '<p class="menu-nota-notifiche">Deviazioni e aggiornamenti pubblicati da TPER. Restano salvati sul telefono per leggerli anche senza rete.</p>',
+      vuoto: 'Nessuna deviazione.',
+      testoCarico: 'Carico le deviazioni…',
+      testoErrore: 'Deviazioni non disponibili.',
+      durata: DEVIAZIONI_DURATA,
+      scadenza: true,
+      voci: (dati) => (dati && Array.isArray(dati.deviazioni) ? dati.deviazioni : []).filter((voce) => voce && voce.titolo).slice(0, Deviazioni.MASSIME),
+      quando: (dati) => {
+        const quando = dati && Deviazioni.dataOra(dati.aggiornato);
+        return quando ? 'Aggiornate al ' + quando : '';
+      },
+      meta: (voce) => {
         const data = Deviazioni.dataOra(voce.iso);
-        const meta = (data ? '<time datetime="' + esc(voce.iso) + '">' + esc(data) + '</time>' : '') +
+        return (data ? '<time datetime="' + esc(voce.iso) + '">' + esc(data) + '</time>' : '') +
           (voce.fonte ? '<span>·</span><span>' + esc(voce.fonte) + '</span>' : '');
-        return schedaAvviso(voce, meta, Deviazioni.link(voce.link));
-      }).join('');
-    };
+      },
+      href: (voce) => Deviazioni.link(voce.link),
+      leggiCache: deviazioniSalvate,
+      carica: (fatto, fallito) => {
+        fetchConTimeout(Deviazioni.API, 8000, { tentativi: 1, cache: 'no-store' })
+          .then((risposta) => {
+            if (!risposta.ok) throw new Error('HTTP ' + risposta.status);
+            return risposta.json();
+          })
+          .then((dati) => {
+            if (!dati || !Array.isArray(dati.items)) throw new Error('formato non valido');
+            const pulito = Deviazioni.normalizza(dati);
+            scrivi(K_DEVIAZIONI, JSON.stringify({ letto: Date.now(), dati: pulito }));
+            fatto(pulito, '');
+          })
+          .catch(() => {
+            const salvato = deviazioniSalvate();
+            if (salvato) {
+              fatto(salvato.dati, 'Deviazioni salvate: potrebbero non essere aggiornate.');
+              return;
+            }
+            fallito();
+          });
+      }
+    });
+  }
 
-    const carica = () => {
-      stato.textContent = 'Carico le deviazioni…';
-      fetchConTimeout(Deviazioni.API, 8000, { tentativi: 1, cache: 'no-store' })
-        .then((risposta) => {
-          if (!risposta.ok) throw new Error('HTTP ' + risposta.status);
-          return risposta.json();
-        })
-        .then((dati) => {
-          if (!dati || !Array.isArray(dati.items)) throw new Error('formato non valido');
-          const pulito = Deviazioni.normalizza(dati);
-          scrivi(K_DEVIAZIONI, JSON.stringify({ letto: Date.now(), dati: pulito }));
-          mostra(pulito, '');
-        })
-        .catch(() => {
-          if (salvato) {
-            mostra(salvato.dati, 'Deviazioni salvate: potrebbero non essere aggiornate.');
-            return;
-          }
-          stato.innerHTML = 'Deviazioni non disponibili. ' +
-            '<button type="button" class="notizie-riprova" id="deviazioni-riprova">Riprova</button>';
-          const riprova = stato.querySelector('#deviazioni-riprova');
-          if (riprova) riprova.addEventListener('click', carica);
-          elenco.innerHTML = '';
-        });
-    };
+  // «Novità»: un pallino con quante voci sono arrivate dopo l'ultima
+  // apertura. Si calcola una volta per avvio, senza bloccare il primo disegno.
+  function ultimoVisto(chiave) {
+    const valore = Number(leggiJSON(chiave));
+    return Number.isFinite(valore) && valore > 0 ? valore : 0;
+  }
 
-    if (salvato) {
-      mostra(salvato.dati, '');
-      if (Date.now() - Number(salvato.letto) < DEVIAZIONI_DURATA) return;
+  function mostraBadge(id, numero) {
+    const badge = $(id);
+    if (!badge) return;
+    badge.textContent = numero > 99 ? '99+' : String(numero);
+    badge.hidden = !(numero > 0);
+  }
+
+  function contaNuove(voci, visto, quando) {
+    if (!visto) return 0;
+    return voci.filter((voce) => { const istante = quando(voce); return istante > visto; }).length;
+  }
+
+  let badgeAvvisiFatto = false;
+  function preparaBadgeAvvisi() {
+    if (badgeAvvisiFatto) return;
+    badgeAvvisiFatto = true;
+
+    const applicaNotizie = (dati) => {
+      const voci = (dati && Array.isArray(dati.notizie) ? dati.notizie : []).filter((voce) => voce && voce.titolo);
+      mostraBadge('notizie-nuovi', contaNuove(voci, ultimoVisto(K_NOTIZIE_VISTO),
+        (voce) => Date.parse(String(voce.data || '') + 'T12:00:00') || 0));
+    };
+    const salvatoNotizie = notizieSalvate();
+    if (salvatoNotizie && Date.now() - Number(salvatoNotizie.letto) < NOTIZIE_DURATA) {
+      applicaNotizie(salvatoNotizie.dati);
+    } else {
+      fetchConTimeout(baseDatiAggiornamento() + 'notizie.json', 8000, { tentativi: 1, cache: 'no-store' })
+        .then((risposta) => (risposta.ok ? risposta.json() : null))
+        .then((dati) => aplicaNotizieSicuro(dati))
+        .catch(() => { /* il pallino resta com'è */ });
     }
-    carica();
+
+    function aplicaNotizieSicuro(dati) {
+      if (!dati || !Array.isArray(dati.notizie)) return;
+      scrivi(K_NOTIZIE, JSON.stringify({ letto: Date.now(), dati: dati }));
+      applicaNotizie(dati);
+    }
+
+    if (typeof Deviazioni === 'undefined') return;
+    const applicaDeviazioni = (dati) => {
+      const voci = (dati && Array.isArray(dati.deviazioni) ? dati.deviazioni : []).filter((voce) => voce && voce.titolo);
+      mostraBadge('deviazioni-nuovi', contaNuove(voci, ultimoVisto(K_DEVIAZIONI_VISTO),
+        (voce) => Date.parse(String(voce.iso || '')) || 0));
+    };
+    const salvatoDeviazioni = deviazioniSalvate();
+    if (salvatoDeviazioni && Date.now() - Number(salvatoDeviazioni.letto) < DEVIAZIONI_DURATA) {
+      applicaDeviazioni(salvatoDeviazioni.dati);
+      return;
+    }
+    fetchConTimeout(Deviazioni.API, 8000, { tentativi: 1, cache: 'no-store' })
+      .then((risposta) => (risposta.ok ? risposta.json() : null))
+      .then((dati) => {
+        if (!dati || !Array.isArray(dati.items)) return;
+        const pulito = Deviazioni.normalizza(dati);
+        scrivi(K_DEVIAZIONI, JSON.stringify({ letto: Date.now(), dati: pulito }));
+        applicaDeviazioni(pulito);
+      })
+      .catch(() => { /* il pallino resta com'è */ });
   }
 
   const DOMANDE_FREQUENTI = [
@@ -16373,6 +16694,8 @@
     applicaStatoUrl(true);
     // Dopo il primo disegno l'app è ferma: è il momento buono per gli orari.
     caricaOrariInSottofondo();
+    // Il pallino delle novità non deve rallentare l'apertura.
+    setTimeout(preparaBadgeAvvisi, 2500);
     if (eventoPushInAttesa) {
       // Il calcolo è asincrono: si prova dopo il primo render e di nuovo se il
       // dataset o la rete hanno risposto più tardi.

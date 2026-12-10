@@ -34,7 +34,13 @@ const sostituzioni = {
   'Completa il paragrafo C: prestazioni, PWA, accessibilita e primo avvio':
     'Completa il paragrafo C della relazione: prestazioni, PWA, accessibilità e primo avvio (documentazione interna)',
   'Correggi il buffer bus-bus nel changelog':
-    'Corregge il buffer bus-bus nel changelog (documentazione)'
+    'Corregge il buffer bus-bus nel changelog (documentazione)',
+  'Pagina admin: stato iscrizioni, servizi speciali e notifica a tutti':
+    'Aggiunge la pagina admin: accesso con segreto, stato delle iscrizioni, servizi speciali e notifica a tutti',
+  'Carica gli orari in sottofondo dopo il primo disegno':
+    'Scarica gli orari in sottofondo dopo il primo disegno, così la fermata è pronta al primo tocco',
+  'Pannello servizi: controlla Valhalla al posto del vecchio OSRM':
+    'Corregge il pannello servizi: i percorsi a piedi ora controllano Valhalla, non più OSRM'
 };
 
 const mesi = ['gennaio', 'febbraio', 'marzo', 'aprile', 'maggio', 'giugno',
