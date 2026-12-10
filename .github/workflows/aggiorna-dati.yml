@@ -319,3 +319,51 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: node scripts/issue-guasto.js --tipo feed --stato riuscito
+
+  # Le notizie hanno un job separato: parte dopo la pipeline, anche se questa
+  # fallisce. Un guasto di fermate, GTFS o PDF non deve fermare le notizie,
+  # e le notizie non devono rallentare orari e fermate.
+  notizie:
+    name: Notizie (anche se i dati falliscono)
+    needs: aggiorna
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+
+      - name: Aggiorna le notizie
+        run: node scripts/aggiorna-notizie.js
+
+      - name: Ci sono notizie nuove?
+        id: modifiche
+        run: |
+          if git diff --quiet -- data/notizie.json; then
+            echo "esito=no" >> "$GITHUB_OUTPUT"
+            echo "Nessuna notizia nuova: nessun commit."
+          else
+            echo "esito=si" >> "$GITHUB_OUTPUT"
+            git diff --stat -- data/notizie.json
+          fi
+
+      # sw.js mette in cache notizie.json: senza bump gli utenti con l'app
+      # installata continuerebbero a vedere la copia di ieri.
+      - name: Bump della cache del service worker
+        if: steps.modifiche.outputs.esito == 'si'
+        run: npm run bump
+
+      - name: Commit e push delle notizie
+        if: steps.modifiche.outputs.esito == 'si'
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add data/notizie.json sw.js
+          git commit -m "Aggiorna le notizie TPER ($(date -u +%Y-%m-%d))"
+          git push

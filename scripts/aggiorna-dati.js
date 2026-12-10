@@ -822,18 +822,6 @@ function faseAvvisi() {
   }
 }
 
-function faseNotizie() {
-  passo('Notizie TPER');
-  // Come gli avvisi: il RSS TPER non manda CORS, quindi la copia per l'app
-  // nasce qui. Se i feed non rispondono resta il file precedente e la
-  // pipeline continua: le notizie non devono bloccare orari e fermate.
-  try {
-    esegui(process.execPath, [path.join('scripts', 'aggiorna-notizie.js')]);
-  } catch (errore) {
-    console.warn('  notizie non aggiornate: ' + errore.message + ' · resta il file precedente');
-  }
-}
-
 function faseTest() {
   passo('Test dei dati');
   // Stesso comando di `npm test`, senza dipendere da npm (che su Windows è un .cmd).
@@ -938,8 +926,6 @@ async function main() {
     await faseTreni();
     faseCorrente = 'avvisi';
     faseAvvisi();
-    faseCorrente = 'notizie';
-    faseNotizie();
     faseCorrente = 'compressione';
     faseGzip();
     faseCorrente = 'controlli';

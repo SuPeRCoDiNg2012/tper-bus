@@ -218,12 +218,21 @@ function unisci(esiti, precedente, opzioni) {
     };
   });
 
-  return {
+  const risultato = {
     schema: SCHEMA,
     aggiornato: oggi,
     fonti: fonti,
     notizie: elenco
   };
+  // Stesse notizie e stesse fonti: la data resta quella dell'ultimo
+  // aggiornamento vero. Così il workflow non crea un commit al giorno solo
+  // per cambiare la data.
+  if (precedente && precedente.aggiornato &&
+      JSON.stringify({ fonti: precedente.fonti, notizie: precedente.notizie }) ===
+      JSON.stringify({ fonti: risultato.fonti, notizie: risultato.notizie })) {
+    risultato.aggiornato = precedente.aggiornato;
+  }
+  return risultato;
 }
 
 async function scarica(url, timeout) {

@@ -2,6 +2,8 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
 const Notizie = require('../scripts/aggiorna-notizie');
 
 test('il riassunto toglie «LEGGI TUTTO» e taglia a una parola intera', () => {
@@ -96,4 +98,33 @@ test('un feed non raggiungibile conserva le sue notizie precedenti', () => {
   const ferrara = dati.fonti.find((voce) => voce.id === 'ferrara');
   assert.equal(ferrara.ok, false);
   assert.match(ferrara.errore, /503/);
+});
+
+test('se le notizie non cambiano la data resta quella precedente', () => {
+  const esiti = [
+    {
+      id: 'bologna', nome: 'Bologna', url: 'https://www.tper.it/taxonomy/term/33/all/rss.xml', ok: true, errore: '',
+      notizie: [{ id: 'tper-a', titolo: 'Notizia', link: 'https://www.tper.it/a', data: '2026-12-01', fonte: 'Bologna', fonteId: 'bologna', sommario: '' }]
+    },
+    { id: 'ferrara', nome: 'Ferrara', url: 'https://www.tper.it/taxonomy/term/34/all/rss.xml', ok: true, errore: '', notizie: [] },
+    { id: 'ferrovia', nome: 'Linee ferroviarie', url: 'https://www.tper.it/linee-ferroviarie/rss.xml', ok: true, errore: '', notizie: [] },
+    { id: 'prima-pagina', nome: 'Prima pagina', url: 'https://www.tper.it/rss.xml', ok: true, errore: '', notizie: [] }
+  ];
+  const primo = Notizie.unisci(esiti, null, { oggi: '2026-12-01' });
+  const secondo = Notizie.unisci(esiti, primo, { oggi: '2026-12-10' });
+  assert.equal(primo.aggiornato, '2026-12-01');
+  assert.equal(secondo.aggiornato, '2026-12-01');
+  assert.equal(secondo.notizie.length, 1);
+});
+
+test('il workflow aggiorna le notizie anche quando i dati falliscono', () => {
+  const file = path.join(__dirname, '..', '.github', 'workflows', 'aggiorna-dati.yml');
+  const testo = fs.readFileSync(file, 'utf8');
+  const inizio = testo.indexOf('\n  notizie:');
+  assert.ok(inizio > 0, 'manca il job notizie');
+  const blocco = testo.slice(inizio);
+  assert.match(blocco, /needs: aggiorna/);
+  assert.match(blocco, /if: always\(\)/);
+  assert.match(blocco, /scripts\/aggiorna-notizie\.js/);
+  assert.match(blocco, /git add data\/notizie\.json sw\.js/);
 });
