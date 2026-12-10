@@ -544,6 +544,7 @@ test('la sezione deviazioni mostra le voci e apre i link TPER e Telegram', async
   await expect(pannello).toContainText('Telegram');
   await expect(pannello).toContainText('TPER');
   const telegram = pannello.getByRole('link', { name: 'Bologna - chiusura di prova…' });
+  await expect(pannello.locator('.avviso-linea').filter({ hasText: /^29$/ })).toHaveCount(1);
   await expect(telegram).toHaveAttribute('href', 'https://t.me/TperInfoViabilita/999');
   await expect(telegram).toHaveAttribute('target', '_blank');
   const tper = pannello.getByRole('link', { name: 'Deviazione linea 345' });

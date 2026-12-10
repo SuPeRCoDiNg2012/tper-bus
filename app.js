@@ -7943,10 +7943,46 @@
     return salvato;
   }
 
+  // Una scheda avviso nello stile TPER: barra gialla in alto, triangolo,
+  // titolo, testo, tessere delle linee col colore ufficiale e tipo di mezzo.
+  function tessereLinea(testo) {
+    if (typeof LineeTesto === 'undefined') return '';
+    const nomi = LineeTesto.linee(testo);
+    if (!nomi.length) return '';
+    const hex = /^#[0-9a-f]{3,8}$/i;
+    return '<div class="avviso-linee">' + nomi.map((nome) => {
+      const colore = coloreLinea(nome);
+      const sfondo = colore && hex.test(colore[0]) ? colore[0] : '';
+      const inchiostro = colore && hex.test(colore[1] || '') ? colore[1] : '#FFFFFF';
+      const stile = sfondo ? ' style="background:' + sfondo + ';color:' + inchiostro + '"' : '';
+      return '<span class="avviso-linea"' + stile + '>' + esc(nome) + '</span>';
+    }).join('') + '</div>';
+  }
+
+  function schedaAvviso(voce, meta, href) {
+    const titolo = href
+      ? '<a class="avviso-titolo" href="' + esc(href) + '" target="_blank" rel="noopener noreferrer">' + esc(voce.titolo) + '</a>'
+      : '<span class="avviso-titolo">' + esc(voce.titolo) + '</span>';
+    const linee = tessereLinea((voce.titolo || '') + ' ' + (voce.sommario || ''));
+    return '<li class="avviso-card">' +
+      '<div class="avviso-testa">' +
+      '<svg class="avviso-ico" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0Z"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>' +
+      titolo +
+      (href ? '<svg class="avviso-freccia" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>' : '') +
+      '</div>' +
+      (voce.sommario ? '<p class="avviso-testo">' + esc(voce.sommario) + '</p>' : '') +
+      linee +
+      (meta || linee ? '<div class="avviso-piede">' +
+        '<span class="avviso-meta">' + (meta || '') + '</span>' +
+        (linee ? '<span class="avviso-tipo">Bus</span>' : '') +
+        '</div>' : '') +
+      '</li>';
+  }
+
   function apriNotizie() {
     const pannello = apriPannello('pannello-notizie', 'Notizie TPER',
       '<p class="menu-nota-notifiche" id="notizie-stato" aria-live="polite">Carico le notizie…</p>' +
-      '<ul class="notizie-elenco" id="notizie-elenco"></ul>' +
+      '<ul class="notizie-elenco avvisi-elenco" id="notizie-elenco"></ul>' +
       '<p class="menu-nota-notifiche">Notizie pubblicate da TPER. Restano salvate sul telefono per leggerle anche senza rete.</p>');
     const stato = pannello.querySelector('#notizie-stato');
     const elenco = pannello.querySelector('#notizie-elenco');
@@ -7964,18 +8000,10 @@
         return;
       }
       elenco.innerHTML = voci.map((voce) => {
-        const href = linkNotizia(voce.link);
-        const titolo = href
-          ? '<a href="' + esc(href) + '" target="_blank" rel="noopener noreferrer">' + esc(voce.titolo) + '</a>'
-          : '<span class="notizia-titolo">' + esc(voce.titolo) + '</span>';
         const data = notiziaData(voce.data);
-        return '<li class="notizia">' + titolo +
-          '<p class="notizia-meta">' +
-          (data ? '<time datetime="' + esc(voce.data) + '">' + esc(data) + '</time>' : '') +
-          (voce.fonte ? '<span>·</span><span>' + esc(voce.fonte) + '</span>' : '') +
-          '</p>' +
-          (voce.sommario ? '<p class="notizia-testo">' + esc(voce.sommario) + '</p>' : '') +
-          '</li>';
+        const meta = (data ? '<time datetime="' + esc(voce.data) + '">' + esc(data) + '</time>' : '') +
+          (voce.fonte ? '<span>·</span><span>' + esc(voce.fonte) + '</span>' : '');
+        return schedaAvviso(voce, meta, linkNotizia(voce.link));
       }).join('');
     };
 
@@ -8028,7 +8056,7 @@
   function apriDeviazioni() {
     const pannello = apriPannello('pannello-deviazioni', 'Deviazioni e aggiornamenti',
       '<p class="menu-nota-notifiche" id="deviazioni-stato" aria-live="polite">Carico le deviazioni…</p>' +
-      '<ul class="notizie-elenco" id="deviazioni-elenco"></ul>' +
+      '<ul class="notizie-elenco avvisi-elenco" id="deviazioni-elenco"></ul>' +
       '<p class="menu-nota-notifiche">Deviazioni e aggiornamenti pubblicati da TPER. Restano salvati sul telefono per leggerli anche senza rete.</p>');
     const stato = pannello.querySelector('#deviazioni-stato');
     const elenco = pannello.querySelector('#deviazioni-elenco');
@@ -8050,18 +8078,10 @@
         return;
       }
       elenco.innerHTML = voci.map((voce) => {
-        const href = Deviazioni.link(voce.link);
-        const titolo = href
-          ? '<a href="' + esc(href) + '" target="_blank" rel="noopener noreferrer">' + esc(voce.titolo) + '</a>'
-          : '<span class="notizia-titolo">' + esc(voce.titolo) + '</span>';
         const data = Deviazioni.dataOra(voce.iso);
-        return '<li class="notizia">' + titolo +
-          '<p class="notizia-meta">' +
-          (data ? '<time datetime="' + esc(voce.iso) + '">' + esc(data) + '</time>' : '') +
-          (voce.fonte ? '<span>·</span><span>' + esc(voce.fonte) + '</span>' : '') +
-          '</p>' +
-          (voce.sommario ? '<p class="notizia-testo">' + esc(voce.sommario) + '</p>' : '') +
-          '</li>';
+        const meta = (data ? '<time datetime="' + esc(voce.iso) + '">' + esc(data) + '</time>' : '') +
+          (voce.fonte ? '<span>·</span><span>' + esc(voce.fonte) + '</span>' : '');
+        return schedaAvviso(voce, meta, Deviazioni.link(voce.link));
       }).join('');
     };
 
