@@ -1193,6 +1193,69 @@ test('la Santa Express non compare fuori dal periodo di Natale', async ({ page }
   await expect(page.locator('#overlay-lista .voce[data-linea="SANTA EXPRESS"]')).toHaveCount(0);
 });
 
+test('San Petronio Express compare in ogni fermata solo il 4 ottobre', async ({ page }) => {
+  await senzaRete(page);
+  await page.clock.setFixedTime(new Date('2026-10-04T12:00:00'));
+  for (const id of ['100', '2', '10002']) {
+    await page.goto('/?fermata=' + id);
+    await expect(page.locator('#vista-orari')).toBeVisible({ timeout: 20000 });
+    await page.getByRole('tab', { name: 'Linee' }).click();
+    await expect(page.locator('#pannello-fermata-linee')).toContainText('SAN PETRONIO EXPRESS');
+  }
+
+  // Il giorno dopo il servizio non esiste più, in nessuna fermata.
+  await page.clock.setFixedTime(new Date('2026-10-06T12:00:00'));
+  for (const id of ['100', '2', '10002']) {
+    await page.goto('/?fermata=' + id);
+    await expect(page.locator('#vista-orari')).toBeVisible({ timeout: 20000 });
+    await page.getByRole('tab', { name: 'Linee' }).click();
+    await expect(page.locator('#pannello-fermata-linee')).not.toContainText('SAN PETRONIO EXPRESS');
+  }
+});
+
+test('Halloween Express compare ovunque solo il 30 e 31 ottobre', async ({ page }) => {
+  await senzaRete(page);
+  await page.clock.setFixedTime(new Date('2026-10-31T12:00:00'));
+  for (const id of ['100', '2', '10002']) {
+    await page.goto('/?fermata=' + id);
+    await expect(page.locator('#vista-orari')).toBeVisible({ timeout: 20000 });
+    await page.getByRole('tab', { name: 'Linee' }).click();
+    await expect(page.locator('#pannello-fermata-linee')).toContainText('HALLOWEEN EXPRESS');
+  }
+
+  // Il 29 ottobre non c'è ancora.
+  await page.clock.setFixedTime(new Date('2026-10-29T12:00:00'));
+  await page.goto('/?fermata=100');
+  await expect(page.locator('#vista-orari')).toBeVisible({ timeout: 20000 });
+  await page.getByRole('tab', { name: 'Linee' }).click();
+  await expect(page.locator('#pannello-fermata-linee')).not.toContainText('HALLOWEEN EXPRESS');
+});
+
+test('la scorciatoia Casa apre gli arrivi della fermata di casa', async ({ page }) => {
+  await senzaRete(page);
+  await page.addInitScript(() => {
+    localStorage.setItem('tperzc_preferiti_v1', JSON.stringify({
+      casa: {
+        id: '100', nome: 'Bologna - Piazza Maggiore', indirizzo: 'Piazza Re Enzo',
+        lat: 44.494, lon: 11.343, zona: '500', tipo: 'bus', genere: 'luogo', categoria: 'Fermata'
+      }
+    }));
+  });
+  await page.goto('/?vai=casa');
+  await expect(page.locator('#vista-orari')).toBeVisible({ timeout: 20000 });
+  await expect(page.locator('.orari-nome')).toContainText('Piazza Maggiore');
+  await expect(page.getByRole('tab', { name: 'Orari' })).toHaveAttribute('aria-selected', 'true');
+});
+
+test('un servizio spento non compare nemmeno nella sua finestra', async ({ page }) => {
+  await senzaRete(page);
+  await page.clock.setFixedTime(new Date('2027-01-06T12:00:00'));
+  await page.goto('/?fermata=100');
+  await expect(page.locator('#vista-orari')).toBeVisible({ timeout: 20000 });
+  await page.getByRole('tab', { name: 'Linee' }).click();
+  await expect(page.locator('#pannello-fermata-linee')).not.toContainText('BEFANA EXPRESS');
+});
+
 test('la corsa scelta nella linea resta dopo il reload e il ritorno', async ({ page }) => {
   await senzaRete(page);
   await page.goto('/?fermata=2');

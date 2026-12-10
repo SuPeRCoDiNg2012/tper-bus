@@ -426,25 +426,10 @@
   const suggerimenti = { token: 0, campo: null, query: '', gruppi: [], indirizzi: [], linee: [], caricamento: false, errore: false, modifica: false, area: null };
   // Linea aperta nella vista dedicata e provenienza della vista orari.
   const lineaVista = { nome: null, capolinea: null, fermata: null, ora: null, corsa: null, precedenti: false };
-  // Easter egg di Natale: la Santa Express esiste solo dentro l'app, con due
-  // fermate e una corsa sola. Non entra negli orari né nei percorsi veri, così
-  // non cambia i risultati dei viaggi.
-  const SANTA = {
-    nome: 'SANTA EXPRESS',
-    piazza: '100',
-    polo: 'SANTA-POLO',
-    partenza: 0,
-    arrivo: 15 * 60
-  };
-  const SANTA_POLO = {
-    id: SANTA.polo,
-    nome: 'Polo Nord',
-    tipo: 'bus',
-    zona: '999',
-    lat: 90,
-    lon: 0,
-    indirizzo: 'Polo Nord'
-  };
+  // I servizi speciali (easter egg stagionali) arrivano da
+  // data/servizi-speciali.json: decide la finestra, non il nome della linea.
+  let serviziSpeciali = [];
+  const K_SERVIZI = 'tperzc_servizi_speciali_v1';
   // Easter egg per il Primo Aprile
   const APRIL_FOOLS = {
     nome: 'APRIL FOOLS BUS',
@@ -872,7 +857,8 @@
   // Codice palina e riferimento breve: servono a riconoscere la fermata sul posto.
   function riferimentoFermata(f) {
     if (!f) return '';
-    if (f.id === SANTA.polo) return 'Polo Nord · Babbo Natale';
+    // Le fermate simboliche dei servizi speciali dichiarano il proprio testo.
+    if (f.speciale) return f.indirizzo || f.nome || 'Servizio speciale';
     if (eIndirizzo(f)) return f.indirizzo || f.nome || 'Indirizzo';
     return 'Palina ' + f.id + (dettaglioFermata(f) ? ' · ' + dettaglioFermata(f) : '');
   }
@@ -1743,8 +1729,80 @@
     }, attesa);
   }
 
+  function serviziAttivi() {
+    return typeof ServiziSpeciali === 'undefined'
+      ? []
+      : ServiziSpeciali.attivi(serviziSpeciali, new Date());
+  }
+
+  function servizioSpecialePerNome(nome) {
+    const pulito = String(nome == null ? '' : nome).trim().toUpperCase();
+    return serviziAttivi().filter((voce) => voce.name === pulito)[0] || null;
+  }
+
+  function serviziAllaFermata(fermata) {
+    if (!fermata) return [];
+    return serviziAttivi().filter((voce) =>
+      ServiziSpeciali.perFermata(voce, fermata.id) ||
+      (voce.destinationStop && voce.destinationStop.id === fermata.id));
+  }
+
+  // La lista delle fermate si costruisce una volta per dataset: stops «all»
+  // vale per tutte le fermate reali, più l'eventuale fermata simbolica.
+  let fermateServiziCache = { fonte: null, per: new Map() };
+  function fermateServizio(servizio) {
+    if (!servizio) return [];
+    if (fermateServiziCache.fonte !== serviziSpeciali) {
+      fermateServiziCache = { fonte: serviziSpeciali, per: new Map() };
+    }
+    const salvata = fermateServiziCache.per.get(servizio.id);
+    if (salvata) return salvata;
+    const visti = new Set();
+    const elenco = [];
+    const aggiungi = (id) => {
+      if (!id || visti.has(id)) return;
+      visti.add(id);
+      elenco.push(id);
+    };
+    if (servizio.stops === 'all') (fermate || []).forEach((f) => { if (f) aggiungi(f.id); });
+    else if (Array.isArray(servizio.stops)) servizio.stops.forEach(aggiungi);
+    if (servizio.destinationStop) aggiungi(servizio.destinationStop.id);
+    fermateServiziCache.per.set(servizio.id, elenco);
+    return elenco;
+  }
+
+  let promessaServiziSpeciali = null;
+  function caricaServiziSpeciali() {
+    if (promessaServiziSpeciali) return promessaServiziSpeciali;
+    promessaServiziSpeciali = (async () => {
+      let dati = null;
+      try {
+        const base = baseDatiAggiornamento();
+        const risposta = await fetchConTimeout(base + 'servizi-speciali.json?aggiorna=' + Date.now(), TIMEOUT_FETCH, { tentativi: 1 });
+        if (risposta.ok) dati = await risposta.json().catch(() => null);
+      } catch (errore) {
+        dati = null;
+      }
+      if (!dati || !Array.isArray(dati.servizi)) {
+        const salvato = leggiJSON(K_SERVIZI);
+        if (salvato && Array.isArray(salvato.servizi)) dati = salvato;
+      }
+      if (dati && Array.isArray(dati.servizi)) {
+        serviziSpeciali = dati.servizi;
+        scrivi(K_SERVIZI, JSON.stringify({ servizi: dati.servizi }));
+      }
+      return serviziSpeciali;
+    })().finally(() => { promessaServiziSpeciali = null; });
+    return promessaServiziSpeciali;
+  }
+
   function fermataPerId(id) {
-    if (id === SANTA.polo) return SANTA_POLO;
+    if (id != null) {
+      for (const servizio of serviziAttivi()) {
+        const fermata = servizio.destinationStop;
+        if (fermata && fermata.id === id) return fermata;
+      }
+    }
     return fermate.find((f) => f.id === id) || null;
   }
 
@@ -1764,8 +1822,15 @@
       // trovato la fermata per prefisso o sottostringa.
       else if (Utilita.vicina && q.length >= 4 && Utilita.vicina(nome, q)) tolleranti.push(f);
     });
-    // Il Polo Nord non sta nel dataset: si cerca solo per nome, a Natale.
-    if (inPeriodoNatale() && normalizza(SANTA_POLO.nome).includes(q)) inizio.unshift(SANTA_POLO);
+    // Le fermate simboliche non stanno nel dataset: si cercano solo quando
+    // il loro servizio è dentro la finestra.
+    serviziAttivi().forEach((servizio) => {
+      const simbolica = servizio.destinationStop;
+      if (!simbolica) return;
+      if (inizio.some((voce) => voce.id === simbolica.id)) return;
+      const testo = normalizza([simbolica.nome, simbolica.indirizzo, ServiziSpeciali.chiaviRicerca(servizio)].join(' '));
+      if (testo.includes(q)) inizio.unshift(simbolica);
+    });
     return inizio.concat(dentro, tolleranti).slice(0, 14);
   }
 
@@ -2162,7 +2227,10 @@
   }
 
   function aggiornaVisibilitaFermate() {
-    if (!mappa) return;
+    // Prima che lo stile sia pronto i layer non esistono ancora: un
+    // setLayoutProperty qui fermava il menu e le altre azioni all'avvio.
+    if (!mappa || !mappa.isStyleLoaded()) return;
+    try {
     // Sulla scheda di una fermata le altre fermate sono rumore: resta solo il
     // pin di quella scelta, oltre ai bus in arrivo.
     // fermate-punti rimangono sempre visibili per permettere di cliccare le fermate,    // mentre fermate-nomi si nascondono in orari per ridurre il rumore.
@@ -2183,6 +2251,11 @@
     ['fermate-cluster', 'fermate-cluster-numero'].forEach((id) => {
       if (mappa.getLayer(id)) mappa.setLayoutProperty(id, 'visibility', cluster);
     });
+    } catch (errore) {
+      // Lo stile può cambiare mentre si itera (tema, ricarica, primo avvio):
+      // un layer senza stato non deve fermare menu e azioni. Si riprova al
+      // prossimo disegno, quando lo stile è stabile.
+    }
     aggiornaPinFermataScelta();
   }
 
@@ -3069,16 +3142,21 @@
   function scaricaPiedi(da, a, chiave) {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), TIMEOUT_OSRM);
-    return fetch(Piedi.url(da, a) + '?overview=full&geometries=geojson&steps=false', { signal: controller.signal })
+    return fetch(Piedi.url(da, a), {
+      method: 'POST',
+      headers: Piedi.intestazioni(),
+      body: Piedi.corpo(da, a),
+      signal: controller.signal
+    })
       .then((risposta) => {
         if (risposta.status === 429) {
           // Troppe richieste: per un po' non si insiste, la coda si svuota.
           piediCoda.sospesoFino = Date.now() + 8000;
           piediCoda.coda.forEach((voce) => piediFalliti.add(voce.chiave));
           piediCoda.coda.length = 0;
-          throw new Error('OSRM 429');
+          throw new Error('Valhalla 429');
         }
-        if (!risposta.ok) throw new Error('OSRM HTTP ' + risposta.status);
+        if (!risposta.ok) throw new Error('Valhalla HTTP ' + risposta.status);
         return risposta.json();
       })
       .then((dati) => {
@@ -3087,7 +3165,8 @@
           piediFalliti.add(chiave);
           return;
         }
-        // La GeoJSON di OSRM è [lon, lat], lo stesso ordine usato dall'app.
+        // Valhalla restituisce una polyline lat/lon: il modulo la riporta
+        // in [lon, lat], lo stesso ordine usato dall'app.
         piediCaricati().set(chiave, coordinate);
         piediSalvati();
         // Un percorso composto solo da cammino non ha tappe bus: aggiorna
@@ -9962,9 +10041,14 @@
     let scritto = false;
     try {
       if (navigazione.attiva) fermaNavigazione(true);
-      if (!$('cerca').hidden) chiudiOverlay();
-      if ($('drawer').classList.contains('aperto')) chiudiMenu();
-      if (miniFermata) chiudiMini();
+      // All'avvio questi pannelli non possono essere aperti per davvero: se
+      // l'utente ha già toccato il menu durante il caricamento, chiuderlo qui
+      // sarebbe una chiusura fantasma. Si chiudono solo tornando indietro.
+      if (!iniziale) {
+        if (!$('cerca').hidden) chiudiOverlay();
+        if ($('drawer').classList.contains('aperto')) chiudiMenu();
+        if (miniFermata) chiudiMini();
+      }
       if (!iniziale) {
         sel.partenza = luogoDaParam(p.get('da'));
         sel.destinazione = luogoDaParam(p.get('a'));
@@ -9998,10 +10082,29 @@
       }
       const linea = p.get('linea');
       const fermata = fermataPerId(p.get('fermata'));
+      // Scorciatoia «Casa» o «Lavoro»: apre subito gli arrivi della fermata
+      // più vicina al luogo salvato, con il prossimo bus già visibile.
+      const vai = p.get('vai');
+      let fermataScorciatoia = null;
+      if (vai === 'casa' || vai === 'lavoro') {
+        const scelto = preferitiValidi().filter((voce) => voce.slot === vai)[0];
+        if (scelto && scelto.luogo) {
+          if (eIndirizzo(scelto.luogo)) {
+            fermataScorciatoia = scelto.luogo.lat != null
+              ? (fermateVicine(scelto.luogo.lat, scelto.luogo.lon, 1)[0] || null)
+              : null;
+          } else {
+            fermataScorciatoia = fermataPerId(scelto.luogo.id) || scelto.luogo;
+          }
+        }
+      }
       // La vista linea si ricostruisce tutta in apriLinea: qui serve solo
       // sapere se l'URL la chiede, per la freccia che ci deve tornare.
       vistaRitorno = linea ? 'linea' : null;
-      if (fermata) {
+      if (fermataScorciatoia) {
+        apriOrari(fermataScorciatoia, { storia: false });
+        scritto = true;
+      } else if (fermata) {
         apriOrari(fermata, { storia: false });
         if (p.get('tab') === 'linee') mostraTabFermata('linee');
         scritto = true;
@@ -12389,8 +12492,8 @@
       : Array.from(new Set(uniti.map((voce) => String(voce.linea)))).sort();
     const perBase = new Map();
     lineeDellaFermata(fermata).forEach((voce) => {
-      // La Santa Express non ha arrivi oggi: resta nel tab Linee, non nel filtro.
-      if (voce.nome === SANTA.nome) return;
+      // Un servizio speciale non ha arrivi oggi: resta nel tab Linee, non nel filtro.
+      if (servizioSpecialePerNome(voce.nome)) return;
       perBase.set(voce.base, infoLineaFermata(fermata, voce.base));
     });
     lineeArrivi.forEach((nome) => {
@@ -12655,44 +12758,54 @@
 
   // Il secondo tab non è un secondo elenco di arrivi: sono le linee che
   // passano da qui, ognuna con la prossima corsa e il capolinea.
+  function rigaServizioHTML(fermata, servizio) {
+    const corsa = ServiziSpeciali.corsaPrincipale(servizio);
+    const data = ServiziSpeciali.dataBreve(corsa);
+    const orario = ServiziSpeciali.orario(corsa);
+    const nota = (corsa && corsa.note) ? ' · ' + corsa.note : '';
+    const destinazione = servizio.destination ? '→ ' + servizio.destination : servizio.name;
+    const classi = 'badge-linea linea-badge servizio-badge' +
+      (servizio.id === 'santa-express' ? ' santa-badge' : '');
+    const stile = ' style="--servizio-colore:' + esc(servizio.color || '#0B6B3A') + '"';
+    return '<button type="button" class="linea-riga" data-linea-arrivo="' + esc(servizio.name) + '"' +
+      ' data-linea-fermata="' + esc(fermata.id) + '"' +
+      ' data-linea-direzione="' + esc(servizio.destinationStop ? servizio.destinationStop.id : '') + '"' +
+      ' data-linea-partenza="' + esc(orario) + '">' +
+      '<span class="' + classi + '"' + stile + '>' + esc(servizio.name) +
+      '<span class="servizio-lettera" aria-hidden="true">' + esc(ServiziSpeciali.badge(servizio)) + '</span></span>' +
+      '<span class="linea-riga-testo"><b>' + esc(destinazione) + '</b>' +
+      '<small>' + esc(data + nota) + '</small></span>' +
+      Icone.svg('chevron-right', 16) + '</button>';
+  }
+
   function lineeFermataHTML(fermata) {
-    const linee = lineeDellaFermata(fermata);
-    if (!linee.length) return '<div class="box">Nessuna linea con orari per questa fermata.</div>';
-    // La linea di Natale sta in cima: in una fermata con molte linee, in fondo
-    // non la vedrebbe nessuno.
-    const ordinate = linee.slice().sort((a, b) =>
-      (b.nome === SANTA.nome ? 1 : 0) - (a.nome === SANTA.nome ? 1 : 0));
-    return '<div class="linee-fermata">' + ordinate.map((voce) => {
-      if (voce.nome === SANTA.nome) {
-        return '<button type="button" class="linea-riga" data-linea-arrivo="' + esc(SANTA.nome) + '"' +
+    const speciali = serviziAllaFermata(fermata);
+    const linee = lineeDellaFermata(fermata).filter((voce) => !servizioSpecialePerNome(voce.nome));
+    if (!linee.length && !speciali.length) return '<div class="box">Nessuna linea con orari per questa fermata.</div>';
+    return '<div class="linee-fermata">' +
+      speciali.map((servizio) => rigaServizioHTML(fermata, servizio)).join('') +
+      linee.map((voce) => {
+        const info = infoLineaFermata(fermata, voce.base);
+        const colore = coloreLinea(voce.nome);
+        const stile = colore ? ' style="background:' + esc(colore[0]) + ';color:' + esc(colore[1] || '#fff') + '"' : '';
+        const direzione = info && info.direzioni.length
+          ? (info.prossima
+            ? info.direzioni.filter((voceDirezione) => String(voceDirezione.id) === String(info.prossima.capolineaId))[0] || info.direzioni[0]
+            : info.direzioni[0])
+          : null;
+        const capolinea = direzione ? direzione.nome : '';
+        const quando = info && info.attesa != null
+          ? (info.attesa <= 0 ? 'in arrivo' : info.attesa + ' min')
+          : 'orario non disponibile';
+        return '<button type="button" class="linea-riga" data-linea-arrivo="' + esc(voce.nome) + '"' +
           ' data-linea-fermata="' + esc(fermata.id) + '"' +
-          ' data-linea-direzione="' + esc(SANTA.polo) + '" data-linea-partenza="00:00">' +
-          '<span class="badge-linea linea-badge santa-badge">' + esc(SANTA.nome) + '</span>' +
-          '<span class="linea-riga-testo"><b>→ Polo Nord</b>' +
-          '<small>25 dicembre · mezzanotte</small></span>' +
+          ' data-linea-direzione="' + esc(direzione ? direzione.id : '') + '"' +
+          ' data-linea-partenza="' + esc(info && info.prossima ? hhmm(info.prossima.orario) : '') + '">' +
+          '<span class="badge-linea linea-badge"' + stile + '>' + esc(voce.nome) + '</span>' +
+          '<span class="linea-riga-testo"><b>' + esc(capolinea ? '→ ' + capolinea : voce.nome) + '</b>' +
+          '<small>Prossima corsa: ' + esc(quando) + '</small></span>' +
           Icone.svg('chevron-right', 16) + '</button>';
-      }
-      const info = infoLineaFermata(fermata, voce.base);
-      const colore = coloreLinea(voce.nome);
-      const stile = colore ? ' style="background:' + esc(colore[0]) + ';color:' + esc(colore[1] || '#fff') + '"' : '';
-      const direzione = info && info.direzioni.length
-        ? (info.prossima
-          ? info.direzioni.filter((voceDirezione) => String(voceDirezione.id) === String(info.prossima.capolineaId))[0] || info.direzioni[0]
-          : info.direzioni[0])
-        : null;
-      const capolinea = direzione ? direzione.nome : '';
-      const quando = info && info.attesa != null
-        ? (info.attesa <= 0 ? 'in arrivo' : info.attesa + ' min')
-        : 'orario non disponibile';
-      return '<button type="button" class="linea-riga" data-linea-arrivo="' + esc(voce.nome) + '"' +
-        ' data-linea-fermata="' + esc(fermata.id) + '"' +
-        ' data-linea-direzione="' + esc(direzione ? direzione.id : '') + '"' +
-        ' data-linea-partenza="' + esc(info && info.prossima ? hhmm(info.prossima.orario) : '') + '">' +
-        '<span class="badge-linea linea-badge"' + stile + '>' + esc(voce.nome) + '</span>' +
-        '<span class="linea-riga-testo"><b>' + esc(capolinea ? '→ ' + capolinea : voce.nome) + '</b>' +
-        '<small>Prossima corsa: ' + esc(quando) + '</small></span>' +
-        Icone.svg('chevron-right', 16) + '</button>';
-    }).join('') + '</div>';
+      }).join('') + '</div>';
   }
 
   // Vista orari: arrivi della fermata scelta, aggiornati ogni 30 secondi.
@@ -12806,9 +12919,13 @@
         Icone.svg('navigation', 15) + '<span>Indicazioni</span></button>' +
         '</div>';
       html += tabFermataHTML();
-      if (fermata.id === SANTA.polo) {
-        html += '<p class="santa-nota">Unico collegamento: ' + esc(SANTA.nome) +
-          ', il 25 dicembre a mezzanotte da Piazza Maggiore.</p>';
+      const servizioQui = serviziAttivi().filter((voce) =>
+        voce.destinationStop && voce.destinationStop.id === fermata.id)[0];
+      if (servizioQui) {
+        const corsa = ServiziSpeciali.corsaPrincipale(servizioQui);
+        html += '<p class="santa-nota">Unico collegamento: ' + esc(servizioQui.name) +
+          ', il ' + esc(ServiziSpeciali.dataBreve(corsa)) + ' alle ' +
+          esc(ServiziSpeciali.orario(corsa)) + ' da ' + esc(servizioQui.origin || 'Piazza Maggiore') + '.</p>';
       }
     }
     if (!fermata) {
@@ -13163,66 +13280,46 @@
    * ------------------------------------------------------------------ */
   function lineeIndice() {
     if (typeof Linee === 'undefined' || typeof TPERRouting === 'undefined' || !TPERRouting.orari) return null;
-    const natale = inPeriodoNatale();
     const orari = TPERRouting.orari();
-    const indice = orari ? Linee.indice(orari) : (natale ? new Map() : null);
-    return indice && natale ? conSantaExpress(indice) : indice;
+    const indice = orari ? Linee.indice(orari) : (serviziAttivi().length ? new Map() : null);
+    return indice ? conServiziSpeciali(indice) : indice;
   }
 
-  // La Santa Express si vede solo a dicembre, non tutto l'anno.
-  function inPeriodoNatale(adesso) {
-    return (adesso || new Date()).getMonth() === 11;
-  }
-
-  // La linea di Natale passa da ogni fermata: prima Piazza Maggiore, poi
-  // tutte le fermate del dataset, infine il Polo Nord. La lista si costruisce
-  // una volta per dataset, non a ogni disegno.
-  let santaFermateCache = null;
-  let santaFermateFonte = null;
-  function fermateSanta() {
-    if (santaFermateFonte === fermate && santaFermateCache) return santaFermateCache;
-    const visti = new Set();
-    const elenco = [];
-    const aggiungi = (id) => {
-      if (!id || visti.has(id)) return;
-      visti.add(id);
-      elenco.push(id);
-    };
-    aggiungi(SANTA.piazza);
-    (fermate || []).forEach((f) => { if (f) aggiungi(f.id); });
-    aggiungi(SANTA.polo);
-    santaFermateCache = elenco;
-    santaFermateFonte = fermate;
-    return elenco;
-  }
-
-  // La linea di Natale si aggiunge all'indice solo dentro l'app: niente
-  // tracciati, niente tempo reale, niente modifiche ai dati GTFS.
-  function conSantaExpress(indice) {
+  // I servizi speciali entrano nell'indice come linee vere: così tab Linee e
+  // ricerca li vedono in ogni fermata, senza casi speciali nel disegno.
+  // Se un servizio esce dalla finestra, la sua linea viene tolta subito.
+  let nomiServiziInIndice = new Set();
+  function conServiziSpeciali(indice) {
     if (!indice) return indice;
-    const lista = fermateSanta();
-    const linea = indice.get(SANTA.nome);
-    if (linea) {
-      const attuale = linea.gruppi.get(SANTA.nome);
-      if (attuale && attuale.fermate === lista) return indice;
-      linea.gruppi.set(SANTA.nome, {
+    const attivi = serviziAttivi();
+    const nomi = new Set(attivi.map((voce) => voce.name));
+    nomiServiziInIndice.forEach((nome) => {
+      if (!nomi.has(nome) && indice.has(nome)) indice.delete(nome);
+    });
+    nomiServiziInIndice = nomi;
+    attivi.forEach((servizio) => {
+      const lista = fermateServizio(servizio);
+      if (!lista.length) return;
+      const capolinea = servizio.destinationStop
+        ? servizio.destinationStop.id
+        : lista[lista.length - 1];
+      const corsa = ServiziSpeciali.corsaPrincipale(servizio);
+      const gruppo = {
         fermate: lista,
-        capolinea: SANTA.polo,
+        capolinea: capolinea,
         offsets: [0],
         corsa: -1,
-        corse: [{ servizio: -1, inizio: SANTA.partenza, corsa: -1 }]
-      });
-      return indice;
-    }
-    const nuova = { nome: SANTA.nome, tipo: 3, gruppi: new Map() };
-    nuova.gruppi.set(SANTA.nome, {
-      fermate: lista,
-      capolinea: SANTA.polo,
-      offsets: [0],
-      corsa: -1,
-      corse: [{ servizio: -1, inizio: SANTA.partenza, corsa: -1 }]
+        corse: [{ servizio: -1, inizio: ServiziSpeciali.secondi(corsa), corsa: -1 }]
+      };
+      const linea = indice.get(servizio.name);
+      if (linea) {
+        linea.gruppi.set(servizio.name, gruppo);
+      } else {
+        const nuova = { nome: servizio.name, tipo: 3, gruppi: new Map() };
+        nuova.gruppi.set(servizio.name, gruppo);
+        indice.set(servizio.name, nuova);
+      }
     });
-    indice.set(SANTA.nome, nuova);
     return indice;
   }
 
@@ -13276,15 +13373,20 @@
         return f ? nomeFermataBreve(f.nome, f.tipo) : String(id);
       })
     }));
-    // La si trova anche cercando «Natale» o «Babbo Natale», non solo il nome.
-    if (inPeriodoNatale() && !elenco.some((voce) => voce.nome === SANTA.nome) &&
-        /natale|babbo|polo/.test(normalizza(testo))) {
-      elenco.unshift({
-        nome: SANTA.nome,
-        tipo: 3,
-        capolinea: [nomeFermataBreve(SANTA_POLO.nome, SANTA_POLO.tipo)]
-      });
-    }
+    // Si trovano anche cercando una parola della nota o della destinazione:
+    // «babbo natale» sono due parole presenti in punti diversi del testo.
+    const parole = normalizza(testo).split(/\s+/).filter(Boolean);
+    serviziAttivi().forEach((servizio) => {
+      if (elenco.some((voce) => voce.nome === servizio.name)) return;
+      const chiavi = normalizza(ServiziSpeciali.chiaviRicerca(servizio));
+      if (parole.length && parole.every((parola) => chiavi.includes(parola))) {
+        elenco.unshift({
+          nome: servizio.name,
+          tipo: 3,
+          capolinea: [servizio.destination || servizio.name]
+        });
+      }
+    });
     return elenco.slice(0, 8);
   }
 
@@ -13403,8 +13505,8 @@
       disegnaLineaMappa();
       aggiornaUrl(daOverlay ? 'replace' : (!opzioni || opzioni.storia !== false ? 'push' : 'replace'));
     };
-    // La corsa di Natale è scritta qui, non negli orari: si apre anche offline.
-    if (pulito === SANTA.nome) { apri(); return; }
+    // I servizi speciali sono dati, non orari GTFS: si aprono anche offline.
+    if (servizioSpecialePerNome(pulito)) { apri(); return; }
     if (typeof TPERRouting === 'undefined' || !TPERRouting.carica) {
       mostraToast('Linee non disponibili');
       return;
@@ -13495,50 +13597,81 @@
     });
   }
 
-  function santaExpressHTML() {
-    const piazza = fermataPerId(SANTA.piazza);
-    const nomePiazza = piazza ? nomeFermataBreve(piazza.nome, piazza.tipo) : 'Piazza Maggiore';
-    const lista = fermateSanta();
+  // La scheda di un servizio speciale è sempre la stessa, in ogni fermata:
+  // badge, destinazione simbolica, corsa dichiarata e nota. Nessun orario
+  // reale inventato: i dati sono quelli di data/servizi-speciali.json.
+  function servizioSpecialeHTML(servizio) {
+    const corsa = ServiziSpeciali.corsaPrincipale(servizio);
+    const corsaNota = (corsa && corsa.note) || '';
+    // «mezzanotte» è un’ora, «Festa del patrono» no: la frase regge entrambe.
+    const quando = /^(mezzanotte|mezzogiorno|\d)/i.test(corsaNota) ? 'a ' + corsaNota : corsaNota;
+    const data = ServiziSpeciali.dataBreve(corsa);
+    const orario = ServiziSpeciali.orario(corsa);
+    const arrivo = (corsa && corsa.arrivo) || '';
+    const lista = fermateServizio(servizio);
     const corrente = lineaVista.fermata ? fermataPerId(lineaVista.fermata) : null;
-    // Se la linea è aperta da una fermata, la timeline parte da lì.
-    const partenza = corrente && corrente.id !== SANTA.polo ? corrente : piazza;
+    const origine = servizio.originStop
+      ? fermataPerId(servizio.originStop)
+      : fermate.find((f) => f.id === lista[0]) || null;
+    const partenza = corrente && (!servizio.destinationStop || corrente.id !== servizio.destinationStop.id)
+      ? corrente : origine;
     const daQui = !!(partenza && corrente && partenza.id === corrente.id);
-    const nomePartenza = partenza ? nomeFermataBreve(partenza.nome, partenza.tipo) : nomePiazza;
-    const metaPartenza = daQui ? 'Anche qui' : 'Partenza';
+    const nomePartenza = partenza ? nomeFermataBreve(partenza.nome, partenza.tipo) : 'Piazza Maggiore';
+    const destinazione = servizio.destination || servizio.name;
+    const nota = servizio.note ? '<p class="santa-nota">' + esc(servizio.note) + '</p>' : '';
+    const lettera = '<span class="servizio-lettera" aria-hidden="true">' +
+      esc(ServiziSpeciali.badge(servizio)) + '</span>';
+    if (servizio.destinationStop) {
+      return '<div class="linea-testa linea-contesto"><div class="linea-contesto-blocco">' +
+        '<div class="linea-titolo-riga"><span class="linea-mezzo">' + Icone.svg('bus-front', 22) + '</span>' +
+        '<span class="linea-titolo-badge santa-badge">' + esc(servizio.name) + '</span>' + lettera +
+        '<h2 class="linea-nome">' + esc(destinazione) + '</h2></div>' +
+        '<p class="linea-pos">' + esc(nomePartenza) + ' → ' + esc(destinazione) +
+        ' · ferma in tutte le ' + lista.length + ' fermate · solo il ' +
+        esc(data) + ', ' + esc(quando) + '</p>' +
+        '</div></div>' +
+        '<ol class="linea-fermate linea-timeline santa-timeline">' +
+        '<li' + (daQui ? ' class="corrente"' : '') + '><button type="button" class="linea-fermata" data-fermata-linea="' +
+        esc(partenza ? partenza.id : '') + '">' +
+        '<span class="linea-testo"><span class="linea-stop">' + esc(nomePartenza) + '</span>' +
+        '<span class="linea-meta">' + esc(daQui ? 'Anche qui' : 'Partenza') + ' · ' + esc(data) + '</span></span>' +
+        '<span class="linea-ora">' + esc(orario) + '</span></button></li>' +
+        '<li class="santa-tutte"><span class="linea-testo"><span class="linea-stop">… e tutte le altre fermate</span>' +
+        '<span class="linea-meta">Basta salire: passa di qui</span></span></li>' +
+        '<li class="capolinea"><button type="button" class="linea-fermata" data-fermata-linea="' +
+        esc(servizio.destinationStop.id) + '">' +
+        '<span class="linea-testo"><span class="linea-stop">' + esc(destinazione) + '</span>' +
+        '<span class="linea-meta">Arrivo' + (arrivo ? ' · ore ' + esc(arrivo) : '') + '</span></span>' +
+        '<span class="linea-ora">' + esc(arrivo || orario) + '</span></button></li></ol>' +
+        '<div class="linea-azioni"><button type="button" class="btn btn-tenue" data-linea-orari="' +
+        esc(partenza ? partenza.id : '') + '">Orari a ' + esc(nomePartenza) + '</button></div>' + nota;
+    }
+    // Servizio senza fermata simbolica: scheda corta con la sola corsa.
     return '<div class="linea-testa linea-contesto"><div class="linea-contesto-blocco">' +
       '<div class="linea-titolo-riga"><span class="linea-mezzo">' + Icone.svg('bus-front', 22) + '</span>' +
-      '<span class="linea-titolo-badge santa-badge">' + esc(SANTA.nome) + '</span>' +
-      '<h2 class="linea-nome">Polo Nord</h2></div>' +
-      '<p class="linea-pos">' + esc(nomePiazza) + ' → Polo Nord · ferma in tutte le ' + lista.length +
-      ' fermate · solo il 25 dicembre, a mezzanotte</p>' +
+      '<span class="linea-titolo-badge servizio-badge" style="--servizio-colore:' +
+      esc(servizio.color || '#0B6B3A') + '">' + esc(servizio.name) + '</span>' + lettera +
+      '<h2 class="linea-nome">' + esc(destinazione) + '</h2></div>' +
+      '<p class="linea-pos">' + lista.length + ' fermate · solo il ' + esc(data) + ', ' + esc(quando) + '</p>' +
       '</div></div>' +
-      '<ol class="linea-fermate linea-timeline santa-timeline">' +
-      '<li' + (daQui ? ' class="corrente"' : '') + '><button type="button" class="linea-fermata" data-fermata-linea="' +
-      esc(partenza ? partenza.id : SANTA.piazza) + '">' +
-      '<span class="linea-testo"><span class="linea-stop">' + esc(nomePartenza) + '</span>' +
-      '<span class="linea-meta">' + esc(metaPartenza) + ' · 25 dicembre</span></span>' +
-      '<span class="linea-ora">00:00</span></button></li>' +
-      '<li class="santa-tutte"><span class="linea-testo"><span class="linea-stop">… e tutte le altre fermate</span>' +
-      '<span class="linea-meta">Basta salire: passa di qui</span></span></li>' +
-      '<li class="capolinea"><button type="button" class="linea-fermata" data-fermata-linea="' + esc(SANTA.polo) + '">' +
-      '<span class="linea-testo"><span class="linea-stop">Polo Nord</span>' +
-      '<span class="linea-meta">Arrivo · con la slitta</span></span>' +
-      '<span class="linea-ora">00:15</span></button></li></ol>' +
-      '<div class="linea-azioni"><button type="button" class="btn btn-tenue" data-linea-orari="' + esc(SANTA.piazza) + '">Orari a ' + esc(nomePiazza) + '</button></div>' +
-      '<p class="santa-nota">Un solo viaggio all’anno. Se senti dei campanelli, è il tuo bus.</p>';
+      '<ol class="linea-fermate linea-timeline servizio-timeline">' +
+      '<li class="corrente"><span class="linea-testo"><span class="linea-stop">' + esc(data) + '</span>' +
+      '<span class="linea-meta">' + esc(corsaNota) + '</span></span>' +
+      '<span class="linea-ora">' + esc(orario) + '</span></li></ol>' + nota;
   }
 
   function renderLinea() {
     const box = $('vista-linea');
     if (!box) return;
+    const speciale = servizioSpecialePerNome(lineaVista.nome);
+    if (speciale) {
+      box.innerHTML = servizioSpecialeHTML(speciale);
+      aggiornaBannerAvvisi();
+      return;
+    }
     const linea = lineaCorrente();
     if (!linea) {
       box.innerHTML = '<div class="box">Linea non disponibile.</div>';
-      return;
-    }
-    if (linea.nome === SANTA.nome) {
-      box.innerHTML = santaExpressHTML();
-      aggiornaBannerAvvisi();
       return;
     }
     const versi = Linee.versi(linea);
@@ -13729,8 +13862,8 @@
     if (vistaAttiva !== 'linea') return;
     const linea = lineaCorrente();
     if (!linea || typeof TPERRouting === 'undefined' || !TPERRouting.formaCorsa) return;
-    // La linea di Natale non ha un tracciato: la mappa resta dov'è.
-    if (linea.nome === SANTA.nome) { pulisciLineaMappa(); return; }
+    // Un servizio speciale non ha un tracciato: la mappa resta dov'è.
+    if (servizioSpecialePerNome(linea.nome)) { pulisciLineaMappa(); return; }
     if (!mappa || !mappa.isStyleLoaded()) {
       // Nessun limite di tentativi: finché la vista linea è aperta si aspetta
       // lo stile, anche su rete lenta. Uscendo dalla vista il controllo in
@@ -15957,6 +16090,7 @@
     setTimeout(chiudiAttesaMappa, 2500);
     setTimeout(chiudiAvvio, 6000);
     await caricaDati();
+    await caricaServiziSpeciali();
     caricaAvvisi();
     caricaAccessibilita();
     caricaAccessibilitaLive();
@@ -15973,11 +16107,6 @@
     impostaInput('destinazione');
     if (parametri.get('condiviso') || parametri.get('url') || parametri.get('text') || parametri.get('title')) {
       setTimeout(() => gestisciCondivisione(parametri), 250);
-    }
-    const vai = parametri.get('vai');
-    if (vai === 'casa' || vai === 'lavoro') {
-      const scelto = preferitiValidi().find((voce) => voce.slot === vai);
-      if (scelto) sel.destinazione = scelto.luogo;
     }
     aggiornaFermateMappa();
     aggiornaMarker();

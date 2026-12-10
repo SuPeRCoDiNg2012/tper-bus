@@ -11,7 +11,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Muovi Bologna">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://*.tper.it https://tper-bus.vercel.app https://*.workers.dev https://api.allorigins.win https://routing.openstreetmap.de https://nominatim.openstreetmap.org https://tiles.openfreemap.org https://api.open-meteo.com https://proxy.corsfix.com https://pmconnect.marconiexpress.it https://proxy.busone.app; img-src 'self' data: blob: https://tiles.openfreemap.org; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; worker-src 'self' blob:; child-src 'self' blob:; base-uri 'self'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://*.tper.it https://tper-bus.vercel.app https://*.workers.dev https://api.allorigins.win https://routing.openstreetmap.de https://valhalla1.openstreetmap.de https://nominatim.openstreetmap.org https://tiles.openfreemap.org https://api.open-meteo.com https://proxy.corsfix.com https://pmconnect.marconiexpress.it https://proxy.busone.app; img-src 'self' data: blob: https://tiles.openfreemap.org; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; worker-src 'self' blob:; child-src 'self' blob:; base-uri 'self'; form-action 'self'">
 <link rel="manifest" href="./manifest.json">
 <link rel="icon" href="./icons/icon-192.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png">
@@ -1257,6 +1257,11 @@
   .santa-timeline li.santa-tutte{padding-top:8px;padding-bottom:8px;}
   .santa-timeline li.santa-tutte::after{background:var(--sup);border-style:dashed;}
   .santa-tutte .linea-stop{color:var(--testo-2);font-weight:500;}
+  /* Servizi speciali: il colore del servizio più la lettera nel badge, così
+     il tipo non si distingue solo dal colore. */
+  .servizio-badge{background:var(--servizio-colore,#0B6B3A);color:#fff;gap:4px;display:inline-flex;align-items:center;}
+  .servizio-lettera{display:inline-flex;align-items:center;justify-content:center;min-width:14px;height:14px;margin-left:4px;border:1px solid currentColor;border-radius:3px;font-size:9px;font-weight:700;line-height:1;}
+  .servizio-timeline{--linea-colore:var(--servizio-colore,#0B6B3A);}
 
   /* ---------- Navigazione: barra alta e barra bassa fissa ---------- */
   .nav{left:0;right:0;top:0;max-width:none;margin:0;height:calc(56px + env(safe-area-inset-top,0px));padding:env(safe-area-inset-top,0px) 10px 0 6px;border-radius:0;border-bottom:1px solid var(--bordo);box-shadow:none;background:var(--sup);color:var(--testo);gap:8px;}
@@ -1889,6 +1894,7 @@
 <script src="./mappa-cache.js" defer></script>
 <script src="./treni-live.js" defer></script>
 <script src="./lingua.js" defer></script>
+<script src="./servizi-speciali.js" defer></script>
 <script src="./app.min.js" defer></script>
 <div class="avviso-visivo" id="avviso-visivo" hidden role="alertdialog" aria-modal="true" aria-labelledby="avviso-visivo-titolo" aria-describedby="avviso-visivo-testo">
   <div class="avviso-visivo-box">

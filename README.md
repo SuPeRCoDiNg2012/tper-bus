@@ -17,7 +17,7 @@ Web app mobile-first (PWA) per calcolare zone tariffarie, costo del biglietto e 
 | Calcolo del percorso | Motore RAPTOR in `routing.js` sugli orari programmati GTFS TPER (bus) e Trenitalia (treni) | 0 € — nessuna API esterna, nessuna key | Orari di tabella: la prima corsa bus mostra il passaggio reale da HelloBus, i treni usano il GTFS-RT nazionale quando la stazione è coperta. Il piano considera tempi di cambio diversi per bus e treno e propone percorsi alternativi distinti | https://developers.google.com/transit/gtfs |
 | Ritardi dei treni | GTFS-RT nazionale Trenitalia via BusOne | 0 € — nessuna chiave, uso non commerciale con attribuzione | Solo per le 25 stazioni mappate in `data/treni-rt.json`; per le altre resta lo storico. Il feed descrive i treni di oggi | https://proxy.busone.app/trenitalia/gtfs-rt/trip-updates.json |
 | Meteo | Open-Meteo (`api.open-meteo.com`) | 0 € — uso non commerciale, nessuna chiave | Solo per pesare i tratti a piedi quando piove, nevica o c'è vento forte. Se non risponde, il percorso si calcola come sempre e non compare nessuna nota. La posizione inviata è quella della fermata di partenza | https://open-meteo.com |
-| Percorsi a piedi | OSRM pedonale pubblico FOSSGIS (`routing.openstreetmap.de`) | 0 € — nessuna API key | Solo online: se il servizio non risponde o manca la rete si usa il segmento diritto. La richiesta contiene solo le coordinate del tratto | https://routing.openstreetmap.de |
+| Percorsi a piedi | Valhalla pedonale pubblico FOSSGIS (`valhalla1.openstreetmap.de`) | 0 € — nessuna API key | Solo online: se il servizio non risponde entro il timeout o restituisce una geometria non valida si usa il segmento diritto e l'app dichiara «tempi a piedi stimati». La richiesta contiene solo le coordinate del tratto, con header `X-Client-Id` | https://valhalla.openstreetmap.de |
 | Coordinate stazioni | OpenStreetMap / FER, con integrazione manuale | 0 € — ODbL | Solo per le stazioni ferroviarie; nessun dato personale | https://www.openstreetmap.org |
 | Orari dei treni | GTFS nazionale Trenitalia via NAP (CC BY 4.0) + PDF ufficiali TPER per S1 e S2A | 0 € — licenza aperta | Il GTFS copre Bologna C.le, Imola e il ramo Bologna–Pianoro. Le linee S1 Bologna–Porretta e S2A Bologna–Vignola sono aggiunte dai PDF TPER con validazione; le corse S1 con nota 7 (festivi/prefestivi) restano fuori | https://github.com/deryclem/trenitalia-gtfs · https://www.sfmbo.it/sfm/La_rete/S1_Porretta_Bologna_Pianoro · https://www.tper.it/content/linea-ferroviaria-bologna-vignola |
 | Tracciato dei bus sulla mappa | Shapes GTFS TPER disegnate così come sono | 0 € — nessuna API key, nessun servizio esterno | La linea è quella reale della linea: nessun map matching stradale, che su queste shape restituiva una strada più corta del percorso del bus | https://developers.google.com/transit/gtfs |
@@ -47,7 +47,8 @@ tper-zone-calc/
 ├── busone.js                     # GTFS-RT TPER via BusOne: GPS e ritardi dei bus, incrociati con HelloBus
 ├── vista-percorso.js             # Rendering HTML della scheda percorso (tempi, cambi, tratti a piedi)
 ├── tariffe.js                    # Logica pura di zone e prezzi (testabile senza DOM)
-├── piedi.js                      # URL, cache e parsing OSRM pedonale (coordinate [lon, lat])
+├── piedi.js                      # Corpo POST, cache e parsing Valhalla pedonale (coordinate [lon, lat])
+├── servizi-speciali.js           # Finestre dei servizi speciali stagionali (MM-DD), puro
 ├── icone.js                      # Set unico di icone Lucide, SVG inline (ISC)
 ├── manifest.json                  # Manifest PWA
 ├── sw.js                          # Service worker (cache offline)
@@ -64,6 +65,7 @@ tper-zone-calc/
 │   ├── linee-colori.json           # Colore ufficiale di ogni linea (GTFS route_color) per scheda e mappa
 │   ├── treni-rt.json                # Stazioni coperte dal feed treni: id app → codice RF e nome
 │   ├── busone-linee.json            # route_id BusOne → nome linea TPER (401 route)
+│   ├── servizi-speciali.json       # Easter egg stagionali: finestre, fermate, corse simboliche
 │   ├── orari.json                  # Orari di tutte le corse bus + 3.815 corse treno/people mover (~6,0 MB)
 │   ├── orari.json.gz               # Stessa cosa in gzip (~280 KB): è questo che l'app scarica
 │   ├── tracciati.json              # Geometrie reali di bus e treni/people mover (1.681 forme, ~1,9 MB)

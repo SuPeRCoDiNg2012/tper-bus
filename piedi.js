@@ -1,25 +1,85 @@
 /* Muovi Bologna — contratti del routing pedonale
- * Le coordinate dell'app sono [lon, lat], lo stesso ordine richiesto da OSRM.
- * Questo modulo è puro, così l'ordine delle coordinate è coperto dai test.
+ * Le coordinate dell'app sono [lon, lat]; Valhalla vuole {lat, lon} e
+ * restituisce una polyline con precisione 6. Questo modulo è puro, così
+ * l'ordine delle coordinate e la decodifica sono coperti dai test.
  */
 (function (globale) {
   'use strict';
 
-  const URL_PIEDI = 'https://routing.openstreetmap.de/routed-foot/route/v1/foot/';
+  // Istanza pubblica FOSSGIS: nessun self-hosting, fair usage.
+  const URL_PIEDI = 'https://valhalla1.openstreetmap.de/route';
+  const CLIENTE = 'tper-bus.vercel.app';
 
   function chiave(da, a) {
     return da[0].toFixed(5) + ',' + da[1].toFixed(5) + '|' + a[0].toFixed(5) + ',' + a[1].toFixed(5);
   }
 
-  function url(da, a) {
-    return URL_PIEDI + da[0].toFixed(5) + ',' + da[1].toFixed(5) + ';' +
-      a[0].toFixed(5) + ',' + a[1].toFixed(5);
+  function url() {
+    return URL_PIEDI;
+  }
+
+  // Corpo POST: Valhalla non accetta le coordinate in query come OSRM.
+  function corpo(da, a) {
+    return JSON.stringify({
+      locations: [
+        { lat: da[1], lon: da[0] },
+        { lat: a[1], lon: a[0] }
+      ],
+      costing: 'pedestrian',
+      units: 'meters',
+      language: 'it-IT'
+    });
+  }
+
+  function intestazioni() {
+    return {
+      'content-type': 'application/json',
+      'X-Client-Id': CLIENTE
+    };
+  }
+
+  // Polyline con precisione variabile: Valhalla usa 6, non 5.
+  function decodifica(testo, precisione) {
+    const fattore = Math.pow(10, precisione || 6);
+    let indice = 0;
+    let lat = 0;
+    let lon = 0;
+    const coordinate = [];
+    while (indice < testo.length) {
+      let risultato = 0;
+      let spostamento = 0;
+      let byte;
+      do {
+        byte = testo.charCodeAt(indice) - 63;
+        indice += 1;
+        risultato |= (byte & 0x1f) << spostamento;
+        spostamento += 5;
+      } while (byte >= 0x20);
+      lat += (risultato & 1) ? ~(risultato >> 1) : (risultato >> 1);
+      risultato = 0;
+      spostamento = 0;
+      do {
+        byte = testo.charCodeAt(indice) - 63;
+        indice += 1;
+        risultato |= (byte & 0x1f) << spostamento;
+        spostamento += 5;
+      } while (byte >= 0x20);
+      lon += (risultato & 1) ? ~(risultato >> 1) : (risultato >> 1);
+      coordinate.push([lon / fattore, lat / fattore]);
+    }
+    return coordinate;
   }
 
   function geometriaRisposta(dati) {
-    const coordinate = dati && dati.code === 'Ok' && dati.routes && dati.routes[0] &&
-      dati.routes[0].geometry && dati.routes[0].geometry.coordinates;
-    return Array.isArray(coordinate) && coordinate.length > 1 ? coordinate : null;
+    const trip = dati && dati.trip;
+    if (!trip || !Array.isArray(trip.legs)) return null;
+    const coordinate = [];
+    trip.legs.forEach((leg) => {
+      if (!leg || typeof leg.shape !== 'string' || !leg.shape) return;
+      const punti = decodifica(leg.shape, 6);
+      punti.forEach((punto) => coordinate.push(punto));
+    });
+    return coordinate.length > 1 ? coordinate : null;
   }
 
   // Lunghezza in metri della polilinea pedonale, con la stessa formula usata
@@ -50,8 +110,12 @@
 
   const API = {
     URL_PIEDI: URL_PIEDI,
+    CLIENTE: CLIENTE,
     chiave: chiave,
     url: url,
+    corpo: corpo,
+    intestazioni: intestazioni,
+    decodifica: decodifica,
     geometriaRisposta: geometriaRisposta,
     lunghezza: lunghezza,
     valida: valida

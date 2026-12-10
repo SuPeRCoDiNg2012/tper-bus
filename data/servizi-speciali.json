@@ -1,41 +1,214 @@
 {
-  "schema": 1,
-  "generato": "2026-12-09",
-  "evento": "SANTA EXPRESS",
-  "attivo": true,
-  "tipo": "evento-stagionale",
-  "validita": {
-    "inizio": "2026-12-15",
-    "fine": "2026-12-31",
-    "finestraOraria": {
-      "inizio": "09:00",
-      "fine": "18:00"
-    }
-  },
-  "fermate": [
+  "schema": 2,
+  "aggiornato": "2026-12-10",
+  "nota": "Easter egg stagionali. Non ufficiali: non entrano in percorsi, orari o push. La finestra MM-DD decide la visibilità; enabled: false li tiene pronti senza mostrarli.",
+  "servizi": [
     {
-      "id": "BO0001",
-      "nome": "Bologna - Piazza Maggiore",
-      "tipo": "bus",
-      "zona": "500"
+      "id": "santa-express",
+      "enabled": true,
+      "name": "SANTA EXPRESS",
+      "color": "#0B6B3A",
+      "badge": "S",
+      "window": { "from": "12-01", "to": "12-31" },
+      "stops": "all",
+      "destination": "Polo Nord",
+      "destinationStop": {
+        "id": "SANTA-POLO",
+        "nome": "Polo Nord",
+        "tipo": "bus",
+        "zona": "999",
+        "lat": 90,
+        "lon": 0,
+        "indirizzo": "Polo Nord · Babbo Natale",
+        "speciale": true
+      },
+      "origin": "Piazza Maggiore",
+      "originStop": "100",
+      "runs": [
+        { "departure": "12-25T00:00", "note": "mezzanotte", "arrivo": "00:15" }
+      ],
+      "note": "Un solo viaggio all’anno. Se senti dei campanelli, è il tuo bus.",
+      "keywords": ["natale", "babbo", "polo", "santa"]
     },
     {
-      "id": "BO0033",
-      "nome": "Imola - Stazione",
-      "tipo": "treno",
-      "zona": "510"
-    }
-  ],
-  "corse": [
+      "id": "san-petronio",
+      "enabled": true,
+      "name": "SAN PETRONIO EXPRESS",
+      "color": "#8E6C24",
+      "badge": "P",
+      "window": { "from": "10-04", "to": "10-04" },
+      "stops": "all",
+      "destination": "Santo Stefano",
+      "runs": [
+        { "departure": "10-04T10:00", "note": "Festa del patrono" }
+      ],
+      "note": "Un giro per la festa di Bologna. Non ufficiale.",
+      "keywords": ["petronio", "patrono", "bologna"]
+    },
     {
-      "linea": "100",
-      "da": "BO0001",
-      "a": "BO0033",
-      "orarioPartenza": "10:00",
-      "orarioArrivo": "10:45",
-      "giorni": ["domenica", "festivo"]
+      "id": "capodanno",
+      "enabled": true,
+      "name": "CAPODANNO EXPRESS",
+      "color": "#C1121F",
+      "badge": "C",
+      "window": { "from": "12-31", "to": "01-01" },
+      "stops": "all",
+      "destination": "Piazza Maggiore",
+      "runs": [
+        { "departure": "12-31T23:30", "note": "Dopo i fuochi" }
+      ],
+      "note": "L’ultimo giro dell’anno. Non ufficiale.",
+      "keywords": ["capodanno", "fuochi", "nuovo anno"]
+    },
+    {
+      "id": "carnevale",
+      "enabled": true,
+      "name": "CARNEVALE EXPRESS",
+      "color": "#7B2D8E",
+      "badge": "K",
+      "window": { "from": "01-25", "to": "02-28" },
+      "stops": "all",
+      "destination": "Piazza Maggiore",
+      "runs": [
+        { "departure": "02-17T15:00", "note": "Ultimo giorno di Carnevale" }
+      ],
+      "note": "Maschere a bordo. Non ufficiale.",
+      "keywords": ["carnevale", "maschere"]
+    },
+    {
+      "id": "primo-maggio",
+      "enabled": true,
+      "name": "PRIMO MAGGIO EXPRESS",
+      "color": "#1E6B3A",
+      "badge": "M",
+      "window": { "from": "05-01", "to": "05-01" },
+      "stops": "all",
+      "destination": "Giardini Margherita",
+      "runs": [
+        { "departure": "05-01T09:00", "note": "Festa del lavoro" }
+      ],
+      "note": "Un giro per la festa. Non ufficiale.",
+      "keywords": ["maggio", "lavoro", "giardini"]
+    },
+    {
+      "id": "halloween",
+      "enabled": true,
+      "name": "HALLOWEEN EXPRESS",
+      "color": "#E06C00",
+      "badge": "H",
+      "window": { "from": "10-30", "to": "10-31" },
+      "stops": "all",
+      "destination": "Porta Saragozza",
+      "runs": [
+        { "departure": "10-31T20:00", "note": "Notte delle zucche" }
+      ],
+      "note": "Zucche a bordo. Non ufficiale.",
+      "keywords": ["halloween", "zucche", "streghe"]
+    },
+    {
+      "id": "maratona",
+      "enabled": true,
+      "name": "MARATONA EXPRESS",
+      "color": "#0B5FA5",
+      "badge": "R",
+      "window": { "from": "11-01", "to": "11-10" },
+      "stops": "all",
+      "destination": "Stadio",
+      "runs": [
+        { "departure": "11-08T08:00", "note": "Giorno della Maratona" }
+      ],
+      "note": "Corse per la Maratona di Bologna. Non ufficiale.",
+      "keywords": ["maratona", "stadio", "corsa"]
+    },
+    {
+      "id": "befana",
+      "enabled": false,
+      "name": "BEFANA EXPRESS",
+      "color": "#A15C00",
+      "badge": "B",
+      "window": { "from": "01-05", "to": "01-06" },
+      "stops": "all",
+      "destination": "Piazza Maggiore",
+      "runs": [
+        { "departure": "01-06T06:00", "note": "Arriva la Befana" }
+      ],
+      "note": "Pronta da attivare a gennaio. Non ufficiale.",
+      "keywords": ["befana", "epifania"]
+    },
+    {
+      "id": "san-valentino",
+      "enabled": false,
+      "name": "SAN VALENTINO EXPRESS",
+      "color": "#C2185B",
+      "badge": "V",
+      "window": { "from": "02-13", "to": "02-15" },
+      "stops": "all",
+      "destination": "Piazza Maggiore",
+      "runs": [
+        { "departure": "02-14T19:00", "note": "San Valentino" }
+      ],
+      "note": "Pronta da attivare a febbraio. Non ufficiale.",
+      "keywords": ["valentino", "amore"]
+    },
+    {
+      "id": "pasqua",
+      "enabled": false,
+      "name": "PASQUA EXPRESS",
+      "color": "#7CB342",
+      "badge": "Q",
+      "window": { "from": "03-20", "to": "04-12" },
+      "stops": "all",
+      "destination": "Santo Stefano",
+      "runs": [
+        { "departure": "04-05T10:00", "note": "Pasqua" }
+      ],
+      "note": "Finestra mobile, da impostare a mano. Non ufficiale.",
+      "keywords": ["pasqua", "pasquetta"]
+    },
+    {
+      "id": "ferragosto",
+      "enabled": false,
+      "name": "FERRAGOSTO EXPRESS",
+      "color": "#F9A825",
+      "badge": "F",
+      "window": { "from": "08-15", "to": "08-15" },
+      "stops": "all",
+      "destination": "Giardini Margherita",
+      "runs": [
+        { "departure": "08-15T10:00", "note": "Ferragosto" }
+      ],
+      "note": "Pronta da attivare ad agosto. Non ufficiale.",
+      "keywords": ["ferragosto", "agosto"]
+    },
+    {
+      "id": "notte-bianca",
+      "enabled": false,
+      "name": "NOTTE BIANCA EXPRESS",
+      "color": "#3949AB",
+      "badge": "N",
+      "window": { "from": "06-15", "to": "07-15" },
+      "stops": "all",
+      "destination": "Piazza Maggiore",
+      "runs": [
+        { "departure": "06-21T23:00", "note": "Notte Bianca" }
+      ],
+      "note": "Pronta da attivare d’estate. Non ufficiale.",
+      "keywords": ["notte bianca", "estate"]
+    },
+    {
+      "id": "motor-show",
+      "enabled": false,
+      "name": "MOTOR SHOW EXPRESS",
+      "color": "#37474F",
+      "badge": "O",
+      "window": { "from": "12-05", "to": "12-10" },
+      "stops": "all",
+      "destination": "Fiera",
+      "runs": [
+        { "departure": "12-06T09:00", "note": "Motor Show" }
+      ],
+      "note": "Finestra evento, da impostare a mano. Non ufficiale.",
+      "keywords": ["motor show", "fiera", "auto"]
     }
-  ],
-  "nota": "Corse speciali natalizie: Bologna → Imola, solo domeniche e festivi",
-  "colore": "#FF0000"
+  ]
 }
