@@ -9674,6 +9674,25 @@
       .catch(() => TPERRouting.carica(URL_ORARI_LOCALE_GZ, URL_ORARI_LOCALE));
   }
 
+  // Gli orari sono il file più pesante e servono al primo tocco su una fermata.
+  // Si scaricano mentre l'app è ferma, dopo il primo disegno: così arrivi e
+  // percorsi sono pronti senza far aspettare l'utente.
+  let orariInSottofondo = false;
+  function caricaOrariInSottofondo() {
+    if (orariInSottofondo) return;
+    if (typeof TPERRouting === 'undefined' || !TPERRouting.carica) return;
+    if (typeof TPERRouting.disponibile === 'function' && TPERRouting.disponibile()) return;
+    // Senza rete o con il risparmio dati attivo il download aspetta il tocco.
+    if (navigator.onLine === false) return;
+    if (navigator.connection && navigator.connection.saveData) return;
+    orariInSottofondo = true;
+    const avvia = () => {
+      caricaOrari().catch(() => { orariInSottofondo = false; });
+    };
+    if (typeof requestIdleCallback === 'function') requestIdleCallback(avvia, { timeout: 3000 });
+    else setTimeout(avvia, 1500);
+  }
+
   function caricaTracciati() {
     if (typeof TPERRouting === 'undefined' || !TPERRouting.caricaTracciati) {
       return Promise.reject(new Error('tracciati non disponibili'));
@@ -16135,6 +16154,8 @@
     if (fermateFisse().length) preparaLinee();
     // Lo stesso lettore dell'URL serve all'avvio e al tasto indietro.
     applicaStatoUrl(true);
+    // Dopo il primo disegno l'app è ferma: è il momento buono per gli orari.
+    caricaOrariInSottofondo();
     if (eventoPushInAttesa) {
       // Il calcolo è asincrono: si prova dopo il primo render e di nuovo se il
       // dataset o la rete hanno risposto più tardi.
@@ -16162,6 +16183,8 @@
     window.addEventListener('online', () => {
       aggiornaStatoRete();
       aggiornaDatiGiornalieri();
+      // Se il primo tentativo era fallito senza rete, si riprova ora.
+      caricaOrariInSottofondo();
       if (navigazione.attiva) void controllaReroute();
     });
     window.addEventListener('offline', aggiornaStatoRete);

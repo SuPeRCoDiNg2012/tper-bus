@@ -300,6 +300,17 @@ test('«Personalizza» senza necessità applica il profilo minimale e spegne la 
   await expect(page.locator('html')).toHaveAttribute('data-semplice', '0');
 });
 
+test('gli orari si scaricano in sottofondo mentre l’app è ferma', async ({ page }) => {
+  await senzaRete(page);
+  await page.goto('/');
+  // Nessuna fermata aperta e nessun tocco: il dataset deve arrivare da solo,
+  // o il primo tap su un PIN aspetterebbe il download.
+  await expect.poll(() => page.evaluate(() => typeof TPERRouting !== 'undefined' &&
+    typeof TPERRouting.disponibile === 'function' && TPERRouting.disponibile()), {
+    timeout: 25000
+  }).toBe(true);
+});
+
 test('gli orari di una fermata mostrano le corse, senza etichette ripetute @smoke', async ({ page }) => {
   await senzaRete(page, { hellobus: true });
   await page.goto('/?fermata=100');
