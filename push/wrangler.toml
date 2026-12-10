@@ -1,8 +1,12 @@
 # Worker delle notifiche push di Muovi Bologna.
 # Deploy:  npx wrangler deploy --config push/wrangler.toml
-# La chiave privata VAPID e il soggetto sono segreti:
+# La chiave privata VAPID, il soggetto e la password della pagina admin sono
+# segreti:
 #   npx wrangler secret put VAPID_PRIVATE_JWK --config push/wrangler.toml
 #   npx wrangler secret put VAPID_SUBJECT     --config push/wrangler.toml
+#   npx wrangler secret put ADMIN_PASSWORD    --config push/wrangler.toml
+# Senza ADMIN_PASSWORD le rotte /admin/* rispondono 503 e la pagina admin
+# spiega che il Worker non è configurato.
 
 name = "muovi-bologna-push"
 main = "worker.js"

@@ -116,6 +116,23 @@ tper-zone-calc/
 
 In tutti i casi, trattandosi di file statici (nessun server, nessun database), il deploy è immediato: basta puntare alla root del progetto.
 
+## Amministrazione (pagina riservata)
+
+`admin.html` non è linkata dall'app e non è indicizzata. Gestisce tre cose:
+
+- lo stato delle iscrizioni push (iscritti, promemoria attivi, chiavi VAPID);
+- i servizi speciali: attivo/spento, nome, finestra, badge, colore, nota e corsa simbolica. Il salvataggio crea un override sul Worker e l'app lo legge al posto di `data/servizi-speciali.json`; il file incluso resta il fallback offline;
+- una notifica a tutti gli iscritti, spedita in blocchi da 15 perché il piano gratuito di Cloudflare concede 50 sottorichieste per richiesta.
+
+La password non sta nel codice: è il segreto `ADMIN_PASSWORD` del Worker.
+
+```bash
+npx wrangler secret put ADMIN_PASSWORD --config push/wrangler.toml
+npx wrangler deploy --config push/wrangler.toml
+```
+
+Senza il segreto le rotte `/admin/*` rispondono 503 e la pagina spiega che il Worker non è configurato. Le richieste da origini diverse da quelle in `ORIGIN` sono rifiutate, la password viaggia nell'intestazione `Authorization` e resta in `sessionStorage` solo nella scheda aperta.
+
 ## Come aggiornare i dati (dataset completo)
 
 ### Aggiornamento automatico (GitHub Actions)

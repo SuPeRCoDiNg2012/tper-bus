@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Amministrazione — Muovi Bologna</title>
+<meta name="theme-color" content="#C1121F">
+<!-- La pagina non va indicizzata: non c'è niente da trovare per i motori. -->
+<meta name="robots" content="noindex,nofollow">
+<!-- Solo il Worker delle notifiche: la pagina non carica altro da fuori. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src https://muovi-bologna-push.zeno-astolfi12.workers.dev; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; base-uri 'self'; form-action 'self'">
+<link rel="stylesheet" href="legale.css">
+<style>
+  .card{border:1px solid var(--bordo);border-radius:12px;padding:14px 16px;margin:14px 0}
+  .card h2{margin:0 0 8px;font-size:15px;text-transform:none;letter-spacing:0;color:var(--testo)}
+  label{display:block;font-size:13px;font-weight:600;margin:10px 0 4px}
+  input,textarea,select{width:100%;font:inherit;font-size:15px;padding:9px 10px;border:1px solid var(--bordo);border-radius:8px;background:#fff;color:var(--testo)}
+  input[type=checkbox]{width:auto;margin-right:8px}
+  textarea{min-height:70px;resize:vertical}
+  button{font:inherit;font-size:15px;font-weight:600;padding:10px 16px;border:0;border-radius:10px;background:var(--rosso);color:#fff;cursor:pointer}
+  button.secondario{background:#F1F1F1;color:var(--testo)}
+  button:disabled{opacity:.55;cursor:default}
+  .riga{display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end}
+  .riga > div{flex:1 1 150px}
+  .tabs{display:flex;gap:6px;margin:16px 0 0;border-bottom:1px solid var(--bordo)}
+  .tabs button{background:none;color:var(--testo-2);border:0;border-bottom:3px solid transparent;border-radius:0;padding:10px 12px}
+  .tabs button[aria-selected=true]{color:var(--rosso);border-bottom-color:var(--rosso)}
+  .esito{font-size:14px;margin:10px 0 0}
+  .esito.ok{color:#0B6B3A}
+  .esito.errore{color:var(--rosso)}
+  .servizio{border:1px solid var(--bordo);border-radius:10px;margin:10px 0;padding:0 14px}
+  .servizio summary{cursor:pointer;min-height:46px;display:flex;align-items:center;gap:8px;font-size:14px;list-style:none}
+  .servizio summary::-webkit-details-marker{display:none}
+  .servizio .badge{display:inline-flex;align-items:center;justify-content:center;min-width:26px;height:26px;padding:0 6px;border-radius:7px;color:#fff;font-weight:700;font-size:13px}
+  .servizio .spento{color:var(--rosso);font-size:12px;font-weight:600}
+  .servizio .corpo{padding:0 0 12px}
+  .stato{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+  .stato div{border:1px solid var(--bordo);border-radius:10px;padding:10px 12px}
+  .stato b{display:block;font-size:22px;line-height:1.2}
+  .stato span{font-size:12px;color:var(--testo-2)}
+  .nota-piccola{font-size:12.5px;color:var(--testo-2);margin:6px 0 0}
+  progress{width:100%;height:12px;margin-top:10px}
+</style>
+</head>
+<body>
+<header>
+  <a href="./">&larr; Torna all'app</a>
+  <h1>Amministrazione</h1>
+</header>
+<main>
+  <p class="nota">Pagina riservata. La password è controllata dal Worker delle notifiche e non è scritta in questa pagina.</p>
+
+  <section class="card" id="accesso">
+    <h2>Accesso</h2>
+    <form id="form-accesso" autocomplete="on">
+      <label for="password">Password</label>
+      <input id="password" name="password" type="password" autocomplete="current-password" required>
+      <p class="nota-piccola">La password resta solo in questa scheda del browser. Alla chiusura sparisce.</p>
+      <p class="riga"><button type="submit" id="entra">Entra</button></p>
+    </form>
+    <p class="esito" id="esito-accesso" role="status"></p>
+  </section>
+
+  <div id="pannello" hidden>
+    <div class="tabs" role="tablist" aria-label="Sezioni">
+      <button type="button" role="tab" data-scheda="stato" aria-selected="true">Stato</button>
+      <button type="button" role="tab" data-scheda="servizi" aria-selected="false">Servizi speciali</button>
+      <button type="button" role="tab" data-scheda="notifica" aria-selected="false">Notifica a tutti</button>
+    </div>
+
+    <section id="scheda-stato" role="tabpanel">
+      <div class="card">
+        <h2>Stato del servizio</h2>
+        <div class="stato">
+          <div><b id="stato-iscritti">–</b><span>iscritti alle notifiche</span></div>
+          <div><b id="stato-promemoria">–</b><span>con un promemoria attivo</span></div>
+          <div><b id="stato-vapid">–</b><span>chiavi VAPID</span></div>
+          <div><b id="stato-servizi">–</b><span>ultimo salvataggio servizi</span></div>
+        </div>
+        <p class="riga" style="margin-top:12px"><button type="button" class="secondario" id="aggiorna-stato">Aggiorna</button></p>
+        <p class="esito" id="stato-esito" role="status"></p>
+      </div>
+    </section>
+
+    <section id="scheda-servizi" role="tabpanel" hidden>
+      <div class="card">
+        <h2>Servizi speciali (easter egg)</h2>
+        <p class="nota-piccola" id="servizi-origine">Caricamento…</p>
+        <div id="servizi-lista"></div>
+        <p class="riga" style="margin-top:14px">
+          <button type="button" id="servizi-salva">Salva servizi</button>
+        </p>
+        <p class="esito" id="servizi-esito" role="status"></p>
+      </div>
+    </section>
+
+    <section id="scheda-notifica" role="tabpanel" hidden>
+      <div class="card">
+        <h2>Notifica a tutti</h2>
+        <p class="nota-piccola">Il testo arriva a ogni telefono iscritto, anche ad app chiusa. Parte subito: non si può annullare.</p>
+        <form id="form-notifica">
+          <label for="notifica-titolo">Titolo</label>
+          <input id="notifica-titolo" maxlength="120" required>
+          <label for="notifica-testo">Testo</label>
+          <textarea id="notifica-testo" maxlength="220"></textarea>
+          <div class="riga">
+            <div>
+              <label for="notifica-fermata">Fermata (facoltativa)</label>
+              <input id="notifica-fermata" maxlength="24" placeholder="es. 100">
+            </div>
+            <div>
+              <label for="notifica-linea">Linea (facoltativa)</label>
+              <input id="notifica-linea" maxlength="8" placeholder="es. 25">
+            </div>
+          </div>
+          <p class="riga" style="margin-top:14px">
+            <button type="submit" id="notifica-invia">Invia a tutti</button>
+          </p>
+        </form>
+        <progress id="notifica-progresso" max="1" value="0" hidden></progress>
+        <p class="esito" id="notifica-esito" role="status"></p>
+      </div>
+    </section>
+
+    <p class="riga" style="margin:20px 0 40px"><button type="button" class="secondario" id="esci">Esci</button></p>
+  </div>
+</main>
+<script src="admin.js"></script>
+</body>
+</html>

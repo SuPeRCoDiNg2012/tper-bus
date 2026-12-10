@@ -8,6 +8,9 @@
  * Deploy:  npx wrangler deploy --config push/wrangler.toml
  * Segreti: npx wrangler secret put VAPID_PRIVATE_JWK --config push/wrangler.toml
  *          npx wrangler secret put VAPID_SUBJECT     --config push/wrangler.toml
+ *          npx wrangler secret put ADMIN_PASSWORD    --config push/wrangler.toml
+ * La pagina admin.html usa la password solo per firmare le richieste: non è
+ * mai scritta nel codice e non viene salvata oltre la scheda del browser.
  * Variabile pubblica VAPID_PUBLIC e ORIGIN stanno in wrangler.toml (non sono
  * segreti: la chiave pubblica è per definizione pubblica).
  *
@@ -69,6 +72,13 @@ const TOLLERANZA_INDICE = 120;
 // Una notifica di prova è utile una volta, non dieci: il limite vive anche sul
 // Worker perché il cooldown dell'interfaccia si aggira ricaricando la pagina.
 const PROVA_MINIMA = 60 * 1000;
+// Amministrazione: la password vive in un segreto del Worker, mai nella pagina.
+// Le iscrizioni si spediscono in blocchi perché il piano gratuito concede 50
+// sottorichieste per richiesta: una per KV, una per push, più la lista.
+const SERVIZI_KEY = 'servizi-speciali';
+const NOTIFICA_MAX = 15;
+const ADMIN_TENTATIVI = 5;
+const ADMIN_FINESTRA = 5 * 60 * 1000;
 const HELLOBUS = 'https://hellobuswsweb.tper.it/web-services/hellobus.asmx/QueryHellobus';
 const GIORNO = 24 * 3600 * 1000;
 // Outbox: un errore di rete o un 5xx non deve consumare la guardia. Si
@@ -110,8 +120,8 @@ function intestazioni(env) {
     // `origineConsentita`: `*` evita che il secondo dominio dell'app
     // (GitHub Pages) resti fuori solo perché il primo è Vercel.
     'access-control-allow-origin': '*',
-    'access-control-allow-methods': 'GET, POST, OPTIONS',
-    'access-control-allow-headers': 'content-type',
+    'access-control-allow-methods': 'GET, POST, PUT, OPTIONS',
+    'access-control-allow-headers': 'content-type, authorization',
     'access-control-max-age': '86400',
     'content-type': 'application/json; charset=utf-8',
     'cache-control': 'no-store'
@@ -128,6 +138,124 @@ async function impronta(endpoint) {
   return Array.from(digest.slice(0, 12))
     .map((b) => b.toString(16).padStart(2, '0'))
     .join('');
+}
+
+/** Hash esadecimale completo: la password non si confronta in chiaro. */
+async function improntaTesto(testo) {
+  const byte = new TextEncoder().encode(String(testo == null ? '' : testo));
+  const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', byte));
+  return Array.from(digest).map((b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+/** Confronto a tempo costante tra due hash della stessa lunghezza. */
+function stessaImpronta(a, b) {
+  const uno = String(a);
+  const due = String(b);
+  let scarto = uno.length ^ due.length;
+  for (let i = 0; i < uno.length; i += 1) {
+    scarto |= uno.charCodeAt(i) ^ due.charCodeAt(i);
+  }
+  return scarto === 0;
+}
+
+async function passwordGiusta(env, password) {
+  const attesa = String(env.ADMIN_PASSWORD || '');
+  if (!attesa || !password) return false;
+  const [uno, due] = await Promise.all([improntaTesto(password), improntaTesto(attesa)]);
+  return stessaImpronta(uno, due);
+}
+
+/** La password arriva nell'intestazione: non finisce nell'URL né nei log. */
+async function autore(env, richiesta) {
+  const dato = String(richiesta.headers.get('authorization') || '').replace(/^Bearer\s+/i, '').trim();
+  return dato ? passwordGiusta(env, dato) : false;
+}
+
+// Tentativi di accesso sbagliati per IP: cinque in cinque minuti, poi si
+// aspetta. Come il resto dei contatori vive nell'isolate, non è un registro.
+const tentativiAdmin = new Map();
+
+function adminTroppoFrequente(richiesta) {
+  const ip = richiesta.headers.get('cf-connecting-ip') || 'locale';
+  const voce = tentativiAdmin.get(ip);
+  if (!voce) return false;
+  if (Date.now() - voce.inizio > ADMIN_FINESTRA) {
+    tentativiAdmin.delete(ip);
+    return false;
+  }
+  return voce.n >= ADMIN_TENTATIVI;
+}
+
+function segnaTentativoAdmin(richiesta, giusto) {
+  const ip = richiesta.headers.get('cf-connecting-ip') || 'locale';
+  if (giusto) {
+    tentativiAdmin.delete(ip);
+    return;
+  }
+  const voce = tentativiAdmin.get(ip);
+  if (!voce || Date.now() - voce.inizio > ADMIN_FINESTRA) {
+    tentativiAdmin.set(ip, { inizio: Date.now(), n: 1 });
+    if (tentativiAdmin.size > 5000) tentativiAdmin.clear();
+    return;
+  }
+  voce.n += 1;
+}
+
+/**
+ * Un servizio speciale modificato dalla pagina admin deve restare leggibile
+ * dall'app: si tengono i campi che l'app usa e si scartano quelli rotti.
+ * In caso di dubbio si rifiuta tutto, non si salva metà elenco.
+ */
+/** MM-GG con mese e giorno reali: «13-01» non è una finestra valida. */
+function dataMMGG(testo) {
+  const trovato = /^(\d{2})-(\d{2})$/.exec(String(testo));
+  if (!trovato) return false;
+  const mese = Number(trovato[1]);
+  const giorno = Number(trovato[2]);
+  return mese >= 1 && mese <= 12 && giorno >= 1 && giorno <= 31;
+}
+
+function normalizzaServizi(elenco) {
+  if (!Array.isArray(elenco) || !elenco.length || elenco.length > 60) return null;
+  const visti = new Set();
+  const servizi = [];
+  for (const voce of elenco) { // eslint-disable-line no-restricted-syntax
+    if (!voce || typeof voce !== 'object') return null;
+    const id = String(voce.id == null ? '' : voce.id).trim();
+    if (!/^[a-z0-9][a-z0-9-]{0,31}$/.test(id) || visti.has(id)) return null;
+    visti.add(id);
+    const nome = String(voce.name == null ? '' : voce.name).trim();
+    if (!nome) return null;
+    const finestra = voce.window && typeof voce.window === 'object' ? voce.window : {};
+    const from = String(finestra.from == null ? '' : finestra.from);
+    const to = String(finestra.to == null ? '' : finestra.to);
+    if (!dataMMGG(from) || !dataMMGG(to)) return null;
+    const stops = voce.stops === 'all'
+      ? 'all'
+      : (Array.isArray(voce.stops) ? voce.stops.map((fermata) => String(fermata)).slice(0, 500) : null);
+    if (!stops) return null;
+    const runs = (Array.isArray(voce.runs) ? voce.runs : [])
+      .filter((corsa) => corsa && /^\d{2}-\d{2}T\d{2}:\d{2}$/.test(String(corsa.departure || '')))
+      .slice(0, 12)
+      .map((corsa) => {
+        const pulita = { departure: String(corsa.departure) };
+        if (corsa.note) pulita.note = String(corsa.note).slice(0, 80);
+        if (corsa.arrivo) pulita.arrivo = String(corsa.arrivo).slice(0, 5);
+        return pulita;
+      });
+    servizi.push(Object.assign({}, voce, {
+      id: id,
+      enabled: voce.enabled === true,
+      name: nome.slice(0, 60),
+      color: /^#[0-9A-Fa-f]{6}$/.test(String(voce.color)) ? String(voce.color) : '#C1121F',
+      badge: String(voce.badge || nome.charAt(0)).slice(0, 2),
+      window: { from: from, to: to },
+      stops: stops,
+      runs: runs,
+      note: String(voce.note == null ? '' : voce.note).slice(0, 220)
+    }));
+  }
+  return servizi;
 }
 
 function vapidDi(env) {
@@ -1159,6 +1287,156 @@ export default {
     // La chiave pubblica serve al browser per iscriversi: è pubblica apposta.
     if (url.pathname === '/config') {
       return json({ chiave: env.VAPID_PUBLIC || '' }, 200, env);
+    }
+    // Override dei servizi speciali pubblicato dalla pagina admin. È pubblico
+    // e non contiene dati personali: l'app lo usa al posto del file incluso.
+    if (url.pathname === '/servizi') {
+      if (richiesta.method !== 'GET') return json({ errore: 'metodo' }, 405, env);
+      const salvato = await env.PUSH_KV.get(SERVIZI_KEY, 'json');
+      if (!salvato || !Array.isArray(salvato.servizi)) return json({ errore: 'nessuno' }, 404, env);
+      return json({ aggiornato: salvato.aggiornato || null, servizi: salvato.servizi }, 200, env);
+    }
+    // ---- Amministrazione ----
+    // La password non lascia mai il Worker: la pagina la manda una volta per
+    // controllo e la tiene in sessionStorage, mai in un file o nell'URL.
+    if (url.pathname === '/admin/login') {
+      if (richiesta.method !== 'POST') return json({ errore: 'metodo' }, 405, env);
+      if (!env.ADMIN_PASSWORD) return json({ errore: 'admin-non-configurato' }, 503, env);
+      if (!origineConsentita(env, richiesta)) return json({ errore: 'origine' }, 403, env);
+      if (adminTroppoFrequente(richiesta)) return json({ errore: 'troppi-tentativi' }, 429, env);
+      let corpo = null;
+      try { corpo = await richiesta.json(); } catch (errore) { return json({ errore: 'json' }, 400, env); }
+      const giusta = await passwordGiusta(env, String(corpo && corpo.password || ''));
+      segnaTentativoAdmin(richiesta, giusta);
+      if (!giusta) return json({ errore: 'password' }, 401, env);
+      return json({ ok: true }, 200, env);
+    }
+    if (url.pathname.indexOf('/admin/') === 0) {
+      if (!env.ADMIN_PASSWORD) return json({ errore: 'admin-non-configurato' }, 503, env);
+      if (!origineConsentita(env, richiesta)) return json({ errore: 'origine' }, 403, env);
+      if (!(await autore(env, richiesta))) return json({ errore: 'password' }, 401, env);
+      if (troppoTaffrico(richiesta)) return json({ errore: 'troppe-richieste' }, 429, env);
+
+      if (url.pathname === '/admin/stato') {
+        if (richiesta.method !== 'GET') return json({ errore: 'metodo' }, 405, env);
+        let iscritti = 0;
+        let cursore;
+        for (let giro = 0; giro < 20; giro += 1) { // eslint-disable-line no-restricted-syntax
+          const pagina = await env.PUSH_KV.list({ prefix: 'sub:', limit: 1000, cursor: cursore });
+          iscritti += pagina.keys.length;
+          if (pagina.list_complete || !pagina.cursor) break;
+          cursore = pagina.cursor;
+        }
+        const indice = await leggiIndice(env);
+        const salvato = await env.PUSH_KV.get(SERVIZI_KEY, 'json');
+        return json({
+          iscritti: iscritti,
+          conPromemoria: Object.keys(indice).length,
+          serviziAggiornato: salvato && salvato.aggiornato || null,
+          vapid: !!vapidDi(env)
+        }, 200, env);
+      }
+
+      if (url.pathname === '/admin/servizi') {
+        if (richiesta.method === 'GET') {
+          const salvato = await env.PUSH_KV.get(SERVIZI_KEY, 'json');
+          if (salvato && Array.isArray(salvato.servizi)) {
+            return json({ origine: 'admin', aggiornato: salvato.aggiornato || null, servizi: salvato.servizi }, 200, env);
+          }
+          const file = await jsonApp(env, 'data/servizi-speciali.json');
+          if (file && Array.isArray(file.servizi)) {
+            return json({ origine: 'file', aggiornato: null, servizi: file.servizi }, 200, env);
+          }
+          return json({ errore: 'servizi-non-disponibili' }, 502, env);
+        }
+        if (richiesta.method !== 'PUT') return json({ errore: 'metodo' }, 405, env);
+        let corpo = null;
+        try { corpo = await richiesta.json(); } catch (errore) { return json({ errore: 'json' }, 400, env); }
+        const servizi = normalizzaServizi(corpo && corpo.servizi);
+        if (!servizi) return json({ errore: 'servizi' }, 400, env);
+        const aggiornato = Date.now();
+        await env.PUSH_KV.put(SERVIZI_KEY, JSON.stringify({ aggiornato: aggiornato, servizi: servizi }));
+        return json({ ok: true, aggiornato: aggiornato, servizi: servizi.length }, 200, env);
+      }
+
+      if (url.pathname === '/admin/notifica') {
+        if (richiesta.method !== 'POST') return json({ errore: 'metodo' }, 405, env);
+        const vapid = vapidDi(env);
+        if (!vapid) return json({ errore: 'vapid-non-configurato' }, 503, env);
+        let corpo = null;
+        try { corpo = await richiesta.json(); } catch (errore) { return json({ errore: 'json' }, 400, env); }
+        const titolo = String(corpo && corpo.titolo || '').trim().slice(0, 120);
+        if (!titolo) return json({ errore: 'titolo' }, 400, env);
+        const testo = String(corpo && corpo.corpo || '').trim().slice(0, 220);
+        const fermata = String(corpo && corpo.fermata || '').trim().slice(0, 24);
+        const linea = String(corpo && corpo.linea || '').trim().slice(0, 8);
+        // Un tag per invio: due giri della stessa notifica non si accavallano
+        // sul telefono, mentre due invii diversi restano distinti.
+        const tag = 'admin-' + (String(corpo && corpo.tag || '').replace(/[^A-Za-z0-9_-]/g, '').slice(0, 32) || Date.now());
+        const pagina = await env.PUSH_KV.list({
+          prefix: 'sub:',
+          limit: NOTIFICA_MAX,
+          cursor: corpo && corpo.cursore ? String(corpo.cursore) : undefined
+        });
+        let inviati = 0;
+        let falliti = 0;
+        let rimossi = 0;
+        const tolti = [];
+        for (const chiave of pagina.keys) { // eslint-disable-line no-restricted-syntax
+          const record = await env.PUSH_KV.get(chiave.name, 'json');
+          if (!record || !sottoscrizioneValida(record.sottoscrizione)) {
+            await env.PUSH_KV.delete(chiave.name);
+            rimossi += 1;
+            tolti.push(chiave.name.replace(/^sub:/, ''));
+            continue;
+          }
+          let risposta;
+          try {
+            risposta = await inviaPush({
+              sottoscrizione: record.sottoscrizione,
+              payload: JSON.stringify({ titolo: titolo, corpo: testo, fermata: fermata, linea: linea, tag: tag }),
+              vapid: vapid
+            });
+          } catch (errore) {
+            falliti += 1;
+            continue;
+          }
+          if (risposta.status === 404 || risposta.status === 410) {
+            await env.PUSH_KV.delete(chiave.name);
+            rimossi += 1;
+            tolti.push(chiave.name.replace(/^sub:/, ''));
+            continue;
+          }
+          if (!risposta.ok) {
+            falliti += 1;
+            continue;
+          }
+          inviati += 1;
+          record.consegne = (Number(record.consegne) || 0) + 1;
+          record.ultimoInvio = Date.now();
+          record.ultimoErrore = null;
+          await scrivi(env, chiave.name.replace(/^sub:/, ''), record);
+        }
+        if (tolti.length) {
+          const indice = await leggiIndice(env);
+          let cambiato = false;
+          tolti.forEach((id) => {
+            if (id in indice) {
+              delete indice[id];
+              cambiato = true;
+            }
+          });
+          if (cambiato) await scriviIndice(env, indice);
+        }
+        return json({
+          inviati: inviati,
+          falliti: falliti,
+          rimossi: rimossi,
+          cursore: pagina.list_complete ? null : pagina.cursor
+        }, 200, env);
+      }
+
+      return json({ errore: 'rotta' }, 404, env);
     }
     // Accessibilità live condivisa: stato recente per fermata. Non richiede
     // una sottoscrizione push, ma resta sullo stesso Worker e nello stesso KV.

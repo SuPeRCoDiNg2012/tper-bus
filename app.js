@@ -430,6 +430,8 @@
   // data/servizi-speciali.json: decide la finestra, non il nome della linea.
   let serviziSpeciali = [];
   const K_SERVIZI = 'tperzc_servizi_speciali_v1';
+  // Override pubblicato dalla pagina admin: se c'è, vince sul file incluso.
+  const URL_SERVIZI_ADMIN = 'https://muovi-bologna-push.zeno-astolfi12.workers.dev/servizi';
   // Easter egg per il Primo Aprile
   const APRIL_FOOLS = {
     nome: 'APRIL FOOLS BUS',
@@ -1777,11 +1779,19 @@
     promessaServiziSpeciali = (async () => {
       let dati = null;
       try {
-        const base = baseDatiAggiornamento();
-        const risposta = await fetchConTimeout(base + 'servizi-speciali.json?aggiorna=' + Date.now(), TIMEOUT_FETCH, { tentativi: 1 });
+        const risposta = await fetchConTimeout(URL_SERVIZI_ADMIN, 4000, { tentativi: 1, cache: 'no-store' });
         if (risposta.ok) dati = await risposta.json().catch(() => null);
       } catch (errore) {
         dati = null;
+      }
+      if (!dati || !Array.isArray(dati.servizi)) {
+        try {
+          const base = baseDatiAggiornamento();
+          const risposta = await fetchConTimeout(base + 'servizi-speciali.json?aggiorna=' + Date.now(), TIMEOUT_FETCH, { tentativi: 1 });
+          if (risposta.ok) dati = await risposta.json().catch(() => null);
+        } catch (errore) {
+          dati = null;
+        }
       }
       if (!dati || !Array.isArray(dati.servizi)) {
         const salvato = leggiJSON(K_SERVIZI);
