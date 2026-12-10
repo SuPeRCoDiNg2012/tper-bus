@@ -7699,6 +7699,9 @@
   // delle impostazioni, così tastiera, screen reader e chiusura si comportano
   // come il resto dell'app senza altri stili da tenere allineati.
   function apriPannello(id, titolo, contenuto) {
+    // Le voci che aprono un pannello stanno nel menu: chiudilo prima, o il
+    // pannello resta sotto il velo.
+    chiudiMenu();
     let pannello = document.getElementById(id);
     if (!pannello) {
       pannello = document.createElement('section');

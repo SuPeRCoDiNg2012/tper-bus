@@ -143,6 +143,12 @@ async function apriImpostazioni(page) {
   await expect(page.locator('#impostazioni')).toBeVisible();
 }
 
+// Servizio, notizie e deviazioni stanno nel menu ad hamburger.
+async function apriMenu(page) {
+  await page.locator('#btn-menu').click();
+  await expect(page.locator('#drawer')).toBeVisible();
+}
+
 test('il primo avvio propone profilo predefinito o personalizzato e «Inizia subito» lo chiude @smoke', async ({ page }) => {
   await senzaRete(page);
   await page.addInitScript(() => {
@@ -456,7 +462,7 @@ test('il pannello servizi distingue un HTTP 200 con contenuto non valido', async
   }));
   await page.goto('/');
   await chiudiOnboarding(page);
-  await apriImpostazioni(page);
+  await apriMenu(page);
   await page.locator('#menu-stato-servizio').click();
   const pannello = page.locator('#pannello-stato-servizio');
   await expect(pannello).toBeVisible();
@@ -488,7 +494,7 @@ test('la sezione notizie mostra le notizie salvate e apre i link TPER', async ({
   }));
   await page.goto('/');
   await chiudiOnboarding(page);
-  await apriImpostazioni(page);
+  await apriMenu(page);
   await page.locator('#menu-notizie').click();
   const pannello = page.locator('#pannello-notizie');
   await expect(pannello).toBeVisible();
@@ -528,7 +534,7 @@ test('la sezione deviazioni mostra le voci e apre i link TPER e Telegram', async
   }));
   await page.goto('/');
   await chiudiOnboarding(page);
-  await apriImpostazioni(page);
+  await apriMenu(page);
   await page.locator('#menu-deviazioni').click();
   const pannello = page.locator('#pannello-deviazioni');
   await expect(pannello).toBeVisible();
