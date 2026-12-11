@@ -11,7 +11,8 @@ test('tutte le icone UI sono Lucide inline e non Material', () => {
     'accessibility', 'eye', 'ear', 'sparkles', 'circle-check', 'circle-x', 'circle-help', 'volume-2', 'volume-x',
     'share-2', 'refresh-cw', 'info', 'chevron-down', 'chevron-left', 'chevron-right',
     'triangle-alert', 'clock', 'plus', 'pencil', 'person-standing', 'house', 'briefcase',
-    'bell', 'bell-off', 'flag', 'mic', 'arrow-up', 'arrow-down', 'map', 'trash-2'
+    'bell', 'bell-off', 'flag', 'mic', 'arrow-up', 'arrow-down', 'map', 'trash-2',
+    'sun', 'cloud-sun', 'cloud', 'cloud-fog', 'cloud-rain', 'cloud-snow', 'cloud-lightning'
   ];
   assert.deepEqual(richieste.sort(), Icone.nomi.slice().sort());
   richieste.forEach((nome) => {

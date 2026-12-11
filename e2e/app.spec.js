@@ -555,7 +555,15 @@ test('le deviazioni si filtrano sulle mie linee e si possono tenere', async ({ p
   await senzaRete(page);
   await page.addInitScript(() => {
     try {
-      localStorage.setItem('tperzc_linee_evitate_v1', JSON.stringify(['29']));
+      // Il viaggio salvato porta le linee vere del percorso scelto.
+      localStorage.setItem('tperzc_viaggi_salvati_v1', JSON.stringify([{
+        id: 'prova',
+        partenza: { id: '100', nome: 'Piazza Maggiore', lat: 44.4937, lon: 11.343, tipo: 'bus' },
+        destinazione: { id: '4305', nome: 'Destinazione', lat: 44.5, lon: 11.35, tipo: 'bus' },
+        orario: '09:00',
+        modo: 'partenza',
+        linee: ['29']
+      }]));
       localStorage.setItem('tperzc_deviazioni_visto_v1', String(Date.now()));
     } catch (errore) { /* spazio pieno */ }
   });
@@ -575,33 +583,69 @@ test('le deviazioni si filtrano sulle mie linee e si possono tenere', async ({ p
   await page.locator('#menu-deviazioni').click();
   const pannello = page.locator('#pannello-deviazioni');
   const filtro = pannello.getByRole('button', { name: 'Le mie linee (1)' });
+  await expect(filtro).toHaveAttribute('aria-pressed', 'false');
+  await expect(pannello.locator('.avviso-card')).toHaveCount(2);
+  await filtro.click();
   await expect(filtro).toHaveAttribute('aria-pressed', 'true');
   await expect(pannello.locator('.avviso-card')).toHaveCount(1);
   await expect(pannello).toContainText('Via Matteotti');
-  await filtro.click();
+  const riepilogo = pannello.locator('.avvisi-riepilogo');
+  await expect(riepilogo).toBeVisible();
+  await expect(riepilogo).toContainText('Resta 1 voce su 2');
+  await riepilogo.getByRole('button', { name: 'Torna a tutte' }).click();
   await expect(pannello.locator('.avviso-card')).toHaveCount(2);
+  await expect(riepilogo).toBeHidden();
+  await expect(filtro).toHaveAttribute('aria-pressed', 'false');
+  // Il filtro spento resta spento anche riaprendo il pannello.
+  await pannello.getByRole('button', { name: 'Chiudi' }).click();
+  await apriMenu(page);
+  await page.locator('#menu-deviazioni').click();
+  await expect(pannello.getByRole('button', { name: 'Le mie linee (1)' })).toHaveAttribute('aria-pressed', 'false');
   const tieni = pannello.locator('[data-tieni]').first();
   await tieni.click();
   await expect(tieni).toHaveAttribute('aria-pressed', 'true');
   const tenute = await page.evaluate(() => JSON.parse(localStorage.getItem('tperzc_avvisi_tenute_v1') || '{}'));
   expect(Object.keys(tenute).length).toBe(1);
-  // La tessera della linea chiude il pannello e chiede la linea all'app.
+  // La tessera della linea chiude il pannello e apre la vista della linea,
+  // anche quando oggi non ha corse (la 345 è scolastica).
   await pannello.locator('[data-linea="345"]').click();
   await expect(pannello).toBeHidden();
+  await expect(page.locator('#vista-linea')).toBeVisible({ timeout: 20000 });
+  await expect(page.locator('#vista-linea')).toContainText('345');
 });
 
-test('le notizie nuove mostrano il pallino nel menu finché non le apri', async ({ page }) => {
+test('le notizie nuove mostrano il numero nel menu finché non le apri', async ({ page }) => {
   await senzaRete(page);
+  // Il pallino aggiorna la cache in sottofondo: la rete porta una notizia
+  // nuova, la cache ne ha solo una già vista.
+  await page.route('**/data/notizie.json*', (route) => route.fulfill({
+    status: 200,
+    contentType: 'application/json',
+    body: JSON.stringify({
+      schema: 1,
+      aggiornato: '2026-12-10',
+      fonti: [],
+      notizie: [
+        { id: 'vecchia', titolo: 'Una notizia vecchia', link: 'https://www.tper.it/news/vecchia', data: '2026-12-10', fonte: 'Bologna' },
+        { id: 'nuova', titolo: 'Una notizia nuova', link: 'https://www.tper.it/news/nuova', data: '2026-12-10', fonte: 'Bologna' }
+      ]
+    })
+  }));
   await page.addInitScript((letto) => {
     try {
-      localStorage.setItem('tperzc_notizie_visto_v1', String(letto - 86400000));
+      localStorage.setItem('tperzc_notizie_visto_v1', JSON.stringify({
+        voci: ['https://www.tper.it/news/vecchia'],
+        aggiornato: letto - 86400000
+      }));
       localStorage.setItem('tperzc_notizie_v1', JSON.stringify({
         letto: letto,
         dati: {
           schema: 1,
           aggiornato: '2026-12-10',
           fonti: [],
-          notizie: [{ id: 'prova', titolo: 'Una notizia di prova', link: 'https://www.tper.it/news/prova', data: '2026-12-10', fonte: 'Bologna' }]
+          notizie: [
+            { id: 'vecchia', titolo: 'Una notizia vecchia', link: 'https://www.tper.it/news/vecchia', data: '2026-12-10', fonte: 'Bologna' }
+          ]
         }
       }));
     } catch (errore) { /* spazio pieno */ }
@@ -613,8 +657,45 @@ test('le notizie nuove mostrano il pallino nel menu finché non le apri', async 
   await expect(badge).toHaveText('1');
   await apriMenu(page);
   await page.locator('#menu-notizie').click();
-  await expect(page.locator('#pannello-notizie')).toContainText('Una notizia di prova');
+  await expect(page.locator('#pannello-notizie')).toContainText('Una notizia nuova');
   await expect(badge).toBeHidden();
+  const viste = await page.evaluate(() => JSON.parse(localStorage.getItem('tperzc_notizie_visto_v1') || '{}'));
+  expect(viste.voci).toContain('https://www.tper.it/news/vecchia');
+  expect(viste.voci).toContain('https://www.tper.it/news/nuova');
+});
+
+test('le deviazioni nuove mostrano il numero nel menu finché non le apri', async ({ page }) => {
+  await senzaRete(page);
+  await page.addInitScript((letto) => {
+    try {
+      localStorage.setItem('tperzc_deviazioni_visto_v1', JSON.stringify({
+        voci: ['https://t.me/TperInfoViabilita/1'],
+        aggiornato: letto - 86400000
+      }));
+      localStorage.setItem('tperzc_deviazioni_v1', JSON.stringify({
+        letto: letto,
+        dati: {
+          aggiornato: new Date(letto).toISOString(),
+          deviazioni: [
+            { titolo: 'Vecchia deviazione', link: 'https://t.me/TperInfoViabilita/1', iso: '2026-12-10T10:00:00.000Z', fonte: 'Telegram', sommario: 'Già vista.' },
+            { titolo: 'Nuova deviazione linea 20', link: 'https://t.me/TperInfoViabilita/2', iso: '2026-12-10T11:00:00.000Z', fonte: 'Telegram', sommario: 'Nuova.' }
+          ]
+        }
+      }));
+    } catch (errore) { /* spazio pieno */ }
+  }, Date.now());
+  await page.goto('/');
+  await chiudiOnboarding(page);
+  const badge = page.locator('#deviazioni-nuovi');
+  await expect(badge).toBeVisible({ timeout: 9000 });
+  await expect(badge).toHaveText('1');
+  await apriMenu(page);
+  await page.locator('#menu-deviazioni').click();
+  await expect(page.locator('#pannello-deviazioni')).toContainText('Nuova deviazione linea 20');
+  await expect(badge).toBeHidden();
+  const viste = await page.evaluate(() => JSON.parse(localStorage.getItem('tperzc_deviazioni_visto_v1') || '{}'));
+  expect(viste.voci).toContain('https://t.me/TperInfoViabilita/1');
+  expect(viste.voci).toContain('https://t.me/TperInfoViabilita/2');
 });
 
 test('la zona di casa salva davvero stile e tasselli nella Cache API', async ({ page }) => {
@@ -1903,6 +1984,75 @@ test('la proposta scelta dice perché, con le differenze già calcolate', async 
   await soluzioni.nth(1).click();
   await expect(page.locator('#sheet')).toHaveAttribute('data-stato', 'piena');
   await expect(page.locator('.dettaglio')).toBeVisible();
+});
+
+test('la configurazione centrale mostra il banner e spegne le funzioni scelte', async ({ page }) => {
+  await senzaRete(page);
+  await page.route('https://muovi-bologna-push.zeno-astolfi12.workers.dev/config-app', (route) => route.fulfill({
+    status: 200,
+    contentType: 'application/json',
+    body: JSON.stringify({
+      banner: {
+        attivo: true,
+        testo: 'Linea 20 deviata domenica.',
+        etichetta: 'Servizio',
+        tipo: 'avviso',
+        link: 'https://www.tper.it/avvisi'
+      },
+      manutenzione: { attiva: false, testo: '', finoA: '' },
+      funzioni: {
+        notizie: false, deviazioni: true, serviziSpeciali: true,
+        meteo: true, zone: true, voce: true, accessibilita: true
+      },
+      predefiniti: { tema: 'auto', testo: 'grande', contrasto: 'auto' }
+    })
+  }));
+  await page.goto('/');
+  await expect(page.locator('#config-banner')).toBeVisible({ timeout: 20000 });
+  await expect(page.locator('#config-banner')).toContainText('Linea 20 deviata domenica.');
+  await expect(page.locator('#config-banner')).toContainText('Servizio');
+  await expect(page.locator('html')).toHaveAttribute('data-funzione-notizie', 'off');
+  await expect(page.locator('html')).toHaveAttribute('data-testo', 'grande');
+  await page.locator('#btn-menu').click();
+  await expect(page.locator('#drawer')).toBeVisible();
+  await expect(page.locator('#menu-notizie')).toBeHidden();
+  await expect(page.locator('#menu-deviazioni')).toBeVisible();
+});
+
+test('il chip meteo mostra temperatura e simbolo del tempo', async ({ page }) => {
+  await senzaRete(page);
+  await page.route('**/api.open-meteo.com/**', (route) => route.fulfill({
+    status: 200,
+    contentType: 'application/json',
+    body: JSON.stringify({
+      current: {
+        temperature_2m: 7.4,
+        precipitation: 0,
+        rain: 0,
+        snowfall: 0,
+        weather_code: 45,
+        wind_speed_10m: 4
+      }
+    })
+  }));
+  await page.goto('/');
+  await expect(page.locator('#meteo-chip')).toBeVisible({ timeout: 20000 });
+  await expect(page.locator('#meteo-temp')).toHaveText('7°');
+  await expect(page.locator('#meteo-chip .lucide-cloud-fog')).toBeVisible();
+  await expect(page.locator('#meteo-chip')).toHaveAttribute('aria-label', /nebbia/);
+});
+
+test('il menu ha il tasto Aggiorna dati e mostra l’esito', async ({ page }) => {
+  await senzaRete(page);
+  await page.goto('/');
+  await expect(page.locator('#avvio')).toBeHidden({ timeout: 20000 });
+  await page.locator('#btn-menu').click();
+  const pulsante = page.locator('#menu-aggiorna-dati');
+  await expect(pulsante).toBeVisible();
+  await expect(pulsante).toContainText('Aggiorna dati');
+  await pulsante.click();
+  await expect(page.locator('#menu-aggiorna-dati-nota')).toBeVisible({ timeout: 20000 });
+  await expect(page.locator('#menu-aggiorna-dati-nota')).toContainText(/aggiornat/i);
 });
 
 test('la linea MEX legge il tempo reale dal sito Marconi Express', async ({ page }) => {

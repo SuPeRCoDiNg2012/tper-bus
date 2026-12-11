@@ -21,8 +21,59 @@ function servizioProva() {
   };
 }
 
+function configProva() {
+  return {
+    banner: { attivo: false, testo: '', etichetta: '', tipo: 'info', link: '' },
+    manutenzione: { attiva: false, testo: '', finoA: '' },
+    funzioni: {
+      notizie: true, deviazioni: true, serviziSpeciali: true,
+      meteo: true, zone: true, voce: true, accessibilita: true
+    },
+    predefiniti: { tema: 'auto', testo: 'normale', contrasto: 'auto' }
+  };
+}
+
+function quadroProva(storico) {
+  const giorni = [];
+  for (let i = 13; i >= 0; i -= 1) {
+    giorni.push({
+      giorno: new Date(Date.now() - i * 86400000).toISOString().slice(0, 10),
+      n: i === 13 ? 1 : (i < 3 ? 2 : 0)
+    });
+  }
+  return {
+    generato: Date.now(),
+    push: {
+      iscritti: 3, letti: 3, campione: false, conPromemoria: 1, promemoria: 2,
+      consegne: 7, conErrori: 0, senzaInvii: 1, nuovi7: 2, nuovi30: 3,
+      ultimoInvio: Date.now() - 3600000,
+      linee: [{ nome: '25', n: 2 }, { nome: '27', n: 1 }],
+      fermate: [{ nome: '100', n: 2 }, { nome: '200', n: 1 }],
+      giorni: giorni
+    },
+    dati: {
+      data: '2026-12-10', giorni: 1, versione: 'v1',
+      conteggi: { fermate: 10, linee: 2, corse: 20, servizi: 5, forme: 3, indirizzi: 100 },
+      file: { totale: 4, byte: 12345 },
+      avvisi: { totale: 1 }, notizie: { totale: 2 },
+      accessibilita: { totale: 3, noti: 1, sconosciuti: 2 },
+      accessibilitaLive: { totale: 1 }, serviziSpeciali: { totale: 1, attivi: 1 },
+      salute: { differenze: 0, lineeSenzaCorse: 1, lineeGtfsAssenti: 0 }
+    },
+    config: configProva(),
+    notifiche: storico,
+    sistema: {
+      vapid: true, admin: true, origin: ['https://app.test'],
+      serviziAggiornato: null, configAggiornato: Date.now()
+    }
+  };
+}
+
 async function fintaWorker(page) {
-  const chiamate = { login: 0, salvataggi: [], notifiche: 0 };
+  const chiamate = {
+    login: 0, salvataggi: [], notifiche: 0, config: configProva(),
+    salvataggiConfig: 0, storico: []
+  };
   await page.route(WORKER + '/**', async (route) => {
     const richiesta = route.request();
     const percorso = new URL(richiesta.url()).pathname;
@@ -40,6 +91,17 @@ async function fintaWorker(page) {
     if (percorso === '/admin/stato') {
       return risposta(200, { iscritti: 3, conPromemoria: 1, serviziAggiornato: null, vapid: true });
     }
+    if (percorso === '/admin/quadro') {
+      return risposta(200, quadroProva(chiamate.storico));
+    }
+    if (percorso === '/admin/config' && richiesta.method() === 'GET') {
+      return risposta(200, chiamate.config);
+    }
+    if (percorso === '/admin/config' && richiesta.method() === 'PUT') {
+      chiamate.salvataggiConfig += 1;
+      chiamate.config = corpo.config;
+      return risposta(200, { ok: true, config: chiamate.config });
+    }
     if (percorso === '/admin/servizi' && richiesta.method() === 'GET') {
       return risposta(200, { origine: 'file', aggiornato: null, servizi: [servizioProva()] });
     }
@@ -50,6 +112,17 @@ async function fintaWorker(page) {
     if (percorso === '/admin/notifica') {
       chiamate.notifiche += 1;
       return risposta(200, { inviati: 2, falliti: 0, rimossi: 0, cursore: null });
+    }
+    if (percorso === '/admin/notifiche' && richiesta.method() === 'GET') {
+      return risposta(200, { notifiche: chiamate.storico });
+    }
+    if (percorso === '/admin/notifiche' && richiesta.method() === 'POST') {
+      chiamate.storico.unshift(Object.assign({ id: 'n-' + Date.now(), quando: Date.now() }, corpo));
+      return risposta(200, { ok: true, notifiche: chiamate.storico });
+    }
+    if (percorso === '/admin/notifiche' && richiesta.method() === 'DELETE') {
+      chiamate.storico.length = 0;
+      return risposta(200, { ok: true, notifiche: [] });
     }
     return risposta(404, { errore: 'rotta' });
   });
@@ -84,7 +157,7 @@ test('salva i servizi speciali modificati', async ({ page }) => {
   await page.getByRole('tab', { name: 'Servizi speciali' }).click();
   const riga = page.locator('#servizi-lista .servizio').first();
   await expect(riga).toBeVisible();
-  await riga.locator('summary').click();
+  await riga.locator('summary').first().click();
   await riga.locator('[data-campo="name"]').fill('PROVA CAMBIATA');
   await riga.locator('[data-campo="enabled"]').check();
   await page.locator('#servizi-salva').click();
@@ -122,4 +195,44 @@ test('la notifica a tutti chiede conferma e mostra l’esito', async ({ page }) 
   await page.locator('#notifica-invia').click();
   await expect(page.locator('#notifica-esito')).toContainText('Fatto: 2 inviate');
   expect(chiamate.notifiche).toBe(1);
+  await expect(page.locator('#notifiche-storico')).toContainText('Avviso di prova');
+  await expect(page.locator('#notifiche-storico')).toContainText('inviati 2');
+});
+
+test('la panoramica mostra i numeri aggregati e le classifiche', async ({ page }) => {
+  await fintaWorker(page);
+  await entra(page);
+  await expect(page.locator('#stato-iscritti')).toHaveText('3');
+  await expect(page.locator('#stato-consegne')).toHaveText('7');
+  await expect(page.locator('#stato-nuovi7')).toHaveText('2');
+  await expect(page.locator('#top-linee')).toContainText('25');
+  await expect(page.locator('#top-fermate')).toContainText('100');
+  await expect(page.locator('#grafico-iscritti .giorno')).toHaveCount(14);
+  await expect(page.locator('#dati-riepilogo')).toContainText('Fermate');
+  await page.getByRole('tab', { name: 'Dati e sistema' }).click();
+  await expect(page.locator('#dati-stato')).toContainText('Fermate');
+  await expect(page.locator('#dati-salute')).toContainText('Linee senza corse');
+  await expect(page.locator('#sistema-dettagli')).toContainText('Configurate');
+});
+
+test('salva la configurazione centrale e le funzioni spente', async ({ page }) => {
+  const chiamate = await fintaWorker(page);
+  await entra(page);
+  await page.getByRole('tab', { name: 'Configurazione' }).click();
+  await page.locator('#config-banner-attivo').check();
+  await page.locator('#config-banner-testo').fill('Linea 20 deviata domenica.');
+  await page.locator('#config-banner-tipo').selectOption('avviso');
+  await page.locator('#config-banner-link').fill('https://www.tper.it/avvisi');
+  await page.locator('#config-manutenzione-attiva').check();
+  await page.locator('#config-manutenzione-testo').fill('Dati in aggiornamento.');
+  await page.locator('[data-config-funzione="notizie"]').uncheck();
+  await page.locator('#config-predefinito-tema').selectOption('scuro');
+  await page.locator('#config-salva').click();
+  await expect(page.locator('#config-esito')).toContainText('Salvato');
+  expect(chiamate.salvataggiConfig).toBe(1);
+  expect(chiamate.config.banner.testo).toBe('Linea 20 deviata domenica.');
+  expect(chiamate.config.banner.tipo).toBe('avviso');
+  expect(chiamate.config.manutenzione.attiva).toBe(true);
+  expect(chiamate.config.funzioni.notizie).toBe(false);
+  expect(chiamate.config.predefiniti.tema).toBe('scuro');
 });

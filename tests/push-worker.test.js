@@ -9,6 +9,8 @@ const assert = require('node:assert/strict');
 let Worker;
 let consegna;
 let controllaAvvisi;
+let controllaDeviazioni;
+let estraiLineeDeviazione;
 let normalizzaPreferiti;
 let controllaGuardia;
 let guardiaPrioritaria;
@@ -97,6 +99,8 @@ test.before(async () => {
   Worker = modulo.default;
   consegna = modulo.consegna;
   controllaAvvisi = modulo.controllaAvvisi;
+  controllaDeviazioni = modulo.controllaDeviazioni;
+  estraiLineeDeviazione = modulo.estraiLineeDeviazione;
   normalizzaPreferiti = modulo.normalizzaPreferiti;
   controllaGuardia = modulo.controllaGuardia;
   guardiaPrioritaria = modulo.guardiaPrioritaria;
@@ -226,6 +230,16 @@ function vapidProva(env) {
     chiavePubblica: env.VAPID_PUBLIC,
     soggetto: env.VAPID_SUBJECT
   };
+}
+
+function voceDeviazione(quando, extra) {
+  return Object.assign({
+    title: 'Deviazione linea 20',
+    link: 'https://t.me/TperInfoViabilita/1',
+    isoDate: new Date(quando).toISOString(),
+    contentSnippet: 'Lavori in via Matteotti.',
+    sourceTitle: 'Telegram'
+  }, extra || {});
 }
 
 test('la guardia di uscita parte una volta e rispetta il tetto giornaliero', async () => {
@@ -896,6 +910,117 @@ test('gli avvisi globali arrivano a tutti e il tetto giornaliero li ferma', asyn
   }
 });
 
+test('le deviazioni leggono solo le linee nominate nel testo', () => {
+  assert.deepEqual(estraiLineeDeviazione('Deviazione linee 20 e 21 per lavori'), ['20', '21']);
+  assert.deepEqual(estraiLineeDeviazione('Linea extraurbana 345 deviata'), ['345']);
+  assert.deepEqual(estraiLineeDeviazione('Bus 13A e tram T2'), ['13A', 'T2']);
+  assert.deepEqual(estraiLineeDeviazione('<p>Linea 20</p><p>Linea 99</p>'), ['20', '99']);
+  assert.deepEqual(estraiLineeDeviazione('Nessuna linea indicata'), []);
+});
+
+test('una deviazione che nomina una linea scelta manda una notifica sola', async () => {
+  const { sottoscrizione, env } = await chiaviProva();
+  const adesso = new Date(2026, 11, 4, 9, 0, 0).getTime();
+  const record = await recordGuardia(sottoscrizione, {
+    preferiti: { linee: ['20', '21'], fermate: [] },
+    avvisiInviate: { giorno: giornoBologna(adesso), tags: {} }
+  });
+  const feed = { items: [
+    voceDeviazione(adesso),
+    voceDeviazione(adesso, {
+      title: 'Deviazione linea 99',
+      link: 'https://t.me/TperInfoViabilita/2'
+    })
+  ] };
+  const fetchOriginale = global.fetch;
+  let invii = 0;
+  global.fetch = async () => { invii += 1; return new Response('', { status: 201 }); };
+  try {
+    const primo = await controllaDeviazioni(env, 'test', record, adesso, vapidProva(env), feed);
+    assert.equal(primo.inviati, 1);
+    assert.equal(invii, 1);
+    const tag = Object.keys(record.avvisiInviate.tags)[0];
+    assert.ok(/^deviazione-/.test(tag));
+    // Lo stesso link non riparte al controllo successivo.
+    const secondo = await controllaDeviazioni(env, 'test', record, adesso + 15 * 60000, vapidProva(env), feed);
+    assert.equal(secondo.inviati, 0);
+    assert.equal(invii, 1);
+  } finally {
+    global.fetch = fetchOriginale;
+  }
+});
+
+test('la variante 13A corrisponde alla linea 13 nominata nella deviazione', async () => {
+  const { sottoscrizione, env } = await chiaviProva();
+  const adesso = new Date(2026, 11, 4, 9, 0, 0).getTime();
+  const record = await recordGuardia(sottoscrizione, {
+    preferiti: { linee: ['13A'], fermate: [] },
+    avvisiInviate: { giorno: giornoBologna(adesso), tags: {} }
+  });
+  const feed = { items: [voceDeviazione(adesso, { title: 'Linea 13 deviata' })] };
+  const fetchOriginale = global.fetch;
+  let invii = 0;
+  global.fetch = async () => { invii += 1; return new Response('', { status: 201 }); };
+  try {
+    const esito = await controllaDeviazioni(env, 'test', record, adesso, vapidProva(env), feed);
+    assert.equal(esito.inviati, 1);
+    assert.equal(invii, 1);
+  } finally {
+    global.fetch = fetchOriginale;
+  }
+});
+
+test('il tetto giornaliero degli avvisi ferma anche le deviazioni', async () => {
+  const { sottoscrizione, env } = await chiaviProva();
+  const adesso = new Date(2026, 11, 4, 9, 0, 0).getTime();
+  const record = await recordGuardia(sottoscrizione, {
+    preferiti: { linee: ['20'], fermate: [] },
+    avvisiInviate: {
+      giorno: giornoBologna(adesso),
+      tags: { 'avviso-uno': adesso, 'avviso-due': adesso }
+    }
+  });
+  const fetchOriginale = global.fetch;
+  let invii = 0;
+  global.fetch = async () => { invii += 1; return new Response('', { status: 201 }); };
+  try {
+    const esito = await controllaDeviazioni(env, 'test', record, adesso, vapidProva(env), {
+      items: [voceDeviazione(adesso)]
+    });
+    assert.equal(esito.inviati, 0);
+    assert.equal(invii, 0);
+  } finally {
+    global.fetch = fetchOriginale;
+  }
+});
+
+test('una deviazione con sottoscrizione scaduta la toglie dal Worker', async () => {
+  const { sottoscrizione, env } = await chiaviProva();
+  const id = await idDi(sottoscrizione.endpoint);
+  const adesso = new Date(2026, 11, 4, 9, 0, 0).getTime();
+  const record = await recordGuardia(sottoscrizione, {
+    preferiti: { linee: ['20'], fermate: [] },
+    avvisiInviate: { giorno: giornoBologna(adesso), tags: {} }
+  });
+  const kv = kvFinta({
+    ['sub:' + id]: JSON.stringify(record),
+    indice: JSON.stringify({ [id]: adesso })
+  });
+  env.PUSH_KV = kv;
+  const fetchOriginale = global.fetch;
+  global.fetch = async () => new Response('', { status: 410 });
+  try {
+    const esito = await controllaDeviazioni(env, id, record, adesso, vapidProva(env), {
+      items: [voceDeviazione(adesso)]
+    });
+    assert.equal(esito.scaduta, true);
+    assert.equal(await kv.get('sub:' + id), null);
+    assert.equal(JSON.parse(kv.mappa.get('indice'))[id], undefined);
+  } finally {
+    global.fetch = fetchOriginale;
+  }
+});
+
 test('un avviso inviato riprogramma il controllo anche senza promemoria', async () => {
   const { sottoscrizione, env } = await chiaviProva();
   const id = await idDi(sottoscrizione.endpoint);
@@ -941,6 +1066,56 @@ test('un avviso inviato riprogramma il controllo anche senza promemoria', async 
     const recordDopo = JSON.parse(kv.mappa.get('sub:' + id));
     assert.ok(recordDopo.avvisiInviate.tags['avviso-a-cron']);
   } finally {
+    global.fetch = fetchOriginale;
+  }
+});
+
+test('il cron manda la deviazione della linea scelta anche senza avvisi', async () => {
+  const { sottoscrizione, env } = await chiaviProva();
+  const id = await idDi(sottoscrizione.endpoint);
+  const adesso = new Date(2026, 11, 4, 9, 0, 0).getTime();
+  const record = await recordGuardia(sottoscrizione, {
+    preferiti: { linee: ['20'], fermate: [] },
+    prossimoAvvisi: adesso - 1,
+    avvisiInviate: { giorno: giornoBologna(adesso), tags: {} }
+  });
+  const kv = kvFinta({
+    ['sub:' + id]: JSON.stringify(record),
+    indice: JSON.stringify({ [id]: adesso - 1 })
+  });
+  env.PUSH_KV = kv;
+  env.ORIGIN = 'https://app.test/deviazioni-cron';
+  svuotaCache();
+  const adessoOriginale = Date.now;
+  const fetchOriginale = global.fetch;
+  let invii = 0;
+  Date.now = () => adesso;
+  global.fetch = async (url) => {
+    const testo = String(url);
+    if (testo.indexOf('/data/avvisi.json') >= 0) {
+      return new Response(JSON.stringify({ avvisi: [] }), {
+        status: 200,
+        headers: { 'content-type': 'application/json' }
+      });
+    }
+    if (testo.indexOf('rs-smixer.vercel.app') >= 0) {
+      return new Response(JSON.stringify({ items: [voceDeviazione(adesso)] }), {
+        status: 200,
+        headers: { 'content-type': 'application/json' }
+      });
+    }
+    invii += 1;
+    return new Response('', { status: 201 });
+  };
+  try {
+    await consegna(env);
+    assert.equal(invii, 1);
+    const recordDopo = JSON.parse(kv.mappa.get('sub:' + id));
+    assert.ok(Object.keys(recordDopo.avvisiInviate.tags).some((tag) => /^deviazione-/.test(tag)));
+    const indiceDopo = JSON.parse(kv.mappa.get('indice'));
+    assert.ok(indiceDopo[id] > adesso + 14 * 60000, 'il prossimo controllo resta in indice');
+  } finally {
+    Date.now = adessoOriginale;
     global.fetch = fetchOriginale;
   }
 });

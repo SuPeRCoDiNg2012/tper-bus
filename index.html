@@ -235,7 +235,14 @@
 
   /* Zona tariffaria al centro della mappa: una pillola sotto la barra, così
      non serve colorare tutto lo schermo per sapere dove si è. */
+  /* Chip meteo e zona stanno nello stesso angolo, in fila: il meteo non deve
+     coprire la zona né finire sotto i comandi della mappa. */
+  .mappa-alto-sinistra{position:fixed;top:calc(var(--barra) + env(safe-area-inset-top,0px) + 8px);left:12px;z-index:900;display:flex;align-items:center;gap:8px;max-width:calc(100% - 96px);}
   .zona-indicatore{position:fixed;top:calc(var(--barra) + env(safe-area-inset-top,0px) + 8px);left:12px;z-index:900;display:inline-flex;align-items:center;gap:7px;min-height:32px;padding:0 12px;border:0;border-radius:999px;background:var(--vetro);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);box-shadow:var(--ombra);font:600 12px/1 system-ui,sans-serif;color:var(--testo);cursor:pointer;}
+  .mappa-alto-sinistra .zona-indicatore{position:relative;top:auto;left:auto;z-index:auto;max-width:100%;flex:0 1 auto;}
+  .meteo-chip{display:inline-flex;align-items:center;gap:5px;flex:0 0 auto;min-height:32px;padding:0 10px;border-radius:999px;background:var(--vetro);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);box-shadow:var(--ombra);font:700 13px/1 system-ui,sans-serif;color:var(--testo);}
+  .meteo-chip .meteo-icona{display:inline-flex;align-items:center;justify-content:center;line-height:0;color:var(--testo-2);}
+  .meteo-chip .meteo-temp{font-variant-numeric:tabular-nums;}
   .zona-indicatore:active{background:var(--campo);}
   .zona-punto{width:8px;height:8px;border-radius:50%;background:var(--rosso-testo);flex:0 0 auto;}
   .zona-indicatore.extra .zona-punto{background:var(--testo-2);}
@@ -370,6 +377,27 @@
   .zone-confine{font-weight:700;}
   .zone-biglietto{font-weight:600;color:var(--testo);}
   .riep-meta{font-size:13px;font-weight:500;color:var(--testo-2);}
+  .riep-affidabilita{margin-top:1px;}
+  .riep-affidabilita .affidabilita{font-size:12px;font-weight:600;color:var(--testo-2);}
+  .riep-affidabilita .affidabilita.buona{color:var(--ok-testo);}
+  .riep-affidabilita .affidabilita.media{color:var(--attenzione-testo);}
+  .riep-affidabilita .affidabilita.scarsa{color:var(--rosso-testo);}
+  .riep-affidabilita .affidabilita.insufficiente{font-weight:500;font-style:italic;}
+  /* Curva delle partenze: dati GTFS reali, disegnata solo quando ci sono
+     almeno due punti. */
+  .curva-slot[hidden]{display:none;}
+  .curva-partenze{margin:10px 0 2px;padding:10px 12px;border:1px solid var(--bordo);border-radius:12px;background:var(--sup);}
+  .curva-testa{display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin-bottom:4px;}
+  .curva-testa h3{margin:0;font-size:13px;font-weight:700;}
+  .curva-testa span{font-size:10px;font-weight:600;color:var(--testo-2);}
+  .curva-svg{display:block;width:100%;height:132px;overflow:visible;}
+  .curva-griglia{stroke:var(--bordo);stroke-width:1;stroke-dasharray:3 3;}
+  .curva-linea{fill:none;stroke:var(--testo);stroke-width:2;stroke-linejoin:round;stroke-linecap:round;}
+  .curva-punto{fill:var(--sup);stroke:var(--testo);stroke-width:1.6;}
+  .curva-punto-consigliato{fill:var(--rosso-testo);stroke:var(--rosso-testo);stroke-width:2;}
+  .curva-etichetta{fill:var(--testo-2);font-size:9px;font-weight:600;font-family:inherit;}
+  .curva-consiglio{margin:6px 0 0;font-size:12px;font-weight:600;line-height:1.35;color:var(--testo);}
+  .curva-nota{margin:4px 0 0;font-size:10.5px;line-height:1.35;color:var(--testo-2);}
   /* La tratta non è un campo: è la scorciatoia per riaprire i campi quando il
      riepilogo ha già preso il posto della ricerca. Una riga sola, subito sotto
      la durata, così non spinge in basso soluzioni e alternative. */
@@ -454,6 +482,14 @@
   .corsa-ora{font-size:14px;font-weight:600;font-variant-numeric:tabular-nums;min-width:40px;}
   .corsa-fermata{font-size:14px;overflow-wrap:anywhere;}
   .corsa-info{font-size:12px;color:var(--testo-2);padding-left:49px;}
+  /* Accessibilità delle due fermate della tratta: separata dalla pedana, che
+     resta l'accessibilità del mezzo. */
+  .corsa-access{display:flex;align-items:flex-start;gap:5px;margin:2px 0 0;padding-left:49px;font-size:11.5px;line-height:1.35;color:var(--testo-2);}
+  .corsa-access svg{flex:0 0 auto;margin-top:2px;}
+  .corsa-access.buona{color:var(--ok-testo);}
+  .corsa-access.media{color:var(--attenzione-testo);}
+  .corsa-access.scarsa{color:var(--rosso-testo);}
+  .corsa-access.sconosciuta{color:var(--testo-2);}
   .piedi{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--testo-2);padding:10px 0;}
   .piedi svg{color:var(--testo-2);flex:0 0 auto;display:block;}
   .piedi b{font-weight:600;color:var(--testo);}
@@ -655,7 +691,11 @@
   html[data-font="leggibile"] .menu-sezione,
   html[data-font="leggibile"] .voce-menu{letter-spacing:.05em;line-height:1.65;}
   /* Alto contrasto: bianco e nero, niente ombre, bordi al posto del rilievo. */
-  html[data-contrasto="alto"]{
+  /* :root, non html: con "tema scuro + alto contrasto" le variabili scure
+     hanno la stessa specificità e devono perdere contro queste, che vengono
+     dopo. Con html vincevano loro e restavano schede scure su pannello
+     bianco, con testo chiaro illeggibile. */
+  :root[data-contrasto="alto"]{
     --testo:#000;--testo-2:#000;--sup:#FFF;--sup-2:#FFF;--campo:#FFF;
     --bordo:#000;--bordo-2:#000;--ombra:none;--ombra-su:none;--vetro:#FFF;
     --rosso-testo:#A50E19;
@@ -689,10 +729,6 @@
   .stato-servizio li .esito.vecchio{color:var(--attenzione-testo);}
   .stato-servizio li small{display:block;margin-top:2px;font-size:11px;color:var(--testo-2);}
   .notizie-elenco{list-style:none;margin:0;padding:0;}
-  .notizie-elenco li{padding:12px 2px;border-bottom:1px solid var(--bordo);}
-  .notizie-elenco a,.notizie-elenco .notizia-titolo{display:block;color:var(--testo);font-weight:600;font-size:14px;line-height:1.35;text-decoration:none;}
-  .notizie-elenco a:hover{text-decoration:underline;}
-  .notizia-meta{display:flex;gap:6px;flex-wrap:wrap;margin:4px 0 0;font-size:11px;color:var(--testo-2);}
   .notizia-testo{margin:4px 0 0;font-size:12px;line-height:1.4;color:var(--testo-2);}
   .notizie-riprova{border:0;background:none;color:var(--rosso);font:inherit;font-weight:600;text-decoration:underline;padding:0;cursor:pointer;}
   /* Schede di notizie e deviazioni nello stile degli avvisi TPER. */
@@ -714,12 +750,20 @@
   html[data-tema="scuro"] .avviso-card::before{background:#C98A00;}
   html[data-tema="scuro"] .avviso-ico{color:#F2C14E;}
   html[data-contrasto="alto"] .avviso-card{border:2px solid #000;}
+  html[data-contrasto="alto"] .avviso-card::before{background:#000;}
+  html[data-contrasto="alto"] .avviso-ico{color:#000;}
+  html[data-contrasto="alto"] .avviso-tipo{border:2px solid #000;}
+  html[data-contrasto="alto"] .avviso-card.avviso-scaduta{opacity:1;}
+  html[data-contrasto="alto"] .avviso-linea{border:2px solid #000;}
   /* Ricerca, filtri e azioni delle schede. */
   .avvisi-filtri{margin:0 0 12px;}
   .avvisi-cerca{width:100%;box-sizing:border-box;padding:10px 12px;border:1px solid var(--bordo-2);border-radius:10px;background:var(--campo);color:var(--testo);font:inherit;font-size:14px;}
   .avvisi-scelte{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;}
   .chip-avviso{min-height:36px;padding:0 12px;border:1px solid var(--bordo-2);border-radius:999px;background:var(--sup);color:var(--testo);font:inherit;font-size:12px;font-weight:600;cursor:pointer;}
   .chip-avviso[aria-pressed="true"]{background:var(--rosso);border-color:var(--rosso);color:#FFF;}
+  .avvisi-riepilogo{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;margin:0 0 12px;padding:10px 12px;border:1px solid var(--bordo-2);border-radius:10px;background:var(--sup);color:var(--testo);font-size:13px;line-height:1.4;}
+  .avvisi-riepilogo[hidden]{display:none;}
+  .avvisi-mostra-tutte{min-height:32px;padding:0 12px;border:1px solid var(--rosso);border-radius:999px;background:var(--sup);color:var(--rosso-testo);font:inherit;font-size:12px;font-weight:600;cursor:pointer;}
   .badge-nuovo{display:inline-flex;align-items:center;justify-content:center;min-width:22px;height:22px;padding:0 6px;border-radius:999px;background:var(--rosso);color:#FFF;font-size:11px;font-weight:700;}
   .badge-nuovo[hidden]{display:none;}
   .avviso-linea{border:0;cursor:pointer;font-family:inherit;}
@@ -729,7 +773,7 @@
   .avviso-card.avviso-scaduta{opacity:.72;}
   .avviso-card.avviso-scaduta::before{background:#9A9A9A;}
   .avviso-tipo-scaduta{background:var(--campo);color:var(--testo-2);text-transform:uppercase;letter-spacing:.04em;}
-  html[data-contrasto="alto"] .chip-avviso,html[data-contrasto="alto"] .avviso-azione{border:2px solid #000;}
+  html[data-contrasto="alto"] .chip-avviso,html[data-contrasto="alto"] .avviso-azione,html[data-contrasto="alto"] .avvisi-mostra-tutte{border:2px solid #000;}
   .avviso-servizi{position:fixed;top:calc(var(--barra) + env(safe-area-inset-top,0px) + 52px);left:12px;right:12px;z-index:940;max-width:440px;margin:0 auto;padding:8px 12px;border-radius:10px;background:#FFF4D6;color:#5A3A00;font-size:12px;line-height:1.35;text-align:center;box-shadow:var(--ombra);}
   .avviso-servizi[hidden]{display:none;}
   .impostazioni-corpo input[type="search"]{width:100%;box-sizing:border-box;margin:2px 0 12px;padding:10px 12px;border:1px solid var(--bordo-2);border-radius:10px;background:var(--campo);color:var(--testo);font:inherit;}
@@ -1048,6 +1092,30 @@
   }
   /* ---------- Avvisi di servizio ---------- */
   .avvisi-banner{margin:0 0 10px;}
+  /* Messaggio globale pubblicato dalla pagina admin. Non è un avviso TPER:
+     sta sopra gli avvisi di servizio e non si può chiudere. */
+  .config-banner{display:flex;align-items:flex-start;gap:9px;margin:0 0 10px;padding:11px 12px;border:1px solid var(--bordo);border-left:4px solid var(--testo-2);border-radius:var(--r-card);background:var(--sup);color:var(--testo);font-size:13px;line-height:1.4;}
+  .config-banner-avviso{border-left-color:#B26A00;}
+  .config-banner-urgente{border-left-color:var(--rosso-testo);}
+  .config-banner > svg{flex:0 0 auto;margin-top:1px;color:var(--testo-2);}
+  .config-banner-avviso > svg{color:#B26A00;}
+  .config-banner-urgente > svg{color:var(--rosso-testo);}
+  .config-banner-testo{display:flex;flex-direction:column;gap:2px;flex:1;min-width:0;}
+  .config-banner-testo b{font-size:11px;text-transform:uppercase;letter-spacing:.04em;color:var(--testo-2);}
+  .config-banner-testo span{font-size:13.5px;font-weight:600;}
+  .config-banner-testo small{font-size:11.5px;color:var(--testo-2);}
+  .config-banner-link{flex:0 0 auto;font-size:12px;font-weight:600;color:var(--rosso-testo);text-decoration:underline;text-underline-offset:3px;min-height:32px;display:inline-flex;align-items:center;}
+  /* Funzioni spente dalla pagina admin: si nasconde il comando, non si
+     cancellano i dati. Tornano visibili alla prossima apertura. */
+  html[data-funzione-notizie="off"] [data-funzione="notizie"],
+  html[data-funzione-deviazioni="off"] [data-funzione="deviazioni"],
+  html[data-funzione-zone="off"] [data-funzione="zone"],
+  html[data-funzione-voce="off"] [data-funzione="voce"],
+  html[data-funzione-accessibilita="off"] [data-funzione="accessibilita"]{display:none !important;}
+  html[data-funzione-zone="off"] #zona-indicatore,
+  html[data-funzione-zone="off"] .zona-punto,
+  html[data-funzione-zone="off"] .zona-riga{display:none !important;}
+  html[data-funzione-meteo="off"] #meteo-chip{display:none !important;}
   .avviso-banner{display:flex;align-items:flex-start;gap:9px;width:100%;text-align:left;border:1px solid var(--bordo);border-left:4px solid var(--testo-2);border-radius:var(--r-card);background:var(--sup);color:var(--testo);padding:11px 12px;cursor:pointer;box-shadow:none;}
   .avviso-banner.grave{border-left-color:var(--rosso-testo);}
   .avviso-banner > svg{flex:0 0 auto;margin-top:1px;color:var(--testo-2);}
@@ -1386,6 +1454,13 @@
   .access-fermata .access-live-guasto{color:var(--rosso-testo);font-weight:700;}
   .access-segnala{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0;}
   .access-segnala .btn{min-height:38px;padding:0 10px;font-size:12px;}
+  .linea-affidabilita{display:flex;align-items:center;gap:6px;margin-top:6px;font-size:11px;font-weight:600;color:var(--testo-2);}
+  .linea-affidabilita svg{flex:0 0 auto;}
+  .linea-affidabilita .affidabilita{font-size:11px;font-weight:700;color:var(--testo-2);}
+  .linea-affidabilita .affidabilita.buona{color:var(--ok-testo);}
+  .linea-affidabilita .affidabilita.media{color:var(--attenzione-testo);}
+  .linea-affidabilita .affidabilita.scarsa{color:var(--rosso-testo);}
+  .linea-affidabilita .affidabilita.insufficiente{font-weight:500;font-style:italic;}
   .corsa-info .affidabilita{font-weight:700;}
   .corsa-info .affidabilita.buona{color:var(--ok-testo);}
   .corsa-info .affidabilita.media{color:var(--attenzione-testo);}
@@ -1432,7 +1507,13 @@
   <span class="pill-offline" id="pill-offline" hidden>Offline</span>
 </header>
 
-<button type="button" class="zona-indicatore" id="zona-indicatore" aria-label="Zona tariffaria al centro della mappa" hidden></button>
+<div class="mappa-alto-sinistra">
+  <div class="meteo-chip" id="meteo-chip" data-funzione="meteo" role="img" hidden>
+    <span class="meteo-icona" id="meteo-icona" aria-hidden="true"></span>
+    <span class="meteo-temp" id="meteo-temp"></span>
+  </div>
+  <button type="button" class="zona-indicatore" id="zona-indicatore" aria-label="Zona tariffaria al centro della mappa" hidden></button>
+</div>
 <p class="avviso-servizi" id="avviso-servizi" role="status" aria-live="polite" hidden></p>
 
 <div class="mappa-strumenti" id="mappa-strumenti" role="group" aria-label="Controlli della mappa">
@@ -1449,7 +1530,7 @@
   <button class="mappa-btn" id="btn-geo" aria-label="Centra la mappa sulla mia posizione">
     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>
   </button>
-  <button class="mappa-btn mappa-interruzioni" id="btn-interruzioni" aria-label="Interruzioni sulla mappa" hidden>
+  <button class="mappa-btn mappa-interruzioni" id="btn-interruzioni" data-funzione="deviazioni" aria-label="Interruzioni sulla mappa" hidden>
     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>
     <span class="mappa-badge" id="btn-interruzioni-badge"></span>
   </button>
@@ -1480,6 +1561,7 @@
 <section class="sheet" id="sheet" data-contesto="ricerca" data-stato="meta" aria-label="Percorso e orari">
   <div class="grab" id="grab" role="button" tabindex="0" aria-label="Espandi o riduci il pannello"><span></span></div>
   <div class="sheet-corpo" id="sheet-corpo">
+    <div class="config-banner" id="config-banner" role="status" aria-live="polite" hidden></div>
     <div class="avvisi-banner" id="avvisi-banner" hidden></div>
     <div class="vista" id="vista-percorso"></div>
     <div class="vista" id="vista-orari" hidden></div>
@@ -1526,7 +1608,7 @@
   <button type="button" class="btn btn-tenue btn-icona" id="nav-centra" data-azione="centra-navigazione" aria-label="Centra la mappa sulla tua posizione" hidden>
     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>
   </button>
-  <button type="button" class="btn btn-tenue btn-icona" id="nav-voce" data-azione="voce-navigazione" aria-label="Attiva la voce" aria-pressed="false">
+  <button type="button" class="btn btn-tenue btn-icona" id="nav-voce" data-funzione="voce" data-azione="voce-navigazione" aria-label="Attiva la voce" aria-pressed="false">
     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 4.7a.7.7 0 0 0-1.2-.5L6.5 7.5H3a1 1 0 0 0-1 1v7a1 1 0 0 0 1 1h3.5l3.3 3.3a.7.7 0 0 0 1.2-.5z"/><line x1="22" x2="16" y1="9" y2="15"/><line x1="16" x2="22" y1="9" y2="15"/></svg>
   </button>
   <button type="button" class="btn btn-tenue btn-icona" id="nav-condividi" data-azione="condividi-eta" aria-label="Condividi arrivo previsto, data e ora">
@@ -1593,17 +1675,22 @@
     <div class="menu-sezione">Preferiti</div>
     <div id="menu-preferiti"></div>
     <div class="menu-sezione">Servizio</div>
+    <button class="voce-menu" id="menu-aggiorna-dati">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></svg>
+      <span class="spazio">Aggiorna dati</span>
+      <span class="nota" id="menu-aggiorna-dati-nota" aria-live="polite" hidden></span>
+    </button>
     <button class="voce-menu" id="menu-stato-servizio">
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h4l3-9 4 18 3-9h4"/></svg>
       <span class="spazio">Stato del servizio</span>
       <span class="nota" id="menu-stato-nota" hidden></span>
     </button>
-    <button class="voce-menu" id="menu-notizie">
+    <button class="voce-menu" id="menu-notizie" data-funzione="notizie">
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 22h16a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2H8a2 2 0 0 0-2 2v14a2 2 0 0 1-2 2Z"/><path d="M18 14h-8M18 18h-8M18 6h-2M10 6h4M10 10h8"/></svg>
       <span class="spazio">Notizie TPER</span>
       <span class="nota badge-nuovo" id="notizie-nuovi" hidden></span>
     </button>
-    <button class="voce-menu" id="menu-deviazioni">
+    <button class="voce-menu" id="menu-deviazioni" data-funzione="deviazioni">
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19h6a4 4 0 0 0 4-4V9a4 4 0 0 1 4-4h2"/><path d="m18 3 2 2-2 2"/><circle cx="4" cy="19" r="2"/></svg>
       <span class="spazio">Deviazioni</span>
       <span class="nota badge-nuovo" id="deviazioni-nuovi" hidden></span>
@@ -1686,7 +1773,7 @@
       <span class="spazio">Abbonamento urbano</span>
       <span class="interruttore"><input type="checkbox" id="menu-abbonamento"><span class="binario"></span></span>
     </label>
-    <label class="voce-menu" for="menu-zone">
+    <label class="voce-menu" for="menu-zone" data-funzione="zone">
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 9 5-9 5-9-5 9-5Z"/><path d="m3 13 9 5 9-5"/></svg>
       <span class="spazio">Zone tariffarie</span>
       <span class="interruttore"><input type="checkbox" id="menu-zone"><span class="binario"></span></span>
@@ -1696,12 +1783,12 @@
       <span class="spazio">Schermo acceso sugli orari</span>
       <span class="interruttore"><input type="checkbox" id="menu-schermo"><span class="binario"></span></span>
     </label>
-    <label class="voce-menu" for="menu-accessibilita">
+    <label class="voce-menu" for="menu-accessibilita" data-funzione="accessibilita">
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="16" cy="4" r="1"/><path d="m18 19 1-7-6 1"/><path d="m5 8 3-3 5.5 3-2.36 3.5"/><path d="M4.24 14.5a5 5 0 0 0 6.88 6"/><path d="M13.76 17.5a5 5 0 0 0-6.88-6"/></svg>
       <span class="spazio">Evita fermate non accessibili</span>
       <span class="interruttore"><input type="checkbox" id="menu-accessibilita"><span class="binario"></span></span>
     </label>
-    <label class="voce-menu" for="menu-voce">
+    <label class="voce-menu" for="menu-voce" data-funzione="voce">
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 4.7a.7.7 0 0 0-1.2-.5L6.5 7.5H3a1 1 0 0 0-1 1v7a1 1 0 0 0 1 1h3.5l3.3 3.3a.7.7 0 0 0 1.2-.5z"/><path d="M16 9a5 5 0 0 1 0 6"/><path d="M19.4 18.4a9 9 0 0 0 0-12.8"/></svg>
       <span class="spazio">Voce durante la navigazione</span>
       <span class="interruttore"><input type="checkbox" id="menu-voce"><span class="binario"></span></span>

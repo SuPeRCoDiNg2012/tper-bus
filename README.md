@@ -118,11 +118,15 @@ In tutti i casi, trattandosi di file statici (nessun server, nessun database), i
 
 ## Amministrazione (pagina riservata)
 
-`admin.html` non è linkata dall'app e non è indicizzata. Gestisce tre cose:
+`admin.html` non è linkata dall'app e non è indicizzata. Ha cinque schede:
 
-- lo stato delle iscrizioni push (iscritti, promemoria attivi, chiavi VAPID);
-- i servizi speciali: attivo/spento, nome, finestra, badge, colore, nota e corsa simbolica. Il salvataggio crea un override sul Worker e l'app lo legge al posto di `data/servizi-speciali.json`; il file incluso resta il fallback offline;
-- una notifica a tutti gli iscritti, spedita in blocchi da 15 perché il piano gratuito di Cloudflare concede 50 sottorichieste per richiesta.
+- **Panoramica**: iscritti, promemoria, consegne, errori, nuovi iscritti negli ultimi 7/30 giorni, andamento degli ultimi 14 giorni, linee e fermate preferite, ultime notifiche e riepilogo dei dataset;
+- **Configurazione**: messaggio globale (testo, tipo, link https), manutenzione, funzioni accese/spente (notizie, deviazioni, servizi speciali, meteo, zone, voce, accessibilità) e valori predefiniti per chi non ha ancora scelto tema, testo e contrasto. La configurazione è pubblica su `/config-app`; l'app la applica alla prima apertura e tiene una copia locale per l'offline;
+- **Servizi speciali**: attivo/spento, ID, nome, finestra, badge, colore, nota, parole chiave, fermate, destinazione, origine e fermata di destinazione (con coordinate), più le corse simboliche. Il salvataggio crea un override sul Worker e l'app lo legge al posto di `data/servizi-speciali.json`; il file incluso resta il fallback offline;
+- **Notifica a tutti**: invio in blocchi da 15 perché il piano gratuito di Cloudflare concede 50 sottorichieste per richiesta, con storico degli invii (numero inviati, falliti e iscrizioni scadute rimosse);
+- **Dati e sistema**: versione e data del dataset, conteggi, byte pubblicati, salute dei dati, stato di VAPID, password e origini consentite.
+
+Le statistiche push sono aggregate dai record `sub:*` del KV e non mostrano chiavi o endpoint personali. Se ci sono più di 500 iscritti, il quadro legge un campione e lo dichiara, per non esaurire il tempo CPU e le letture del piano gratuito.
 
 La password non sta nel codice: è il segreto `ADMIN_PASSWORD` del Worker.
 

@@ -350,6 +350,133 @@
       '>linea ' + testo + ' ' + Math.round(valore * 100) + '%</span>';
   }
 
+  // Accessibilità delle due fermate della tratta. Non è l'accessibilità del
+  // mezzo: la pedana resta un dato separato. Senza una fonte verificata la
+  // fermata si dichiara non verificata, non si deduce un «sì».
+  const ETICHETTE_ACCESS = {
+    accessibile: 'Accessibile',
+    parziale: 'Parzialmente accessibile',
+    'non-accessibile': 'Non accessibile',
+    sconosciuto: 'Accessibilità sconosciuta'
+  };
+
+  function accessibilitaTrattaHTML(tappa) {
+    const a = tappa && tappa.accessibilita;
+    if (!a) return '';
+    const guasti = [];
+    if (a.liveDa && a.liveDa.stepFree === false) guasti.push('ascensore o accesso guasto alla salita');
+    if (a.liveA && a.liveA.stepFree === false) guasti.push('ascensore o accesso guasto alla discesa');
+    if (!a.da && !a.a && !guasti.length) return '';
+    const etichetta = (r) => (r ? r.etichetta : 'non verificata');
+    const classeLivello = (livello) => livello === 'non-accessibile' ? 'scarsa'
+      : livello === 'parziale' ? 'media'
+      : livello === 'accessibile' ? 'buona' : 'sconosciuta';
+    let testo;
+    let classe;
+    if (a.da && a.a) {
+      const livello = a.tratta && a.tratta.livello ? a.tratta.livello
+        : (a.da.livello === 'non-accessibile' || a.a.livello === 'non-accessibile' ? 'non-accessibile'
+          : a.da.livello === 'parziale' || a.a.livello === 'parziale' ? 'parziale' : 'accessibile');
+      testo = 'Fermate: ' + (a.tratta ? a.tratta.etichetta : ETICHETTE_ACCESS[livello]);
+      classe = classeLivello(livello);
+    } else {
+      if (a.da && a.da.livello === 'non-accessibile' || a.a && a.a.livello === 'non-accessibile') {
+        classe = 'scarsa';
+      } else if (a.da && a.da.livello === 'parziale' || a.a && a.a.livello === 'parziale') {
+        classe = 'media';
+      } else {
+        classe = 'sconosciuta';
+      }
+      testo = 'Fermate: salita ' + etichetta(a.da) + ' · discesa ' + etichetta(a.a);
+    }
+    if (guasti.length) {
+      testo += ' · ' + guasti.join(' · ');
+      classe = 'scarsa';
+    }
+    const fonti = [];
+    if (a.da && a.da.fonte) fonti.push('salita: ' + a.da.fonte + (a.da.verificato ? ' (' + a.da.verificato + ')' : ''));
+    if (a.a && a.a.fonte) fonti.push('discesa: ' + a.a.fonte + (a.a.verificato ? ' (' + a.a.verificato + ')' : ''));
+    const titolo = fonti.length ? 'Fonte ' + fonti.join(' · ') : 'Nessun dato verificato per le fermate';
+    return '<div class="corsa-access ' + classe + '" title="' + esc(titolo) + '">' +
+      Icone.svg('accessibility', 13) + '<span>' + esc(testo) + '</span></div>';
+  }
+
+  /**
+   * Punti della curva delle partenze. `partenza` è quando si esce, `arrivo`
+   * quando si è a destinazione. Si tengono i dati reali; se mancano meno di
+   * due punti la curva non si disegna.
+   */
+  function curvaPunti(punti) {
+    const perPartenza = new Map();
+    (Array.isArray(punti) ? punti : []).forEach((voce) => {
+      if (!voce || typeof voce !== 'object') return;
+      const partenza = Number(voce.partenza);
+      const arrivo = Number(voce.arrivo);
+      if (!Number.isFinite(partenza) || !Number.isFinite(arrivo)) return;
+      const chiave = Math.round(partenza);
+      const precedente = perPartenza.get(chiave);
+      if (precedente == null || arrivo < precedente) perPartenza.set(chiave, arrivo);
+    });
+    const validi = Array.from(perPartenza, ([partenza, arrivo]) => ({ partenza: partenza, arrivo: arrivo }))
+      .sort((a, b) => a.partenza - b.partenza);
+    if (validi.length < 2) return { punti: [], consigliata: null };
+    const consigliata = validi.slice().sort((a, b) => a.arrivo - b.arrivo || b.partenza - a.partenza)[0];
+    return { punti: validi, consigliata: consigliata };
+  }
+
+  /** Curva «quando mi conviene partire»: dati GTFS, nessuna previsione. */
+  function curvaHTML(punti) {
+    const curva = curvaPunti(punti);
+    if (curva.punti.length < 2) return '';
+    const W = 320;
+    const H = 132;
+    const L = 40;
+    const R = 10;
+    const T = 10;
+    const B = 26;
+    const prima = curva.punti[0];
+    const ultima = curva.punti[curva.punti.length - 1];
+    const arrivi = curva.punti.map((voce) => voce.arrivo);
+    const minA = Math.min.apply(null, arrivi);
+    const maxA = Math.max.apply(null, arrivi);
+    const x = (partenza) => L + (ultima.partenza === prima.partenza ? 0
+      : (partenza - prima.partenza) / (ultima.partenza - prima.partenza)) * (W - L - R);
+    const y = (arrivo) => T + (maxA === minA ? 0
+      : (maxA - arrivo) / (maxA - minA)) * (H - T - B);
+    const percorso = curva.punti.map((voce, indice) =>
+      (indice ? 'L' : 'M') + x(voce.partenza).toFixed(1) + ' ' + y(voce.arrivo).toFixed(1)).join(' ');
+    const griglia = [0.25, 0.5, 0.75].map((quota) => {
+      const riga = T + quota * (H - T - B);
+      return '<line class="curva-griglia" x1="' + L + '" y1="' + riga.toFixed(1) +
+        '" x2="' + (W - R) + '" y2="' + riga.toFixed(1) + '"></line>';
+    }).join('');
+    const puntiSvg = curva.punti.map((voce) => {
+      const consigliata = voce === curva.consigliata;
+      return '<circle class="curva-punto' + (consigliata ? ' curva-punto-consigliato' : '') + '"' +
+        ' cx="' + x(voce.partenza).toFixed(1) + '" cy="' + y(voce.arrivo).toFixed(1) + '"' +
+        ' r="' + (consigliata ? 5 : 3.2) + '"><title>Esci alle ' + hhmm(voce.partenza) +
+        ', arrivi alle ' + hhmm(voce.arrivo) + '</title></circle>';
+    }).join('');
+    const etichette =
+      '<text class="curva-etichetta" x="' + L + '" y="' + (H - 8) + '" text-anchor="start">' + hhmm(prima.partenza) + '</text>' +
+      '<text class="curva-etichetta" x="' + (W - R) + '" y="' + (H - 8) + '" text-anchor="end">' + hhmm(ultima.partenza) + '</text>' +
+      '<text class="curva-etichetta" x="' + (L - 4) + '" y="' + (T + 4) + '" text-anchor="end">' + hhmm(maxA) + '</text>' +
+      '<text class="curva-etichetta" x="' + (L - 4) + '" y="' + (H - B) + '" text-anchor="end">' + hhmm(minA) + '</text>';
+    const consiglio = 'Esci alle ' + hhmm(curva.consigliata.partenza) +
+      ' e arrivi alle ' + hhmm(curva.consigliata.arrivo) + '.';
+    const nota = 'Orari GTFS, non tempo reale. La curva usa le prossime partenze reali e lo stesso percorso.';
+    return '<section class="curva-partenze" aria-labelledby="curva-titolo">' +
+      '<div class="curva-testa"><h3 id="curva-titolo">Quando conviene partire</h3><span>Orari GTFS</span></div>' +
+      '<svg class="curva-svg" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="' +
+      esc('Curva delle partenze da ' + hhmm(prima.partenza) + ' a ' + hhmm(ultima.partenza) +
+        ', arrivo tra le ' + hhmm(minA) + ' e le ' + hhmm(maxA)) + '">' +
+      griglia + '<path class="curva-linea" d="' + percorso + '"></path>' +
+      puntiSvg + etichette + '</svg>' +
+      '<p class="curva-consiglio">' + esc(consiglio) + '</p>' +
+      '<p class="curva-nota">' + esc(nota) + '</p>' +
+      '</section>';
+  }
+
   /** Itinerario completo di una singola opzione. */
   function dettaglioHTML(e, etichetta) {
     let html = '<div class="viaggio">';
@@ -385,6 +512,7 @@
         '<div class="corsa-info">' + (peopleMover ? 'People mover' : treno ? 'Treno' : tappa.fermate + ' ' + (tappa.fermate === 1 ? 'fermata' : 'fermate')) + ' · ' + Utilita.durata(durata) +
         ritardoHTML(e, indice) + affidabilitaTrattaHTML(tappa) + pedanaHTML(tappa) +
         (tappa.ultimaCorsa ? ' · <b class="ultima-corsa">ultima corsa</b>' : '') + '</div>' +
+        accessibilitaTrattaHTML(tappa) +
         '<div class="corsa-riga"><span class="corsa-ora">' + hhmm(tappa.arrivo) + '</span><span class="corsa-fermata">' + esc(etichetta(tappa.a)) + '</span></div>' +
         '</div></div>';
     });
@@ -482,6 +610,9 @@
     filtraLinea: filtraLinea,
     filtraPedana: filtraPedana,
     minutiA: minutiA,
+    accessibilitaTrattaHTML: accessibilitaTrattaHTML,
+    curvaPunti: curvaPunti,
+    curvaHTML: curvaHTML,
     ICONA_PEDANA: ICONA_PEDANA
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;

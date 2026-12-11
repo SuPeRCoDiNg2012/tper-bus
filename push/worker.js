@@ -52,6 +52,12 @@ const CAMBIO_MINIMO = 90;
 // avviso che arriva dopo il viaggio è solo rumore.
 const AVVISI_OGNI = 15 * 60 * 1000;
 const AVVISI_MAX_GIORNO = 2;
+// Deviazioni: lo stesso feed RSSmixer del pannello dell'app. Il feed non ha
+// fermate, quindi si confrontano solo le linee nominate nel testo. Il tetto è
+// lo stesso degli avvisi: anche una deviazione fuori orario è rumore.
+const DEVIAZIONI_FEED = 'https://rs-smixer.vercel.app/api/feed/154d98e1-ebb3-4e6f-9f63-0e57603b017f?format=json';
+const DEVIAZIONI_CACHE = 10 * 60 * 1000;
+const DEVIAZIONI_ETA = 3 * 24 * 3600 * 1000;
 
 /** Le guardie che cambiano davvero il viaggio hanno la precedenza. */
 function guardiaPrioritaria(voce) {
@@ -76,6 +82,12 @@ const PROVA_MINIMA = 60 * 1000;
 // Le iscrizioni si spediscono in blocchi perché il piano gratuito concede 50
 // sottorichieste per richiesta: una per KV, una per push, più la lista.
 const SERVIZI_KEY = 'servizi-speciali';
+const CONFIG_KEY = 'config-app';
+const NOTIFICHE_KEY = 'notifiche-admin';
+const NOTIFICHE_MAX = 30;
+// Il piano gratuito ha poco tempo CPU per richiesta: il quadro legge un
+// campione dichiarato invece di scorrere tutti gli iscritti.
+const STATISTICHE_MAX = 500;
 const NOTIFICA_MAX = 15;
 const ADMIN_TENTATIVI = 5;
 const ADMIN_FINESTRA = 5 * 60 * 1000;
@@ -215,8 +227,226 @@ function dataMMGG(testo) {
   return mese >= 1 && mese <= 12 && giorno >= 1 && giorno <= 31;
 }
 
+/** Configurazione pubblica dell'app: valori semplici, nessun segreto. */
+function normalizzaConfig(voce) {
+  const v = voce && typeof voce === 'object' ? voce : {};
+  const banner = v.banner && typeof v.banner === 'object' ? v.banner : {};
+  const manutenzione = v.manutenzione && typeof v.manutenzione === 'object' ? v.manutenzione : {};
+  const funzioni = v.funzioni && typeof v.funzioni === 'object' ? v.funzioni : {};
+  const predefiniti = v.predefiniti && typeof v.predefiniti === 'object' ? v.predefiniti : {};
+  const testo = (valore, massimo) => String(valore == null ? '' : valore).trim().slice(0, massimo);
+  const tipo = ['info', 'avviso', 'urgente'].indexOf(banner.tipo) !== -1 ? banner.tipo : 'info';
+  const link = /^https:\/\/[^\s]+$/i.test(String(banner.link || ''))
+    ? String(banner.link).slice(0, 300) : '';
+  return {
+    schema: 1,
+    aggiornato: Number(v.aggiornato) || null,
+    banner: {
+      attivo: banner.attivo === true,
+      testo: testo(banner.testo, 180),
+      etichetta: testo(banner.etichetta, 30),
+      tipo: tipo,
+      link: link
+    },
+    manutenzione: {
+      attiva: manutenzione.attiva === true,
+      testo: testo(manutenzione.testo, 220),
+      finoA: testo(manutenzione.finoA, 40)
+    },
+    funzioni: {
+      notizie: funzioni.notizie !== false,
+      deviazioni: funzioni.deviazioni !== false,
+      serviziSpeciali: funzioni.serviziSpeciali !== false,
+      meteo: funzioni.meteo !== false,
+      zone: funzioni.zone !== false,
+      voce: funzioni.voce !== false,
+      accessibilita: funzioni.accessibilita !== false
+    },
+    predefiniti: {
+      tema: ['auto', 'chiaro', 'scuro'].indexOf(predefiniti.tema) !== -1 ? predefiniti.tema : 'auto',
+      testo: ['normale', 'grande', 'molto-grande'].indexOf(predefiniti.testo) !== -1 ? predefiniti.testo : 'normale',
+      contrasto: ['auto', 'normale', 'alto'].indexOf(predefiniti.contrasto) !== -1 ? predefiniti.contrasto : 'auto'
+    }
+  };
+}
+
+async function leggiConfig(env) {
+  const salvato = await env.PUSH_KV.get(CONFIG_KEY, 'json');
+  return normalizzaConfig(salvato);
+}
+
+/** Una finestra MM-GG che attraversa il capodanno resta valida. */
+function dentroFinestra(finestra, mmgg) {
+  if (!finestra || !dataMMGG(finestra.from) || !dataMMGG(finestra.to)) return true;
+  const from = String(finestra.from);
+  const to = String(finestra.to);
+  return from <= to
+    ? (mmgg >= from && mmgg <= to)
+    : (mmgg >= from || mmgg <= to);
+}
+
+function topPreferiti(mappa) {
+  return Array.from(mappa, ([nome, n]) => ({ nome: nome, n: n }))
+    .sort((a, b) => b.n - a.n || a.nome.localeCompare(b.nome, 'it'))
+    .slice(0, 8);
+}
+
+/** Statistiche push aggregate: nessun endpoint o chiave personale esce. */
+async function statistichePush(env) {
+  const adesso = Date.now();
+  const giorni = {};
+  for (let i = 13; i >= 0; i -= 1) {
+    const giorno = giornoLocale(adesso - i * GIORNO).slice(0, 10);
+    giorni[giorno] = 0;
+  }
+  let iscritti = 0;
+  let letti = 0;
+  let conPromemoria = 0;
+  let promemoria = 0;
+  let consegne = 0;
+  let conErrori = 0;
+  let senzaInvii = 0;
+  let nuovi7 = 0;
+  let nuovi30 = 0;
+  let ultimoInvio = null;
+  const linee = new Map();
+  const fermate = new Map();
+  let cursore;
+  const chiavi = [];
+  for (let giro = 0; giro < 20; giro += 1) { // eslint-disable-line no-restricted-syntax
+    const pagina = await env.PUSH_KV.list({ prefix: 'sub:', limit: 1000, cursor: cursore });
+    iscritti += pagina.keys.length;
+    for (const chiave of pagina.keys) { // eslint-disable-line no-restricted-syntax
+      if (chiavi.length < STATISTICHE_MAX) chiavi.push(chiave.name);
+    }
+    if (pagina.list_complete || !pagina.cursor) break;
+    cursore = pagina.cursor;
+  }
+  // Letture a blocchi: 3.000 get una alla volta supererebbero il tempo utile
+  // della richiesta. Il piano gratuito non ama nemmeno troppe operazioni
+  // insieme, quindi il blocco resta piccolo.
+  for (let inizio = 0; inizio < chiavi.length; inizio += 25) {
+    const blocco = await Promise.all(chiavi.slice(inizio, inizio + 25).map(async (chiave) => {
+      const record = await env.PUSH_KV.get(chiave, 'json');
+      return { record: record };
+    }));
+    for (const voce of blocco) { // eslint-disable-line no-restricted-syntax
+      letti += 1;
+      const record = voce.record;
+      if (!record) continue;
+      const lista = Array.isArray(record.promemoria) ? record.promemoria : [];
+      if (lista.length) {
+        conPromemoria += 1;
+        promemoria += lista.length;
+      }
+      const spedite = Number(record.consegne) || 0;
+      consegne += spedite;
+      if (!spedite) senzaInvii += 1;
+      if (record.ultimoErrore) conErrori += 1;
+      const invio = Number(record.ultimoInvio) || 0;
+      if (invio && (!ultimoInvio || invio > ultimoInvio)) ultimoInvio = invio;
+      const creato = Number(record.creato) || 0;
+      if (creato && adesso - creato <= 7 * GIORNO) nuovi7 += 1;
+      if (creato && adesso - creato <= 30 * GIORNO) nuovi30 += 1;
+      if (creato) {
+        const giorno = giornoLocale(creato).slice(0, 10);
+        if (giorno in giorni) giorni[giorno] += 1;
+      }
+      const preferiti = record.preferiti && typeof record.preferiti === 'object' ? record.preferiti : {};
+      (Array.isArray(preferiti.linee) ? preferiti.linee : []).forEach((nome) => {
+        linee.set(nome, (linee.get(nome) || 0) + 1);
+      });
+      (Array.isArray(preferiti.fermate) ? preferiti.fermate : []).forEach((nome) => {
+        fermate.set(nome, (fermate.get(nome) || 0) + 1);
+      });
+    }
+  }
+  return {
+    iscritti: iscritti,
+    letti: letti,
+    campione: letti < iscritti,
+    conPromemoria: conPromemoria,
+    promemoria: promemoria,
+    consegne: consegne,
+    conErrori: conErrori,
+    senzaInvii: senzaInvii,
+    nuovi7: nuovi7,
+    nuovi30: nuovi30,
+    ultimoInvio: ultimoInvio,
+    linee: topPreferiti(linee),
+    fermate: topPreferiti(fermate),
+    giorni: Object.keys(giorni).map((giorno) => ({ giorno: giorno, n: giorni[giorno] }))
+  };
+}
+
+/** Statistiche del dataset pubblicato: conteggi e date, non stime. */
+async function statisticheDati(env) {
+  const [versione, salute, avvisi, notizie, accessibilita, live, servizi] = await Promise.all([
+    jsonApp(env, 'data/versione.json'),
+    jsonApp(env, 'data/salute-dati.json'),
+    jsonApp(env, 'data/avvisi.json'),
+    jsonApp(env, 'data/notizie.json'),
+    jsonApp(env, 'data/accessibilita.json'),
+    jsonApp(env, 'data/accessibilita-live.json'),
+    jsonApp(env, 'data/servizi-speciali.json')
+  ]);
+  const conteggi = versione && versione.conteggi && typeof versione.conteggi === 'object'
+    ? versione.conteggi : {};
+  const elencoServizi = servizi && Array.isArray(servizi.servizi) ? servizi.servizi : [];
+  const mmgg = giornoLocale(Date.now()).slice(5, 10);
+  const attivi = elencoServizi.filter((voce) => voce && voce.enabled !== false &&
+    dentroFinestra(voce.window, mmgg)).length;
+  const fermateAccess = accessibilita && Array.isArray(accessibilita.fermate)
+    ? accessibilita.fermate : [];
+  const noti = fermateAccess.filter((voce) => voce && voce.livello && voce.livello !== 'sconosciuto').length;
+  const file = versione && versione.file && typeof versione.file === 'object'
+    ? Object.keys(versione.file) : [];
+  const byte = file.reduce((somma, nome) => somma + (Number(versione.file[nome].byte) || 0), 0);
+  const data = versione && versione.data ? String(versione.data) : null;
+  const giorni = data ? Math.max(0, Math.floor((Date.now() - new Date(data + 'T12:00:00Z').getTime()) / GIORNO)) : null;
+  return {
+    data: data,
+    giorni: Number.isFinite(giorni) ? giorni : null,
+    versione: versione && versione.versione ? String(versione.versione) : null,
+    conteggi: {
+      fermate: Number(conteggi.fermate) || 0,
+      linee: Number(conteggi.linee) || 0,
+      corse: Number(conteggi.corse) || 0,
+      servizi: Number(conteggi.servizi) || 0,
+      forme: Number(conteggi.forme) || 0,
+      indirizzi: Number(conteggi.indirizzi) || 0
+    },
+    file: { totale: file.length, byte: byte },
+    avvisi: { totale: avvisi && Array.isArray(avvisi.avvisi) ? avvisi.avvisi.length : 0, aggiornato: avvisi && avvisi.aggiornato || null },
+    notizie: { totale: notizie && Array.isArray(notizie.notizie) ? notizie.notizie.length : 0, aggiornato: notizie && notizie.aggiornato || null },
+    accessibilita: { totale: fermateAccess.length, noti: noti, sconosciuti: fermateAccess.length - noti },
+    accessibilitaLive: { totale: live && Array.isArray(live.stati) ? live.stati.length : 0, aggiornato: live && live.aggiornato || null },
+    serviziSpeciali: {
+      totale: elencoServizi.length,
+      attivi: attivi,
+      aggiornato: servizi && servizi.aggiornato || null
+    },
+    salute: {
+      differenze: Number(salute && salute.differenze) || 0,
+      lineeSenzaCorse: salute && Array.isArray(salute.lineeSenzaCorse) ? salute.lineeSenzaCorse.length : 0,
+      lineeGtfsAssenti: salute && Array.isArray(salute.lineeGtfsAssenti) ? salute.lineeGtfsAssenti.length : 0
+    }
+  };
+}
+
+async function leggiNotifiche(env) {
+  const salvato = await env.PUSH_KV.get(NOTIFICHE_KEY, 'json');
+  return Array.isArray(salvato) ? salvato.filter((voce) => voce && typeof voce === 'object') : [];
+}
+
+async function aggiungiNotifica(env, voce) {
+  const elenco = await leggiNotifiche(env);
+  elenco.unshift(voce);
+  await env.PUSH_KV.put(NOTIFICHE_KEY, JSON.stringify(elenco.slice(0, NOTIFICHE_MAX)));
+}
+
 function normalizzaServizi(elenco) {
-  if (!Array.isArray(elenco) || !elenco.length || elenco.length > 60) return null;
+  if (!Array.isArray(elenco) || elenco.length > 60) return null;
   const visti = new Set();
   const servizi = [];
   for (const voce of elenco) { // eslint-disable-line no-restricted-syntax
@@ -232,8 +462,35 @@ function normalizzaServizi(elenco) {
     if (!dataMMGG(from) || !dataMMGG(to)) return null;
     const stops = voce.stops === 'all'
       ? 'all'
-      : (Array.isArray(voce.stops) ? voce.stops.map((fermata) => String(fermata)).slice(0, 500) : null);
+      : (Array.isArray(voce.stops) ? voce.stops.map((fermata) => String(fermata).trim()).filter(Boolean).slice(0, 500) : null);
     if (!stops) return null;
+    const destination = String(voce.destination == null ? '' : voce.destination).trim().slice(0, 80);
+    const origin = String(voce.origin == null ? '' : voce.origin).trim().slice(0, 80);
+    const originStop = String(voce.originStop == null ? '' : voce.originStop).trim().slice(0, 24);
+    const keywords = Array.isArray(voce.keywords)
+      ? Array.from(new Set(voce.keywords.map((parola) => String(parola).trim().slice(0, 24)).filter(Boolean))).slice(0, 12)
+      : [];
+    let destinationStop = null;
+    if (voce.destinationStop && typeof voce.destinationStop === 'object') {
+      const fermata = voce.destinationStop;
+      const idFermata = String(fermata.id == null ? '' : fermata.id).trim();
+      const nomeFermata = String(fermata.nome == null ? '' : fermata.nome).trim();
+      const lat = Number(fermata.lat);
+      const lon = Number(fermata.lon);
+      if (!/^[A-Za-z0-9][A-Za-z0-9_-]{0,31}$/.test(idFermata) || !nomeFermata ||
+          !Number.isFinite(lat) || !Number.isFinite(lon) ||
+          lat < -90 || lat > 90 || lon < -180 || lon > 180) return null;
+      destinationStop = {
+        id: idFermata,
+        nome: nomeFermata.slice(0, 80),
+        tipo: ['bus', 'treno', 'entrambi'].indexOf(fermata.tipo) !== -1 ? fermata.tipo : 'bus',
+        zona: String(fermata.zona == null ? '' : fermata.zona).trim().slice(0, 8),
+        lat: lat,
+        lon: lon,
+        indirizzo: String(fermata.indirizzo == null ? '' : fermata.indirizzo).trim().slice(0, 120),
+        speciale: true
+      };
+    }
     const runs = (Array.isArray(voce.runs) ? voce.runs : [])
       .filter((corsa) => corsa && /^\d{2}-\d{2}T\d{2}:\d{2}$/.test(String(corsa.departure || '')))
       .slice(0, 12)
@@ -251,6 +508,11 @@ function normalizzaServizi(elenco) {
       badge: String(voce.badge || nome.charAt(0)).slice(0, 2),
       window: { from: from, to: to },
       stops: stops,
+      destination: destination,
+      origin: origin,
+      originStop: originStop,
+      destinationStop: destinationStop,
+      keywords: keywords,
       runs: runs,
       note: String(voce.note == null ? '' : voce.note).slice(0, 220)
     }));
@@ -1101,6 +1363,85 @@ function baseLinea(nome) {
   return variante ? variante[1] : testo;
 }
 
+// Stesso parser di linee-testo.js: il Worker non può caricare il file della
+// pagina (è un modulo del browser), quindi tiene qui la parte che serve.
+const PREFISSO_LINEE = /\b(?:line[ae]|bus|tram)\b\s*:?\s*/gi;
+const CODICE_LINEE = /^(?:\d{1,4}[A-Z]?|[A-Z][0-9]?)$/;
+const ELENCO_LINEE = /^((?:[A-Za-z0-9]{1,4})(?:(?:\s*(?:,|;|\/|-)\s*|\s+(?:e|ed)\s+)[A-Za-z0-9]{1,4})*)/;
+// Più alto del limite delle tessere nell'app (16): qui non si mostra, si
+// confronta con i preferiti, e una linea in fondo all'elenco non deve sfuggire.
+const LINEE_MASSIME = 64;
+
+/** Il testo del feed arriva in HTML: si tolgono i tag prima di cercare le linee. */
+function senzaHtml(valore) {
+  return String(valore == null ? '' : valore)
+    .replace(/<br\s*\/?>/gi, ' ')
+    .replace(/<\/(p|div|li)>/gi, ' ')
+    .replace(/<[^>]*>/g, ' ')
+    .replace(/&nbsp;/gi, ' ')
+    .replace(/&amp;/gi, '&')
+    .replace(/&quot;/gi, '"')
+    .replace(/&#0?39;/g, "'")
+    .replace(/LEGGI TUTTO/gi, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+/** Le linee nominate in una deviazione, nell'ordine in cui compaiono. */
+function estraiLineeDeviazione(testo) {
+  const t = senzaHtml(testo);
+  const viste = [];
+  const gia = Object.create(null);
+  PREFISSO_LINEE.lastIndex = 0;
+  let trovato;
+  while ((trovato = PREFISSO_LINEE.exec(t)) !== null) {
+    // Salta le parole minuscole fra «linea» e il numero: «extraurbana 345».
+    const coda = t.slice(trovato.index + trovato[0].length).replace(/^(?:[a-zà-ù]+\s+){0,3}/, '');
+    const elenco = ELENCO_LINEE.exec(coda);
+    if (!elenco) continue;
+    elenco[1].split(/\s*(?:,|;|\/|-)\s*|\s+(?:e|ed)\s+/).forEach((codice) => {
+      // Solo numeri o sigle maiuscole: «PEN» e altre parole restano fuori.
+      if (!CODICE_LINEE.test(codice) || gia[codice]) return;
+      gia[codice] = true;
+      viste.push(codice);
+    });
+    if (viste.length >= LINEE_MASSIME) break;
+  }
+  return viste.slice(0, LINEE_MASSIME);
+}
+
+function testoDeviazione(voce) {
+  return senzaHtml([
+    voce && voce.title,
+    voce && voce.content,
+    voce && voce.contentSnippet
+  ].filter(Boolean).join(' '));
+}
+
+function titoloDeviazione(voce) {
+  const t = senzaHtml(voce && voce.title ? voce.title : '')
+    .replace(/^#\s*/, '')
+    .replace(/\s*\.{3,}\s*$/, '…');
+  return t || 'Deviazione TPER';
+}
+
+function sommarioDeviazione(voce) {
+  const titolo = titoloDeviazione(voce);
+  let t = senzaHtml(voce && (voce.content || voce.contentSnippet) || '');
+  if (t.indexOf(titolo) === 0) t = t.slice(titolo.length).replace(/^[\s:–-]+/, '');
+  return (t || titolo).slice(0, 220);
+}
+
+function dataDeviazione(voce) {
+  const quando = Date.parse(String(voce && (voce.isoDate || voce.pubDate) || ''));
+  return Number.isFinite(quando) ? quando : null;
+}
+
+function linkDeviazione(voce) {
+  const valore = String(voce && voce.link || '').trim();
+  return /^https:\/\//i.test(valore) ? valore : '';
+}
+
 /**
  * Confronta gli avvisi attivi con le linee/fermate dei preferiti e spedisce
  * solo gli avvisi gravi e verificati. Una notifica sola per avviso: il tag è
@@ -1171,6 +1512,86 @@ async function controllaAvvisi(env, id, record, adesso, vapid, datiAvvisi) {
   record.avvisiInviate = { giorno: oggi, tags: tags };
   record.prossimoAvvisi = adesso + AVVISI_OGNI;
   return { cambiato: true, inviati: inviati, scaduta: false };
+}
+
+/**
+ * Una deviazione recente che nomina una linea scelta manda una notifica sola.
+ * Il tag è l'impronta del link: lo stesso avviso non riparte al controllo
+ * successivo, anche se il feed lo ripubblica. Il tetto è quello degli avvisi.
+ */
+async function controllaDeviazioni(env, id, record, adesso, vapid, datiDeviazioni) {
+  const preferiti = normalizzaPreferiti(record && record.preferiti);
+  if (!preferiti.linee.length) return { cambiato: false, inviati: 0, scaduta: false };
+  const dati = datiDeviazioni || await feedConCache(DEVIAZIONI_FEED, DEVIAZIONI_CACHE);
+  const elenco = dati && Array.isArray(dati.items) ? dati.items : [];
+  if (!elenco.length) return { cambiato: false, inviati: 0, scaduta: false };
+  const oggi = giornoLocale(adesso);
+  const inviate = record.avvisiInviate && record.avvisiInviate.giorno === oggi
+    ? record.avvisiInviate : { giorno: oggi, tags: {} };
+  const tags = inviate.tags && typeof inviate.tags === 'object' ? inviate.tags : {};
+  const giaInviate = Object.keys(tags).length;
+  let inviati = 0;
+  let cambiato = false;
+  const visti = new Set();
+  for (const voce of elenco) { // eslint-disable-line no-restricted-syntax
+    if (giaInviate + inviati >= AVVISI_MAX_GIORNO) break;
+    if (!voce || typeof voce !== 'object') continue;
+    const quando = dataDeviazione(voce);
+    if (quando == null || quando > adesso + GIORNO || adesso - quando > DEVIAZIONI_ETA) continue;
+    const link = linkDeviazione(voce);
+    const titolo = titoloDeviazione(voce);
+    const chiave = link || (titolo + '|' + String(voce.isoDate || voce.pubDate || ''));
+    if (visti.has(chiave)) continue;
+    visti.add(chiave);
+    const linee = estraiLineeDeviazione(testoDeviazione(voce));
+    if (!linee.length) continue;
+    const scelta = preferiti.linee.find((preferenza) =>
+      linee.some((linea) => baseLinea(preferenza) === baseLinea(linea)));
+    if (!scelta) continue;
+    const tag = 'deviazione-' + (await impronta(chiave));
+    if (tags[tag]) continue;
+    if (inSilenzio(adesso, tag)) continue;
+    let risposta;
+    try {
+      risposta = await inviaPush({
+        sottoscrizione: record.sottoscrizione,
+        payload: JSON.stringify({
+          titolo: ('Deviazione: ' + titolo).slice(0, 120),
+          corpo: sommarioDeviazione(voce),
+          fermata: '',
+          linea: scelta,
+          tag: tag
+        }),
+        vapid
+      });
+    } catch (errore) {
+      record.ultimoErrore = 'rete-deviazioni';
+      cambiato = true;
+      continue;
+    }
+    if (risposta.status === 404 || risposta.status === 410) {
+      await env.PUSH_KV.delete('sub:' + id);
+      const indice = await leggiIndice(env);
+      if (id in indice) {
+        delete indice[id];
+        await scriviIndice(env, indice);
+      }
+      return { cambiato: false, inviati: inviati, scaduta: true };
+    }
+    if (!risposta.ok) {
+      record.ultimoErrore = 'deviazioni http ' + risposta.status;
+      cambiato = true;
+      continue;
+    }
+    tags[tag] = adesso;
+    inviati += 1;
+    cambiato = true;
+    record.consegne = (Number(record.consegne) || 0) + 1;
+    record.ultimoInvio = adesso;
+    record.ultimoErrore = null;
+  }
+  if (cambiato) record.avvisiInviate = { giorno: oggi, tags: tags };
+  return { cambiato: cambiato, inviati: inviati, scaduta: false };
 }
 
 async function consegna(env) {
@@ -1249,14 +1670,28 @@ async function consegna(env) {
     // lettura ogni quarto d'ora, non un polling al minuto.
     const preferiti = normalizzaPreferiti(record.preferiti);
     if (preferiti.linee.length || preferiti.fermate.length) {
-      if (!avvisiCaricati) {
-        avvisiDati = await jsonApp(env, 'data/avvisi.json');
-        avvisiCaricati = true;
+      // Avvisi e deviazioni usano la stessa sveglia: si controllano quando
+      // scade `prossimoAvvisi`, non a ogni promemoria. Senza questo controllo
+      // un promemoria ogni pochi minuti sposterebbe la scadenza in avanti e
+      // le deviazioni non arriverebbero mai.
+      const avvisiDovuti = record.prossimoAvvisi == null ||
+        Number(record.prossimoAvvisi) <= adesso;
+      if (avvisiDovuti) {
+        if (!avvisiCaricati) {
+          avvisiDati = await jsonApp(env, 'data/avvisi.json');
+          avvisiCaricati = true;
+        }
+        const esitoAvvisi = await controllaAvvisi(env, id, record, adesso, vapid, avvisiDati);
+        if (esitoAvvisi.scaduta) continue;
+        if (esitoAvvisi.inviati) inviati += esitoAvvisi.inviati;
+        if (esitoAvvisi.cambiato) cambiato = true;
+        if (preferiti.linee.length) {
+          const esitoDeviazioni = await controllaDeviazioni(env, id, record, adesso, vapid);
+          if (esitoDeviazioni.scaduta) continue;
+          if (esitoDeviazioni.inviati) inviati += esitoDeviazioni.inviati;
+          if (esitoDeviazioni.cambiato) cambiato = true;
+        }
       }
-      const esitoAvvisi = await controllaAvvisi(env, id, record, adesso, vapid, avvisiDati);
-      if (esitoAvvisi.scaduta) continue;
-      if (esitoAvvisi.inviati) inviati += esitoAvvisi.inviati;
-      if (esitoAvvisi.cambiato) cambiato = true;
     }
     if (cambiato) {
       outboxFuturi = outboxFuturi
@@ -1296,6 +1731,12 @@ export default {
       if (!salvato || !Array.isArray(salvato.servizi)) return json({ errore: 'nessuno' }, 404, env);
       return json({ aggiornato: salvato.aggiornato || null, servizi: salvato.servizi }, 200, env);
     }
+    // Configurazione pubblica dell'app: messaggio globale, manutenzione,
+    // funzioni accese/spente e valori predefiniti. Nessun segreto.
+    if (url.pathname === '/config-app') {
+      if (richiesta.method !== 'GET') return json({ errore: 'metodo' }, 405, env);
+      return json(await leggiConfig(env), 200, env);
+    }
     // ---- Amministrazione ----
     // La password non lascia mai il Worker: la pagina la manda una volta per
     // controllo e la tiene in sessionStorage, mai in un file o nell'URL.
@@ -1316,6 +1757,71 @@ export default {
       if (!origineConsentita(env, richiesta)) return json({ errore: 'origine' }, 403, env);
       if (!(await autore(env, richiesta))) return json({ errore: 'password' }, 401, env);
       if (troppoTaffrico(richiesta)) return json({ errore: 'troppe-richieste' }, 429, env);
+
+      if (url.pathname === '/admin/quadro') {
+        if (richiesta.method !== 'GET') return json({ errore: 'metodo' }, 405, env);
+        const [push, dati, config, notifiche, serviziSalvati] = await Promise.all([
+          statistichePush(env),
+          statisticheDati(env),
+          leggiConfig(env),
+          leggiNotifiche(env),
+          env.PUSH_KV.get(SERVIZI_KEY, 'json')
+        ]);
+        return json({
+          generato: Date.now(),
+          push: push,
+          dati: dati,
+          config: config,
+          notifiche: notifiche.slice(0, 10),
+          sistema: {
+            vapid: !!vapidDi(env),
+            admin: !!env.ADMIN_PASSWORD,
+            origin: originiApp(env),
+            serviziAggiornato: serviziSalvati && serviziSalvati.aggiornato || null,
+            configAggiornato: config.aggiornato || null
+          }
+        }, 200, env);
+      }
+
+      if (url.pathname === '/admin/config') {
+        if (richiesta.method === 'GET') return json(await leggiConfig(env), 200, env);
+        if (richiesta.method !== 'PUT') return json({ errore: 'metodo' }, 405, env);
+        let corpo = null;
+        try { corpo = await richiesta.json(); } catch (errore) { return json({ errore: 'json' }, 400, env); }
+        const config = normalizzaConfig(corpo && corpo.config ? corpo.config : corpo);
+        config.aggiornato = Date.now();
+        await env.PUSH_KV.put(CONFIG_KEY, JSON.stringify(config));
+        return json({ ok: true, config: config }, 200, env);
+      }
+
+      if (url.pathname === '/admin/notifiche') {
+        if (richiesta.method === 'DELETE') {
+          await env.PUSH_KV.put(NOTIFICHE_KEY, JSON.stringify([]));
+          return json({ ok: true, notifiche: [] }, 200, env);
+        }
+        if (richiesta.method === 'POST') {
+          let corpo = null;
+          try { corpo = await richiesta.json(); } catch (errore) { return json({ errore: 'json' }, 400, env); }
+          const titolo = String(corpo && corpo.titolo || '').trim().slice(0, 120);
+          if (!titolo) return json({ errore: 'titolo' }, 400, env);
+          const numero = (valore) => Math.max(0, Math.min(100000, Math.round(Number(valore) || 0)));
+          await aggiungiNotifica(env, {
+            id: 'n-' + Date.now(),
+            quando: Date.now(),
+            titolo: titolo,
+            corpo: String(corpo && corpo.corpo || '').trim().slice(0, 220),
+            fermata: String(corpo && corpo.fermata || '').trim().slice(0, 24),
+            linea: String(corpo && corpo.linea || '').trim().slice(0, 8),
+            inviati: numero(corpo && corpo.inviati),
+            falliti: numero(corpo && corpo.falliti),
+            rimossi: numero(corpo && corpo.rimossi),
+            tag: String(corpo && corpo.tag || '').slice(0, 64)
+          });
+          return json({ ok: true, notifiche: await leggiNotifiche(env) }, 200, env);
+        }
+        if (richiesta.method !== 'GET') return json({ errore: 'metodo' }, 405, env);
+        return json({ notifiche: await leggiNotifiche(env) }, 200, env);
+      }
 
       if (url.pathname === '/admin/stato') {
         if (richiesta.method !== 'GET') return json({ errore: 'metodo' }, 405, env);
@@ -1624,7 +2130,8 @@ export default {
 
 // Esportati per i test Node: il cron resta l'unico ingresso in produzione.
 export {
-  consegna, controllaGuardia, controllaAvvisi, normalizzaPreferiti,
+  consegna, controllaGuardia, controllaAvvisi, controllaDeviazioni,
+  estraiLineeDeviazione, normalizzaPreferiti,
   cancellataBus, cancellataTreno, ritardoBusFeed, ritardoCorsa,
   ritardoTreno, normalizzaPromemoria, svuotaCache, inSilenzio, secondiDaTesto,
   corsaDaIndice, servizioAttivoIndice, baseCorsa, guardiaPrioritaria, limiteGuardia

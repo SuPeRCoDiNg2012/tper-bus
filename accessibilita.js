@@ -263,6 +263,44 @@
     return risultato;
   }
 
+  /**
+   * Accessibilità delle due fermate di una tratta. La copertura è dichiarata:
+   * con una fermata sconosciuta la tratta non diventa «accessibile».
+   */
+  function tratta(daRecord, aRecord) {
+    const noto = (r) => (r && r.livello && r.livello !== 'sconosciuto' ? r : null);
+    const da = noto(daRecord);
+    const a = noto(aRecord);
+    if (!da && !a) return null;
+    const livelli = [];
+    if (da) livelli.push(da.livello);
+    if (a) livelli.push(a.livello);
+    let livello = 'sconosciuto';
+    if (da && a) {
+      if (livelli.indexOf('non-accessibile') !== -1) livello = 'non-accessibile';
+      else if (livelli.indexOf('parziale') !== -1) livello = 'parziale';
+      else livello = 'accessibile';
+    }
+    const voce = (r) => (r ? {
+      livello: r.livello,
+      etichetta: etichetta(r.livello, 'it'),
+      fonte: r.fonte || '',
+      fonteUrl: r.fonteUrl || '',
+      verificato: r.verificato || ''
+    } : null);
+    return {
+      livello: livello,
+      etichetta: etichetta(livello, 'it'),
+      da: voce(da),
+      a: voce(a),
+      noti: livelli.length,
+      copertura: livelli.length === 2 ? 'completa' : 'parziale',
+      fonte: da && a && da.fonte === a.fonte ? da.fonte : '',
+      fonteUrl: da && a && da.fonteUrl === a.fonteUrl ? da.fonteUrl : '',
+      verificato: da && a && da.verificato === a.verificato ? da.verificato : ''
+    };
+  }
+
   /** Copertura del dataset: quanti dei record attesi hanno un livello noto. */
   function copertura(dati, ids) {
     const attese = Array.isArray(ids) && ids.length
@@ -327,6 +365,7 @@
     stazione: stazione,
     descrizione: descrizione,
     riepilogo: riepilogo,
+    tratta: tratta,
     copertura: copertura,
     stepFreePronto: stepFreePronto,
     dataValida: dataValida,

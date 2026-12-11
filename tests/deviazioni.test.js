@@ -79,6 +79,7 @@ test('trova l’ultimo giorno solo quando il testo lo scrive', () => {
   assert.equal(D.scadenza('Deviazione in via Roma'), '');
   assert.equal(D.scadenza('Lavori dal 1 al 13 dicembre 2026'), '2026-12-13');
   assert.equal(D.scadenza('Lavori fino al 13 dicembre, poi si riapre'), '2026-12-13');
+  assert.equal(D.scadenza('Lavori fino al 31 febbraio'), '');
 });
 
 test('unisce lo stesso cantiere raccontato da Telegram e dal feed', () => {

@@ -60,7 +60,7 @@
 
   function scadenza(valore) {
     const t = testo(valore).replace(/\s+/g, ' ');
-    // «fino al 13 dicembre», «entro il 13», «dal 1 al 13 dicembre».
+    // «fino al 13 dicembre», «entro il 13 dicembre», «dal 1 al 13 dicembre».
     const trovato = new RegExp('\\b(?:fino\\s+a(?:ll?[\'’]?)?|entro)\\s*(?:il\\s+)?' + DATA, 'i').exec(t) ||
       new RegExp('\\bdal\\s+\\d{1,2}(?:\\s+(?:gennaio|febbraio|marzo|aprile|maggio|giugno|luglio|agosto|settembre|ottobre|novembre|dicembre))?\\s+al\\s+' + DATA, 'i').exec(t);
     if (!trovato) return '';
@@ -69,7 +69,8 @@
     if (mese < 0 || giorno < 1 || giorno > 31) return '';
     const anno = trovato[3] ? parseInt(trovato[3], 10) : new Date().getFullYear();
     const data = new Date(anno, mese, giorno);
-    if (Number.isNaN(data.getTime())) return '';
+    if (Number.isNaN(data.getTime()) || data.getFullYear() !== anno ||
+        data.getMonth() !== mese || data.getDate() !== giorno) return '';
     return data.getFullYear() + '-' + String(data.getMonth() + 1).padStart(2, '0') +
       '-' + String(data.getDate()).padStart(2, '0');
   }
@@ -111,22 +112,23 @@
    * un terzo delle parole: meglio un doppione che due avvisi diversi fusi.
    */
   function unisciDoppioni(voci) {
-    const tenute = [];
+    const gruppi = [];
     voci.forEach((voce) => {
       const luogo = localita(voce.titolo + ' ' + voce.sommario);
-      const doppia = luogo ? tenute.find((altra) => altra.luogo === luogo &&
-        Math.abs(altra.istante - voce.istante) <= 4 * 86400000 &&
-        somiglianza(altra.titolo + ' ' + altra.sommario, voce.titolo + ' ' + voce.sommario) >= 0.34) : null;
+      const doppia = luogo ? gruppi.find((altra) => altra.luogo === luogo &&
+        Math.abs(altra.voce.istante - voce.istante) <= 4 * 86400000 &&
+        somiglianza(altra.voce.titolo + ' ' + altra.voce.sommario,
+          voce.titolo + ' ' + voce.sommario) >= 0.34) : null;
       if (!doppia) {
-        tenute.push(Object.assign({}, voce, { luogo: luogo }));
+        gruppi.push({ voce: voce, luogo: luogo });
         return;
       }
       // Resta la voce più recente, con le linee lette da entrambi i testi.
-      doppia.testoUnito = (doppia.testoUnito || doppia.titolo + ' ' + doppia.sommario) + ' ' +
-        voce.titolo + ' ' + voce.sommario;
-      doppia.sommario = doppia.sommario || voce.sommario;
+      doppia.voce.testoUnito = (doppia.voce.testoUnito ||
+        doppia.voce.titolo + ' ' + doppia.voce.sommario) + ' ' + voce.titolo + ' ' + voce.sommario;
+      doppia.voce.sommario = doppia.voce.sommario || voce.sommario;
     });
-    return tenute;
+    return gruppi.map((gruppo) => gruppo.voce);
   }
 
   /** Solo https verso il canale Telegram o un dominio TPER. */

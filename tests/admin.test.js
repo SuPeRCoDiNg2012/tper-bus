@@ -220,3 +220,175 @@ test('una notifica senza titolo non parte', async () => {
   assert.equal(risposta.status, 400);
   assert.equal((await risposta.json()).errore, 'titolo');
 });
+
+test('la configurazione pubblica si salva, si normalizza e non espone segreti', async () => {
+  const env = { PUSH_KV: kvFinta({}), ADMIN_PASSWORD: PASSWORD };
+  const vuota = await Worker.fetch(chiamata('GET', '/config-app'), env);
+  assert.equal(vuota.status, 200);
+  const base = await vuota.json();
+  assert.equal(base.banner.attivo, false);
+  assert.equal(base.funzioni.notizie, true);
+  assert.equal(base.predefiniti.tema, 'auto');
+  assert.equal(base.aggiornato, null);
+
+  const salva = await Worker.fetch(chiamata('PUT', '/admin/config', {
+    password: PASSWORD,
+    corpo: {
+      config: {
+        banner: {
+          attivo: true,
+          testo: 'Linea 20 deviata domenica.',
+          etichetta: 'Servizio',
+          tipo: 'avviso',
+          link: 'https://www.tper.it/avvisi'
+        },
+        manutenzione: { attiva: true, testo: 'Dati in aggiornamento', finoA: '18:00' },
+        funzioni: { notizie: false, serviziSpeciali: false },
+        predefiniti: { tema: 'scuro', testo: 'molto-grande', contrasto: 'alto' },
+        segreto: 'non deve uscire'
+      }
+    }
+  }), env);
+  assert.equal(salva.status, 200);
+  const salvata = (await salva.json()).config;
+  assert.ok(salvata.aggiornato > 0);
+  assert.equal(salvata.banner.tipo, 'avviso');
+  assert.equal(salvata.funzioni.notizie, false);
+  assert.equal(salvata.funzioni.voce, true, 'le funzioni non indicate restano accese');
+  assert.equal(salvata.predefiniti.testo, 'molto-grande');
+  assert.equal(salvata.segreto, undefined);
+
+  const pubblica = await Worker.fetch(chiamata('GET', '/config-app'), env);
+  assert.equal(pubblica.status, 200);
+  const letta = await pubblica.json();
+  assert.equal(letta.banner.testo, 'Linea 20 deviata domenica.');
+  assert.equal(letta.manutenzione.attiva, true);
+  assert.equal(letta.funzioni.serviziSpeciali, false);
+
+  const linkRotondo = await Worker.fetch(chiamata('PUT', '/admin/config', {
+    password: PASSWORD,
+    corpo: { banner: { attivo: true, testo: 'Prova', link: 'javascript:alert(1)' } }
+  }), env);
+  assert.equal(linkRotondo.status, 200);
+  assert.equal((await linkRotondo.json()).config.banner.link, '');
+});
+
+test('i servizi speciali conservano i campi della fermata di destinazione', async () => {
+  const env = { PUSH_KV: kvFinta({}), ADMIN_PASSWORD: PASSWORD };
+  const servizio = servizioValido({
+    destination: 'Polo Nord',
+    origin: 'Bologna',
+    originStop: '100',
+    keywords: ['babbo natale', 'trenino'],
+    stops: ['100', '200'],
+    destinationStop: {
+      id: 'POLO-NORD',
+      nome: 'Polo Nord',
+      tipo: 'treno',
+      zona: '000',
+      lat: 66.5,
+      lon: 25.7,
+      indirizzo: 'Via della Neve'
+    }
+  });
+  const salva = await Worker.fetch(chiamata('PUT', '/admin/servizi', {
+    password: PASSWORD,
+    corpo: { servizi: [servizio] }
+  }), env);
+  assert.equal(salva.status, 200);
+  const pubblico = await Worker.fetch(chiamata('GET', '/servizi'), env);
+  const dati = await pubblico.json();
+  const letto = dati.servizi[0];
+  assert.equal(letto.destination, 'Polo Nord');
+  assert.deepEqual(letto.keywords, ['babbo natale', 'trenino']);
+  assert.deepEqual(letto.stops, ['100', '200']);
+  assert.equal(letto.destinationStop.nome, 'Polo Nord');
+  assert.equal(letto.destinationStop.tipo, 'treno');
+  assert.equal(letto.destinationStop.speciale, true);
+
+  const rotta = await Worker.fetch(chiamata('PUT', '/admin/servizi', {
+    password: PASSWORD,
+    corpo: { servizi: [servizioValido({ destinationStop: { id: 'X', nome: '', lat: 1, lon: 2 } })] }
+  }), env);
+  assert.equal(rotta.status, 400, 'una fermata senza nome va rifiutata');
+
+  const vuoto = await Worker.fetch(chiamata('PUT', '/admin/servizi', {
+    password: PASSWORD,
+    corpo: { servizi: [] }
+  }), env);
+  assert.equal(vuoto.status, 200);
+  const senza = await Worker.fetch(chiamata('GET', '/servizi'), env);
+  assert.deepEqual((await senza.json()).servizi, []);
+});
+
+test('il quadro aggrega iscritti, consegne e preferiti senza esporre chiavi', async () => {
+  const adesso = Date.now();
+  const kv = kvFinta({
+    'sub:uno': JSON.stringify({
+      creato: adesso - 2 * 24 * 3600 * 1000,
+      consegne: 4,
+      ultimoInvio: adesso - 3600 * 1000,
+      promemoria: [{}, {}],
+      preferiti: { linee: ['25', '27'], fermate: ['100'] }
+    }),
+    'sub:due': JSON.stringify({
+      creato: adesso - 20 * 24 * 3600 * 1000,
+      consegne: 1,
+      ultimoErrore: 'rete',
+      promemoria: [{}, {}, {}],
+      preferiti: { linee: ['25'], fermate: ['100', '200'] }
+    }),
+    'sub:tre': JSON.stringify({ creato: adesso, consegne: 0, promemoria: [] })
+  });
+  const env = { PUSH_KV: kv, ADMIN_PASSWORD: PASSWORD, ORIGIN: '' };
+  const risposta = await Worker.fetch(chiamata('GET', '/admin/quadro', { password: PASSWORD }), env);
+  assert.equal(risposta.status, 200);
+  const quadro = await risposta.json();
+  assert.equal(quadro.push.iscritti, 3);
+  assert.equal(quadro.push.letti, 3);
+  assert.equal(quadro.push.campione, false);
+  assert.equal(quadro.push.conPromemoria, 2);
+  assert.equal(quadro.push.promemoria, 5);
+  assert.equal(quadro.push.consegne, 5);
+  assert.equal(quadro.push.conErrori, 1);
+  assert.equal(quadro.push.senzaInvii, 1);
+  assert.equal(quadro.push.nuovi7, 2);
+  assert.equal(quadro.push.nuovi30, 3);
+  assert.equal(quadro.push.linee[0].nome, '25');
+  assert.equal(quadro.push.linee[0].n, 2);
+  assert.equal(quadro.push.fermate[0].nome, '100');
+  assert.equal(quadro.push.fermate[0].n, 2);
+  assert.ok(quadro.push.giorni.length >= 14);
+  assert.equal(quadro.sistema.admin, true);
+  assert.equal(quadro.dati.data, null);
+  assert.equal(JSON.stringify(quadro).indexOf('sub:'), -1, 'le chiavi KV non escono dal Worker');
+});
+
+test('lo storico notifiche si aggiunge, si legge e si può svuotare', async () => {
+  const env = { PUSH_KV: kvFinta({}), ADMIN_PASSWORD: PASSWORD };
+  const aggiungi = await Worker.fetch(chiamata('POST', '/admin/notifiche', {
+    password: PASSWORD,
+    corpo: { titolo: 'Prova', corpo: 'Testo', inviati: 12, falliti: 1, linea: '25' }
+  }), env);
+  assert.equal(aggiungi.status, 200);
+  const elenco = (await aggiungi.json()).notifiche;
+  assert.equal(elenco.length, 1);
+  assert.equal(elenco[0].titolo, 'Prova');
+  assert.equal(elenco[0].inviati, 12);
+  assert.ok(elenco[0].quando > 0);
+
+  const senzaTitolo = await Worker.fetch(chiamata('POST', '/admin/notifiche', {
+    password: PASSWORD,
+    corpo: { corpo: 'Solo testo' }
+  }), env);
+  assert.equal(senzaTitolo.status, 400);
+
+  const letto = await Worker.fetch(chiamata('GET', '/admin/notifiche', { password: PASSWORD }), env);
+  assert.equal((await letto.json()).notifiche.length, 1);
+
+  const svuota = await Worker.fetch(chiamata('DELETE', '/admin/notifiche', { password: PASSWORD }), env);
+  assert.equal(svuota.status, 200);
+  assert.deepEqual((await svuota.json()).notifiche, []);
+  const dopo = await Worker.fetch(chiamata('GET', '/admin/notifiche', { password: PASSWORD }), env);
+  assert.deepEqual((await dopo.json()).notifiche, []);
+});

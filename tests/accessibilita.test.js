@@ -94,6 +94,38 @@ test('dettagli stazione: elenchi e Sala Blu restano opzionali', () => {
   assert.equal(Accessibilita.stepFreePronto({ schema: 2, fermate: [pulito] }), false);
 });
 
+test('tratta: una fermata senza dato non viene spacciata per accessibile', () => {
+  const dati = Accessibilita.normalizza({ schema: 2, fermate: [recordValido] });
+  const soloUna = Accessibilita.tratta(Accessibilita.record(dati, 'F1'), null);
+  // La tratta intera non è verificata: il livello resta sconosciuto, con la
+  // copertura parziale che dice quante fermate sono note.
+  assert.equal(soloUna.livello, 'sconosciuto');
+  assert.equal(soloUna.copertura, 'parziale');
+  assert.equal(soloUna.noti, 1);
+  assert.equal(soloUna.a, null);
+  assert.equal(Accessibilita.tratta(null, null), null);
+});
+
+test('tratta: vince il livello peggiore fra salita e discesa', () => {
+  const dati = Accessibilita.normalizza({
+    schema: 2,
+    fermate: [
+      recordValido,
+      Object.assign({}, recordValido, { id: 'F2', livello: 'parziale' }),
+      Object.assign({}, recordValido, { id: 'F3', livello: 'non-accessibile' })
+    ]
+  });
+  const parziale = Accessibilita.tratta(Accessibilita.record(dati, 'F1'), Accessibilita.record(dati, 'F2'));
+  assert.equal(parziale.livello, 'parziale');
+  assert.equal(parziale.copertura, 'completa');
+  assert.equal(parziale.etichetta, 'Parzialmente accessibile');
+  const nonAccessibile = Accessibilita.tratta(Accessibilita.record(dati, 'F1'), Accessibilita.record(dati, 'F3'));
+  assert.equal(nonAccessibile.livello, 'non-accessibile');
+  // Le due fonti coincidono: la tratta può mostrarle insieme.
+  assert.equal(nonAccessibile.fonte, 'Comune di Bologna');
+  assert.equal(nonAccessibile.verificato, '2026-11-30');
+});
+
 test('copertura e link di segnalazione sono calcolabili', () => {
   const dati = Accessibilita.normalizza({ schema: 2, fermate: [recordValido] });
   const copertura = Accessibilita.copertura(dati, ['F1', 'F2']);
