@@ -368,6 +368,16 @@
   }
   let mappa = null;
   let mappa3d = false;
+  // La mappa parte pulita: le fermate compaiono alla prima ricerca o al primo
+  // tocco, non come una distesa di cerchi sopra la ricerca.
+  let mappaEsplorata = false;
+  // Il primo tocco sulla mappa scopre le fermate: il gestore registrato
+  // subito dopo la creazione della mappa lo intercetta anche prima che il
+  // resto dell'app abbia finito di caricare i dati.
+  let primoTapMappa = false;
+  // I filtri delle fermate vanno riapplicati quando lo stile finisce di
+  // caricare: durante il caricamento MapLibre può non accettarli.
+  let visibilitaDaAggiornare = false;
   let timerScala = null;
   const marker = { partenza: null, destinazione: null, fermata: null };
   let statoSheet = 'meta';
@@ -2145,7 +2155,7 @@
       ? 'Fermata selezionata'
       : (ruolo === 'partenza' ? 'Fermata di partenza' : 'Fermata di destinazione'));
     elemento.innerHTML = Icone.svg('map-pin-pieno', 34, '', {
-      fill: ruolo === 'destinazione' ? '#1A1A1A' : '#C1121F',
+      fill: ruolo === 'destinazione' ? (temaScuro() ? '#F3F3F3' : '#1A1A1A') : '#C1121F',
       stroke: '#fff',
       strokeWidth: 1.3
     });
@@ -2170,6 +2180,16 @@
     return document.documentElement.getAttribute('data-tema') === 'scuro' ? STILE_MAPPA_SCURO : STILE_MAPPA_CHIARO;
   }
 
+  function temaScuro() {
+    return document.documentElement.getAttribute('data-tema') === 'scuro';
+  }
+
+  // Il blu della posizione non è il rosso del marchio: sulle mappe è il colore
+  // che dice «sei qui». In tema scuro sale di luminosità per restare visibile.
+  function coloreUtente() {
+    return temaScuro() ? '#5AA7FF' : '#1A73E8';
+  }
+
   function cambiaStileMappa() {
     const nuovo = stileMappa();
     if (!mappa || nuovo === stileAttuale) return;
@@ -2191,7 +2211,8 @@
   function mostraAvvisoMappa(testo) {
     const avviso = $('mappa-avviso');
     if (!avviso) return;
-    avviso.textContent = testo;
+    avviso.innerHTML = Icone.svg('triangle-alert', 16) +
+      '<span class="avviso-app-testo">' + esc(testo) + '</span>';
     avviso.hidden = false;
     if (timerAvvisoMappa) clearTimeout(timerAvvisoMappa);
     timerAvvisoMappa = setTimeout(() => { avviso.hidden = true; }, 12000);
@@ -2224,6 +2245,13 @@
       attributionControl: false,
       dragRotate: false,
       pitchWithRotate: false
+    });
+    mappa.on('click', () => {
+      if (mappaEsplorata) return;
+      mappaEsplorata = true;
+      primoTapMappa = true;
+      aggiornaVisibilitaFermate();
+      setTimeout(() => { primoTapMappa = false; }, 0);
     });
     let mappaPronta = false;
     // Un errore di una tessera mentre lo stile sta ancora arrivando non
@@ -2478,34 +2506,42 @@
   }
 
   function aggiornaVisibilitaFermate() {
-    // Prima che lo stile sia pronto i layer non esistono ancora: un
-    // setLayoutProperty qui fermava il menu e le altre azioni all'avvio.
-    if (!mappa || !mappa.isStyleLoaded()) return;
+    // Prima che lo stile sia pronto i layer non esistono ancora: se lo stile
+    // sta caricando si riprova al primo idle. I filtri, non la proprietà
+    // visibility, accendono e spengono i gruppi: setLayoutProperty durante un
+    // aggiornamento dello stile può fallire dentro MapLibre.
+    if (!mappa) return;
+    if (!mappa.isStyleLoaded()) {
+      visibilitaDaAggiornare = true;
+      return;
+    }
+    visibilitaDaAggiornare = false;
     try {
-    // Sulla scheda di una fermata le altre fermate sono rumore: resta solo il
-    // pin di quella scelta, oltre ai bus in arrivo.
-    // fermate-punti rimangono sempre visibili per permettere di cliccare le fermate,    // mentre fermate-nomi si nascondono in orari per ridurre il rumore.
-    const sola = vistaAttiva === 'orari' && !navigazione.attiva;
-    // fermate-punti: visibili eccetto quando in orari senza percorso selezionato
-    const visibiliPunti = !navigazione.attiva && !(sel.partenza && sel.destinazione) && !sola;
-    // fermate-nomi: si nascondono in orari per ridurre il rumore
-    const visibiliNomi = !navigazione.attiva && !(sel.partenza && sel.destinazione) && !sola;
-    ['fermate-punti'].forEach((id) => {
-      if (mappa.getLayer(id)) mappa.setLayoutProperty(id, visibiliPunti ? 'visible' : 'none');
-    });
-    ['fermate-nomi'].forEach((id) => {
-      if (mappa.getLayer(id)) mappa.setLayoutProperty(id, visibiliNomi ? 'visible' : 'none');
-    });
-    // Con l'overlay delle zone acceso i cerchi dei raggruppamenti coprono    // proprio le aree che si vogliono leggere: restano le fermate singole,
-    // non i gruppi.    const voceZone = $('menu-zone');
-    const cluster = visibiliPunti && !(voceZone && voceZone.checked) ? 'visible' : 'none';
-    ['fermate-cluster', 'fermate-cluster-numero'].forEach((id) => {
-      if (mappa.getLayer(id)) mappa.setLayoutProperty(id, 'visibility', cluster);
-    });
+      // Sulla scheda di una fermata le altre fermate sono rumore: resta solo
+      // il pin di quella scelta, oltre ai bus in arrivo. Prima della prima
+      // ricerca la mappa è solo lo sfondo: niente fermate.
+      const sola = vistaAttiva === 'orari' && !navigazione.attiva;
+      const esplorata = mappaEsplorata;
+      const visibili = esplorata && !navigazione.attiva &&
+        !(sel.partenza && sel.destinazione) && !sola;
+      const filtroFermate = visibili
+        ? ['!', ['has', 'point_count']]
+        : ['==', ['get', 'point_count'], -1];
+      if (mappa.getLayer('fermate-punti')) mappa.setFilter('fermate-punti', filtroFermate);
+      if (mappa.getLayer('fermate-nomi')) mappa.setFilter('fermate-nomi', filtroFermate);
+      // Con l'overlay delle zone acceso i cerchi dei raggruppamenti coprono
+      // proprio le aree che si vogliono leggere: restano le fermate singole.
+      const voceZone = $('menu-zone');
+      const clusterVisibile = visibili && !(voceZone && voceZone.checked);
+      const filtroCluster = clusterVisibile
+        ? ['has', 'point_count']
+        : ['==', ['get', 'point_count'], -1];
+      ['fermate-cluster', 'fermate-cluster-numero'].forEach((id) => {
+        if (mappa.getLayer(id)) mappa.setFilter(id, filtroCluster);
+      });
     } catch (errore) {
-      // Lo stile può cambiare mentre si itera (tema, ricarica, primo avvio):
-      // un layer senza stato non deve fermare menu e azioni. Si riprova al
-      // prossimo disegno, quando lo stile è stabile.
+      // Lo stile può cambiare mentre si itera: si riprova al prossimo idle.
+      visibilitaDaAggiornare = true;
     }
     aggiornaPinFermataScelta();
   }
@@ -2528,6 +2564,9 @@
         geometry: { type: 'Point', coordinates: [f.lon, f.lat] }
       }));
     sorgente.setData({ type: 'FeatureCollection', features: features });
+    // I layer nascono nascosti: se la mappa è già stata esplorata, le fermate
+    // devono comparire appena i dati arrivano, senza aspettare un altro tocco.
+    aggiornaVisibilitaFermate();
   }
 
   /* --- Zone tariffarie ----------------------------------------------------
@@ -2757,6 +2796,8 @@
   }
 
   function mostraZone(attivo) {
+    const legenda = $('legenda-zone');
+    if (legenda) legenda.hidden = !attivo;
     if (!mappa) return;
     // Il controllo su isStyleLoaded() da solo è troppo severo: con una tile
     // lenta la mappa è già disegnata ma l'evento load non arriva mai. Se lo
@@ -2775,7 +2816,7 @@
       return;
     }
     if (mappa.getLayer('zone-fill')) {
-      ['zone-fill', 'zone-bordo', 'zone-urbana-fill', 'zone-urbana-bordo', 'zone-fill-scelta', 'zone-bordo-scelta', 'zone-etichette', 'zone-etichette-extra'].forEach((id) => {
+      ['zone-fill', 'zone-bordo', 'zone-urbana-fill', 'zone-urbana-bordo', 'zone-fill-scelta', 'zone-bordo-scelta', 'zone-etichette', 'zone-etichette-extra', 'zone-etichette-scelta'].forEach((id) => {
         if (mappa.getLayer(id)) mappa.setLayoutProperty(id, 'visibility', attivo ? 'visible' : 'none');
       });
       if (!attivo) spegniZonaScelta();
@@ -2823,7 +2864,7 @@
         source: 'zone-urbana',
         minzoom: 9.5,
         paint: {
-          'fill-color': ['match', ['get', 'famiglia'], 'urbana', '#C1121F', '#6B6B6B'],
+          'fill-color': ['match', ['get', 'famiglia'], 'urbana', '#C1121F', '#C25B4A'],
           'fill-opacity': ['match', ['get', 'famiglia'], 'urbana', 0.14, 0.06]
         }
       }, sotto);
@@ -2834,7 +2875,7 @@
         minzoom: 9.5,
         layout: { 'line-join': 'round' },
         paint: {
-          'line-color': ['match', ['get', 'famiglia'], 'urbana', '#C1121F', '#6B6B6B'],
+          'line-color': ['match', ['get', 'famiglia'], 'urbana', '#C1121F', '#C25B4A'],
           'line-width': ['match', ['get', 'famiglia'], 'urbana', 2, 1.2],
           'line-opacity': ['match', ['get', 'famiglia'], 'urbana', 0.9, 0.65]
         }
@@ -2849,7 +2890,7 @@
         type: 'fill',
         source: 'zone-scelta',
         paint: {
-          'fill-color': ['match', ['get', 'famiglia'], 'urbana', '#C1121F', '#6B6B6B'],
+          'fill-color': ['match', ['get', 'famiglia'], 'urbana', '#C1121F', 'extraurbana', '#6B6B6B', '#C25B4A'],
           'fill-opacity': 0.16
         }
       }, sotto);
@@ -2859,23 +2900,42 @@
         source: 'zone-scelta',
         layout: { 'line-join': 'round' },
         paint: {
-          'line-color': ['match', ['get', 'famiglia'], 'urbana', '#C1121F', '#6B6B6B'],
+          'line-color': ['match', ['get', 'famiglia'], 'urbana', '#C1121F', 'extraurbana', '#6B6B6B', '#C25B4A'],
           'line-width': 2.5,
           'line-opacity': 0.95
         }
       }, sotto);
+      // La zona toccata tiene il suo numero sopra il velo, anche quando le
+      // altre etichette si nascondono per non coprirsi.
+      mappa.addLayer({
+        id: 'zone-etichette-scelta',
+        type: 'symbol',
+        source: 'zone-scelta',
+        layout: {
+          'text-field': ['get', 'zona'],
+          'text-font': ['Noto Sans Regular'],
+          'text-size': 15,
+          'text-allow-overlap': true
+        },
+        paint: {
+          'text-color': ['match', ['get', 'famiglia'], 'urbana', '#C1121F', 'extraurbana', '#6B6B6B', '#C25B4A'],
+          'text-halo-color': '#FFFFFF',
+          'text-halo-width': 2
+        }
+      });
       mappa.addLayer({
         id: 'zone-etichette',
         type: 'symbol',
         source: 'zone-etichette',
-        minzoom: 9.5,
+        minzoom: 11.5,
         filter: ['!=', ['get', 'famiglia'], 'extraurbana'],
         layout: {
           'text-field': ['get', 'zona'],
           'text-font': ['Noto Sans Regular'],
-          'text-size': ['interpolate', ['linear'], ['zoom'], 9.5, 11, 11, 13, 14, 14],
+          'text-size': ['interpolate', ['linear'], ['zoom'], 11.5, 11, 14, 13],
           'text-allow-overlap': false,
-          'text-padding': 3
+          'text-optional': true,
+          'text-padding': 4
         },
         paint: {
           'text-color': ['match', ['get', 'famiglia'], 'urbana', '#C1121F', '#6B6B6B'],
@@ -2888,13 +2948,14 @@
         id: 'zone-etichette-extra',
         type: 'symbol',
         source: 'zone-etichette',
-        minzoom: 11,
+        minzoom: 12,
         filter: ['==', ['get', 'famiglia'], 'extraurbana'],
         layout: {
           'text-field': ['get', 'zona'],
           'text-font': ['Noto Sans Regular'],
-          'text-size': ['interpolate', ['linear'], ['zoom'], 11, 10, 14, 12],
+          'text-size': ['interpolate', ['linear'], ['zoom'], 12, 11, 14, 12],
           'text-allow-overlap': false,
+          'text-optional': true,
           'text-padding': 4
         },
         paint: {
@@ -2908,6 +2969,7 @@
       aggiornaVisibilitaFermate();
     } catch (errore) {
       mostraToast('Zone non disponibili con questi dati');
+      if (legenda) legenda.hidden = true;
       const voce = $('menu-zone');
       if (voce) voce.checked = false;
     }
@@ -2949,9 +3011,9 @@
   const ICONA_PIN_FERMATA = 'pin-fermata';
   const ICONA_PIN_TRENO = 'pin-fermata-treno';
 
-  // Il segno della fermata è un cerchio morbido, non una goccia con la punta:
-  // niente linee rette, ombra appena accennata e lo stesso rosso del marchio.
-  // I treni usano la variante scura.
+  // Il segno della fermata è un cerchio morbido, non una goccia con la punta.
+  // Le fermate normali sono neutre: il rosso resta per quella scelta. I treni
+  // usano la variante scura (chiara in tema scuro).
   function immaginePinFermata(treno) {
     const scala = 2;
     const lato = 26;
@@ -2963,7 +3025,10 @@
     ctx.scale(scala, scala);
     const centro = lato / 2;
     const raggio = 9.1;
-    const colore = treno ? '#1A1A1A' : '#C1121F';
+    const scuro = temaScuro();
+    const colore = treno
+      ? (scuro ? '#F3F3F3' : '#1A1A1A')
+      : (scuro ? '#C9C9C9' : '#5F5F5F');
     // L'ombra sta solo sotto il disco: dà profondità senza disegnare un gambo.
     ctx.save();
     ctx.shadowColor = 'rgba(0, 0, 0, 0.26)';
@@ -2989,15 +3054,17 @@
 
   function creaLivelliPercorso() {
     const vuoto = { type: 'FeatureCollection', features: [] };
+    const scuro = temaScuro();
+    const bluUtente = coloreUtente();
     // Precisione del GPS: sta sotto tutto, è solo un alone.
     mappa.addSource('utente', { type: 'geojson', data: vuoto });
     mappa.addLayer({
       id: 'utente-precisione', type: 'fill', source: 'utente',
-      paint: { 'fill-color': '#C1121F', 'fill-opacity': 0.10 }
+      paint: { 'fill-color': bluUtente, 'fill-opacity': 0.10 }
     });
     mappa.addLayer({
       id: 'utente-precisione-bordo', type: 'line', source: 'utente',
-      paint: { 'line-color': '#C1121F', 'line-opacity': 0.35, 'line-width': 1 }
+      paint: { 'line-color': bluUtente, 'line-opacity': 0.35, 'line-width': 1 }
     });
     // Fermate: sotto i livelli del percorso, così il tracciato resta sopra.
     // A zoom basso si raggruppano in un cerchio con il numero di fermate.
@@ -3005,32 +3072,32 @@
       type: 'geojson',
       data: vuoto,
       cluster: true,
-      clusterRadius: 44,
+      clusterRadius: 38,
       clusterMaxZoom: 14
     });
     mappa.addLayer({
       id: 'fermate-cluster',
       type: 'circle',
       source: 'fermate-mappa',
-      filter: ['has', 'point_count'],
+      filter: mappaEsplorata ? ['has', 'point_count'] : ['==', ['get', 'point_count'], -1],
       paint: {
-        'circle-color': '#FFFFFF',
-        'circle-radius': ['step', ['get', 'point_count'], 15, 25, 19, 120, 24],
-        'circle-stroke-color': '#C1121F',
-        'circle-stroke-width': 2
+        'circle-color': scuro ? '#1F1F1F' : '#F4F4F4',
+        'circle-radius': ['step', ['get', 'point_count'], 13, 25, 16, 120, 20],
+        'circle-stroke-color': scuro ? '#8C8C8C' : '#9A9A9A',
+        'circle-stroke-width': 1.5
       }
     });
     mappa.addLayer({
       id: 'fermate-cluster-numero',
       type: 'symbol',
       source: 'fermate-mappa',
-      filter: ['has', 'point_count'],
+      filter: mappaEsplorata ? ['has', 'point_count'] : ['==', ['get', 'point_count'], -1],
       layout: {
         'text-field': ['get', 'point_count_abbreviated'],
         'text-font': ['Noto Sans Regular'],
-        'text-size': 12
+        'text-size': 11
       },
-      paint: { 'text-color': '#1A1A1A' }
+      paint: { 'text-color': scuro ? '#E6E6E6' : '#4A4A4A' }
     });
     [[ICONA_PIN_FERMATA, false], [ICONA_PIN_TRENO, true]].forEach(([nome, treno]) => {
       if (mappa.hasImage(nome)) return;
@@ -3045,7 +3112,7 @@
       type: 'symbol',
       source: 'fermate-mappa',
       minzoom: 12.5,
-      filter: ['!', ['has', 'point_count']],
+      filter: mappaEsplorata ? ['!', ['has', 'point_count']] : ['==', ['get', 'point_count'], -1],
       layout: {
         'icon-image': ['case', ['==', ['get', 'treno'], 1], ICONA_PIN_TRENO, ICONA_PIN_FERMATA],
         'icon-anchor': 'center',
@@ -3061,7 +3128,7 @@
       type: 'circle',
       source: 'fermate-mappa',
       minzoom: 12.5,
-      filter: ['!', ['has', 'point_count']],
+      filter: mappaEsplorata ? ['!', ['has', 'point_count']] : ['==', ['get', 'point_count'], -1],
       paint: {
         'circle-radius': ['interpolate', ['linear'], ['zoom'], 12.5, 3.2, 16, 7],
         'circle-color': ['case', ['==', ['get', 'treno'], 1], '#1A1A1A', '#FFFFFF'],
@@ -3074,7 +3141,7 @@
       type: 'symbol',
       source: 'fermate-mappa',
       minzoom: 15.5,
-      filter: ['!', ['has', 'point_count']],
+      filter: mappaEsplorata ? ['!', ['has', 'point_count']] : ['==', ['get', 'point_count'], -1],
       layout: {
         'text-field': ['get', 'nome'],
         'text-font': ['Noto Sans Regular'],
@@ -3085,8 +3152,8 @@
         'text-padding': 4
       },
       paint: {
-        'text-color': '#1A1A1A',
-        'text-halo-color': '#FFFFFF',
+        'text-color': scuro ? '#F3F3F3' : '#1A1A1A',
+        'text-halo-color': scuro ? '#121212' : '#FFFFFF',
         'text-halo-width': 1.2
       }
     });
@@ -5757,6 +5824,9 @@
   // duplica il pannello, lo sostituisce mentre si sceglie.
   function apriCerca(ruolo) {
     campoAttivo = ruolo;
+    // Aprire la ricerca è il primo gesto utile: le fermate possono comparire.
+    mappaEsplorata = true;
+    aggiornaVisibilitaFermate();
     const schermo = $('cerca');
     const input = campoRicerca(ruolo);
     if (!schermo || !input) return;
@@ -5933,6 +6003,7 @@
     // Una nuova scelta è una nuova ricerca: il riepilogo va riportato a fuoco
     // quando arriva il risultato, anche se la chiave coincide con la precedente.
     ultimaChiaveRiepilogo = '';
+    mappaEsplorata = true;
     if (navigazione.attiva) fermaNavigazione(true);
     // Una scelta dal PEEK della fermata diventa un viaggio: il PEEK non deve
     // restare sopra il pannello appena appare il percorso.
@@ -5948,6 +6019,7 @@
     const daOverlay = overlayStoria;
     chiudiOverlay(daOverlay ? { daStoria: true } : undefined);
     aggiornaMarker();
+    aggiornaVisibilitaFermate();
     salvaTratta();
     // Una voce di cronologia per ogni scelta: il tasto indietro ripristina la
     // ricerca di prima (solo partenza, oppure il viaggio precedente).
@@ -8030,7 +8102,8 @@
       return;
     }
     const messaggio = StatoServizi.messaggio(riepilogo);
-    box.textContent = messaggio;
+    box.innerHTML = Icone.svg('triangle-alert', 16) +
+      '<span class="avviso-app-testo">' + esc(messaggio) + '</span>';
     box.hidden = !messaggio;
   }
 
@@ -10272,28 +10345,35 @@
     mostraToast('Nessuna corsa nelle prossime 24 ore.');
   }
 
+  function avvisoApp(tipo, contenuto) {
+    const icone = { info: 'info', attenzione: 'triangle-alert', errore: 'circle-x', ok: 'circle-check' };
+    return '<div class="avviso-app avviso-app-' + tipo + '"' +
+      (tipo === 'errore' ? ' role="alert"' : ' role="status"') + '>' +
+      Icone.svg(icone[tipo] || 'info', 16) +
+      '<div class="avviso-app-testo">' + contenuto + '</div></div>';
+  }
+
   function htmlStatoPercorso() {
     if (routing.stato === 'caricamento' || routing.stato === 'idle') {
       return '<div class="schema" aria-busy="true"><span></span><span></span><span></span></div>';
     }
     if (routing.stato === 'errore') {
-      // Una riga, non un banner: il percorso non c'è, ma l'app resta usabile.
-      return '<div class="box">Dati non aggiornati · ' +
-        '<button type="button" class="link" data-azione="riprova-percorso" style="min-height:0;padding:0">riprova</button>' +
-        (routing.errore ? '<span class="micro" style="margin:6px 0 0">' + esc(routing.errore) + '</span>' : '') + '</div>';
+      return avvisoApp('attenzione', 'Dati non aggiornati.' +
+        (routing.errore ? ' <span class="micro">' + esc(routing.errore) + '</span>' : '') +
+        '<button type="button" class="avviso-app-azione" data-azione="riprova-percorso">Riprova</button>');
     }
     if (routing.stato === 'piedi') {
-      return '<div class="box">Ci arrivi a piedi: ' + routing.piedi.metri + ' m, circa ' + routing.piedi.minuti + ' min.' +
+      return avvisoApp('info', 'Ci arrivi a piedi: ' + routing.piedi.metri + ' m, circa ' + routing.piedi.minuti + ' min.' +
         (routing.opzioni && routing.opzioni.length
-          ? '<div style="margin-top:10px"><button type="button" class="btn btn-tenue" data-azione="torna-bus">Mostra il bus</button></div>'
-          : '') + '</div>';
+          ? '<button type="button" class="avviso-app-azione" data-azione="torna-bus">Mostra il bus</button>'
+          : ''));
     }
     if (routing.stato === 'messaggio') {
       const codice = routing.esito && routing.esito.errore;
       const testo = codice === 'senza-orari'
         ? 'Nessuna fermata con orari entro ' + camminata + ' min a piedi. Prova ad aumentare i minuti a piedi.'
         : 'Percorso non disponibile per queste fermate.';
-      return '<div class="box">' + esc(testo) + '</div>';
+      return avvisoApp('info', esc(testo));
     }
     if (routing.stato === 'nessuno') {
       const testo = routing.modo === 'arrivo'
@@ -10305,12 +10385,12 @@
         ? ' Il massimo è ' + massimo + (massimo === 1 ? ' cambio' : ' cambi') + ': prova ad aumentarlo.'
         : '';
       const evitate = lineeEvitate();
-      return '<div class="box">' + esc(testo + limite) +
+      return avvisoApp('info', esc(testo + limite) +
         (evitate.length
-          ? '<div class="micro" style="margin-top:6px">Stai evitando ' + esc(evitate.join(', ')) +
-            ': toglile dal menu → Linee da evitare per rivederle.</div>'
+          ? '<span class="micro">Stai evitando ' + esc(evitate.join(', ')) +
+            ': toglile dal menu → Linee da evitare per rivederle.</span>'
           : '') +
-        '<div style="margin-top:10px"><button type="button" class="btn btn-tenue" data-azione="prossima-corsa">Cerca la prossima corsa</button></div></div>';
+        '<button type="button" class="avviso-app-azione" data-azione="prossima-corsa">Cerca la prossima corsa</button>');
     }
     if (routing.stato === 'ok') {
       return htmlDettaglio(tariffaCorrente());
@@ -13634,6 +13714,13 @@
           ' title="Solo le corse in cui HelloBus dichiara la pedana. Le corse senza dato non sono un no.">' +
           Icone.svg('accessibility', 14) + ' Solo con pedana</button></div>'
         : '') + lineeSpecialiHTML(fermata);
+    if (!uniti.length && (live.caricamento || live.stato === 'idle')) {
+      const riga = '<div class="skeleton-arrivo"><span class="s-badge"></span>' +
+        '<span class="s-testo"><span class="s-riga"></span><span class="s-meta"></span></span>' +
+        '<span class="s-tempo"></span></div>';
+      return filtro + '<div class="skeleton-lista" role="status" aria-label="Caricamento arrivi" aria-busy="true">' +
+        riga + riga + riga + riga + '</div>';
+    }
     if (!uniti.length) {
       if (orariGiorno.pedana) {
         return filtro + '<div class="box">Nessuna corsa con pedana confermata. Le altre corse non dicono se la pedana c’è: togli il filtro per vederle.</div>';
@@ -13864,7 +13951,9 @@
     const destinazione = servizio.destination ? '→ ' + servizio.destination : servizio.name;
     const classi = 'badge-linea linea-badge servizio-badge' +
       (servizio.id === 'santa-express' ? ' santa-badge' : '');
-    const stile = ' style="--servizio-colore:' + esc(servizio.color || '#0B6B3A') + '"';
+    const coloreServizio = servizio.color || '#0B6B3A';
+    const stile = ' style="--servizio-colore:' + esc(coloreServizio) + ';color:' +
+      esc(Utilita.testoSuColore(coloreServizio, '#FFFFFF')) + '"';
     return '<button type="button" class="linea-riga" data-linea-arrivo="' + esc(servizio.name) + '"' +
       ' data-linea-fermata="' + esc(fermata.id) + '"' +
       ' data-linea-direzione="' + esc(servizio.destinationStop ? servizio.destinationStop.id : '') + '"' +
@@ -13885,7 +13974,9 @@
       linee.map((voce) => {
         const info = infoLineaFermata(fermata, voce.base);
         const colore = coloreLinea(voce.nome);
-        const stile = colore ? ' style="background:' + esc(colore[0]) + ';color:' + esc(colore[1] || '#fff') + '"' : '';
+        const stile = colore
+          ? ' style="background:' + esc(colore[0]) + ';color:' + esc(Utilita.testoSuColore(colore[0], colore[1])) + '"'
+          : '';
         const direzione = info && info.direzioni.length
           ? (info.prossima
             ? info.direzioni.filter((voceDirezione) => String(voceDirezione.id) === String(info.prossima.capolineaId))[0] || info.direzioni[0]
@@ -14295,7 +14386,9 @@
       elemento.tabIndex = 0;
       elemento.setAttribute('aria-label', 'Linea ' + linea + ', ' + quanti + ' minuti' +
         (direzione ? ', direzione ' + direzione : ''));
-      elemento.style.setProperty('--bus-colore', coloreTracciato(linea) || '#C1121F');
+      const colore = coloreTracciato(linea) || '#C1121F';
+      elemento.style.setProperty('--bus-colore', colore);
+      elemento.style.setProperty('--bus-testo', Utilita.testoSuColore(colore, '#FFFFFF'));
       // Sul bus solo linea, minuti e direzione: la posizione vera resta
       // nell'anello del marker e nell'etichetta per i lettori di schermo.
       const tag = document.createElement('span');
@@ -15845,6 +15938,8 @@
   }
 
   function vaiVicino() {
+    mappaEsplorata = true;
+    aggiornaVisibilitaFermate();
     if (!navigator.geolocation) {
       mostraToast('Geolocalizzazione non supportata da questo browser');
       return;
@@ -16903,10 +16998,27 @@
       // La pillola della zona segue la mappa, non il dito: si aggiorna quando
       // il trascinamento è finito.
       mappa.on('moveend', aggiornaZonaIndicatore);
+      mappa.on('idle', () => {
+        if (!visibilitaDaAggiornare) return;
+        // Fuori dal render: cambiare i filtri durante l'evento idle può
+        // incontrare lo stile a metà aggiornamento.
+        setTimeout(() => {
+          if (visibilitaDaAggiornare) aggiornaVisibilitaFermate();
+        }, 600);
+      });
       // Una fermata toccata apre la sua mini-card; un tocco sul vuoto chiude.
       // Un raggruppamento toccato si apre: lo zoom sale al punto in cui le
       // fermate che contiene si separano.
       mappa.on('click', (evento) => {
+        // Il primo tocco è già stato gestito dal listener registrato subito
+        // dopo la creazione della mappa: qui non si deve scegliere nulla.
+        if (primoTapMappa) { primoTapMappa = false; return; }
+        // Il primo tocco sulla mappa scopre le fermate; i successivi scelgono.
+        if (!mappaEsplorata) {
+          mappaEsplorata = true;
+          aggiornaVisibilitaFermate();
+          return;
+        }
         const gruppi = mappa.getLayer('fermate-cluster')
           ? mappa.queryRenderedFeatures(evento.point, { layers: ['fermate-cluster'] })
           : null;

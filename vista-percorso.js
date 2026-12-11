@@ -308,7 +308,7 @@
     e.tappe.forEach((tappa) => {
       const treno = tappa.tipo === 1 || tappa.tipo === 2;
       const stile = !treno && tappa.colore
-        ? ' style="background:' + esc(tappa.colore) + ';color:' + esc(tappa.coloreTesto || '#FFFFFF') + '"'
+        ? ' style="background:' + esc(tappa.colore) + ';color:' + esc(Utilita.testoSuColore(tappa.colore, tappa.coloreTesto)) + '"'
         : '';
       pezzi.push('<span class="opzione-linea' + (treno ? ' treno' : '') + '"' + stile + '>' + esc(tappa.linea) + '</span>');
     });
@@ -503,7 +503,7 @@
       const peopleMover = String(tappa.linea).toUpperCase() === 'MEX';
       // Il badge porta il colore ufficiale della linea, lo stesso del tracciato.
       const colore = !treno && tappa.colore
-        ? ' style="background:' + esc(tappa.colore) + ';color:' + esc(tappa.coloreTesto || '#FFFFFF') + '"'
+        ? ' style="background:' + esc(tappa.colore) + ';color:' + esc(Utilita.testoSuColore(tappa.colore, tappa.coloreTesto)) + '"'
         : '';
       html += '<div class="corsa">' +
         '<span class="corsa-badge' + (treno ? ' treno' : '') + '"' + colore + '>' + esc(tappa.linea) + '</span>' +
@@ -560,28 +560,35 @@
    */
   function esito(vista, etichetta) {
     if (vista.stato === 'idle' || vista.stato === 'caricamento') {
-      return '<div class="box-messaggio"><div class="scheletro"><span></span><span></span><span></span></div></div>';
+      return '<div class="schema" aria-busy="true"><span></span><span></span><span></span></div>';
     }
     if (vista.stato === 'errore') {
-      return '<div class="box-messaggio errore">Percorso non calcolato (' + esc(vista.errore) + '). Controlla la connessione.' +
-        '<button class="btn btn-secondario" data-azione="riprova-percorso">Riprova</button></div>';
+      return '<div class="avviso-app avviso-app-errore" role="alert">' +
+        Icone.svg('circle-x', 16) +
+        '<div class="avviso-app-testo"><span>Percorso non calcolato (' + esc(vista.errore) + '). Controlla la connessione.</span>' +
+        '<button type="button" class="avviso-app-azione" data-azione="riprova-percorso">Riprova</button></div></div>';
     }
     if (vista.stato === 'piedi') {
-      return '<div class="box-messaggio">Partenza e arrivo distano ' + vista.piedi.metri + ' m: ci arrivi a piedi in circa ' +
-        vista.piedi.minuti + ' min.</div>' + navigaHTML();
+      return '<div class="avviso-app avviso-app-info" role="status">' +
+        Icone.svg('info', 16) +
+        '<div class="avviso-app-testo"><span>Partenza e arrivo distano ' + vista.piedi.metri +
+        ' m: ci arrivi a piedi in circa ' + vista.piedi.minuti + ' min.</span></div></div>' + navigaHTML();
     }
     if (vista.stato === 'messaggio') {
       const codice = vista.esito && vista.esito.errore;
       let testo = 'Percorso non disponibile per queste fermate.';
       if (codice === 'senza-orari') testo = 'Nessuna fermata con orari entro ' + (vista.camminata || 10) + ' min a piedi: scegli una fermata bus vicina o aumenta i minuti a piedi.';
-      return '<div class="box-messaggio">' + esc(testo) + '</div>';
+      return '<div class="avviso-app avviso-app-info" role="status">' +
+        Icone.svg('info', 16) + '<div class="avviso-app-testo">' + esc(testo) + '</div></div>';
     }
     if (vista.stato === 'nessuno') {
       const testo = vista.modo === 'arrivo'
         ? 'Nessun viaggio arriva entro le ' + esc(vista.orario || '') + '.'
         : 'Nessun viaggio a quest\'ora: di domenica e in tarda serata i bus sono pochi.';
-      return '<div class="box-messaggio">' + testo +
-        '<button class="btn btn-secondario" data-azione="prova-domani">Prova domani alle 08:00</button></div>';
+      return '<div class="avviso-app avviso-app-info" role="status">' +
+        Icone.svg('info', 16) +
+        '<div class="avviso-app-testo"><span>' + testo + '</span>' +
+        '<button type="button" class="avviso-app-azione" data-azione="prova-domani">Prova domani alle 08:00</button></div></div>';
     }
 
     const opzioni = vista.opzioni && vista.opzioni.length ? vista.opzioni : [vista.esito];
