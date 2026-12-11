@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Amministrazione — Muovi Bologna</title>
+<title>Centro di controllo — Muovi Bologna</title>
 <meta name="theme-color" content="#C1121F">
 <!-- La pagina non va indicizzata: non c'è niente da trovare per i motori. -->
 <meta name="robots" content="noindex,nofollow">
@@ -11,317 +11,531 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src https://muovi-bologna-push.zeno-astolfi12.workers.dev; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; base-uri 'self'; form-action 'self'">
 <link rel="stylesheet" href="legale.css">
 <style>
-  .card{border:1px solid var(--bordo);border-radius:12px;padding:14px 16px;margin:14px 0}
-  .card h2{margin:0 0 8px;font-size:15px;text-transform:none;letter-spacing:0;color:var(--testo)}
-  label{display:block;font-size:13px;font-weight:600;margin:10px 0 4px}
-  label.inline{display:flex;align-items:center;gap:8px;min-height:30px;margin:4px 0}
+  [hidden]{display:none!important}
+  html,body{max-width:100%;overflow-x:hidden}
+  body{background:#F5F5F6}
+  .barra-superiore{position:sticky;top:0;z-index:30;display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;
+    background:#fff;color:var(--testo);border-bottom:1px solid var(--bordo);padding:10px 20px}
+  .barra-superiore a{color:var(--testo)}
+  .marchio{display:flex;align-items:center;gap:11px;min-width:0}
+  .marchio-logo{width:40px;height:40px;flex:0 0 40px;border-radius:11px;background:var(--rosso);color:#fff!important;
+    display:flex;align-items:center;justify-content:center;font-weight:800;font-size:14px;text-decoration:none;letter-spacing:.02em}
+  .marchio-app{display:block;font-size:12px;font-weight:600;color:var(--testo-2)!important;text-decoration:none}
+  .marchio h1{margin:1px 0 0;font-size:19px;line-height:1.15;letter-spacing:-.01em}
+  .barra-azioni{display:flex;align-items:center;justify-content:flex-end;gap:8px;flex-wrap:wrap}
+  .pillola{display:inline-flex;align-items:center;gap:6px;min-height:30px;padding:4px 10px;border-radius:999px;
+    background:#EAF6EE;color:#0B6B3A;font-size:12px;font-weight:700}
+  .pillola::before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor}
+  .pillola.attenzione{background:#FFF5DC;color:#805B00}
+  .pillola.urgente{background:#FDECEC;color:#A30D17}
+  .pillola-soft{display:inline-flex;align-items:center;min-height:28px;padding:3px 9px;border-radius:999px;
+    background:#F1F1F1;color:var(--testo-2);font-size:11.5px;font-weight:600;white-space:nowrap}
+  .pillola-soft.attenzione{background:#FFF5DC;color:#805B00}
+  .ultimo-aggiornamento{font-size:11.5px;color:var(--testo-2);white-space:nowrap}
+  .contenitore{max-width:1220px;margin:0 auto;padding:22px 20px 48px}
+  h2{font-size:20px;text-transform:none;letter-spacing:-.01em;color:var(--testo);margin:0}
+  h3{margin:0;font-size:14px;text-transform:none;letter-spacing:0;color:var(--testo)}
+  .card{border:1px solid var(--bordo);border-radius:14px;padding:16px 18px;margin:0;background:#fff;box-shadow:0 1px 2px rgba(20,20,20,.035);min-width:0}
+  .card + .card{margin-top:14px}
+  .occhiello{margin:0 0 3px;font-size:10.5px;font-weight:800;letter-spacing:.11em;text-transform:uppercase;color:var(--rosso)}
+  .sottotitolo{margin:5px 0 0;font-size:13px;color:var(--testo-2)}
+  .nota{font-size:13px;color:var(--testo-2);border-left:3px solid var(--bordo);padding-left:12px}
+  .nota-piccola{font-size:12.5px;color:var(--testo-2);margin:6px 0 0}
+  label{display:block;font-size:12.5px;font-weight:700;margin:12px 0 4px}
+  label.inline{display:flex;align-items:center;gap:8px;min-height:32px;margin:4px 0;font-weight:600}
   input,textarea,select{width:100%;font:inherit;font-size:15px;padding:9px 10px;border:1px solid var(--bordo);border-radius:8px;background:#fff;color:var(--testo)}
+  input:focus-visible,textarea:focus-visible,select:focus-visible,button:focus-visible,a:focus-visible{outline:3px solid rgba(193,18,31,.3);outline-offset:2px}
   input[type=checkbox]{width:auto;margin-right:8px}
   input[type=color]{height:38px;padding:3px;cursor:pointer}
-  textarea{min-height:70px;resize:vertical}
-  button{font:inherit;font-size:15px;font-weight:600;padding:10px 16px;border:0;border-radius:10px;background:var(--rosso);color:#fff;cursor:pointer}
+  textarea{min-height:74px;resize:vertical}
+  button{font:inherit;font-size:14px;font-weight:700;padding:9px 15px;min-height:40px;border:0;border-radius:9px;background:var(--rosso);color:#fff;cursor:pointer}
   button.secondario{background:#F1F1F1;color:var(--testo)}
   button.mini{font-size:12px;padding:6px 10px;min-height:32px}
   button:disabled{opacity:.55;cursor:default}
   .riga{display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end}
   .riga > div{flex:1 1 150px}
-  .tabs{display:flex;gap:6px;margin:16px 0 0;border-bottom:1px solid var(--bordo);overflow-x:auto}
-  .tabs button{flex:0 0 auto;background:none;color:var(--testo-2);border:0;border-bottom:3px solid transparent;border-radius:0;padding:10px 12px;font-size:14px}
-  .tabs button[aria-selected=true]{color:var(--rosso);border-bottom-color:var(--rosso)}
-  .esito{font-size:14px;margin:10px 0 0}
+  .tabs{display:flex;flex-direction:column;gap:3px;min-width:0;max-width:100%}
+  .tabs button{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;min-height:42px;background:none;color:var(--testo);
+    border:0;border-radius:9px;padding:8px 10px;font-size:13.5px;font-weight:600;text-align:left}
+  .tabs button:hover{background:#F7F7F8}
+  .tabs button[aria-selected=true]{background:#FBEAEB;color:var(--rosso)}
+  .accesso{max-width:440px;margin:7vh auto 0;padding:26px 26px 22px;text-align:left}
+  .accesso-marchio{width:44px;height:44px;border-radius:12px;background:var(--rosso);color:#fff;display:flex;align-items:center;
+    justify-content:center;font-weight:800;font-size:15px;margin-bottom:16px}
+  .accesso h2{font-size:24px;margin:2px 0 8px}
+  .campo-password{display:flex;gap:8px;align-items:stretch}
+  .campo-password input{flex:1;min-width:0}
+  .campo-password button{flex:0 0 auto}
+  .guscio{display:grid;grid-template-columns:205px minmax(0,1fr);gap:22px;align-items:start;min-width:0}
+  .guscio > *{min-width:0}
+  .contenuto{min-width:0}
+  .laterale{position:sticky;top:76px;background:#fff;border:1px solid var(--bordo);border-radius:14px;padding:12px 9px;min-width:0}
+  .etichetta-laterale{font-size:10.5px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:var(--testo-2);padding:4px 10px 7px}
+  .laterale-piede{border-top:1px solid var(--bordo);margin-top:10px;padding:11px 10px 2px;display:flex;flex-direction:column;gap:5px}
+  .laterale-piede span{font-size:10.5px;font-weight:700;text-transform:uppercase;letter-spacing:.08em;color:var(--testo-2)}
+  .laterale-piede a{font-size:12.5px;font-weight:700;text-decoration:none}
+  .intestazione-scheda{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:0 0 14px}
+  .intestazione-scheda h2{font-size:22px}
+  .intestazione-scheda .nota-piccola{max-width:680px;margin-top:4px}
+  .griglia-kpi{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-bottom:14px}
+  .kpi{border:1px solid var(--bordo);border-radius:13px;padding:13px 14px;background:#fff}
+  .kpi b{display:block;font-size:27px;line-height:1.05;letter-spacing:-.03em;margin:5px 0 3px}
+  .kpi-testo b{font-size:16px;line-height:1.3;margin-top:8px}
+  .kpi .kpi-etichetta{font-size:11px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--testo-2)}
+  .kpi .kpi-nota{font-size:11.5px;color:var(--testo-2);display:block}
+  .kpi.attenzione{border-color:#F0D48A;background:#FFFCF2}
+  .kpi.urgente{border-color:#F0B5B8;background:#FFF7F7}
+  .griglia-due{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-bottom:14px;align-items:start}
+  .griglia-due > .card{margin:0}
+  .testa-sezione{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+  .testa-sezione h3{margin:0}
+  .badge-neutro{display:inline-flex;align-items:center;justify-content:center;min-width:25px;height:25px;padding:0 7px;border-radius:999px;background:#F1F1F1;color:var(--testo-2);font-size:11px;font-weight:800}
+  .badge-neutro.attenzione{background:#FFF0C8;color:#805B00}
+  .badge-neutro.urgente{background:#FBDDDF;color:#A30D17}
+  .elenco-problemi{display:flex;flex-direction:column;gap:7px;margin-top:10px}
+  .problema{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:9px;align-items:start;border:1px solid var(--bordo);border-radius:10px;padding:9px 10px}
+  .problema .segno{width:8px;height:8px;border-radius:50%;background:#0B6B3A;margin-top:6px}
+  .problema.attenzione .segno{background:#C58A00}
+  .problema.urgente .segno{background:var(--rosso)}
+  .problema b{display:block;font-size:12.5px}
+  .problema span{display:block;font-size:11.5px;color:var(--testo-2);margin-top:1px}
+  .problema button{min-height:30px;padding:4px 8px;font-size:11.5px;background:#F1F1F1;color:var(--testo)}
+  .problema.vuoto{grid-template-columns:auto minmax(0,1fr);border-color:#CDE8D5;background:#F7FCF8}
+  .problema.vuoto .segno{background:#0B6B3A}
+  .stato-tecnico{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+  .stato-tecnico div{min-width:0}
+  .stato-tecnico span{display:block;font-size:10.5px;color:var(--testo-2)}
+  .stato-tecnico b{display:block;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .grafico{display:flex;align-items:flex-end;gap:4px;height:116px;margin:12px 0 4px;padding-top:4px}
+  .grafico .giorno{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;gap:4px}
+  .grafico .barra{width:100%;min-height:2px;border-radius:4px 4px 0 0;background:var(--rosso);opacity:.78}
+  .grafico .giorno span{font-size:8.5px;color:var(--testo-2);white-space:nowrap}
+  .dettagli{display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:8px}
+  .dettagli div{border-top:1px solid var(--bordo);padding-top:8px;min-width:0}
+  .dettagli b{display:block;font-size:16px;line-height:1.2;overflow-wrap:anywhere}
+  .dettagli span{display:block;font-size:11px;color:var(--testo-2);margin-top:2px}
+  .classifica{display:flex;flex-direction:column;gap:7px;margin-top:10px}
+  .classifica .voce-classifica{display:grid;grid-template-columns:minmax(62px,1fr) 2.4fr auto;align-items:center;gap:8px;font-size:12.5px}
+  .classifica .barra-classifica{height:9px;border-radius:5px;background:var(--rosso);opacity:.5;min-width:3px}
+  .classifica b{font-size:12px;white-space:nowrap}
+  .storico{display:flex;flex-direction:column;gap:7px;margin-top:9px}
+  .storico .voce{border:1px solid var(--bordo);border-radius:9px;padding:8px 10px}
+  .storico .voce-testa{display:flex;justify-content:space-between;gap:8px;font-size:12.5px;font-weight:700}
+  .storico .voce-meta{font-size:11px;color:var(--testo-2);margin-top:2px}
+  .storico .vuoto,.vuoto{font-size:12.5px;color:var(--testo-2)}
+  .griglia-interruttori{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:2px 10px}
+  .griglia-interruttori label{margin:4px 0}
+  .contatore{float:right;font-size:10.5px;font-weight:600;color:var(--testo-2)}
+  .anteprima-banner{border-radius:10px;padding:11px 12px;background:#EEF4FF;border:1px solid #CFE0FF;font-size:12.5px;line-height:1.45}
+  .anteprima-banner.avviso{background:#FFF6DE;border-color:#F0D48A}
+  .anteprima-banner.urgente{background:#FDECEC;border-color:#F0B5B8}
+  .anteprima-banner .anteprima-etichetta{display:block;font-size:9.5px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;margin-bottom:3px;color:var(--testo-2)}
+  .anteprima-banner a{display:inline-block;margin-top:5px;font-size:11.5px;font-weight:700}
+  .anteprima-vuota{color:var(--testo-2);font-style:italic}
+  .barra-salva{position:sticky;bottom:0;z-index:10;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;min-width:0;
+    background:rgba(255,255,255,.96);border:1px solid var(--bordo);border-radius:13px;padding:10px 12px;margin:14px 0 0;
+    box-shadow:0 -3px 18px rgba(20,20,20,.07)}
+  .barra-salva > span{font-size:12px;color:var(--testo-2)}
+  .barra-salva > span.modificato{color:#805B00;font-weight:700}
+  .barra-salva-azioni{display:flex;gap:7px;flex-wrap:wrap}
+  .strumenti-servizi{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:8px}
+  .strumenti-servizi input{flex:1 1 220px;max-width:360px}
+  .strumenti-servizi .badge-neutro{white-space:nowrap}
+  .servizio{border:1px solid var(--bordo);border-radius:10px;margin:9px 0;padding:0 14px;background:#fff}
+  .servizio summary{cursor:pointer;min-height:46px;display:flex;align-items:center;gap:8px;font-size:13.5px;list-style:none}
+  .servizio summary::-webkit-details-marker{display:none}
+  .servizio .badge{display:inline-flex;align-items:center;justify-content:center;min-width:26px;height:26px;padding:0 6px;border-radius:7px;color:#fff;font-weight:800;font-size:12px}
+  .servizio .spazio{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .servizio .spento{color:var(--rosso);font-size:11px;font-weight:700}
+  .servizio .corpo{padding:0 0 12px}
+  .servizio .rimuovi{background:none;color:var(--rosso);padding:4px 0;font-size:11.5px;min-height:auto}
+  .servizio .corsa{border:1px solid var(--bordo);border-radius:8px;padding:8px 10px;margin:8px 0}
+  .servizio .corsa-testa{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:12px;font-weight:700}
+  .servizio .avanzate{margin:8px 0}
+  .servizio .avanzate summary{min-height:34px;font-size:12px;color:var(--testo-2)}
+  .anteprima-push{display:flex;gap:10px;align-items:flex-start;border:1px solid var(--bordo);border-radius:12px;padding:11px;background:#FCFCFC;margin-top:10px}
+  .push-icona{width:34px;height:34px;flex:0 0 34px;border-radius:8px;background:var(--rosso);color:#fff;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:800}
+  .anteprima-push b{display:block;font-size:12.5px}
+  .anteprima-push p{font-size:12px;color:var(--testo-2);margin:2px 0 0;line-height:1.35}
+  .anteprima-push .meta{display:block;font-size:10.5px;color:var(--testo-2);margin-top:5px}
+  .avviso{border-left:3px solid #C58A00;background:#FFFCF2;padding:8px 10px;font-size:12px;color:#664900;border-radius:0 7px 7px 0;margin-top:10px}
+  .esito{font-size:13px;margin:9px 0 0}
   .esito.ok{color:#0B6B3A}
   .esito.errore{color:var(--rosso)}
-  .testa-sezione{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
-  .testa-sezione h2{margin:0}
-  .servizio{border:1px solid var(--bordo);border-radius:10px;margin:10px 0;padding:0 14px}
-  .servizio summary{cursor:pointer;min-height:46px;display:flex;align-items:center;gap:8px;font-size:14px;list-style:none}
-  .servizio summary::-webkit-details-marker{display:none}
-  .servizio .badge{display:inline-flex;align-items:center;justify-content:center;min-width:26px;height:26px;padding:0 6px;border-radius:7px;color:#fff;font-weight:700;font-size:13px}
-  .servizio .spento{color:var(--rosso);font-size:12px;font-weight:600}
-  .servizio .corpo{padding:0 0 12px}
-  .servizio .rimuovi{background:none;color:var(--rosso);padding:4px 0;font-size:12px}
-  .servizio .corsa{border:1px solid var(--bordo);border-radius:8px;padding:8px 10px;margin:8px 0}
-  .servizio .corsa-testa{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:12.5px;font-weight:600}
-  .servizio .avanzate{margin:8px 0}
-  .servizio .avanzate summary{min-height:34px;font-size:12.5px;color:var(--testo-2)}
-  .stato{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:10px}
-  .stato div{border:1px solid var(--bordo);border-radius:10px;padding:10px 12px}
-  .stato b{display:block;font-size:22px;line-height:1.2}
-  .stato span{font-size:12px;color:var(--testo-2)}
-  .nota-piccola{font-size:12.5px;color:var(--testo-2);margin:6px 0 0}
-  progress{width:100%;height:12px;margin-top:10px}
-  .grafico{display:flex;align-items:flex-end;gap:4px;height:110px;margin:12px 0 4px}
-  .grafico .giorno{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;gap:4px}
-  .grafico .barra{width:100%;min-height:2px;border-radius:4px 4px 0 0;background:var(--rosso);opacity:.8}
-  .grafico .giorno span{font-size:9px;color:var(--testo-2);white-space:nowrap}
-  .classifica{display:flex;flex-direction:column;gap:6px;margin-top:8px}
-  .classifica .voce-classifica{display:grid;grid-template-columns:minmax(70px,1fr) 3fr auto;align-items:center;gap:8px;font-size:13px}
-  .classifica .barra-classifica{height:10px;border-radius:5px;background:var(--rosso);opacity:.55;min-width:3px}
-  .classifica b{font-size:12px;white-space:nowrap}
-  .dettagli{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px;margin-top:8px}
-  .dettagli div{border-top:1px solid var(--bordo);padding-top:8px}
-  .dettagli b{display:block;font-size:14px}
-  .dettagli span{font-size:12px;color:var(--testo-2)}
-  .storico{display:flex;flex-direction:column;gap:8px;margin-top:8px}
-  .storico .voce{border:1px solid var(--bordo);border-radius:8px;padding:9px 11px}
-  .storico .voce-testa{display:flex;justify-content:space-between;gap:8px;font-size:13px;font-weight:600}
-  .storico .voce-meta{font-size:11.5px;color:var(--testo-2);margin-top:3px}
-  .storico .vuoto{font-size:13px;color:var(--testo-2)}
-  .tabella{width:100%;border-collapse:collapse;font-size:13px;margin-top:8px}
-  .tabella th,.tabella td{text-align:left;border-bottom:1px solid var(--bordo);padding:7px 4px}
-  .tabella th{font-size:11px;color:var(--testo-2);font-weight:600}
-  .griglia-interruttori{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:2px 12px}
-  .griglia-interruttori label{margin:4px 0}
+  @media(max-width:900px){
+    .guscio{grid-template-columns:1fr;gap:14px}
+    .laterale{position:static;padding:8px;display:flex;flex-direction:column;gap:8px}
+    .etichetta-laterale{display:none}
+    .tabs{display:grid;grid-template-columns:1fr 1fr;gap:4px;overflow:visible;padding-bottom:2px;width:100%}
+    .tabs button{width:100%;min-width:0;background:#F7F7F8}
+    .tabs button:last-child{grid-column:1/-1}
+    .laterale-piede{display:none}
+    .griglia-kpi{grid-template-columns:repeat(3,minmax(0,1fr))}
+  }
+  @media(max-width:700px){
+    .barra-superiore{position:static;padding:9px 12px}
+    .barra-salva{position:static;box-shadow:none}
+    .barra-azioni{width:100%;justify-content:flex-start}
+    .ultimo-aggiornamento{order:5;flex-basis:100%;margin-top:-2px}
+    .contenitore{padding:14px 12px 34px}
+    .griglia-kpi{grid-template-columns:repeat(2,minmax(0,1fr))}
+    .griglia-due{grid-template-columns:1fr}
+    .intestazione-scheda h2{font-size:20px}
+    .accesso{margin-top:4vh;padding:20px 18px}
+    .stato-tecnico{grid-template-columns:1fr 1fr}
+    .grafico .giorno span{font-size:8px}
+  }
 </style>
 </head>
 <body>
-<header>
-  <a href="./">&larr; Torna all'app</a>
-  <h1>Amministrazione</h1>
+<header class="barra-superiore">
+  <div class="marchio">
+    <a class="marchio-logo" href="./" aria-label="Torna all'app">MB</a>
+    <div>
+      <a class="marchio-app" href="./">Muovi Bologna</a>
+      <h1>Centro di controllo</h1>
+    </div>
+  </div>
+  <div class="barra-azioni" id="barra-azioni" hidden>
+    <span class="pillola" id="stato-generale" role="status">Caricamento…</span>
+    <span class="ultimo-aggiornamento" id="ultimo-aggiornamento">Mai aggiornato</span>
+    <button type="button" class="secondario mini" id="aggiorna-tutto">Aggiorna tutto</button>
+    <button type="button" class="secondario mini" id="esci">Esci</button>
+  </div>
 </header>
-<main>
-  <p class="nota">Pagina riservata. La password è controllata dal Worker delle notifiche e non è scritta in questa pagina.</p>
-
-  <section class="card" id="accesso">
-    <h2>Accesso</h2>
+<main class="contenitore">
+  <section class="card accesso" id="accesso">
+    <div class="accesso-marchio">MB</div>
+    <p class="occhiello">Area riservata</p>
+    <h2>Centro di controllo</h2>
+    <p class="nota">Qui puoi seguire il servizio, configurare l'app e inviare notifiche. La password è controllata dal Worker e non è scritta in questa pagina.</p>
     <form id="form-accesso" autocomplete="on">
       <label for="password">Password</label>
-      <input id="password" name="password" type="password" autocomplete="current-password" required>
+      <div class="campo-password">
+        <input id="password" name="password" type="password" autocomplete="current-password" required>
+        <button type="button" class="secondario" id="mostra-password" aria-pressed="false">Mostra</button>
+      </div>
       <p class="nota-piccola">La password resta solo in questa scheda del browser. Alla chiusura sparisce.</p>
-      <p class="riga"><button type="submit" id="entra">Entra</button></p>
+      <p class="riga" style="margin-top:14px"><button type="submit" id="entra">Entra</button></p>
     </form>
     <p class="esito" id="esito-accesso" role="status"></p>
   </section>
 
   <div id="pannello" hidden>
-    <div class="tabs" role="tablist" aria-label="Sezioni">
-      <button type="button" role="tab" data-scheda="panoramica" aria-selected="true">Panoramica</button>
-      <button type="button" role="tab" data-scheda="config" aria-selected="false">Configurazione</button>
-      <button type="button" role="tab" data-scheda="servizi" aria-selected="false">Servizi speciali</button>
-      <button type="button" role="tab" data-scheda="notifica" aria-selected="false">Notifica a tutti</button>
-      <button type="button" role="tab" data-scheda="dati" aria-selected="false">Dati e sistema</button>
+    <div class="guscio">
+      <aside class="laterale">
+        <p class="etichetta-laterale">Sezioni</p>
+        <nav class="tabs" role="tablist" aria-label="Sezioni" aria-orientation="vertical">
+          <button type="button" role="tab" id="tab-panoramica" data-scheda="panoramica" aria-selected="true" aria-controls="scheda-panoramica" tabindex="0">Panoramica</button>
+          <button type="button" role="tab" id="tab-config" data-scheda="config" aria-selected="false" aria-controls="scheda-config" tabindex="-1">Configurazione</button>
+          <button type="button" role="tab" id="tab-servizi" data-scheda="servizi" aria-selected="false" aria-controls="scheda-servizi" tabindex="-1">Servizi speciali</button>
+          <button type="button" role="tab" id="tab-notifica" data-scheda="notifica" aria-selected="false" aria-controls="scheda-notifica" tabindex="-1">Notifica a tutti</button>
+          <button type="button" role="tab" id="tab-dati" data-scheda="dati" aria-selected="false" aria-controls="scheda-dati" tabindex="-1">Dati e sistema</button>
+        </nav>
+        <div class="laterale-piede">
+          <span>Accesso rapido</span>
+          <a href="./" target="_blank" rel="noopener">Apri l'app ↗</a>
+        </div>
+      </aside>
+
+      <div class="contenuto">
+        <section id="scheda-panoramica" class="scheda" role="tabpanel" aria-labelledby="tab-panoramica">
+          <div class="intestazione-scheda">
+            <div>
+              <p class="occhiello">Panoramica</p>
+              <h2>Il servizio in un colpo d'occhio</h2>
+              <p class="sottotitolo" id="panoramica-sottotitolo">Caricamento…</p>
+            </div>
+          </div>
+          <p class="esito" id="stato-esito" role="status"></p>
+
+          <div class="griglia-kpi">
+            <div class="kpi"><span class="kpi-etichetta">Iscritti</span><b id="stato-iscritti">–</b><span class="kpi-nota">alle notifiche push</span></div>
+            <div class="kpi"><span class="kpi-etichetta">Promemoria</span><b id="stato-promemoria">–</b><span class="kpi-nota">iscritti con un promemoria attivo</span></div>
+            <div class="kpi"><span class="kpi-etichetta">Consegne</span><b id="stato-consegne">–</b><span class="kpi-nota">notifiche consegnate in totale</span></div>
+            <div class="kpi" id="kpi-errori"><span class="kpi-etichetta">Errori</span><b id="stato-errori">–</b><span class="kpi-nota">iscritti con errori di consegna</span></div>
+            <div class="kpi"><span class="kpi-etichetta">Nuovi · 7 giorni</span><b id="stato-nuovi7">–</b><span class="kpi-nota">iscrizioni recenti</span></div>
+            <div class="kpi"><span class="kpi-etichetta">Nuovi · 30 giorni</span><b id="stato-nuovi30">–</b><span class="kpi-nota">iscrizioni negli ultimi 30 giorni</span></div>
+            <div class="kpi kpi-testo"><span class="kpi-etichetta">Ultimo invio</span><b id="stato-ultimo-invio">–</b><span class="kpi-nota">notifica più recente</span></div>
+            <div class="kpi"><span class="kpi-etichetta">Dataset</span><b id="stato-dataset">–</b><span class="kpi-nota" id="stato-dataset-nota">giorni dall'aggiornamento</span></div>
+          </div>
+
+          <div class="griglia-due">
+            <div class="card">
+              <div class="testa-sezione">
+                <h3>Da controllare</h3>
+                <span class="badge-neutro" id="conteggio-problemi">0</span>
+              </div>
+              <div class="elenco-problemi" id="da-controllare"><span class="vuoto">Caricamento…</span></div>
+            </div>
+            <div class="card">
+              <h3>Stato tecnico</h3>
+              <div class="stato-tecnico">
+                <div><span>VAPID</span><b id="stato-vapid">–</b></div>
+                <div><span>Servizi speciali</span><b id="stato-servizi">–</b></div>
+                <div><span>Configurazione</span><b id="stato-config">–</b></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="testa-sezione"><h3>Nuovi iscritti</h3><span class="pillola-soft">Ultimi 14 giorni</span></div>
+            <div class="grafico" id="grafico-iscritti" aria-label="Nuovi iscritti per giorno"></div>
+            <p class="nota-piccola" id="grafico-nota">Caricamento…</p>
+          </div>
+
+          <div class="griglia-due">
+            <div class="card">
+              <h3>Linee preferite</h3>
+              <div class="classifica" id="top-linee"><span class="vuoto">Caricamento…</span></div>
+            </div>
+            <div class="card">
+              <h3>Fermate preferite</h3>
+              <div class="classifica" id="top-fermate"><span class="vuoto">Caricamento…</span></div>
+            </div>
+          </div>
+
+          <div class="card">
+            <h3>Ultime notifiche</h3>
+            <div class="storico" id="notifiche-recenti"><span class="vuoto">Caricamento…</span></div>
+          </div>
+        </section>
+
+        <section id="scheda-config" class="scheda" role="tabpanel" aria-labelledby="tab-config" hidden>
+          <div class="intestazione-scheda">
+            <div>
+              <p class="occhiello">Configurazione</p>
+              <h2>Messaggi e funzioni dell'app</h2>
+              <p class="nota-piccola">Le modifiche valgono alla prossima apertura dell'app. Le preferenze già salvate sul telefono non cambiano.</p>
+            </div>
+            <span class="pillola-soft" id="config-modifiche">Nessuna modifica</span>
+          </div>
+
+          <div class="griglia-due">
+            <div>
+              <div class="card">
+                <h3>Messaggio globale</h3>
+                <p class="nota-piccola">Compare in cima al pannello dell'app, sopra i percorsi.</p>
+                <label class="inline"><input type="checkbox" id="config-banner-attivo"> Mostra il messaggio</label>
+                <label for="config-banner-testo">Testo <span class="contatore" id="config-banner-conteggio">0/180</span></label>
+                <input id="config-banner-testo" maxlength="180" placeholder="es. Domenica 14 dicembre la linea 20 devia per la maratona.">
+                <div class="riga">
+                  <div>
+                    <label for="config-banner-tipo">Tipo</label>
+                    <select id="config-banner-tipo">
+                      <option value="info">Informazione</option>
+                      <option value="avviso">Avviso</option>
+                      <option value="urgente">Urgente</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label for="config-banner-etichetta">Etichetta (facoltativa)</label>
+                    <input id="config-banner-etichetta" maxlength="30" placeholder="es. Servizio">
+                  </div>
+                </div>
+                <label for="config-banner-link">Link https (facoltativo)</label>
+                <input id="config-banner-link" type="url" maxlength="300" placeholder="https://www.tper.it/...">
+              </div>
+
+              <div class="card">
+                <h3>Manutenzione</h3>
+                <p class="nota-piccola">Un avviso persistente. Non blocca l'app: chi ha già un percorso aperto può continuare a leggerlo.</p>
+                <label class="inline"><input type="checkbox" id="config-manutenzione-attiva"> Mostra l'avviso di manutenzione</label>
+                <label for="config-manutenzione-testo">Testo <span class="contatore" id="config-manutenzione-conteggio">0/220</span></label>
+                <textarea id="config-manutenzione-testo" maxlength="220" placeholder="es. Aggiornamento dei dati in corso. Riprova tra poco."></textarea>
+                <label for="config-manutenzione-fino">Fino a (facoltativo)</label>
+                <input id="config-manutenzione-fino" maxlength="40" placeholder="es. oggi alle 18:00">
+              </div>
+            </div>
+
+            <div>
+              <div class="card">
+                <h3>Anteprima nell'app</h3>
+                <div class="anteprima-banner" id="config-anteprima">
+                  <span class="anteprima-etichetta" id="config-anteprima-etichetta">Informazione</span>
+                  <span id="config-anteprima-testo" class="anteprima-vuota">Il messaggio non è attivo.</span>
+                  <a id="config-anteprima-link" href="#" target="_blank" rel="noopener" hidden>Leggi il messaggio ↗</a>
+                </div>
+                <p class="nota-piccola">È solo un'anteprima: il messaggio compare nella posizione stabilita dall'app.</p>
+              </div>
+
+              <div class="card">
+                <h3>Funzioni accese</h3>
+                <p class="nota-piccola">Spegnere una funzione la nasconde nell'app. I dati restano sul telefono e tornano quando la riaccendi.</p>
+                <div class="griglia-interruttori">
+                  <label class="inline"><input type="checkbox" data-config-funzione="notizie"> Notizie TPER</label>
+                  <label class="inline"><input type="checkbox" data-config-funzione="deviazioni"> Deviazioni</label>
+                  <label class="inline"><input type="checkbox" data-config-funzione="serviziSpeciali"> Servizi speciali</label>
+                  <label class="inline"><input type="checkbox" data-config-funzione="meteo"> Meteo nel percorso</label>
+                  <label class="inline"><input type="checkbox" data-config-funzione="zone"> Zone tariffarie</label>
+                  <label class="inline"><input type="checkbox" data-config-funzione="voce"> Voce di navigazione</label>
+                  <label class="inline"><input type="checkbox" data-config-funzione="accessibilita"> Accessibilità</label>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <h3>Valori predefiniti per i nuovi utenti</h3>
+            <p class="nota-piccola">Valgono solo se la persona non ha ancora scelto. Le preferenze già salvate non cambiano.</p>
+            <div class="riga">
+              <div>
+                <label for="config-predefinito-tema">Tema</label>
+                <select id="config-predefinito-tema">
+                  <option value="auto">Segui il sistema</option>
+                  <option value="chiaro">Chiaro</option>
+                  <option value="scuro">Scuro</option>
+                </select>
+              </div>
+              <div>
+                <label for="config-predefinito-testo">Dimensione testo</label>
+                <select id="config-predefinito-testo">
+                  <option value="normale">Normale</option>
+                  <option value="grande">Grande</option>
+                  <option value="molto-grande">Molto grande</option>
+                </select>
+              </div>
+              <div>
+                <label for="config-predefinito-contrasto">Contrasto</label>
+                <select id="config-predefinito-contrasto">
+                  <option value="auto">Segui il sistema</option>
+                  <option value="normale">Normale</option>
+                  <option value="alto">Alto</option>
+                </select>
+              </div>
+            </div>
+          </div>
+
+          <div class="barra-salva">
+            <span id="config-stato-modifiche">Nessuna modifica da salvare</span>
+            <span class="barra-salva-azioni">
+              <button type="button" class="secondario" id="config-annulla">Annulla</button>
+              <button type="button" id="config-salva">Salva configurazione</button>
+            </span>
+          </div>
+          <p class="esito" id="config-esito" role="status"></p>
+        </section>
+
+        <section id="scheda-servizi" class="scheda" role="tabpanel" aria-labelledby="tab-servizi" hidden>
+          <div class="intestazione-scheda">
+            <div>
+              <p class="occhiello">Servizi speciali</p>
+              <h2>Servizi e corse simboliche</h2>
+              <p class="nota-piccola">Il salvataggio crea una copia sul Worker. L'app la usa al posto del file incluso.</p>
+            </div>
+            <button type="button" class="secondario mini" id="servizio-aggiungi">Aggiungi servizio</button>
+          </div>
+
+          <div class="card">
+            <div class="strumenti-servizi">
+              <input id="servizi-cerca" type="search" placeholder="Cerca per nome, ID o badge…" aria-label="Cerca servizi speciali">
+              <span class="badge-neutro" id="servizi-conteggio">Caricamento…</span>
+              <button type="button" class="secondario mini" id="servizi-ricarica">Ricarica</button>
+            </div>
+            <p class="nota-piccola" id="servizi-origine">Caricamento…</p>
+            <p class="nota-piccola" id="servizi-cerca-nota"></p>
+            <div id="servizi-lista"></div>
+          </div>
+
+          <div class="barra-salva">
+            <span id="servizi-modifiche">Nessuna modifica da salvare</span>
+            <span class="barra-salva-azioni"><button type="button" id="servizi-salva">Salva servizi</button></span>
+          </div>
+          <p class="esito" id="servizi-esito" role="status"></p>
+        </section>
+
+        <section id="scheda-notifica" class="scheda" role="tabpanel" aria-labelledby="tab-notifica" hidden>
+          <div class="intestazione-scheda">
+            <div>
+              <p class="occhiello">Notifica a tutti</p>
+              <h2>Invia un messaggio ai telefoni</h2>
+              <p class="nota-piccola">Il testo arriva a ogni telefono iscritto, anche ad app chiusa. Parte subito: non si può annullare.</p>
+            </div>
+            <span class="pillola-soft" id="notifica-destinatari">Destinatari: –</span>
+          </div>
+
+          <div class="griglia-due">
+            <div class="card">
+              <h3>Componi il messaggio</h3>
+              <form id="form-notifica">
+                <label for="notifica-titolo">Titolo <span class="contatore" id="notifica-titolo-conteggio">0/120</span></label>
+                <input id="notifica-titolo" maxlength="120" required>
+                <label for="notifica-testo">Testo <span class="contatore" id="notifica-testo-conteggio">0/220</span></label>
+                <textarea id="notifica-testo" maxlength="220"></textarea>
+                <div class="riga">
+                  <div>
+                    <label for="notifica-fermata">Fermata (facoltativa)</label>
+                    <input id="notifica-fermata" maxlength="24" placeholder="es. 100">
+                  </div>
+                  <div>
+                    <label for="notifica-linea">Linea (facoltativa)</label>
+                    <input id="notifica-linea" maxlength="8" placeholder="es. 25">
+                  </div>
+                </div>
+                <p class="riga" style="margin-top:14px">
+                  <button type="submit" id="notifica-invia">Invia a tutti</button>
+                </p>
+              </form>
+              <p class="esito" id="notifica-esito" role="status"></p>
+            </div>
+
+            <div class="card">
+              <h3>Anteprima sul telefono</h3>
+              <div class="anteprima-push">
+                <div class="push-icona">MB</div>
+                <div>
+                  <b id="notifica-anteprima-titolo">Titolo della notifica</b>
+                  <p id="notifica-anteprima-testo">Qui compare il testo del messaggio.</p>
+                  <span class="meta" id="notifica-anteprima-meta">Muovi Bologna · adesso</span>
+                </div>
+              </div>
+              <p class="nota-piccola">L'anteprima non viene inviata. Il messaggio reale parte solo con «Invia a tutti».</p>
+              <p class="avviso" id="notifica-avviso" hidden></p>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="testa-sezione">
+              <h3>Storico invii</h3>
+              <span>
+                <button type="button" class="secondario mini" id="storico-aggiorna">Aggiorna</button>
+                <button type="button" class="secondario mini" id="storico-svuota">Vuota</button>
+              </span>
+            </div>
+            <div class="storico" id="notifiche-storico"><span class="vuoto">Caricamento…</span></div>
+          </div>
+        </section>
+
+        <section id="scheda-dati" class="scheda" role="tabpanel" aria-labelledby="tab-dati" hidden>
+          <div class="intestazione-scheda">
+            <div>
+              <p class="occhiello">Dati e sistema</p>
+              <h2>Salute della piattaforma</h2>
+              <p class="nota-piccola">Conteggi, pubblicazione e controlli automatici. I valori arrivano dal Worker e dai file pubblicati.</p>
+            </div>
+            <span class="pillola" id="dati-giudizio">Caricamento…</span>
+          </div>
+
+          <div class="griglia-due">
+            <div class="card">
+              <h3>Dataset</h3>
+              <div class="dettagli" id="dati-stato" style="margin-top:10px"></div>
+              <p class="nota-piccola">La data è quella dell'ultimo aggiornamento del dataset.</p>
+            </div>
+            <div class="card">
+              <h3>Salute del dataset</h3>
+              <div class="dettagli" id="dati-salute" style="margin-top:10px"></div>
+              <p class="nota-piccola">«Linee senza corse» e «linee GTFS assenti» sono controlli del report generato da <code>scripts/verifica-linee.js</code>.</p>
+            </div>
+          </div>
+
+          <div class="card">
+            <h3>Sistema</h3>
+            <div class="dettagli" id="sistema-dettagli" style="margin-top:10px"></div>
+          </div>
+        </section>
+      </div>
     </div>
-
-    <section id="scheda-panoramica" role="tabpanel">
-      <div class="card">
-        <div class="testa-sezione">
-          <h2>Stato del servizio</h2>
-          <button type="button" class="secondario mini" id="aggiorna-stato">Aggiorna</button>
-        </div>
-        <div class="stato">
-          <div><b id="stato-iscritti">–</b><span>iscritti alle notifiche</span></div>
-          <div><b id="stato-promemoria">–</b><span>con un promemoria attivo</span></div>
-          <div><b id="stato-consegne">–</b><span>notifiche consegnate</span></div>
-          <div><b id="stato-errori">–</b><span>iscritti con errori</span></div>
-          <div><b id="stato-nuovi7">–</b><span>nuovi negli ultimi 7 giorni</span></div>
-          <div><b id="stato-vapid">–</b><span>chiavi VAPID</span></div>
-          <div><b id="stato-servizi">–</b><span>ultimo salvataggio servizi</span></div>
-          <div><b id="stato-config">–</b><span>ultimo salvataggio configurazione</span></div>
-        </div>
-        <p class="esito" id="stato-esito" role="status"></p>
-      </div>
-
-      <div class="card">
-        <h2>Nuovi iscritti · ultimi 14 giorni</h2>
-        <div class="grafico" id="grafico-iscritti" aria-label="Nuovi iscritti per giorno"></div>
-        <p class="nota-piccola" id="grafico-nota">Caricamento…</p>
-      </div>
-
-      <div class="card">
-        <h2>Attività push</h2>
-        <div class="dettagli" id="push-dettagli"></div>
-      </div>
-
-      <div class="card">
-        <h2>Linee preferite</h2>
-        <div class="classifica" id="top-linee"><span class="vuoto">Caricamento…</span></div>
-      </div>
-
-      <div class="card">
-        <h2>Fermate preferite</h2>
-        <div class="classifica" id="top-fermate"><span class="vuoto">Caricamento…</span></div>
-      </div>
-
-      <div class="card">
-        <h2>Dati pubblicati</h2>
-        <div class="dettagli" id="dati-riepilogo"></div>
-      </div>
-
-      <div class="card">
-        <div class="testa-sezione">
-          <h2>Ultime notifiche</h2>
-          <button type="button" class="secondario mini" id="notifiche-aggiorna">Aggiorna</button>
-        </div>
-        <div class="storico" id="notifiche-recenti"><span class="vuoto">Caricamento…</span></div>
-      </div>
-    </section>
-
-    <section id="scheda-config" role="tabpanel" hidden>
-      <div class="card">
-        <h2>Messaggio globale</h2>
-        <p class="nota-piccola">Compare in cima al pannello dell'app, sopra i percorsi. Non cambia i dati già salvati.</p>
-        <label class="inline"><input type="checkbox" id="config-banner-attivo"> Mostra il messaggio</label>
-        <label for="config-banner-testo">Testo</label>
-        <input id="config-banner-testo" maxlength="180" placeholder="es. Domenica 14 dicembre la linea 20 devia per la maratona.">
-        <div class="riga">
-          <div>
-            <label for="config-banner-tipo">Tipo</label>
-            <select id="config-banner-tipo">
-              <option value="info">Informazione</option>
-              <option value="avviso">Avviso</option>
-              <option value="urgente">Urgente</option>
-            </select>
-          </div>
-          <div>
-            <label for="config-banner-etichetta">Etichetta (facoltativa)</label>
-            <input id="config-banner-etichetta" maxlength="30" placeholder="es. Servizio">
-          </div>
-        </div>
-        <label for="config-banner-link">Link https (facoltativo)</label>
-        <input id="config-banner-link" type="url" maxlength="300" placeholder="https://www.tper.it/...">
-      </div>
-
-      <div class="card">
-        <h2>Manutenzione</h2>
-        <p class="nota-piccola">Un avviso persistente. Non blocca l'app: chi ha già un percorso aperto può continuare a leggerlo.</p>
-        <label class="inline"><input type="checkbox" id="config-manutenzione-attiva"> Mostra l'avviso di manutenzione</label>
-        <label for="config-manutenzione-testo">Testo</label>
-        <textarea id="config-manutenzione-testo" maxlength="220" placeholder="es. Aggiornamento dei dati in corso. Riprova tra poco."></textarea>
-        <label for="config-manutenzione-fino">Fino a (facoltativo)</label>
-        <input id="config-manutenzione-fino" maxlength="40" placeholder="es. oggi alle 18:00">
-      </div>
-
-      <div class="card">
-        <h2>Funzioni accese</h2>
-        <p class="nota-piccola">Spegnere una funzione la nasconde nell'app. I dati restano sul telefono e tornano quando la riaccendi.</p>
-        <div class="griglia-interruttori">
-          <label class="inline"><input type="checkbox" data-config-funzione="notizie"> Notizie TPER</label>
-          <label class="inline"><input type="checkbox" data-config-funzione="deviazioni"> Deviazioni</label>
-          <label class="inline"><input type="checkbox" data-config-funzione="serviziSpeciali"> Servizi speciali</label>
-          <label class="inline"><input type="checkbox" data-config-funzione="meteo"> Meteo nel percorso</label>
-          <label class="inline"><input type="checkbox" data-config-funzione="zone"> Zone tariffarie</label>
-          <label class="inline"><input type="checkbox" data-config-funzione="voce"> Voce di navigazione</label>
-          <label class="inline"><input type="checkbox" data-config-funzione="accessibilita"> Accessibilità</label>
-        </div>
-      </div>
-
-      <div class="card">
-        <h2>Valori predefiniti per i nuovi utenti</h2>
-        <p class="nota-piccola">Valgono solo se la persona non ha ancora scelto. Le preferenze già salvate non cambiano.</p>
-        <div class="riga">
-          <div>
-            <label for="config-predefinito-tema">Tema</label>
-            <select id="config-predefinito-tema">
-              <option value="auto">Segui il sistema</option>
-              <option value="chiaro">Chiaro</option>
-              <option value="scuro">Scuro</option>
-            </select>
-          </div>
-          <div>
-            <label for="config-predefinito-testo">Dimensione testo</label>
-            <select id="config-predefinito-testo">
-              <option value="normale">Normale</option>
-              <option value="grande">Grande</option>
-              <option value="molto-grande">Molto grande</option>
-            </select>
-          </div>
-          <div>
-            <label for="config-predefinito-contrasto">Contrasto</label>
-            <select id="config-predefinito-contrasto">
-              <option value="auto">Segui il sistema</option>
-              <option value="normale">Normale</option>
-              <option value="alto">Alto</option>
-            </select>
-          </div>
-        </div>
-      </div>
-
-      <p class="riga" style="margin-top:12px"><button type="button" id="config-salva">Salva configurazione</button></p>
-      <p class="esito" id="config-esito" role="status"></p>
-    </section>
-
-    <section id="scheda-servizi" role="tabpanel" hidden>
-      <div class="card">
-        <div class="testa-sezione">
-          <h2>Servizi speciali (easter egg)</h2>
-          <button type="button" class="secondario mini" id="servizio-aggiungi">Aggiungi servizio</button>
-        </div>
-        <p class="nota-piccola" id="servizi-origine">Caricamento…</p>
-        <div id="servizi-lista"></div>
-        <p class="riga" style="margin-top:14px">
-          <button type="button" id="servizi-salva">Salva servizi</button>
-        </p>
-        <p class="esito" id="servizi-esito" role="status"></p>
-      </div>
-    </section>
-
-    <section id="scheda-notifica" role="tabpanel" hidden>
-      <div class="card">
-        <h2>Notifica a tutti</h2>
-        <p class="nota-piccola">Il testo arriva a ogni telefono iscritto, anche ad app chiusa. Parte subito: non si può annullare.</p>
-        <form id="form-notifica">
-          <label for="notifica-titolo">Titolo</label>
-          <input id="notifica-titolo" maxlength="120" required>
-          <label for="notifica-testo">Testo</label>
-          <textarea id="notifica-testo" maxlength="220"></textarea>
-          <div class="riga">
-            <div>
-              <label for="notifica-fermata">Fermata (facoltativa)</label>
-              <input id="notifica-fermata" maxlength="24" placeholder="es. 100">
-            </div>
-            <div>
-              <label for="notifica-linea">Linea (facoltativa)</label>
-              <input id="notifica-linea" maxlength="8" placeholder="es. 25">
-            </div>
-          </div>
-          <p class="riga" style="margin-top:14px">
-            <button type="submit" id="notifica-invia">Invia a tutti</button>
-          </p>
-        </form>
-        <progress id="notifica-progresso" max="1" value="0" hidden></progress>
-        <p class="esito" id="notifica-esito" role="status"></p>
-      </div>
-
-      <div class="card">
-        <div class="testa-sezione">
-          <h2>Storico invii</h2>
-          <span>
-            <button type="button" class="secondario mini" id="storico-aggiorna">Aggiorna</button>
-            <button type="button" class="secondario mini" id="storico-svuota">Vuota</button>
-          </span>
-        </div>
-        <div class="storico" id="notifiche-storico"><span class="vuoto">Caricamento…</span></div>
-      </div>
-    </section>
-
-    <section id="scheda-dati" role="tabpanel" hidden>
-      <div class="card">
-        <div class="testa-sezione">
-          <h2>Dati e sistema</h2>
-          <button type="button" class="secondario mini" id="aggiorna-dati">Aggiorna</button>
-        </div>
-        <div class="dettagli" id="dati-stato"></div>
-        <p class="nota-piccola">I conteggi arrivano dai file pubblicati dall'app. La data è quella dell'ultimo aggiornamento del dataset.</p>
-      </div>
-
-      <div class="card">
-        <h2>Salute del dataset</h2>
-        <div class="dettagli" id="dati-salute"></div>
-        <p class="nota-piccola">«Linee senza corse» e «linee GTFS assenti» sono controlli del report generato da <code>scripts/verifica-linee.js</code>.</p>
-      </div>
-
-      <div class="card">
-        <h2>File pubblicati</h2>
-        <div id="dati-file"></div>
-      </div>
-
-      <div class="card">
-        <h2>Sistema</h2>
-        <div class="dettagli" id="sistema-dettagli"></div>
-      </div>
-    </section>
-
-    <p class="riga" style="margin:20px 0 40px"><button type="button" class="secondario" id="esci">Esci</button></p>
   </div>
 </main>
 <script src="admin.js"></script>

@@ -208,11 +208,47 @@ test('la panoramica mostra i numeri aggregati e le classifiche', async ({ page }
   await expect(page.locator('#top-linee')).toContainText('25');
   await expect(page.locator('#top-fermate')).toContainText('100');
   await expect(page.locator('#grafico-iscritti .giorno')).toHaveCount(14);
-  await expect(page.locator('#dati-riepilogo')).toContainText('Fermate');
   await page.getByRole('tab', { name: 'Dati e sistema' }).click();
   await expect(page.locator('#dati-stato')).toContainText('Fermate');
   await expect(page.locator('#dati-salute')).toContainText('Linee senza corse');
   await expect(page.locator('#sistema-dettagli')).toContainText('Configurate');
+});
+
+test('il centro di controllo mostra priorità, anteprime e filtri', async ({ page }) => {
+  await fintaWorker(page);
+  await entra(page);
+  await expect(page.locator('#stato-generale')).toHaveText('Attenzione');
+  await expect(page.locator('#da-controllare')).toContainText('linee senza corse');
+  await expect(page.locator('#stato-nuovi30')).toHaveText('3');
+
+  await page.getByRole('tab', { name: 'Notifica a tutti' }).click();
+  await expect(page.locator('#scheda-notifica')).toBeVisible();
+  await expect(page.locator('#notifica-destinatari')).toContainText('3');
+  await page.locator('#notifica-titolo').fill('Prova anteprima');
+  await expect(page.locator('#notifica-anteprima-titolo')).toHaveText('Prova anteprima');
+  await expect(page.locator('#notifica-titolo-conteggio')).toHaveText('15/120');
+
+  await page.getByRole('tab', { name: 'Configurazione' }).click();
+  await page.locator('#config-banner-attivo').check();
+  await page.locator('#config-banner-testo').fill('Messaggio di prova');
+  await expect(page.locator('#config-anteprima-testo')).toHaveText('Messaggio di prova');
+  await expect(page.locator('#config-modifiche')).toHaveText('Modifiche non salvate');
+  page.on('dialog', (dialogo) => dialogo.accept());
+  await page.locator('#config-annulla').click();
+  await expect(page.locator('#config-anteprima-testo')).toHaveText('Il messaggio non è attivo.');
+  await expect(page.locator('#config-modifiche')).toHaveText('Nessuna modifica');
+
+  await page.getByRole('tab', { name: 'Servizi speciali' }).click();
+  await expect(page.locator('#servizi-conteggio')).toContainText('1 servizi');
+  await page.locator('#servizi-cerca').fill('zzz');
+  await expect(page.locator('#servizi-lista .servizio').first()).toBeHidden();
+  await expect(page.locator('#servizi-cerca-nota')).toContainText('Nessun servizio');
+  await page.locator('#servizi-cerca').fill('');
+  await expect(page.locator('#servizi-lista .servizio').first()).toBeVisible();
+
+  await page.getByRole('tab', { name: 'Dati e sistema' }).click();
+  await expect(page.locator('#dati-giudizio')).toHaveText('Da verificare');
+  await expect(page.locator('#dati-stato')).toContainText('12,1 KB');
 });
 
 test('salva la configurazione centrale e le funzioni spente', async ({ page }) => {

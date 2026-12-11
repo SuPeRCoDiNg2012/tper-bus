@@ -16,8 +16,17 @@
   // Ogni giro di notifica manda al massimo 15 push: 200 giri sono già
   // migliaia di iscritti, oltre conviene rilanciare a mano.
   const LIMITE_GIRI = 200;
+  const SCHEDE = ['panoramica', 'config', 'servizi', 'notifica', 'dati'];
+  // La panoramica si ricontrolla da sola ogni 5 minuti, e solo se la scheda
+  // è visibile: ogni giro sono letture KV del piano gratuito del Worker.
+  const INTERVALLO_AUTO = 5 * 60 * 1000;
 
-  const stato = { servizi: [], config: null, quadro: null, notifiche: [] };
+  const stato = {
+    servizi: [], config: null, configOriginale: null,
+    serviziOriginale: null, filtroServizi: '',
+    quadro: null, scheda: 'panoramica'
+  };
+  let timerAuto = null;
 
   const $ = (id) => document.getElementById(id);
 
@@ -35,6 +44,12 @@
     });
   }
 
+  function oraBreve(ms) {
+    const data = new Date(Number(ms));
+    if (Number.isNaN(data.getTime())) return '–';
+    return data.toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' });
+  }
+
   function dataGiorno(iso) {
     const parti = String(iso || '').split('-');
     if (parti.length !== 3) return '–';
@@ -43,6 +58,10 @@
 
   function numero(valore) {
     return Number(valore) || 0;
+  }
+
+  function plurale(n, singolare, plurale) {
+    return n === 1 ? singolare : plurale;
   }
 
   function byteLeggibili(valore) {
@@ -110,39 +129,84 @@
     salvaPassword('');
     stato.servizi = [];
     stato.config = null;
+    stato.configOriginale = null;
+    stato.serviziOriginale = null;
     stato.quadro = null;
-    stato.notifiche = [];
+    fermaAutoAggiornamento();
     $('pannello').hidden = true;
+    $('barra-azioni').hidden = true;
     $('accesso').hidden = false;
     $('password').value = '';
     esito($('esito-accesso'), testo || '');
   }
 
+  function schedaDaIndirizzo() {
+    const nome = String(location.hash || '').replace(/^#/, '');
+    return SCHEDE.indexOf(nome) === -1 ? 'panoramica' : nome;
+  }
+
+  function mostraScheda(nome, carica) {
+    if (SCHEDE.indexOf(nome) === -1) nome = 'panoramica';
+    stato.scheda = nome;
+    document.querySelectorAll('[data-scheda]').forEach((pulsante) => {
+      const scelto = pulsante.getAttribute('data-scheda') === nome;
+      pulsante.setAttribute('aria-selected', scelto ? 'true' : 'false');
+      pulsante.tabIndex = scelto ? 0 : -1;
+      $('scheda-' + pulsante.getAttribute('data-scheda')).hidden = !scelto;
+    });
+    if (location.hash !== '#' + nome) {
+      try { history.replaceState(null, '', '#' + nome); } catch (errore) { /* file locale */ }
+    }
+    if (carica) {
+      if (nome === 'panoramica' || nome === 'dati') caricaQuadro();
+      if (nome === 'config' && !configModificata()) caricaConfig();
+      if (nome === 'servizi' && !serviziModificati()) caricaServizi();
+      if (nome === 'notifica') caricaNotifiche();
+    }
+    if (nome === 'panoramica') avviaAutoAggiornamento();
+    else fermaAutoAggiornamento();
+  }
+
   function apri() {
     $('accesso').hidden = true;
     $('pannello').hidden = false;
-    caricaStato();
-    caricaQuadro();
-    caricaConfig();
-    caricaServizi();
-    caricaNotifiche();
+    $('barra-azioni').hidden = false;
+    mostraScheda(schedaDaIndirizzo(), false);
+    caricaTutto();
+  }
+
+  async function caricaTutto() {
+    const pulsante = $('aggiorna-tutto');
+    if (pulsante) {
+      pulsante.disabled = true;
+      pulsante.textContent = 'Aggiorno…';
+    }
+    await Promise.all([
+      caricaQuadro(), caricaConfig(), caricaServizi(), caricaNotifiche()
+    ]);
+    if (pulsante) {
+      pulsante.disabled = false;
+      pulsante.textContent = 'Aggiorna tutto';
+    }
+  }
+
+  function avviaAutoAggiornamento() {
+    fermaAutoAggiornamento();
+    timerAuto = setInterval(() => {
+      if (document.visibilityState === 'visible' && stato.scheda === 'panoramica' && !$('pannello').hidden) {
+        caricaQuadro();
+      }
+    }, INTERVALLO_AUTO);
+  }
+
+  function fermaAutoAggiornamento() {
+    if (timerAuto) clearInterval(timerAuto);
+    timerAuto = null;
   }
 
   /* ------------------------------------------------------------------ *
    * Stato e quadro
    * ------------------------------------------------------------------ */
-
-  async function caricaStato() {
-    esito($('stato-esito'), 'Aggiorno…');
-    const r = await chiama('/admin/stato');
-    if (r.stato === 401) { blocca('Password non più valida: rientra.'); return; }
-    if (r.stato !== 200 || !r.dati) { esito($('stato-esito'), messaggio(r.stato), true); return; }
-    $('stato-iscritti').textContent = r.dati.iscritti;
-    $('stato-promemoria').textContent = r.dati.conPromemoria;
-    $('stato-vapid').textContent = r.dati.vapid ? 'Sì' : 'No';
-    $('stato-servizi').textContent = r.dati.serviziAggiornato ? dataOra(r.dati.serviziAggiornato) : 'File incluso';
-    esito($('stato-esito'), '');
-  }
 
   async function caricaQuadro() {
     const r = await chiama('/admin/quadro', { timeout: 30000 });
@@ -152,11 +216,88 @@
       return;
     }
     stato.quadro = r.dati;
-    stato.notifiche = Array.isArray(r.dati.notifiche) ? r.dati.notifiche : [];
     disegnaQuadro();
     disegnaDati();
-    disegnaStorico($('notifiche-recenti'), stato.notifiche);
-    disegnaStorico($('notifiche-storico'), stato.notifiche);
+  }
+
+  function problemiQuadro() {
+    const q = stato.quadro;
+    if (!q) return [];
+    const push = q.push || {};
+    const sistema = q.sistema || {};
+    const dati = q.dati || {};
+    const salute = dati.salute || {};
+    const problemi = [];
+
+    if (!sistema.admin) {
+      problemi.push({ livello: 'urgente', titolo: 'Password admin mancante', testo: 'Il Worker non può proteggere questa pagina.', azione: 'dati' });
+    }
+    if (!sistema.vapid) {
+      problemi.push({ livello: 'urgente', titolo: 'Notifiche push non configurate', testo: 'Manca la chiave VAPID: gli invii non possono partire.', azione: 'dati' });
+    }
+    if (numero(push.conErrori) > 0) {
+      problemi.push({ livello: 'attenzione', titolo: numero(push.conErrori) + ' iscritti con errori', testo: 'Alcune consegne recenti non sono andate a buon fine.', azione: 'panoramica' });
+    }
+    if (dati.giorni == null) {
+      problemi.push({ livello: 'attenzione', titolo: 'Data del dataset assente', testo: 'Il quadro non riesce a leggere l\'età dei dati pubblicati.', azione: 'dati' });
+    } else if (numero(dati.giorni) > 5) {
+      problemi.push({ livello: 'urgente', titolo: 'Dataset fermo da ' + numero(dati.giorni) + ' giorni', testo: 'Controlla il workflow di aggiornamento dei dati.', azione: 'dati' });
+    } else if (numero(dati.giorni) > 2) {
+      problemi.push({ livello: 'attenzione', titolo: 'Dataset non aggiornato da ' + numero(dati.giorni) + ' giorni', testo: 'Il prossimo aggiornamento dovrebbe arrivare a breve.', azione: 'dati' });
+    }
+    if (numero(salute.lineeSenzaCorse) > 0) {
+      problemi.push({ livello: 'attenzione', titolo: numero(salute.lineeSenzaCorse) + ' linee senza corse', testo: 'Il report segnala linee presenti senza corse collegate.', azione: 'dati' });
+    }
+    if (numero(salute.lineeGtfsAssenti) > 0) {
+      problemi.push({ livello: 'attenzione', titolo: numero(salute.lineeGtfsAssenti) + ' linee GTFS assenti', testo: 'Alcune linee del dataset non hanno una corrispondenza GTFS.', azione: 'dati' });
+    }
+    if (numero(salute.differenze) > 0) {
+      problemi.push({ livello: 'attenzione', titolo: numero(salute.differenze) + ' differenze nelle fermate', testo: 'Il confronto tra le fonti delle fermate non è vuoto.', azione: 'dati' });
+    }
+    return problemi;
+  }
+
+  function disegnaProblemi() {
+    const box = $('da-controllare');
+    if (!box) return;
+    const problemi = problemiQuadro();
+    const conteggio = $('conteggio-problemi');
+    if (conteggio) {
+      conteggio.textContent = problemi.length;
+      conteggio.className = 'badge-neutro' +
+        (problemi.some((voce) => voce.livello === 'urgente') ? ' urgente' :
+          problemi.length ? ' attenzione' : '');
+    }
+    if (!problemi.length) {
+      box.innerHTML = '<div class="problema vuoto"><span class="segno"></span><div><b>Nessun problema rilevato</b>' +
+        '<span>I controlli automatici non hanno trovato cose da sistemare.</span></div></div>';
+      return;
+    }
+    box.innerHTML = problemi.map((voce) =>
+      '<div class="problema ' + esc(voce.livello) + '">' +
+      '<span class="segno"></span>' +
+      '<div><b>' + esc(voce.titolo) + '</b><span>' + esc(voce.testo) + '</span></div>' +
+      '<button type="button" data-vai="' + esc(voce.azione) + '">Apri</button></div>'
+    ).join('');
+  }
+
+  function aggiornaBarra() {
+    const q = stato.quadro;
+    const nodo = $('stato-generale');
+    if (!nodo) return;
+    if (!q) {
+      nodo.className = 'pillola attenzione';
+      nodo.textContent = 'Caricamento…';
+      return;
+    }
+    const problemi = problemiQuadro();
+    const urgente = problemi.some((voce) => voce.livello === 'urgente');
+    const attenzione = problemi.some((voce) => voce.livello === 'attenzione');
+    nodo.className = 'pillola' + (urgente ? ' urgente' : attenzione ? ' attenzione' : '');
+    nodo.textContent = urgente ? 'Da controllare' : attenzione ? 'Attenzione' : 'Tutto ok';
+    $('ultimo-aggiornamento').textContent = q.generato
+      ? 'Controllato alle ' + oraBreve(q.generato)
+      : 'Mai aggiornato';
   }
 
   function disegnaQuadro() {
@@ -164,14 +305,25 @@
     if (!q) return;
     const push = q.push || {};
     const sistema = q.sistema || {};
+    const dati = q.dati || {};
     $('stato-iscritti').textContent = numero(push.iscritti);
     $('stato-promemoria').textContent = numero(push.conPromemoria);
     $('stato-consegne').textContent = numero(push.consegne);
     $('stato-errori').textContent = numero(push.conErrori);
     $('stato-nuovi7').textContent = numero(push.nuovi7);
+    $('stato-nuovi30').textContent = numero(push.nuovi30);
+    $('stato-ultimo-invio').textContent = push.ultimoInvio ? dataOra(push.ultimoInvio) : 'Nessuno';
     $('stato-vapid').textContent = sistema.vapid ? 'Sì' : 'No';
     $('stato-servizi').textContent = sistema.serviziAggiornato ? dataOra(sistema.serviziAggiornato) : 'File incluso';
     $('stato-config').textContent = sistema.configAggiornato ? dataOra(sistema.configAggiornato) : 'Mai salvata';
+    $('stato-dataset').textContent = dati.giorni == null ? '–' : numero(dati.giorni);
+    $('stato-dataset-nota').textContent = dati.giorni == null
+      ? 'data non disponibile'
+      : (numero(dati.giorni) === 0 ? 'aggiornato oggi' : 'giorni dall\'aggiornamento');
+    $('kpi-errori').className = 'kpi' + (numero(push.conErrori) ? ' attenzione' : '');
+    $('panoramica-sottotitolo').textContent = numero(push.iscritti) + ' iscritti · ' +
+      numero(push.nuovi7) + ' nuovi negli ultimi 7 giorni · dataset ' +
+      (dati.data ? dataGiorno(dati.data) : 'non disponibile');
     esito($('stato-esito'), '');
 
     const giorni = Array.isArray(push.giorni) ? push.giorni : [];
@@ -190,18 +342,11 @@
       ? 'Calcolato su ' + numero(push.letti) + ' iscritti su ' + numero(push.iscritti) + ': il resto non è stato letto per non consumare il limite del piano.'
       : 'Calcolato su ' + numero(push.letti) + ' iscritti.';
 
-    $('push-dettagli').innerHTML = [
-      ['Consegne totali', push.consegne],
-      ['Senza alcun invio', push.senzaInvii],
-      ['Con errori recenti', push.conErrori],
-      ['Promemoria attivi', push.promemoria],
-      ['Nuovi negli ultimi 30 giorni', push.nuovi30],
-      ['Ultimo invio', push.ultimoInvio ? dataOra(push.ultimoInvio) : 'Nessuno']
-    ].map((voce) => '<div><b>' + esc(voce[1]) + '</b><span>' + esc(voce[0]) + '</span></div>').join('');
-
     disegnaClassifica($('top-linee'), push.linee);
     disegnaClassifica($('top-fermate'), push.fermate);
-    disegnaRiepilogoDati(q.dati);
+    disegnaProblemi();
+    aggiornaBarra();
+    aggiornaNotificaStato();
   }
 
   function disegnaClassifica(box, elenco) {
@@ -218,28 +363,6 @@
         '<span class="barra-classifica" style="width:' + Math.max(3, Math.round(n / massimo * 100)) + '%"></span>' +
         '<b>' + esc(n) + '</b></div>';
     }).join('');
-  }
-
-  function disegnaRiepilogoDati(dati) {
-    const box = $('dati-riepilogo');
-    if (!box) return;
-    if (!dati) {
-      box.innerHTML = '<span class="vuoto">Dati non disponibili.</span>';
-      return;
-    }
-    const conteggi = dati.conteggi || {};
-    const access = dati.accessibilita || {};
-    const servizi = dati.serviziSpeciali || {};
-    box.innerHTML = [
-      ['Fermate', conteggi.fermate],
-      ['Linee', conteggi.linee],
-      ['Corse', conteggi.corse],
-      ['Avvisi', dati.avvisi && dati.avvisi.totale],
-      ['Notizie', dati.notizie && dati.notizie.totale],
-      ['Accessibilità note', access.noti],
-      ['Servizi speciali attivi', servizi.attivi]
-    ].map((voce) => '<div><b>' + esc(numero(voce[1])) + '</b><span>' + esc(voce[0]) + '</span></div>').join('') +
-      '<div><b>' + esc(dati.data ? dataGiorno(dati.data) : '–') + '</b><span>ultimo aggiornamento dataset</span></div>';
   }
 
   /* ------------------------------------------------------------------ *
@@ -286,7 +409,58 @@
     $('config-predefinito-tema').value = predefiniti.tema || 'auto';
     $('config-predefinito-testo').value = predefiniti.testo || 'normale';
     $('config-predefinito-contrasto').value = predefiniti.contrasto || 'auto';
+    aggiornaAnteprimaConfig();
+    aggiornaConteggiConfig();
+    stato.configOriginale = JSON.stringify(leggiConfigForm());
+    aggiornaStatoConfig();
     esito($('config-esito'), '');
+  }
+
+  function aggiornaConteggiConfig() {
+    const banner = $('config-banner-testo');
+    const manutenzione = $('config-manutenzione-testo');
+    if (banner) $('config-banner-conteggio').textContent = banner.value.length + '/180';
+    if (manutenzione) $('config-manutenzione-conteggio').textContent = manutenzione.value.length + '/220';
+  }
+
+  function aggiornaAnteprimaConfig() {
+    const box = $('config-anteprima');
+    if (!box) return;
+    const c = leggiConfigForm();
+    const banner = c.banner;
+    const etichette = { info: 'Informazione', avviso: 'Avviso', urgente: 'Urgente' };
+    box.className = 'anteprima-banner' + (banner.tipo === 'avviso' ? ' avviso' : banner.tipo === 'urgente' ? ' urgente' : '');
+    $('config-anteprima-etichetta').textContent = banner.attivo
+      ? (banner.etichetta || etichette[banner.tipo] || 'Informazione')
+      : 'Messaggio non attivo';
+    const testo = $('config-anteprima-testo');
+    testo.textContent = banner.attivo
+      ? (banner.testo || 'Scrivi il testo del messaggio.')
+      : 'Il messaggio non è attivo.';
+    testo.classList.toggle('anteprima-vuota', !banner.attivo || !banner.testo);
+    const link = $('config-anteprima-link');
+    const linkValido = banner.attivo && /^https?:\/\//i.test(banner.link);
+    link.hidden = !linkValido;
+    if (linkValido) link.href = banner.link;
+  }
+
+  function configModificata() {
+    return stato.configOriginale != null &&
+      JSON.stringify(leggiConfigForm()) !== stato.configOriginale;
+  }
+
+  function aggiornaStatoConfig() {
+    const modificata = configModificata();
+    const pillola = $('config-modifiche');
+    const testo = $('config-stato-modifiche');
+    if (pillola) {
+      pillola.textContent = modificata ? 'Modifiche non salvate' : 'Nessuna modifica';
+      pillola.className = 'pillola-soft' + (modificata ? ' attenzione' : '');
+    }
+    if (testo) {
+      testo.textContent = modificata ? 'Ci sono modifiche da salvare' : 'Nessuna modifica da salvare';
+      testo.className = modificata ? 'modificato' : '';
+    }
   }
 
   function leggiConfigForm() {
@@ -422,6 +596,52 @@
     lista.innerHTML = stato.servizi.length
       ? stato.servizi.map(servizioHTML).join('')
       : '<p class="nota-piccola">Nessun servizio. Aggiungine uno per iniziare.</p>';
+    aggiornaConteggioServizi();
+    filtraServizi();
+    aggiornaStatoServizi();
+  }
+
+  function aggiornaConteggioServizi() {
+    const righe = Array.from(document.querySelectorAll('#servizi-lista .servizio'));
+    const attivi = righe.filter((riga) => {
+      const campo = riga.querySelector('[data-campo="enabled"]');
+      return campo && campo.checked;
+    }).length;
+    const corse = righe.reduce((totale, riga) => totale + riga.querySelectorAll('[data-corsa]').length, 0);
+    const nodo = $('servizi-conteggio');
+    if (nodo) nodo.textContent = righe.length + ' ' + plurale(righe.length, 'servizio', 'servizi') + ' · ' +
+      attivi + ' ' + plurale(attivi, 'attivo', 'attivi') + ' · ' +
+      corse + ' ' + plurale(corse, 'corsa', 'corse');
+  }
+
+  function filtraServizi() {
+    const query = String(stato.filtroServizi || '').trim().toLowerCase();
+    const righe = Array.from(document.querySelectorAll('#servizi-lista .servizio'));
+    let visibili = 0;
+    righe.forEach((riga) => {
+      const trovato = !query || riga.textContent.toLowerCase().indexOf(query) !== -1;
+      riga.hidden = !trovato;
+      if (trovato) visibili += 1;
+    });
+    const nota = $('servizi-cerca-nota');
+    if (nota) {
+      nota.textContent = query
+        ? (visibili ? visibili + ' di ' + righe.length + ' servizi corrispondono alla ricerca.' : 'Nessun servizio corrisponde alla ricerca.')
+        : '';
+    }
+  }
+
+  function serviziModificati() {
+    return stato.serviziOriginale != null &&
+      JSON.stringify(leggiServizi()) !== stato.serviziOriginale;
+  }
+
+  function aggiornaStatoServizi() {
+    const nodo = $('servizi-modifiche');
+    if (!nodo) return;
+    const modificati = serviziModificati();
+    nodo.textContent = modificati ? 'Ci sono modifiche da salvare' : 'Nessuna modifica da salvare';
+    nodo.className = modificati ? 'modificato' : '';
   }
 
   async function caricaServizi() {
@@ -436,8 +656,10 @@
     $('servizi-origine').textContent = (r.dati.origine === 'admin'
       ? 'Salvati da questa pagina' + (r.dati.aggiornato ? ' il ' + dataOra(r.dati.aggiornato) : '')
       : 'File incluso nell\'app: il primo salvataggio crea la copia modificabile') +
-      ' · ' + stato.servizi.length + ' servizi';
+      ' · ' + stato.servizi.length + ' ' + plurale(stato.servizi.length, 'servizio', 'servizi');
     disegnaServizi();
+    stato.serviziOriginale = JSON.stringify(leggiServizi());
+    aggiornaStatoServizi();
   }
 
   function leggiServizi() {
@@ -521,6 +743,8 @@
     if (r.stato === 401) { blocca('Password non più valida: rientra.'); return; }
     if (r.stato !== 200) { esito($('servizi-esito'), messaggio(r.stato), true); return; }
     stato.servizi = servizi;
+    stato.serviziOriginale = JSON.stringify(servizi);
+    aggiornaStatoServizi();
     esito($('servizi-esito'), 'Salvato. L\'app lo usa alla prossima apertura.');
     caricaQuadro();
   }
@@ -550,13 +774,50 @@
    * Notifiche
    * ------------------------------------------------------------------ */
 
+  function aggiornaConteggiNotifica() {
+    const titolo = $('notifica-titolo');
+    const testo = $('notifica-testo');
+    if (titolo) $('notifica-titolo-conteggio').textContent = titolo.value.length + '/120';
+    if (testo) $('notifica-testo-conteggio').textContent = testo.value.length + '/220';
+  }
+
+  function aggiornaAnteprimaNotifica() {
+    const titolo = $('notifica-titolo') ? $('notifica-titolo').value.trim() : '';
+    const testo = $('notifica-testo') ? $('notifica-testo').value.trim() : '';
+    const linea = $('notifica-linea') ? $('notifica-linea').value.trim() : '';
+    const fermata = $('notifica-fermata') ? $('notifica-fermata').value.trim() : '';
+    $('notifica-anteprima-titolo').textContent = titolo || 'Titolo della notifica';
+    $('notifica-anteprima-testo').textContent = testo || 'Qui compare il testo del messaggio.';
+    const meta = [];
+    if (linea) meta.push('Linea ' + linea);
+    if (fermata) meta.push('Fermata ' + fermata);
+    $('notifica-anteprima-meta').textContent = (meta.length ? meta.join(' · ') + ' · ' : '') + 'Muovi Bologna · adesso';
+    aggiornaConteggiNotifica();
+  }
+
+  function aggiornaNotificaStato() {
+    const q = stato.quadro;
+    const vapid = q ? !!(q.sistema && q.sistema.vapid) : true;
+    const avviso = $('notifica-avviso');
+    if (avviso) {
+      avviso.hidden = vapid;
+      avviso.textContent = vapid ? '' : 'Le notifiche push non sono configurate: manca la chiave VAPID nel Worker. L\'invio non può partire.';
+    }
+    const destinatari = q ? numero(q.push && q.push.iscritti) : null;
+    const nodo = $('notifica-destinatari');
+    if (nodo) nodo.textContent = destinatari == null ? 'Destinatari: –' : 'Destinatari: ' + destinatari;
+    const pulsante = $('notifica-invia');
+    if (pulsante && !pulsante.dataset.invio) pulsante.disabled = !vapid;
+  }
+
   async function caricaNotifiche() {
     const r = await chiama('/admin/notifiche');
     if (r.stato === 401) { blocca('Password non più valida: rientra.'); return; }
     if (r.stato !== 200 || !r.dati) return;
-    stato.notifiche = Array.isArray(r.dati.notifiche) ? r.dati.notifiche : [];
-    disegnaStorico($('notifiche-recenti'), stato.notifiche);
-    disegnaStorico($('notifiche-storico'), stato.notifiche);
+    const notifiche = Array.isArray(r.dati.notifiche) ? r.dati.notifiche : [];
+    disegnaStorico($('notifiche-recenti'), notifiche);
+    disegnaStorico($('notifiche-storico'), notifiche);
+    aggiornaNotificaStato();
   }
 
   function disegnaStorico(box, elenco) {
@@ -584,9 +845,8 @@
 
   async function inviaNotifica(corpo) {
     const pulsante = $('notifica-invia');
-    const barra = $('notifica-progresso');
+    pulsante.dataset.invio = '1';
     pulsante.disabled = true;
-    if (barra) barra.hidden = false;
     const tag = 'admin-' + Date.now();
     let inviati = 0;
     let falliti = 0;
@@ -615,6 +875,7 @@
         (rimossi ? ', ' + rimossi + ' iscrizioni scadute rimosse' : '') + '.' +
         (cursore ? ' Restano altri iscritti: premi di nuovo per continuare.' : ''));
       $('form-notifica').reset();
+      aggiornaAnteprimaNotifica();
       // Lo storico è un dato utile per la pagina, non per il telefono: si
       // registra solo dopo che l'invio è davvero finito.
       await chiama('/admin/notifiche', {
@@ -633,8 +894,8 @@
       caricaNotifiche();
       caricaQuadro();
     } finally {
-      pulsante.disabled = false;
-      if (barra) barra.hidden = true;
+      delete pulsante.dataset.invio;
+      aggiornaNotificaStato();
     }
   }
 
@@ -648,6 +909,20 @@
     const dati = q.dati || {};
     const conteggi = dati.conteggi || {};
     const sistema = q.sistema || {};
+    const salute = dati.salute || {};
+    const problemiDati = [];
+    if (!sistema.admin || !sistema.vapid) problemiDati.push('urgente');
+    if (dati.giorni == null || numero(dati.giorni) > 5) problemiDati.push('urgente');
+    else if (numero(dati.giorni) > 2) problemiDati.push('attenzione');
+    if (numero(salute.differenze) || numero(salute.lineeSenzaCorse) || numero(salute.lineeGtfsAssenti)) {
+      problemiDati.push('attenzione');
+    }
+    const giudizio = $('dati-giudizio');
+    if (giudizio) {
+      const urgente = problemiDati.indexOf('urgente') !== -1;
+      giudizio.className = 'pillola' + (urgente ? ' urgente' : problemiDati.length ? ' attenzione' : '');
+      giudizio.textContent = urgente ? 'Da controllare' : problemiDati.length ? 'Da verificare' : 'Dati in ordine';
+    }
     $('dati-stato').innerHTML = [
       ['Versione dataset', dati.versione || '–'],
       ['Data dataset', dati.data ? dataGiorno(dati.data) : '–'],
@@ -661,7 +936,6 @@
       ['Byte totali', byteLeggibili(dati.file && dati.file.byte)]
     ].map((voce) => '<div><b>' + esc(voce[1] == null ? '–' : voce[1]) + '</b><span>' + esc(voce[0]) + '</span></div>').join('');
 
-    const salute = dati.salute || {};
     $('dati-salute').innerHTML = [
       ['Differenze fermate', salute.differenze],
       ['Linee senza corse', salute.lineeSenzaCorse],
@@ -673,19 +947,7 @@
       ['Stati accessibilità live', dati.accessibilitaLive && dati.accessibilitaLive.totale]
     ].map((voce) => '<div><b>' + esc(numero(voce[1])) + '</b><span>' + esc(voce[0]) + '</span></div>').join('');
 
-    $('dati-file').innerHTML = '<table class="tabella"><thead><tr><th>Voce</th><th>Valore</th></tr></thead><tbody>' +
-      [
-        ['File nel manifesto', dati.file && dati.file.totale],
-        ['Byte nel manifesto', byteLeggibili(dati.file && dati.file.byte)],
-        ['Servizi speciali', dati.serviziSpeciali && dati.serviziSpeciali.totale],
-        ['Servizi attivi oggi', dati.serviziSpeciali && dati.serviziSpeciali.attivi],
-        ['Notizie', dati.notizie && dati.notizie.totale],
-        ['Avvisi', dati.avvisi && dati.avvisi.totale]
-      ].map((voce) => '<tr><td>' + esc(voce[0]) + '</td><td>' + esc(numero(voce[1])) + '</td></tr>').join('') +
-      '</tbody></table>';
-
     $('sistema-dettagli').innerHTML = [
-      ['Worker', 'Raggiungibile'],
       ['VAPID', sistema.vapid ? 'Configurate' : 'Mancanti'],
       ['Password admin', sistema.admin ? 'Configurata' : 'Mancante'],
       ['Origini consentite', Array.isArray(sistema.origin) ? sistema.origin.join(', ') || 'Nessuna' : '–'],
@@ -717,26 +979,81 @@
 
   document.querySelectorAll('[data-scheda]').forEach((pulsante) => {
     pulsante.addEventListener('click', () => {
-      document.querySelectorAll('[data-scheda]').forEach((altro) => {
-        const scelto = altro === pulsante;
-        altro.setAttribute('aria-selected', scelto ? 'true' : 'false');
-        $('scheda-' + altro.getAttribute('data-scheda')).hidden = !scelto;
-      });
-      const scheda = pulsante.getAttribute('data-scheda');
-      if (scheda === 'panoramica' || scheda === 'dati') caricaQuadro();
-      if (scheda === 'config') caricaConfig();
-      if (scheda === 'servizi') caricaServizi();
-      if (scheda === 'notifica') caricaNotifiche();
+      mostraScheda(pulsante.getAttribute('data-scheda'), true);
+    });
+    pulsante.addEventListener('keydown', (evento) => {
+      if (evento.key !== 'ArrowDown' && evento.key !== 'ArrowUp' && evento.key !== 'ArrowRight' && evento.key !== 'ArrowLeft') return;
+      evento.preventDefault();
+      const avanti = evento.key === 'ArrowDown' || evento.key === 'ArrowRight';
+      const elenco = Array.from(document.querySelectorAll('[data-scheda]'));
+      const indice = elenco.indexOf(pulsante);
+      const prossimo = elenco[(indice + (avanti ? 1 : -1) + elenco.length) % elenco.length];
+      prossimo.focus();
+      mostraScheda(prossimo.getAttribute('data-scheda'), true);
     });
   });
 
-  $('aggiorna-stato').addEventListener('click', () => { caricaStato(); caricaQuadro(); });
-  $('aggiorna-dati').addEventListener('click', caricaQuadro);
+  document.addEventListener('click', (evento) => {
+    const vai = evento.target.closest('[data-vai]');
+    if (!vai) return;
+    const scheda = vai.getAttribute('data-vai');
+    mostraScheda(scheda, true);
+    const tab = $('tab-' + scheda);
+    if (tab) tab.focus();
+  });
+
+  $('mostra-password').addEventListener('click', () => {
+    const campo = $('password');
+    const mostra = campo.type === 'password';
+    campo.type = mostra ? 'text' : 'password';
+    $('mostra-password').textContent = mostra ? 'Nascondi' : 'Mostra';
+    $('mostra-password').setAttribute('aria-pressed', mostra ? 'true' : 'false');
+  });
+
+  $('aggiorna-tutto').addEventListener('click', () => {
+    if ((configModificata() || serviziModificati()) &&
+        !window.confirm('Ci sono modifiche non salvate. Ricaricare i dati e perderle?')) return;
+    caricaTutto();
+  });
   $('config-salva').addEventListener('click', salvaConfig);
+  $('config-annulla').addEventListener('click', () => {
+    if (configModificata() && !window.confirm('Annullare le modifiche non salvate?')) return;
+    disegnaConfig();
+  });
   $('servizi-salva').addEventListener('click', salvaServizi);
   $('servizio-aggiungi').addEventListener('click', aggiungiServizio);
-  $('notifiche-aggiorna').addEventListener('click', caricaNotifiche);
+  $('servizi-ricarica').addEventListener('click', () => {
+    if (serviziModificati() && !window.confirm('Ci sono modifiche non salvate. Ricaricare i servizi e perderle?')) return;
+    caricaServizi();
+  });
   $('storico-aggiorna').addEventListener('click', caricaNotifiche);
+
+  $('scheda-config').addEventListener('input', () => {
+    aggiornaAnteprimaConfig();
+    aggiornaConteggiConfig();
+    aggiornaStatoConfig();
+  });
+  $('scheda-config').addEventListener('change', () => {
+    aggiornaAnteprimaConfig();
+    aggiornaStatoConfig();
+  });
+
+  $('servizi-cerca').addEventListener('input', () => {
+    stato.filtroServizi = $('servizi-cerca').value;
+    filtraServizi();
+  });
+  $('servizi-lista').addEventListener('input', () => {
+    aggiornaConteggioServizi();
+    aggiornaStatoServizi();
+  });
+  $('servizi-lista').addEventListener('change', () => {
+    aggiornaConteggioServizi();
+    aggiornaStatoServizi();
+  });
+
+  ['notifica-titolo', 'notifica-testo', 'notifica-fermata', 'notifica-linea'].forEach((id) => {
+    $(id).addEventListener('input', aggiornaAnteprimaNotifica);
+  });
 
   $('servizi-lista').addEventListener('click', (evento) => {
     const rimuovi = evento.target.closest('[data-rimuovi-servizio]');
@@ -777,7 +1094,6 @@
     const r = await chiama('/admin/notifiche', { metodo: 'DELETE' });
     if (r.stato === 401) { blocca('Password non più valida: rientra.'); return; }
     if (r.stato !== 200) { esito($('notifica-esito'), messaggio(r.stato), true); return; }
-    stato.notifiche = [];
     disegnaStorico($('notifiche-recenti'), []);
     disegnaStorico($('notifiche-storico'), []);
     esito($('notifica-esito'), 'Storico svuotato.');
@@ -787,6 +1103,10 @@
     evento.preventDefault();
     const titolo = $('notifica-titolo').value.trim();
     if (!titolo) return;
+    if (stato.quadro && stato.quadro.sistema && !stato.quadro.sistema.vapid) {
+      esito($('notifica-esito'), 'Le notifiche push non sono configurate: manca la chiave VAPID.', true);
+      return;
+    }
     if (!window.confirm('Inviare la notifica a tutti gli iscritti? Non si può annullare.')) return;
     inviaNotifica({
       titolo: titolo,
@@ -797,6 +1117,8 @@
   });
 
   $('esci').addEventListener('click', () => blocca('Sei uscito.'));
+
+  aggiornaAnteprimaNotifica();
 
   // Riapertura della scheda: la password c'è ancora, ma va verificata.
   (async () => {
