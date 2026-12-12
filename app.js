@@ -368,13 +368,6 @@
   }
   let mappa = null;
   let mappa3d = false;
-  // La mappa parte pulita: le fermate compaiono alla prima ricerca o al primo
-  // tocco, non come una distesa di cerchi sopra la ricerca.
-  let mappaEsplorata = false;
-  // Il primo tocco sulla mappa scopre le fermate: il gestore registrato
-  // subito dopo la creazione della mappa lo intercetta anche prima che il
-  // resto dell'app abbia finito di caricare i dati.
-  let primoTapMappa = false;
   // I filtri delle fermate vanno riapplicati quando lo stile finisce di
   // caricare: durante il caricamento MapLibre può non accettarli.
   let visibilitaDaAggiornare = false;
@@ -2246,13 +2239,6 @@
       dragRotate: false,
       pitchWithRotate: false
     });
-    mappa.on('click', () => {
-      if (mappaEsplorata) return;
-      mappaEsplorata = true;
-      primoTapMappa = true;
-      aggiornaVisibilitaFermate();
-      setTimeout(() => { primoTapMappa = false; }, 0);
-    });
     let mappaPronta = false;
     // Un errore di una tessera mentre lo stile sta ancora arrivando non
     // significa che la mappa non si disegnerà: aspettiamo il load o un timeout.
@@ -2518,11 +2504,9 @@
     visibilitaDaAggiornare = false;
     try {
       // Sulla scheda di una fermata le altre fermate sono rumore: resta solo
-      // il pin di quella scelta, oltre ai bus in arrivo. Prima della prima
-      // ricerca la mappa è solo lo sfondo: niente fermate.
+      // il pin di quella scelta, oltre ai bus in arrivo.
       const sola = vistaAttiva === 'orari' && !navigazione.attiva;
-      const esplorata = mappaEsplorata;
-      const visibili = esplorata && !navigazione.attiva &&
+      const visibili = !navigazione.attiva &&
         !(sel.partenza && sel.destinazione) && !sola;
       const filtroFermate = visibili
         ? ['!', ['has', 'point_count']]
@@ -3079,7 +3063,7 @@
       id: 'fermate-cluster',
       type: 'circle',
       source: 'fermate-mappa',
-      filter: mappaEsplorata ? ['has', 'point_count'] : ['==', ['get', 'point_count'], -1],
+      filter: ['has', 'point_count'],
       paint: {
         'circle-color': scuro ? '#1F1F1F' : '#F4F4F4',
         'circle-radius': ['step', ['get', 'point_count'], 13, 25, 16, 120, 20],
@@ -3091,7 +3075,7 @@
       id: 'fermate-cluster-numero',
       type: 'symbol',
       source: 'fermate-mappa',
-      filter: mappaEsplorata ? ['has', 'point_count'] : ['==', ['get', 'point_count'], -1],
+      filter: ['has', 'point_count'],
       layout: {
         'text-field': ['get', 'point_count_abbreviated'],
         'text-font': ['Noto Sans Regular'],
@@ -3112,7 +3096,7 @@
       type: 'symbol',
       source: 'fermate-mappa',
       minzoom: 12.5,
-      filter: mappaEsplorata ? ['!', ['has', 'point_count']] : ['==', ['get', 'point_count'], -1],
+      filter: ['!', ['has', 'point_count']],
       layout: {
         'icon-image': ['case', ['==', ['get', 'treno'], 1], ICONA_PIN_TRENO, ICONA_PIN_FERMATA],
         'icon-anchor': 'center',
@@ -3128,7 +3112,7 @@
       type: 'circle',
       source: 'fermate-mappa',
       minzoom: 12.5,
-      filter: mappaEsplorata ? ['!', ['has', 'point_count']] : ['==', ['get', 'point_count'], -1],
+      filter: ['!', ['has', 'point_count']],
       paint: {
         'circle-radius': ['interpolate', ['linear'], ['zoom'], 12.5, 3.2, 16, 7],
         'circle-color': ['case', ['==', ['get', 'treno'], 1], '#1A1A1A', '#FFFFFF'],
@@ -3141,7 +3125,7 @@
       type: 'symbol',
       source: 'fermate-mappa',
       minzoom: 15.5,
-      filter: mappaEsplorata ? ['!', ['has', 'point_count']] : ['==', ['get', 'point_count'], -1],
+      filter: ['!', ['has', 'point_count']],
       layout: {
         'text-field': ['get', 'nome'],
         'text-font': ['Noto Sans Regular'],
@@ -5824,9 +5808,6 @@
   // duplica il pannello, lo sostituisce mentre si sceglie.
   function apriCerca(ruolo) {
     campoAttivo = ruolo;
-    // Aprire la ricerca è il primo gesto utile: le fermate possono comparire.
-    mappaEsplorata = true;
-    aggiornaVisibilitaFermate();
     const schermo = $('cerca');
     const input = campoRicerca(ruolo);
     if (!schermo || !input) return;
@@ -6003,7 +5984,6 @@
     // Una nuova scelta è una nuova ricerca: il riepilogo va riportato a fuoco
     // quando arriva il risultato, anche se la chiave coincide con la precedente.
     ultimaChiaveRiepilogo = '';
-    mappaEsplorata = true;
     if (navigazione.attiva) fermaNavigazione(true);
     // Una scelta dal PEEK della fermata diventa un viaggio: il PEEK non deve
     // restare sopra il pannello appena appare il percorso.
@@ -15938,8 +15918,6 @@
   }
 
   function vaiVicino() {
-    mappaEsplorata = true;
-    aggiornaVisibilitaFermate();
     if (!navigator.geolocation) {
       mostraToast('Geolocalizzazione non supportata da questo browser');
       return;
@@ -17010,15 +16988,6 @@
       // Un raggruppamento toccato si apre: lo zoom sale al punto in cui le
       // fermate che contiene si separano.
       mappa.on('click', (evento) => {
-        // Il primo tocco è già stato gestito dal listener registrato subito
-        // dopo la creazione della mappa: qui non si deve scegliere nulla.
-        if (primoTapMappa) { primoTapMappa = false; return; }
-        // Il primo tocco sulla mappa scopre le fermate; i successivi scelgono.
-        if (!mappaEsplorata) {
-          mappaEsplorata = true;
-          aggiornaVisibilitaFermate();
-          return;
-        }
         const gruppi = mappa.getLayer('fermate-cluster')
           ? mappa.queryRenderedFeatures(evento.point, { layers: ['fermate-cluster'] })
           : null;
