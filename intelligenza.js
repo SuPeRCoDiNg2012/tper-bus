@@ -439,7 +439,8 @@
     const cammino = Number(altra.metriCammino || 0) - Number(scelta.metriCammino || 0);
     const arrivo = Number(altra.arrivo || 0) - Number(scelta.arrivo || 0);
     if (cambi > 0) motivi.push(cambi + (cambi === 1 ? ' cambio in meno' : ' cambi in meno'));
-    if (cammino > 200) motivi.push(Math.round(cammino / 100) / 10 + ' km a piedi in meno');
+    const km = (Math.round(cammino / 100) / 10).toFixed(1).replace('.', ',');
+    if (cammino > 200) motivi.push(km + ' km a piedi in meno');
     if (arrivo > 300) motivi.push('arrivi ' + Math.round(arrivo / 60) + ' min prima');
     return motivi.slice(0, 2).join(' · ');
   }

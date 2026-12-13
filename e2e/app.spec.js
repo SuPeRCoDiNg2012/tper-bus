@@ -349,7 +349,7 @@ test('la riga della fermata ha icona, destinazione e tempo come un tabellone', a
   await expect(riga).toBeVisible();
   await expect(riga.locator('.arrivo-mezzo svg')).toHaveCount(1);
   await expect(riga.locator('.arrivo-dest')).toBeVisible();
-  await expect(riga.locator('.arrivo-nota')).toHaveText(/Secondo l'orario previsto|Tempo reale/);
+  await expect(page.locator('.nota-orari')).toContainText("seguono l'orario previsto");
   await expect(riga.locator('.arrivo-tempo')).toContainText(/min|ora|\d{2}:\d{2}/);
 });
 
@@ -1285,7 +1285,7 @@ test('il riepilogo non duplica la ricerca: la modifica passa dalla barra', async
   await expect(page.locator('#cerca-input')).toHaveValue(/Idice/);
 });
 
-test('la home contestuale propone Casa, Lavoro, Altro e nessun prezzo', async ({ page }) => {
+test('la home contestuale propone Casa, Lavoro, Un altro posto e nessun prezzo', async ({ page }) => {
   await senzaRete(page);
   await page.goto('/');
   await chiudiOnboarding(page);
@@ -1294,7 +1294,7 @@ test('la home contestuale propone Casa, Lavoro, Altro e nessun prezzo', async ({
   await expect(page.locator('#barra-percorso')).toContainText('Dove vuoi andare?');
   await expect(page.getByRole('button', { name: 'Casa' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Lavoro' })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Altro' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Un altro posto' })).toBeVisible();
   await expect(page.locator('.riep-titolo')).toHaveCount(0);
   await expect(page.locator('.mini')).toBeHidden();
 });
@@ -1304,7 +1304,7 @@ test('la fermata mostra i passaggi e il tab Linee apre la linea', async ({ page 
   await page.goto('/?fermata=100');
   await expect(page.locator('#vista-orari')).toBeVisible({ timeout: 20000 });
   await expect(page.locator('#sheet')).toHaveAttribute('data-contesto', 'fermata');
-  await expect(page.getByRole('tab', { name: 'Orari' })).toHaveAttribute('aria-selected', 'true');
+  await expect(page.locator('#barra-viste').getByRole('tab', { name: 'Orari' })).toHaveAttribute('aria-selected', 'true');
   await page.getByRole('tab', { name: 'Linee' }).click();
   await expect(page.locator('.linee-fermata')).toBeVisible();
   await page.locator('.linee-fermata .linea-riga:not([data-linea-arrivo="SANTA EXPRESS"])').first().click();
@@ -1316,8 +1316,10 @@ test('il tab della fermata resta nel reload e si cambia con le frecce', async ({
   await senzaRete(page);
   await page.goto('/?fermata=2');
   await expect(page.locator('#vista-orari')).toBeVisible({ timeout: 20000 });
-  const orari = page.getByRole('tab', { name: 'Orari' });
-  const linee = page.getByRole('tab', { name: 'Linee' });
+  const tabFermata = page.locator('#barra-viste');
+  const percorso = tabFermata.getByRole('tab', { name: 'Percorso' });
+  const orari = tabFermata.getByRole('tab', { name: 'Orari' });
+  const linee = tabFermata.getByRole('tab', { name: 'Linee' });
   await expect(orari).toHaveAttribute('aria-selected', 'true');
   await expect(page.locator('#pannello-fermata-orari')).toBeVisible();
   await expect(page.locator('#pannello-fermata-linee')).toBeHidden();
@@ -1331,12 +1333,12 @@ test('il tab della fermata resta nel reload e si cambia con le frecce', async ({
   // Ricaricando si riapre lo stesso tab, non quello predefinito.
   await page.reload();
   await expect(page.locator('#vista-orari')).toBeVisible({ timeout: 20000 });
-  await expect(page.getByRole('tab', { name: 'Linee' })).toHaveAttribute('aria-selected', 'true');
+  await expect(tabFermata.getByRole('tab', { name: 'Linee' })).toHaveAttribute('aria-selected', 'true');
   await expect(page.locator('#pannello-fermata-linee')).toBeVisible();
   await expect(page).toHaveURL(/[?&]tab=linee(&|$)/);
 
   // Frecce, Home ed End: spostano fuoco e pannello, come una tablist vera.
-  await page.getByRole('tab', { name: 'Linee' }).focus();
+  await tabFermata.getByRole('tab', { name: 'Linee' }).focus();
   await page.keyboard.press('ArrowLeft');
   await expect(orari).toBeFocused();
   await expect(orari).toHaveAttribute('aria-selected', 'true');
@@ -1351,9 +1353,10 @@ test('il tab della fermata resta nel reload e si cambia con le frecce', async ({
   await expect(page).toHaveURL(/[?&]tab=linee(&|$)/);
 
   await page.keyboard.press('Home');
-  await expect(orari).toBeFocused();
-  await page.keyboard.press('End');
-  await expect(linee).toBeFocused();
+  // Home porta al percorso: senza viaggio la barra non ha altri tasti e si
+  // nasconde, quindi il fuoco non resta su un tab invisibile.
+  await expect(page.locator('#vista-percorso')).toBeVisible();
+  await expect(page.locator('#barra-viste')).toBeHidden();
 });
 
 test('il tab Linee della fermata resta dopo il ritorno dalla linea', async ({ page }) => {
@@ -1514,7 +1517,7 @@ test('la scorciatoia Casa apre gli arrivi della fermata di casa', async ({ page 
   await page.goto('/?vai=casa');
   await expect(page.locator('#vista-orari')).toBeVisible({ timeout: 20000 });
   await expect(page.locator('.orari-nome')).toContainText('Piazza Maggiore');
-  await expect(page.getByRole('tab', { name: 'Orari' })).toHaveAttribute('aria-selected', 'true');
+  await expect(page.locator('#barra-viste').getByRole('tab', { name: 'Orari' })).toHaveAttribute('aria-selected', 'true');
 });
 
 test('un servizio spento non compare nemmeno nella sua finestra', async ({ page }) => {
@@ -1721,7 +1724,7 @@ test('un ritardo live rende arancione il cambio a rischio, con il motivo', async
   await expect(page.locator('[data-azione="dettagli"]')).toBeVisible({ timeout: 20000 });
   // Il dato live arriva dopo il primo risultato: il dettaglio si apre quando
   // il rischio è già nello stato, non mentre il pannello sta ancora cambiando.
-  await expect(page.locator('.riep-meta')).toContainText('dato parziale: 1 di 2 corse', { timeout: 20000 });
+  await expect(page.locator('.riep-meta')).toContainText('1 corsa su 2 con dati in tempo reale', { timeout: 20000 });
   // Il dettaglio sta sotto il riepilogo: si apre come farebbe una persona.
   await page.locator('[data-azione="dettagli"]').click();
   const cambio = page.locator('.cambio.cambio-rischio').first();
@@ -1733,7 +1736,7 @@ test('un ritardo live rende arancione il cambio a rischio, con il motivo', async
   // Una corsa su due ha un ritardo noto: niente verdetto, ma la copertura
   // dichiarata, così «in orario» non viene promesso per tutto il viaggio.
   const meta = page.locator('.riep-meta');
-  await expect(meta).toContainText('dato parziale: 1 di 2 corse');
+  await expect(meta).toContainText('1 corsa su 2 con dati in tempo reale');
   await expect(meta).not.toContainText('in orario');
   await expect(meta).not.toContainText('ritardi in corso');
 });
@@ -1980,7 +1983,7 @@ test('la proposta scelta dice perché, con le differenze già calcolate', async 
   expect(await soluzioni.count()).toBeGreaterThan(1);
   const perche = page.locator('.opzione-riga[aria-current="true"] .perche');
   await expect(perche).toBeVisible();
-  await expect(perche).toContainText('Perché questa:');
+  await expect(perche).toContainText('Consigliata perché:');
   await soluzioni.nth(1).click();
   await expect(page.locator('#sheet')).toHaveAttribute('data-stato', 'piena');
   await expect(page.locator('.dettaglio')).toBeVisible();

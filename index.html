@@ -293,6 +293,8 @@
   .meteo-chip .meteo-icona{display:inline-flex;align-items:center;justify-content:center;line-height:0;color:var(--testo-2);}
   .meteo-chip .meteo-temp{font-variant-numeric:tabular-nums;}
   .zona-indicatore:active{background:var(--campo);}
+  .zona-indicatore .zona-nome{font-weight:700;}
+  .zona-indicatore .zona-prezzo{padding-left:8px;border-left:1px solid var(--bordo-2);font-weight:600;color:var(--testo-2);}
   .zona-punto{width:8px;height:8px;border-radius:50%;background:var(--rosso-testo);flex:0 0 auto;}
   .zona-indicatore.extra .zona-punto{background:var(--testo-2);}
 
@@ -357,18 +359,25 @@
   .pc-tempo{font-size:var(--t-28);font-weight:700;line-height:1;letter-spacing:-1px;font-variant-numeric:tabular-nums;}
   .pc-tempo .unita{font-size:var(--t-13);font-weight:600;color:var(--testo-2);margin-left:3px;letter-spacing:0;}
   .pc-alle{font-size:var(--t-16);font-weight:700;letter-spacing:0;}
-  .pc-meta{display:flex;align-items:center;gap:var(--sp-2);font-size:var(--t-13);color:var(--testo-2);}
+  .pc-meta{display:flex;flex-wrap:wrap;align-items:center;gap:var(--sp-2);font-size:var(--t-13);color:var(--testo-2);}
+  .pc-agg{flex:1 0 100%;font-size:var(--t-13);}
   .pc-stato{display:inline-flex;align-items:center;gap:5px;font-weight:600;}
   .pc-stato::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--testo-2);}
   .pc-stato.live{color:var(--ok-testo);}
   .pc-stato.live::before{background:var(--ok-testo);}
+  .nota-orari{margin:var(--sp-3) 0 0;font-size:13px;line-height:1.4;color:var(--testo-2);}
 
   /* Ultimi viaggi in home: una riga per tratta, con le linee usate. */
   .viaggi-rapidi{display:flex;flex-direction:column;gap:var(--sp-1);margin:0 0 var(--sp-2);}
-  .viaggio-rapido{display:flex;flex-direction:column;align-items:stretch;gap:3px;width:100%;min-height:48px;padding:var(--sp-2) var(--sp-3);border:1px solid var(--bordo);border-radius:12px;background:var(--sup);text-align:left;cursor:pointer;}
+  .viaggio-riga{position:relative;}
+  .viaggio-rapido{display:flex;flex-direction:column;align-items:stretch;gap:3px;width:100%;min-height:48px;padding:var(--sp-2) 44px var(--sp-2) var(--sp-3);border:1px solid var(--bordo);border-radius:12px;background:var(--sup);text-align:left;cursor:pointer;}
+  .viaggio-rimuovi{position:absolute;top:7px;right:6px;display:flex;align-items:center;justify-content:center;width:34px;height:34px;padding:0;border:0;border-radius:50%;background:transparent;color:var(--testo-2);cursor:pointer;}
+  .viaggio-rimuovi:active{background:var(--campo);}
+  .viaggi-vuoto{margin:0 0 12px;font-size:13px;line-height:1.4;color:var(--testo-2);}
+  .viaggi-tutti{margin:-4px 0 12px;padding:0;border:0;background:transparent;color:var(--rosso-testo);font:inherit;font-size:13px;font-weight:700;cursor:pointer;}
   .viaggio-rapido .vr-tratta{font-size:var(--t-13);font-weight:600;line-height:1.25;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;}
   .viaggio-rapido .vr-piede{display:flex;align-items:center;justify-content:space-between;gap:var(--sp-3);min-width:0;}
-  .viaggio-rapido .vr-meta{font-size:var(--t-11);color:var(--testo-2);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+  .viaggio-rapido .vr-meta{font-size:var(--t-13);color:var(--testo-2);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
   .viaggio-rapido .vr-linee{display:flex;gap:3px;flex:0 0 auto;}
   .viaggio-rapido .vr-linea{display:inline-flex;align-items:center;justify-content:center;min-width:22px;height:22px;padding:0 5px;border-radius:7px;background:var(--campo);font-size:var(--t-11);font-weight:700;}
 
@@ -533,13 +542,15 @@
   .linea.mex{background-image:radial-gradient(circle at 4px 50%,rgba(255,255,255,.55) 1.4px,transparent 1.5px);background-size:7px 100%;}
   .linea.treno{background:var(--testo);color:var(--sup);}
   .opzione-riga[aria-current="true"] .orari{color:var(--rosso-testo);}
+  .opzione-badge{align-self:flex-start;padding:2px 7px;border-radius:999px;background:var(--rosso-testo);color:#fff;font-size:11px;font-weight:700;letter-spacing:.02em;line-height:1.3;}
   /* Note dentro la riga: margine quasi nullo sulla scadenza e tratti a piedi
      non ancora verificati da Valhalla. Testo, non badge: la riga è già stretta. */
   .opzione-riga .margine-poco{color:var(--rosso-testo);font-weight:600;}
   .opzione-riga .piedi-stimati{color:var(--testo);font-weight:600;}
   /* Perché la proposta scelta batte la prima alternativa: una riga sola,
      solo differenze già calcolate. */
-  .opzione-riga .perche{font-size:11px;line-height:1.3;color:var(--rosso-testo);white-space:normal;}
+  .opzione-riga .perche{display:flex;align-items:flex-start;gap:4px;font-size:13px;line-height:1.35;color:var(--testo-2);white-space:normal;}
+  .opzione-riga .perche svg{flex:0 0 auto;margin-top:1px;color:var(--ok-testo);}
   /* Diagnostica di campo: compare solo con ?debug=1 e non prende tocchi. */
   #debug-panel{position:fixed;left:8px;right:8px;bottom:8px;z-index:9999;margin:0;
     padding:8px 10px;border-radius:8px;background:rgba(26,26,26,.92);color:#fff;
@@ -642,6 +653,9 @@
   .avviso-app > svg{flex:0 0 auto;margin-top:1px;color:var(--testo-2);}
   .avviso-app-testo{display:flex;flex-direction:column;gap:5px;min-width:0;}
   .avviso-app-testo b{font-weight:700;}
+  .errore-dettagli{font-size:13px;line-height:1.35;color:var(--testo-2);}
+  .errore-dettagli summary{display:flex;align-items:center;min-height:32px;font-weight:600;cursor:pointer;}
+  .errore-dettagli code{display:block;margin-top:4px;padding:6px 8px;border-radius:8px;background:var(--campo);color:var(--testo);font-family:var(--mono,monospace);font-size:13px;word-break:break-word;}
   .avviso-app-azione{align-self:flex-start;min-height:32px;padding:0 10px;border:1px solid currentColor;border-radius:8px;background:transparent;color:inherit;font:inherit;font-size:13px;font-weight:600;cursor:pointer;}
   .avviso-app-info{background:var(--avviso-info-sfondo);border-color:var(--avviso-info-bordo);color:var(--avviso-info-testo);}
   .avviso-app-info > svg{color:var(--avviso-info-ico);}
@@ -682,8 +696,6 @@
   .btn-aggiorna{width:44px;height:44px;border:0;border-radius:12px;background:var(--campo);color:var(--testo);display:flex;align-items:center;justify-content:center;cursor:pointer;flex:0 0 auto;}
   .btn-aggiorna.gira svg{animation:gira 1s linear infinite;}
   @keyframes gira{to{transform:rotate(360deg);}}
-  .orari-azioni{display:flex;gap:var(--sp-3);margin:2px 0 var(--sp-1);}
-  .orari-azioni .btn{flex:1;min-width:0;padding:0 12px;}
   .stato-live{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--testo-2);}
   .punto{width:6px;height:6px;border-radius:50%;background:var(--rosso-testo);flex:0 0 auto;}
   .punto.off{background:var(--testo-2);}
@@ -719,7 +731,7 @@
   .arrivo-tempo .arrivo-alle{font-size:13px;font-weight:600;color:var(--testo-2);letter-spacing:0;}
   .arrivo-meta{font-size:13px;color:var(--testo-2);margin-top:1px;}
   /* Filtro per linea: una fila di chip che scorre in orizzontale. */
-  .chips-linea{display:flex;gap:var(--sp-2);overflow-x:auto;margin:var(--sp-3) 0 var(--sp-1);padding-bottom:2px;scrollbar-width:none;}
+  .chips-linea{display:flex;gap:var(--sp-2);overflow-x:auto;margin:var(--sp-3) 0 var(--sp-1);padding-bottom:2px;scrollbar-width:none;mask-image:linear-gradient(to right,#000 calc(100% - 28px),transparent);-webkit-mask-image:linear-gradient(to right,#000 calc(100% - 28px),transparent);}
   .chips-linea::-webkit-scrollbar{display:none;}
   .chip-filtro{flex:0 0 auto;min-height:32px;padding:0 12px;border:0;border-radius:999px;background:var(--campo);color:var(--testo);font-size:13px;font-weight:600;white-space:nowrap;cursor:pointer;}
   .chip-filtro.attivo{background:var(--rosso);border-color:var(--rosso-testo);color:#fff;}
@@ -737,6 +749,8 @@
      resta a destra e la riga cresce solo quando serve. */
   html[data-testo="grande"] .voce-menu .spazio,
   html[data-testo="molto-grande"] .voce-menu .spazio{white-space:normal;overflow:visible;text-overflow:clip;line-height:1.3;}
+  html[data-testo="grande"] .voce-menu .nota,
+  html[data-testo="molto-grande"] .voce-menu .nota{white-space:normal;overflow:visible;text-overflow:clip;line-height:1.3;max-width:48%;}
   .voce-menu .nota{font-size:13px;color:var(--testo-2);font-weight:400;min-width:0;max-width:50%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
   .voce-menu:active{background:var(--sup-2);}
   .menu-nota-notifiche{margin:0;padding:2px 16px 10px 48px;font-size:13px;line-height:1.45;color:var(--testo-2);}
@@ -800,6 +814,21 @@
   html[data-testo="molto-grande"] .sheet-corpo,
   html[data-testo="molto-grande"] .drawer-corpo,
   html[data-testo="molto-grande"] .impostazioni-corpo{zoom:1.6;}
+  /* Con il testo grande il menu si allarga e le righe dei viaggi vanno a capo. */
+  html[data-testo="grande"] .drawer{width:92vw;max-width:92vw;}
+  html[data-testo="molto-grande"] .drawer{width:100vw;max-width:100vw;}
+  html[data-testo="grande"] .menu-pref,
+  html[data-testo="molto-grande"] .menu-pref{flex-direction:column;align-items:flex-start;justify-content:center;gap:1px;padding-top:6px;padding-bottom:6px;}
+  html[data-testo="grande"] .menu-pref .spazio,
+  html[data-testo="molto-grande"] .menu-pref .spazio,
+  html[data-testo="grande"] .menu-pref .nota,
+  html[data-testo="molto-grande"] .menu-pref .nota{white-space:normal;overflow:visible;text-overflow:clip;max-width:100%;line-height:1.3;}
+  html[data-testo="grande"] .arrivo-nota,
+  html[data-testo="molto-grande"] .arrivo-nota,
+  html[data-testo="grande"] .voce-meta,
+  html[data-testo="molto-grande"] .voce-meta,
+  html[data-testo="grande"] .vr-meta,
+  html[data-testo="molto-grande"] .vr-meta{white-space:normal;overflow:visible;text-overflow:clip;line-height:1.3;}
   /* Font ad alta leggibilità: se Atkinson Hyperlegible o OpenDyslexic sono
      installati si usano, altrimenti restano le caratteristiche che aiutano
      comunque (lettere distanziate, interlinea ampia, fondo crema). */
@@ -1008,6 +1037,12 @@
   .mappa-strumenti .mappa-btn.attivo{background:var(--campo);color:var(--rosso-testo);}
   .mappa-strumenti.con-legenda{width:190px;}
   .mappa-strumenti.con-legenda .mappa-btn{width:100%;justify-content:flex-start;padding-left:13px;}
+  .mappa-altro{display:block;}
+  .mappa-altro summary{list-style:none;flex-direction:column;gap:1px;font-size:11px;font-weight:700;line-height:1;}
+  .mappa-altro summary::-webkit-details-marker{display:none;}
+  .mappa-altro[open] .mappa-altro-btn{background:var(--campo);color:var(--rosso-testo);}
+  .mappa-altro-corpo{display:flex;flex-direction:column;border-top:1px solid var(--bordo);}
+  .mappa-altro-corpo .mappa-btn + .mappa-btn{border-top:1px solid var(--bordo);}
   .mappa-3d{display:flex;align-items:center;justify-content:center;}
   .legenda-zone{position:fixed;top:calc(var(--barra) + env(safe-area-inset-top,0px) + 48px);left:12px;z-index:900;display:flex;align-items:center;gap:8px;padding:6px 10px;border-radius:999px;background:var(--vetro);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);box-shadow:var(--ombra-1);font:600 11px/1 var(--font);color:var(--testo);pointer-events:none;}
   .legenda-zone span{display:inline-flex;align-items:center;gap:3px;}
@@ -1017,22 +1052,20 @@
   .legenda-zone .z-extra{background:#6B6B6B;}
   body.pannello-alto .legenda-zone{opacity:0;}
   body.in-navigazione .legenda-zone{display:none !important;}
-  .mappa-scala{position:fixed;left:12px;bottom:calc(var(--h-sheet,168px) + 30px);z-index:900;display:flex;align-items:flex-end;gap:5px;color:var(--testo-2);font-size:11px;font-weight:600;line-height:1;opacity:0;text-shadow:0 1px 2px var(--sup),0 0 4px var(--sup);pointer-events:none;transition:opacity .25s var(--ease);}
+  .mappa-scala{position:fixed;left:12px;bottom:calc(var(--h-sheet,168px) + 64px);z-index:900;display:flex;align-items:flex-end;gap:5px;color:var(--testo-2);font-size:11px;font-weight:600;line-height:1;opacity:0;text-shadow:0 1px 2px var(--sup),0 0 4px var(--sup);pointer-events:none;transition:opacity .25s var(--ease);}
   .mappa-scala.visibile{opacity:.9;}
   .mappa-scala i{display:block;height:4px;border-left:2px solid currentColor;border-right:2px solid currentColor;border-bottom:2px solid currentColor;}
   .mappa-scala b{font-weight:700;white-space:nowrap;}
   body.pannello-alto .mappa-scala{opacity:0;}
   body.in-navigazione .mappa-strumenti,body.in-navigazione .mappa-scala{display:none !important;}
 
-  /* Alternative: card orizzontali che scorrono, non un elenco verticale. */
-  .opzioni{flex-direction:row;gap:8px;overflow-x:auto;padding:10px 2px 6px;scroll-snap-type:x proximity;scrollbar-width:none;}
-  .opzioni::-webkit-scrollbar{display:none;}
-  .opzione-riga{flex:0 0 auto;width:214px;min-height:98px;flex-direction:column;align-items:flex-start;justify-content:space-between;gap:8px;border:1px solid var(--bordo);border-radius:var(--r-card);padding:12px 14px;scroll-snap-align:start;}
-  .opzione-riga + .opzione-riga{border-top:1px solid var(--bordo);}
-  .opzione-riga[aria-current="true"]{border-color:var(--rosso-testo);}
+  /* Alternative impilate: una sotto l'altra, nessuna card tagliata. */
+  .opzioni{flex-direction:column;gap:8px;overflow:visible;padding:10px 0 6px;}
+  .opzione-riga{flex:1 1 auto;width:100%;min-height:0;flex-direction:column;align-items:stretch;justify-content:flex-start;gap:5px;border:1px solid var(--bordo);border-radius:var(--r-card);padding:12px 14px;}
+  .opzione-riga[aria-current="true"]{border-color:var(--rosso-testo);background:var(--sup-2);}
   .opzione-riga .testo{width:100%;}
   .opzione-riga .orari{font-size:16px;font-weight:700;}
-  .opzione-riga .meta{white-space:normal;line-height:1.35;display:-webkit-box;-webkit-line-clamp:1;-webkit-box-orient:vertical;overflow:hidden;}
+  .opzione-riga .meta{white-space:normal;line-height:1.35;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;}
   .opzione-riga .linee{margin-top:2px;}
   .opzione-riga .affidabilita{display:block;margin-top:3px;font-size:11px;line-height:1.3;font-weight:600;color:var(--testo-2);white-space:normal;}
   .opzione-riga .affidabilita.buona{color:var(--ok-testo);}
@@ -1048,7 +1081,7 @@
   .skeleton-riga span:nth-child(3){width:22px;flex:0 0 auto;}
 
   /* Perché un suggerimento: una riga di micro-testo sotto il nome. */
-  .voce-motivo{display:block;font-size:11px;color:var(--testo-2);margin-top:2px;}
+  .voce-motivo{display:block;font-size:13px;color:var(--testo-2);margin-top:2px;}
   .voce-rimuovi{width:44px;height:44px;border:0;background:transparent;border-radius:10px;display:flex;align-items:center;justify-content:center;color:var(--testo-2);cursor:pointer;flex:0 0 auto;}
   .gruppo-riga{display:flex;align-items:flex-end;justify-content:space-between;gap:8px;}
   .gruppo-riga .gruppo-titolo{margin:var(--sp-4) 0 2px;}
@@ -1162,7 +1195,9 @@
   .ob-scelte{display:flex;flex-direction:column;gap:8px;width:100%;margin-top:4px;}
   .ob-scelta{display:flex;align-items:center;gap:var(--sp-4);width:100%;min-height:76px;padding:var(--sp-4) var(--sp-5);border:1px solid var(--bordo);border-radius:16px;background:var(--sup);text-align:left;cursor:pointer;}
   .ob-scelta:active{background:var(--sup-2);}
+  .ob-scelta{position:relative;}
   .ob-scelta-primaria{border-color:var(--rosso-testo);box-shadow:inset 0 0 0 1px var(--rosso-testo);}
+  .ob-consigliato{position:absolute;top:8px;right:12px;padding:2px 7px;border-radius:999px;background:var(--rosso-testo);color:#fff;font-size:11px;font-weight:700;letter-spacing:.02em;}
   .ob-scelta-testo{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px;}
   .ob-scelta-testo strong{font-size:16px;font-weight:700;letter-spacing:-.2px;}
   .ob-scelta-testo small{font-size:13px;line-height:1.45;color:var(--testo-2);}
@@ -1355,8 +1390,8 @@
   .chip-ricerca svg{color:var(--rosso-testo);}
   .chip-ricerca span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
   .chip-ricerca:active{background:var(--campo);border-color:var(--bordo-2);}
-  .contesto-link{display:inline-flex;align-items:center;gap:8px;min-height:44px;margin-top:2px;padding:0;border:0;background:transparent;color:var(--testo);font:inherit;font-size:13px;font-weight:600;letter-spacing:-.01em;text-decoration:underline;text-underline-offset:3px;text-decoration-thickness:1px;cursor:pointer;}
-  .contesto-link svg{color:var(--rosso-testo);}
+  .contesto-azione{display:inline-flex;align-items:center;gap:8px;min-height:44px;margin-top:2px;padding:0 14px;border:1px solid var(--bordo);border-radius:999px;background:var(--sup-2);color:var(--testo);font:inherit;font-size:13px;font-weight:600;letter-spacing:-.01em;cursor:pointer;}
+  .contesto-azione svg{color:var(--rosso-testo);}
 
   /* ---------- Ricerca a tutto schermo: due campi, non uno ---------- */
   .cerca{background:var(--sup);}
@@ -1407,22 +1442,15 @@
   .sheet[data-contesto="viaggio"] .riep-modifica{display:none;}
   .sheet[data-contesto="viaggio"][data-stato="meta"] .riep-titolo{font-size:28px;}
   .sheet[data-contesto="viaggio"][data-stato="piena"] .riep-titolo{display:flex;font-size:28px;margin-bottom:4px;}
-  .sheet[data-contesto="viaggio"][data-stato="meta"] .opzioni{display:flex;flex-direction:row;gap:8px;overflow-x:auto;margin-top:8px;padding-bottom:4px;scrollbar-width:none;}
-  .sheet[data-contesto="viaggio"][data-stato="meta"] .opzioni::-webkit-scrollbar{display:none;}
-  .sheet[data-contesto="viaggio"][data-stato="meta"] .opzione-riga{flex:0 0 min(250px,82vw);border:1px solid var(--bordo);border-radius:12px;padding:10px 12px;min-height:72px;}
+  .sheet[data-contesto="viaggio"][data-stato="meta"] .opzioni{display:flex;flex-direction:column;gap:8px;overflow:visible;margin-top:8px;padding-bottom:4px;}
+  .sheet[data-contesto="viaggio"][data-stato="meta"] .opzione-riga{flex:1 1 auto;width:100%;border:1px solid var(--bordo);border-radius:12px;padding:10px 12px;min-height:72px;}
   .viaggio-quando{display:flex;align-items:center;gap:3px;margin-top:8px;border-top:1px solid var(--bordo);}
   .viaggio-quando .quando-btn{width:auto;}
   .linea-frequenza{font-size:13px;font-weight:600;color:var(--testo-2);margin:4px 0 0;}
-  .orari-azioni{display:flex;gap:8px;margin:10px 0 6px;}
-  .orari-azioni .btn{flex:1;min-width:0;padding:0 10px;font-size:13px;}
-  .sheet[data-contesto="fermata"] .orari-azioni .btn-tenue{flex:0 0 auto;}
+  .orari-testa-testo{min-width:0;}
+  .orari-comandi{display:flex;align-items:center;gap:2px;flex:0 0 auto;}
+  .orari-comandi .orari-azione{width:40px;height:40px;color:var(--testo-2);}
   /* La pillola attiva scorre da un tab all'altro invece di comparire di colpo. */
-  .segmento-contesto{position:relative;display:flex;gap:3px;padding:4px;margin:8px 0;border-radius:999px;background:var(--campo);}
-  .segmento-contesto::before{content:"";position:absolute;top:4px;left:4px;width:calc(50% - 6px);height:calc(100% - 8px);border-radius:999px;background:var(--sup);box-shadow:var(--ombra-1);transition:transform .28s var(--ease);}
-  .segmento-contesto[data-tab="linee"]::before{transform:translateX(calc(100% + 4px));}
-  .segmento-contesto button{position:relative;z-index:1;flex:1;min-height:44px;border:0;border-radius:999px;background:transparent;color:var(--testo-2);font:inherit;font-size:13px;font-weight:600;cursor:pointer;transition:color .2s var(--ease),transform .15s var(--ease);}
-  .segmento-contesto button:active{transform:scale(.97);}
-  .segmento-contesto button.attivo{background:transparent;color:var(--testo);box-shadow:none;}
   .pannello-fermata{display:flex;flex-direction:column;gap:13px;}
   .pannello-fermata[hidden]{display:none;}
   .linee-fermata{display:flex;flex-direction:column;margin-top:2px;}
@@ -1442,8 +1470,6 @@
 
   /* ---------- Scheda fermata: righe da tabellone ---------- */
   .sheet[data-contesto="fermata"] .orari-nome{font-size:20px;font-weight:650;letter-spacing:-.5px;}
-  .sheet[data-contesto="fermata"] .orari-azioni{margin:10px 0 4px;}
-  .sheet[data-contesto="fermata"] .orari-azioni .btn{min-height:38px;padding:0 14px;font-size:13px;gap:5px;}
   .chip-filtro.con-colore{min-height:34px;padding:0 13px;background:var(--chip-colore,var(--rosso));color:var(--chip-testo,#fff);}
   .chip-filtro.con-colore.attivo{background:var(--chip-colore,var(--rosso));color:var(--chip-testo,#fff);box-shadow:inset 0 0 0 2px #fff,0 0 0 2px var(--testo);}
   /* La colonna della pedana esiste solo quando l'icona c'è: senza, l'orario
@@ -1455,7 +1481,7 @@
   .arrivo .badge-linea{min-width:40px;padding:5px 7px;font-size:13px;border-radius:7px;}
   .arrivo-dest{display:flex;flex-direction:column;gap:1px;min-width:0;}
   .arrivo .arrivo-meta{font-size:13px;font-weight:500;line-height:1.2;color:var(--testo);}
-  .arrivo-nota{display:block;font-size:11px;line-height:1.25;color:var(--testo-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .arrivo-nota{display:block;font-size:13px;line-height:1.25;color:var(--testo-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
   .arrivo-tempo{display:flex;flex-direction:column;align-items:flex-end;justify-content:center;min-width:44px;font-size:20px;line-height:1;font-weight:600;letter-spacing:-.4px;}
   .arrivo-tempo .unita{display:block;margin:3px 0 0;font-size:11px;font-weight:500;line-height:1.2;}
   .arrivo-tempo .arrivo-alle{font-size:16px;font-weight:500;letter-spacing:-.2px;color:var(--testo);}
@@ -1481,8 +1507,8 @@
   @media (prefers-reduced-motion: reduce){
     .avvio img,.avvio-titolo,.avvio-stato,.avvio-barra,.avvio-barra span{animation:none !important;}
     body.app-entrata .barra,body.app-entrata .sheet,body.app-entrata .mappa-btn,body.app-entrata .zona-indicatore{animation:none !important;}
-    .segmento button,.segmento-contesto button,.segmento-contesto::before,.linea-orario,.linea-freccia,.linea-riga{transition:none !important;}
-    .segmento button:active,.segmento-contesto button:active,.linea-orario:active,.linea-freccia:active{transform:none !important;}
+    .segmento button,.linea-orario,.linea-freccia,.linea-riga{transition:none !important;}
+    .segmento button:active,.linea-orario:active,.linea-freccia:active{transform:none !important;}
   }
   .linea-precedenti{display:flex;align-items:center;gap:8px;width:100%;min-height:44px;padding:6px 2px;border:0;background:transparent;color:var(--testo);font:inherit;font-size:13px;font-weight:600;text-align:left;cursor:pointer;}
   .linea-precedenti svg{flex:0 0 auto;color:var(--testo-2);transition:transform .18s var(--ease);}
@@ -1670,9 +1696,6 @@
   <button class="mappa-btn" id="btn-zoom-meno" aria-label="Riduci la mappa">
     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14"/></svg>
   </button>
-  <button class="mappa-btn mappa-3d" id="btn-3d" aria-label="Attiva la vista 3D" aria-pressed="false">
-    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 8 4.5v9L12 21l-8-4.5v-9L12 3Z"/><path d="M12 12 4 7.5M12 12l8-4.5M12 12v9"/></svg>
-  </button>
   <button class="mappa-btn" id="btn-bussola" aria-label="Riporta la mappa a nord" hidden>
     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m15.5 8.5-2 5-5 2 2-5z"/></svg>
   </button>
@@ -1683,6 +1706,15 @@
     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>
     <span class="mappa-badge" id="btn-interruzioni-badge"></span>
   </button>
+  <details class="mappa-altro" id="mappa-altro">
+    <summary class="mappa-btn mappa-altro-btn" aria-label="Altro">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg>
+      <span class="mappa-altro-testo">Altro</span>
+    </summary>
+    <div class="mappa-altro-corpo">
+  <button class="mappa-btn mappa-3d" id="btn-3d" aria-label="Attiva la vista 3D" aria-pressed="false">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 8 4.5v9L12 21l-8-4.5v-9L12 3Z"/><path d="M12 12 4 7.5M12 12l8-4.5M12 12v9"/></svg>
+  </button>
   <button class="mappa-btn" id="btn-legenda" aria-label="Mostra la legenda dei simboli" aria-expanded="false" aria-controls="legenda-pin">
     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5"/><path d="M12 8h.01"/></svg>
   </button>
@@ -1692,6 +1724,8 @@
     <span><i class="scelta"></i>Fermata scelta</span>
     <span><i class="utente"></i>La tua posizione</span>
   </div>
+    </div>
+  </details>
 </div>
 <div class="mappa-scala" id="mappa-scala" aria-hidden="true" hidden><i id="mappa-scala-barra"></i><b id="mappa-scala-testo"></b></div>
 
@@ -1719,9 +1753,9 @@
 <section class="sheet" id="sheet" data-contesto="ricerca" data-stato="meta" aria-label="Percorso e orari">
   <div class="grab" id="grab" role="button" tabindex="0" aria-label="Espandi o riduci il pannello"><span></span></div>
   <div class="barra-viste" id="barra-viste" role="tablist" aria-label="Viste dell'app">
-    <button type="button" role="tab" data-vista="percorso" aria-selected="true">Percorso</button>
-    <button type="button" role="tab" data-vista="orari" aria-selected="false" disabled>Orari</button>
-    <button type="button" role="tab" data-vista="linea" aria-selected="false" disabled>Linea</button>
+    <button type="button" role="tab" id="tab-vista-percorso" data-vista="percorso" aria-selected="true" aria-controls="vista-percorso">Percorso</button>
+    <button type="button" role="tab" id="tab-vista-orari" data-vista="orari" aria-selected="false" aria-controls="vista-orari" disabled>Orari</button>
+    <button type="button" role="tab" id="tab-vista-linee" data-vista="linea" aria-selected="false" aria-controls="vista-linea" disabled>Linea</button>
   </div>
   <div class="sheet-corpo" id="sheet-corpo">
     <div class="config-banner" id="config-banner" role="status" aria-live="polite" hidden></div>
@@ -1938,7 +1972,7 @@
     </label>
     <label class="voce-menu" for="menu-zone" data-funzione="zone">
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 9 5-9 5-9-5 9-5Z"/><path d="m3 13 9 5 9-5"/></svg>
-      <span class="spazio">Zone tariffarie</span>
+      <span class="spazio">Mostra i confini delle zone</span>
       <span class="interruttore"><input type="checkbox" id="menu-zone"><span class="binario"></span></span>
     </label>
     <label class="voce-menu" for="menu-schermo">

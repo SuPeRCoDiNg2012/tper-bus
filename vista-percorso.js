@@ -565,7 +565,8 @@
     if (vista.stato === 'errore') {
       return '<div class="avviso-app avviso-app-errore" role="alert">' +
         Icone.svg('circle-x', 16) +
-        '<div class="avviso-app-testo"><span>Percorso non calcolato (' + esc(vista.errore) + '). Controlla la connessione.</span>' +
+        '<div class="avviso-app-testo"><span>Percorso non calcolato. Controlla la connessione.</span>' +
+        '<details class="errore-dettagli"><summary>Dettagli</summary><code>' + esc(vista.errore) + '</code></details>' +
         '<button type="button" class="avviso-app-azione" data-azione="riprova-percorso">Riprova</button></div></div>';
     }
     if (vista.stato === 'piedi') {
