@@ -964,6 +964,15 @@
     return null;
   }
 
+  // Stile del badge con il colore ufficiale della linea. Un solo posto per
+  // generarlo: home, arrivi e prossima corsa devono restare uguali.
+  function stileLinea(nome) {
+    const colore = coloreLinea(nome);
+    return colore
+      ? ' style="background:' + esc(colore[0]) + ';color:' + esc(Utilita.testoSuColore(colore[0], colore[1])) + '"'
+      : '';
+  }
+
   // Sul basemap chiaro i colori ufficiali molto chiari si perdono: per la
   // linea in mappa si scuriscono appena, il badge resta quello ufficiale.
   function coloreTracciato(nome) {
@@ -2173,6 +2182,43 @@
     return document.documentElement.getAttribute('data-tema') === 'scuro' ? STILE_MAPPA_SCURO : STILE_MAPPA_CHIARO;
   }
 
+  // Lo stile scuro di OpenFreeMap e' quasi nero. Si alzano i soli colori di
+  // base, senza toccare i livelli dell'app: il percorso resta il piu' chiaro.
+  function schiarisciMappaScura() {
+    if (!mappa || !temaScuro() || typeof mappa.getStyle !== 'function') return;
+    const stile = mappa.getStyle();
+    if (!stile || !Array.isArray(stile.layers)) return;
+    const schiarisci = (colore) => {
+      if (typeof colore !== 'string') return null;
+      const m = /^rgba?\(([^)]+)\)$/i.exec(colore);
+      let r; let g; let b; let alfa = null;
+      if (m) {
+        const p = m[1].split(',').map((x) => x.trim());
+        r = Number(p[0]); g = Number(p[1]); b = Number(p[2]);
+        if (p[3] != null) alfa = Number(p[3]);
+      } else if (/^#[0-9a-f]{6}$/i.test(colore)) {
+        r = parseInt(colore.slice(1, 3), 16);
+        g = parseInt(colore.slice(3, 5), 16);
+        b = parseInt(colore.slice(5, 7), 16);
+      } else {
+        return null;
+      }
+      if (![r, g, b].every((x) => isFinite(x))) return null;
+      if (Math.max(r, g, b) / 255 > 0.2) return null;
+      const alza = (x) => Math.max(0, Math.min(255, Math.round(x + 16)));
+      return 'rgba(' + alza(r) + ',' + alza(g) + ',' + alza(b) + ',' + (alfa == null ? 1 : alfa) + ')';
+    };
+    stile.layers.forEach((layer) => {
+      const paint = layer.paint || {};
+      Object.keys(paint).forEach((chiave) => {
+        if (!/color$/i.test(chiave)) return;
+        const nuovo = schiarisci(paint[chiave]);
+        if (!nuovo) return;
+        try { mappa.setPaintProperty(layer.id, chiave, nuovo); } catch (errore) { /* layer non pronto */ }
+      });
+    });
+  }
+
   function temaScuro() {
     return document.documentElement.getAttribute('data-tema') === 'scuro';
   }
@@ -2188,6 +2234,7 @@
     if (!mappa || nuovo === stileAttuale) return;
     stileAttuale = nuovo;
     mappa.once('style.load', () => {
+      schiarisciMappaScura();
       aggiungiLivelliPercorso();
       disegnaPercorso();
       disegnaTracciato();
@@ -2299,6 +2346,7 @@
       clearTimeout(timerMappa);
       chiudiAttesaMappa();
       nascondiAvvisoMappa();
+      schiarisciMappaScura();
       aggiungiLivelliPercorso();
       aggiornaMarker();
       aggiornaInterruzioni();
@@ -2314,6 +2362,7 @@
     mappa.on('move', aggiornaScala);
     mappa.on('rotate', aggiornaBussola);
     mappa.on('style.load', () => {
+      schiarisciMappaScura();
       aggiungiLivelliPercorso();
     });
     mappa.on('styledata', nascondiPoiTransito);
@@ -2548,9 +2597,8 @@
         geometry: { type: 'Point', coordinates: [f.lon, f.lat] }
       }));
     sorgente.setData({ type: 'FeatureCollection', features: features });
-    // I layer nascono nascosti: se la mappa è già stata esplorata, le fermate
-    // devono comparire appena i dati arrivano, senza aspettare un altro tocco.
     aggiornaVisibilitaFermate();
+    aggiornaZonaIndicatore();
   }
 
   /* --- Zone tariffarie ----------------------------------------------------
@@ -2762,21 +2810,28 @@
   // Pillola sotto la barra: dice che zona si sta guardando senza aprire nulla.
   function aggiornaZonaIndicatore() {
     const riga = $('zona-indicatore');
-    const voce = $('menu-zone');
     if (!riga) return;
-    if (!mappa || !voce || !voce.checked) { riga.hidden = true; riga.textContent = ''; return; }
+    if (!mappa) { riga.hidden = true; riga.textContent = ''; return; }
     const zona = zonaAlCentro();
     riga.hidden = false;
+    // Il prezzo serve solo con un percorso attivo: e' la seconda domanda dopo
+    // «quando passa», e cosi' non va cercato dentro il pannello.
+    const r = (routing.stato === 'ok' && sel.partenza && sel.destinazione) ? tariffaCorrente() : null;
+    const prezzo = r && r.prezzo != null ? (r.prezzo === 0 ? 'Abbonamento' : euro(r.prezzoTotale)) : '';
     if (!zona) {
       riga.className = 'zona-indicatore extra';
       riga.dataset.zona = '';
-      riga.textContent = 'Fuori zona';
+      riga.textContent = 'Fuori zona' + (prezzo ? ' · ' + prezzo : '');
+      riga.setAttribute('aria-label', 'Fuori zona' + (prezzo ? ', biglietto ' + prezzo : ''));
       return;
     }
     const famiglia = zona === '500' ? 'urbana' : (Tariffe.isZonaUrbana(zona) ? 'neutra' : 'extraurbana');
     riga.className = 'zona-indicatore' + (famiglia === 'urbana' ? '' : ' extra');
     riga.dataset.zona = zona;
-    riga.innerHTML = '<span class="zona-punto"></span>Zona ' + esc(zona) + ' · ' + famiglia;
+    riga.innerHTML = '<span class="zona-punto"></span>Zona ' + esc(zona) +
+      (prezzo ? ' · ' + esc(prezzo) : '');
+    riga.setAttribute('aria-label', 'Zona ' + zona + (prezzo ? ', biglietto ' + prezzo : '') +
+      '. Apri i dettagli della zona');
   }
 
   function mostraZone(attivo) {
@@ -3063,18 +3118,21 @@
       id: 'fermate-cluster',
       type: 'circle',
       source: 'fermate-mappa',
+      maxzoom: 15,
       filter: ['has', 'point_count'],
       paint: {
+        'circle-opacity': 0.9,
         'circle-color': scuro ? '#1F1F1F' : '#F4F4F4',
-        'circle-radius': ['step', ['get', 'point_count'], 13, 25, 16, 120, 20],
-        'circle-stroke-color': scuro ? '#8C8C8C' : '#9A9A9A',
-        'circle-stroke-width': 1.5
+        'circle-radius': ['step', ['get', 'point_count'], 12, 25, 15, 120, 19],
+        'circle-stroke-color': scuro ? '#8C8C8C' : '#A8A8A8',
+        'circle-stroke-width': 1.2
       }
     });
     mappa.addLayer({
       id: 'fermate-cluster-numero',
       type: 'symbol',
       source: 'fermate-mappa',
+      maxzoom: 15,
       filter: ['has', 'point_count'],
       layout: {
         'text-field': ['get', 'point_count_abbreviated'],
@@ -3179,6 +3237,26 @@
       // Ogni tratto porta il colore della sua linea; il rosso TPER resta il
       // colore di riserva per le linee senza colore nel GTFS.
       paint: { 'line-color': ['coalesce', ['get', 'colore'], '#C1121F'], 'line-width': 5.5 }
+    });
+    // Il badge della linea scritto sopra il tratto: dice quale bus si prende,
+    // non solo dove passa. Testo scuro con alone chiaro su ogni colore.
+    mappa.addLayer({
+      id: 'percorso-linee-etichette',
+      type: 'symbol',
+      source: 'percorso',
+      minzoom: 10.5,
+      filter: ['all', ['==', ['get', 'modo'], 'bus'], ['!=', ['get', 'ufficiale'], false], ['has', 'linea']],
+      layout: {
+        'symbol-placement': 'line',
+        'symbol-spacing': 220,
+        'text-field': ['get', 'linea'],
+        'text-font': ['Noto Sans Regular'],
+        'text-size': 12,
+        'text-allow-overlap': true,
+        'text-ignore-placement': true,
+        'text-padding': 6
+      },
+      paint: { 'text-color': '#1A1A1A', 'text-halo-color': '#FFFFFF', 'text-halo-width': 2 }
     });
     // Tratti senza geometria GTFS: linea diritta tratteggiata, così si vede
     // subito che non è il percorso reale del bus.
@@ -3297,9 +3375,10 @@
     return ctx.getImageData(0, 0, tela.width, tela.height);
   }
 
-  function segmento(modo, coordinate, ufficiale, colore) {
+  function segmento(modo, coordinate, ufficiale, colore, linea) {
     const proprieta = { modo: modo, ufficiale: ufficiale !== false };
     if (colore) proprieta.colore = colore;
+    if (linea != null) proprieta.linea = String(linea);
     return {
       type: 'Feature',
       properties: proprieta,
@@ -3589,7 +3668,7 @@
         const coloreLinea = (tappa.tipo === 1 || tappa.tipo === 2) ? '#C1121F' : coloreTracciato(tappa.linea);
         if (geometria && geometria.length > 1) {
           disegnata = estendiAgliEstremi(geometria, coordinateFermata(tappa.da), coordinateFermata(tappa.a));
-          features.push(segmento('bus', disegnata, ufficiale, coloreLinea));
+          features.push(segmento('bus', disegnata, ufficiale, coloreLinea, tappa.linea));
           if (!ufficiale) senzaTracciato += 1;
         } else {
           senzaTracciato += 1;
@@ -4194,7 +4273,9 @@
     const silenzio = $('menu-avvisi-silenzia');
     if (silenzio) {
       const attivo = Migliorie.silenzioAttivo(statoFeedbackAvvisi(), Date.now());
-      silenzio.textContent = attivo ? 'Avvisi in pausa' : 'Silenzia 15 minuti';
+      // Solo l'etichetta cambia: l'icona e la nota restano al loro posto.
+      const etichetta = silenzio.querySelector('.spazio');
+      if (etichetta) etichetta.textContent = attivo ? 'Avvisi in pausa' : 'Silenzia 15 minuti';
       silenzio.disabled = attivo;
     }
   }
@@ -9668,8 +9749,25 @@
         (voce ? ' aria-label="Cerca verso ' + esc(voce.etichetta) + ': ' + esc(nomeLuogo(voce.luogo)) + '"' : '') + '>' +
         Icone.svg(icona, 20) + '<span>' + esc(etichetta) + '</span></button>';
     };
+    const salvati = viaggiSalvati().slice(0, 2);
+    const viaggiHTML = salvati.length
+      ? '<h2>Ultimi viaggi</h2><div class="viaggi-rapidi">' +
+        salvati.map((voce) => {
+          const tratta = etichettaViaggio(voce);
+          const linee = (voce.linee || []).slice(0, 3).map((nome) =>
+            '<span class="vr-linea"' + stileLinea(nome) + '>' + esc(nome) + '</span>'
+          ).join('');
+          return '<button type="button" class="viaggio-rapido" data-viaggio="' + esc(voce.id) + '"' +
+            ' aria-label="Riapri il viaggio ' + esc(tratta) + '">' +
+            '<span class="vr-tratta">' + esc(tratta) + '</span>' +
+            '<span class="vr-piede"><span class="vr-meta">' + esc(voce.orario || '') +
+            (voce.modo === 'arrivo' ? ' · arrivo' : '') + '</span>' +
+            (linee ? '<span class="vr-linee">' + linee + '</span>' : '') + '</span></button>';
+        }).join('') + '</div>'
+      : '';
     return '<div class="contesto-ricerca">' +
       ritualeHTML() +
+      viaggiHTML +
       '<h2>Cosa vuoi fare?</h2>' +
       '<div class="chip-ricerca-riga">' +
       chip('casa', 'Casa', 'house') +
@@ -9961,7 +10059,11 @@
         '<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m20 6-11 11-5-5"/></svg></span>'
       : '';
     const affidabilitaScelta = giudizioAffidabilita(e);
-    return '<div class="riepilogo">' +
+    const sintesiFissa = (e.cambi === 0 ? 'diretto' : e.cambi === 1 ? '1 cambio' : e.cambi + ' cambi') +
+      ' · arrivo ' + hhmm(arrivo);
+    return '<div class="riep-fisso" aria-hidden="true"><b>' + Utilita.durata(totaleMinuti(e)) +
+      '</b><span>' + esc(sintesiFissa) + '</span></div>' +
+      '<div class="riepilogo">' +
       '<div class="riep-titolo">' + Utilita.durata(totaleMinuti(e)) + (prezzo ? ' · ' + esc(prezzo) + spunta : '') + htmlAvvisoPiano(e) + '</div>' +
       '<div class="riep-orari">' + hhmm(uscita) + ' → ' + hhmm(arrivo) + '</div>' +
       '<div class="riep-linee">' + lineeBadge(e) + '</div>' +
@@ -11985,6 +12087,7 @@
         bloccoScrollPannello = false;
       }, 30);
       aggiornaScrim();
+      aggiornaZonaIndicatore();
       return;
     }
     const r = tariffaCorrente();
@@ -12000,6 +12103,7 @@
     avviaTimerPercorso();
     disegnaTracciato();
     aggiornaScrim();
+    aggiornaZonaIndicatore();
     aggiornaCurvaPartenze();
     // Il risultato può arrivare dopo l'apertura del pannello (o dopo un
     // aggiornamento dati): si porta una volta sola in vista anche da qui,
@@ -13736,7 +13840,26 @@
       if (basso > MINUTI_RELATIVI || alto - basso < 2) return null;
       return { basso: basso, alto: alto, confidence: stats.affidabilita, n: stats.n };
     };
-    return filtro + '<ul class="lista-arrivi">' + uniti.map((arrivo) => {
+    // La prima corsa in una scheda grande: e' la risposta che si cerca quando
+    // si arriva alla fermata. L'elenco completo resta sotto, senza buchi.
+    const primo = uniti[0];
+    const infoPrimo = perBase.get(baseLineaMappa(primo.linea));
+    const direzioniPrimo = infoPrimo && infoPrimo.direzioni ? infoPrimo.direzioni : [];
+    const direzionePrimo = direzioniPrimo.filter((voce) => voce.nome === primo.destinazione)[0] || direzioniPrimo[0];
+    const metaPrimo = primo.destinazione || (direzionePrimo ? direzionePrimo.nome : '');
+    const relativoPrimo = oggi && primo.minuti <= MINUTI_RELATIVI;
+    const tempoPrimo = relativoPrimo
+      ? (primo.minuti <= 0 ? 'ora' : Math.max(1, primo.minuti) + '<span class="unita">min</span>')
+      : '<span class="pc-alle">' + esc(primo.ora) + '</span>';
+    const vivoPrimo = primo.tipo === 'live';
+    const cardPrima = '<div class="prossima-corsa" role="group" aria-label="Prossima corsa">' +
+      '<span class="pc-occhiello">Prossima corsa</span>' +
+      '<div class="pc-riga"><span class="badge-linea"' + stileLinea(primo.linea) + '>' + esc(primo.linea) + '</span>' +
+      '<span class="pc-dest">' + esc(metaPrimo || 'Direzione') + '</span>' +
+      '<span class="pc-tempo">' + tempoPrimo + '</span></div>' +
+      '<div class="pc-meta"><span class="pc-stato' + (vivoPrimo ? ' live' : '') + '">' +
+      (vivoPrimo ? 'In tempo reale' : 'Secondo orario') + '</span><span>alle ' + esc(primo.ora) + '</span></div></div>';
+    return filtro + cardPrima + '<ul class="lista-arrivi">' + uniti.map((arrivo) => {
       // Relativo solo per le corse vicine e solo se si guarda oggi: «tra 50
       // min» riferito a un altro giorno non vuol dire niente.
       const relativo = oggi && arrivo.minuti <= MINUTI_RELATIVI;
@@ -13756,10 +13879,7 @@
             ? 'ora'
             : Math.max(1, arrivo.minuti) + '<span class="unita">min</span>'))
         : '<span class="arrivo-alle">' + esc(arrivo.ora) + '</span>';
-      const voce = coloreLinea(arrivo.linea);
-      const colore = voce
-        ? ' style="background:' + esc(voce[0]) + ';color:' + esc(Utilita.testoSuColore(voce[0], voce[1])) + '"'
-        : '';
+      const colore = stileLinea(arrivo.linea);
       const attivo = !!(live.avvisa && live.avvisa.linea === arrivo.linea && live.avvisa.ora === arrivo.ora);
       // La riga dice solo tre cose: linea, quanto manca, direzione. L'avviso a
       // due minuti resta un'icona senza testo; numero del bus, orario e
@@ -15171,6 +15291,41 @@
     aggiornaBannerAvvisi();
     // Aggiorna la visibilità delle fermate sulla mappa quando si cambia vista
     if (cambiata) aggiornaVisibilitaFermate();
+    aggiornaBarraViste();
+  }
+
+  // La barra dice sempre dove si trova l'utente. Un tasto resta attivo solo se
+  // la sua vista ha davvero qualcosa da mostrare.
+  function aggiornaBarraViste() {
+    const barra = $('barra-viste');
+    if (!barra) return;
+    const fermata = fermataLive();
+    const linea = !!(lineaVista && lineaVista.nome);
+    barra.querySelectorAll('[data-vista]').forEach((bottone) => {
+      const nome = bottone.dataset.vista;
+      bottone.setAttribute('aria-selected', nome === vistaAttiva ? 'true' : 'false');
+      bottone.disabled = !(nome === 'percorso' || (nome === 'orari' ? fermata : linea));
+    });
+  }
+
+  // Un tasto della barra è una scorciatoia, non un secondo stato: chiama la
+  // stessa funzione della vista, cosi' URL, mappa e pannello restano allineati.
+  function apriBarraVista(nome) {
+    if (nome === 'percorso') {
+      if (vistaAttiva === 'percorso') return;
+      mostraVista('percorso');
+      impostaSheet('meta');
+      return;
+    }
+    if (nome === 'orari') {
+      const f = fermataLive();
+      if (f && vistaAttiva !== 'orari') apriOrari(f, { storia: false });
+      return;
+    }
+    if (nome === 'linea' && lineaVista && lineaVista.nome && vistaAttiva !== 'linea') {
+      mostraVista('linea');
+      impostaSheet('meta');
+    }
   }
 
   // Salva il pannello del percorso solo quando si lascia davvero la vista
@@ -15346,6 +15501,16 @@
     }
     const visibile = Math.max(0, window.innerHeight - corpo.getBoundingClientRect().top);
     scrim.hidden = corpo.scrollTop + visibile >= corpo.scrollHeight - 4;
+    aggiornaRiepilogoFisso();
+  }
+
+  function aggiornaRiepilogoFisso() {
+    const corpo = $('sheet-corpo');
+    const barra = corpo && corpo.querySelector('.riep-fisso');
+    const titolo = corpo && corpo.querySelector('.riep-titolo');
+    if (!corpo || !barra || !titolo) return;
+    const bordo = corpo.getBoundingClientRect().top + 8;
+    barra.classList.toggle('visibile', titolo.getBoundingClientRect().bottom < bordo);
   }
 
   // FULL = 90% dello schermo: sopra il pannello resta sempre un pezzo di mappa.
@@ -17040,6 +17205,26 @@
       });
       mappa.on('mouseenter', 'fermate-punti', () => { mappa.getCanvas().style.cursor = 'pointer'; });
       mappa.on('mouseleave', 'fermate-punti', () => { mappa.getCanvas().style.cursor = ''; });
+    }
+
+    const corpoPannello = $('sheet-corpo');
+    if (corpoPannello) corpoPannello.addEventListener('scroll', aggiornaRiepilogoFisso, { passive: true });
+    const barraViste = $('barra-viste');
+    if (barraViste) barraViste.addEventListener('click', (evento) => {
+      const bottone = evento.target.closest('[data-vista]');
+      if (!bottone || bottone.disabled) return;
+      apriBarraVista(bottone.getAttribute('data-vista'));
+    });
+    aggiornaBarraViste();
+    const btnLegenda = $('btn-legenda');
+    const legendaPin = $('legenda-pin');
+    const strumentiMappa = $('mappa-strumenti');
+    if (btnLegenda && legendaPin) {
+      btnLegenda.addEventListener('click', () => {
+        legendaPin.hidden = !legendaPin.hidden;
+        btnLegenda.setAttribute('aria-expanded', legendaPin.hidden ? 'false' : 'true');
+        if (strumentiMappa) strumentiMappa.classList.toggle('con-legenda', !legendaPin.hidden);
+      });
     }
 
     // La pillola della zona apre la scheda della zona che sta indicando.
