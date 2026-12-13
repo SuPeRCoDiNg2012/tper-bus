@@ -560,7 +560,13 @@
    */
   function esito(vista, etichetta) {
     if (vista.stato === 'idle' || vista.stato === 'caricamento') {
-      return '<div class="schema" aria-busy="true"><span></span><span></span><span></span></div>';
+      // Stessa griglia delle righe vere: minuti a sinistra, due righe a destra.
+      const rigaSchema = '<div class="schema-riga" aria-hidden="true">' +
+        '<span class="schema-barra schema-minuti"></span>' +
+        '<span class="schema-corpo"><span class="schema-barra schema-orari"></span>' +
+        '<span class="schema-barra schema-meta"></span></span></div>';
+      return '<div class="schema" role="status" aria-label="Calcolo del percorso" aria-busy="true">' +
+        rigaSchema + rigaSchema + rigaSchema + '</div>';
     }
     if (vista.stato === 'errore') {
       return '<div class="avviso-app avviso-app-errore" role="alert">' +

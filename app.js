@@ -2259,20 +2259,74 @@
 
   let timerAvvisoMappa = null;
 
-  function mostraAvvisoMappa(testo) {
-    const avviso = $('mappa-avviso');
-    if (!avviso) return;
-    avviso.innerHTML = Icone.svg('triangle-alert', 16) +
-      '<span class="avviso-app-testo">' + esc(testo) + '</span>';
-    avviso.hidden = false;
+  // Una sola riga di stato sopra la mappa: mappa e servizi esterni scrivono
+  // qui il proprio problema. La riga dice poco, i dettagli si aprono al tocco:
+  // due riquadri impilati spingevano giù il pannello e il prossimo bus.
+  const statoRiga = { mappa: '', servizi: '' };
+
+  function rigaStatoBreve() {
+    if (statoRiga.mappa && statoRiga.servizi) return 'Mappa non disponibile · orari da tabella';
+    if (statoRiga.mappa) return 'Mappa non disponibile';
+    if (statoRiga.servizi) return 'Solo orari da tabella';
+    return '';
+  }
+
+  function aggiornaRigaStato() {
+    const riga = $('mappa-avviso');
+    if (!riga) return;
+    const breve = rigaStatoBreve();
+    if (!breve) {
+      riga.hidden = true;
+      riga.textContent = '';
+      return;
+    }
+    riga.innerHTML = Icone.svg('triangle-alert', 16) +
+      '<span class="stato-riga-testo">' + esc(breve) + '</span>' +
+      '<span class="stato-riga-freccia">' + Icone.svg('chevron-right', 16) + '</span>';
+    riga.hidden = false;
+  }
+
+  // I dettagli: cosa non va e cosa resta. Il tasto porta allo stato dei
+  // servizi, dove ogni voce è provata davvero.
+  function apriDettagliStato() {
+    const parti = [];
+    if (statoRiga.mappa) {
+      parti.push('<p class="stato-dettaglio">La mappa non si carica. Fermate, orari e percorsi restano negli elenchi.</p>');
+    }
+    if (statoRiga.servizi) {
+      parti.push('<p class="stato-dettaglio">' + esc(statoRiga.servizi) + '</p>');
+    }
+    if (!parti.length) return;
+    const pannello = apriPannello('pannello-avvisi-stato', 'Stato dell\'app',
+      '<div class="stato-dettagli">' + parti.join('') + '</div>');
+    if (!StatoServizi || !registroServizi) return;
+    const azione = document.createElement('button');
+    azione.type = 'button';
+    azione.className = 'btn btn-tenue';
+    azione.textContent = 'Controlla i servizi';
+    azione.addEventListener('click', () => {
+      pannello.hidden = true;
+      apriStatoServizio();
+    });
+    pannello.querySelector('.stato-dettagli').appendChild(azione);
+  }
+
+  function mostraAvvisoMappa() {
+    statoRiga.mappa = 'La mappa non si carica.';
+    aggiornaRigaStato();
     if (timerAvvisoMappa) clearTimeout(timerAvvisoMappa);
-    timerAvvisoMappa = setTimeout(() => { avviso.hidden = true; }, 12000);
+    timerAvvisoMappa = setTimeout(() => {
+      timerAvvisoMappa = null;
+      statoRiga.mappa = '';
+      aggiornaRigaStato();
+    }, 12000);
   }
 
   function nascondiAvvisoMappa() {
-    const avviso = $('mappa-avviso');
     if (timerAvvisoMappa) { clearTimeout(timerAvvisoMappa); timerAvvisoMappa = null; }
-    if (avviso) avviso.hidden = true;
+    if (!statoRiga.mappa) return;
+    statoRiga.mappa = '';
+    aggiornaRigaStato();
   }
 
   function initMappa() {
@@ -2285,7 +2339,7 @@
       if (strumenti) strumenti.hidden = true;
       if (scala) scala.hidden = true;
       chiudiAttesaMappa();
-      mostraAvvisoMappa('Mappa non disponibile.');
+      mostraAvvisoMappa();
       return;
     }
     mappa = new maplibregl.Map({
@@ -2303,7 +2357,7 @@
     const timerMappa = setTimeout(() => {
       if (mappaPronta) return;
       chiudiAttesaMappa();
-      mostraAvvisoMappa('Mappa non disponibile.');
+      mostraAvvisoMappa();
     }, 3000);
     stileAttuale = stileMappa();
     if (mappa.touchZoomRotate) mappa.touchZoomRotate.disableRotation();
@@ -8176,10 +8230,10 @@
   // Un servizio è "online" solo se risponde con un HTTP valido **e** con il
   // contenuto che ci si aspetta. Un 200 con una pagina d'errore non è verde.
   function aggiornaAvvisoServizi() {
-    const box = $('avviso-servizi');
     const nota = $('menu-stato-nota');
     if (!StatoServizi || !registroServizi) {
-      if (box) box.hidden = true;
+      statoRiga.servizi = '';
+      aggiornaRigaStato();
       if (nota) nota.hidden = true;
       return;
     }
@@ -8188,15 +8242,10 @@
       nota.hidden = riepilogo.stato === 'sconosciuto';
       nota.textContent = StatoServizi.etichetta(riepilogo.stato);
     }
-    if (!box) return;
-    if (riepilogo.stato === 'ok' || riepilogo.stato === 'sconosciuto') {
-      box.hidden = true;
-      return;
-    }
-    const messaggio = StatoServizi.messaggio(riepilogo);
-    box.innerHTML = Icone.svg('triangle-alert', 16) +
-      '<span class="avviso-app-testo">' + esc(messaggio) + '</span>';
-    box.hidden = !messaggio;
+    statoRiga.servizi = riepilogo.stato === 'ok' || riepilogo.stato === 'sconosciuto'
+      ? ''
+      : StatoServizi.messaggio(riepilogo);
+    aggiornaRigaStato();
   }
 
   function provaServizio(voce) {
@@ -10564,7 +10613,13 @@
 
   function htmlStatoPercorso() {
     if (routing.stato === 'caricamento' || routing.stato === 'idle') {
-      return '<div class="schema" aria-busy="true"><span></span><span></span><span></span></div>';
+      // Stessa griglia delle righe vere: minuti a sinistra, due righe a destra.
+      const rigaSchema = '<div class="schema-riga" aria-hidden="true">' +
+        '<span class="schema-barra schema-minuti"></span>' +
+        '<span class="schema-corpo"><span class="schema-barra schema-orari"></span>' +
+        '<span class="schema-barra schema-meta"></span></span></div>';
+      return '<div class="schema" role="status" aria-label="Calcolo del percorso" aria-busy="true">' +
+        rigaSchema + rigaSchema + rigaSchema + '</div>';
     }
     if (routing.stato === 'errore') {
       return avvisoApp('attenzione', 'Dati non aggiornati.' +
@@ -16495,6 +16550,7 @@
     }
     $('menu-aggiorna-dati').addEventListener('click', aggiornaDatiManuale);
     $('menu-stato-servizio').addEventListener('click', apriStatoServizio);
+    $('mappa-avviso').addEventListener('click', apriDettagliStato);
     $('menu-notizie').addEventListener('click', apriNotizie);
     $('menu-deviazioni').addEventListener('click', apriDeviazioni);
     $('menu-dati').addEventListener('click', apriDatiPersonali);

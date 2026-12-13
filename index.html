@@ -672,7 +672,19 @@
   .avviso-app-errore{background:var(--avviso-errore-sfondo);border-color:var(--avviso-errore-bordo);color:var(--avviso-errore-testo);}
   .avviso-app-errore > svg{color:var(--avviso-errore-ico);}
   .sopra-mappa{position:fixed;top:calc(var(--barra) + env(safe-area-inset-top,0px) + 10px);left:12px;right:12px;z-index:960;max-width:440px;margin:0 auto;box-shadow:var(--ombra-1);pointer-events:none;}
-  .schema{display:flex;flex-direction:column;gap:8px;}
+  /* Una sola riga di stato sopra la mappa: testo breve e freccia. I problemi
+     di mappa e servizi si sommano qui invece di impilarsi in due riquadri.
+     Resta alta 36 px, così il pannello e il prossimo bus non scendono. */
+  .stato-riga{display:flex;align-items:center;gap:8px;box-sizing:border-box;height:36px;padding:0 10px;border:1px solid var(--avviso-attenzione-bordo);border-radius:10px;background:var(--avviso-attenzione-sfondo);color:var(--avviso-attenzione-testo);font:600 13px/1 var(--font);text-align:left;cursor:pointer;pointer-events:auto;box-shadow:var(--ombra-1);}
+  .stato-riga > svg{flex:0 0 auto;}
+  .stato-riga-testo{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .stato-riga-freccia{display:inline-flex;flex:0 0 auto;opacity:.7;}
+  .stato-dettagli{display:flex;flex-direction:column;align-items:flex-start;gap:10px;padding:0 16px;}
+  .stato-dettaglio{margin:0;font-size:13px;line-height:1.5;color:var(--testo-2);}
+  /* Attesa del percorso: stessa griglia delle righe vere (minuti a sinistra,
+     due righe di testo a destra), così il risultato non salta in altezza
+     quando arriva. */
+  .schema{display:flex;flex-direction:column;}
   .skeleton-lista{display:flex;flex-direction:column;}
   .skeleton-arrivo{display:grid;grid-template-columns:44px minmax(0,1fr) 40px;align-items:center;gap:8px;min-height:46px;padding:6px 0;}
   .skeleton-arrivo + .skeleton-arrivo{border-top:1px solid var(--bordo);}
@@ -682,8 +694,12 @@
   .skeleton-arrivo .s-riga{width:72%;}
   .skeleton-arrivo .s-meta{width:48%;height:10px;}
   .skeleton-arrivo .s-tempo{width:36px;justify-self:end;}
-  .schema span{display:block;height:14px;border-radius:6px;background:var(--campo);animation:schema 1.3s var(--ease) infinite;}
-  .schema span:nth-child(2){width:64%;}
+  .schema-riga{display:grid;grid-template-columns:50px minmax(0,1fr);column-gap:12px;align-items:start;padding:12px 6px;border-top:1px solid var(--bordo);}
+  .schema-barra{display:block;border-radius:6px;background:var(--campo);animation:schema 1.3s var(--ease) infinite;}
+  .schema-minuti{width:30px;height:28px;}
+  .schema-corpo{display:flex;flex-direction:column;gap:6px;padding-top:2px;}
+  .schema-orari{width:62%;height:16px;border-radius:4px;}
+  .schema-meta{width:84%;height:13px;border-radius:4px;}
   @keyframes schema{0%,100%{opacity:.6;}50%{opacity:1;}}
 
   /* ---------- Elenco fermate ---------- */
@@ -942,8 +958,6 @@
   .avviso-card.avviso-scaduta::before{background:#9A9A9A;}
   .avviso-tipo-scaduta{background:var(--campo);color:var(--testo-2);text-transform:uppercase;letter-spacing:.04em;}
   html[data-contrasto="alto"] .chip-avviso,html[data-contrasto="alto"] .avviso-azione,html[data-contrasto="alto"] .avvisi-mostra-tutte{border:2px solid #000;}
-  .avviso-servizi{position:fixed;top:calc(var(--barra) + env(safe-area-inset-top,0px) + 52px);left:12px;right:12px;z-index:940;max-width:440px;margin:0 auto;box-shadow:var(--ombra-1);}
-  .avviso-servizi[hidden]{display:none;}
   .avviso-app .micro{margin:0;}
   .impostazioni-corpo input[type="search"]{width:100%;box-sizing:border-box;margin:2px 0 12px;padding:10px 12px;border:1px solid var(--bordo-2);border-radius:10px;background:var(--campo);color:var(--testo);font:inherit;}
   .impostazioni-corpo details{border-bottom:1px solid var(--bordo);padding:10px 0;}
@@ -1655,7 +1669,7 @@
 </div>
 
 <div id="mappa" role="region" aria-label="Mappa delle fermate"></div>
-<div class="mappa-avviso avviso-app avviso-app-attenzione sopra-mappa" id="mappa-avviso" role="status" aria-live="polite" hidden></div>
+<button type="button" class="mappa-avviso stato-riga sopra-mappa" id="mappa-avviso" aria-live="polite" hidden></button>
 <div class="mappa-attesa" id="mappa-attesa" aria-hidden="true">
   <img src="./icons/icon-192.svg" alt="" width="48" height="48">
   <span>Preparo la mappa…</span>
@@ -1690,7 +1704,6 @@
   </div>
   <button type="button" class="zona-indicatore" id="zona-indicatore" aria-label="Zona tariffaria al centro della mappa" hidden></button>
 </div>
-<p class="avviso-servizi avviso-app avviso-app-attenzione" id="avviso-servizi" role="status" aria-live="polite" hidden></p>
 <div class="legenda-zone" id="legenda-zone" role="note" aria-label="Legenda delle zone tariffarie" hidden>
   <span><i class="z-500"></i>500</span>
   <span><i class="z-neutra"></i>Neutre</span>
