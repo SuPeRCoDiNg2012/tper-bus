@@ -9858,7 +9858,6 @@
     if (statoSheet === 'peek' && !trascinando) {
       requestAnimationFrame(() => applicaTrasformazione(traslazionePer('peek'), false));
     }
-    aggiornaBarraViste();
   }
 
   function collegaCampi() {
@@ -10199,6 +10198,65 @@
       esc(testo) + '</span>';
   }
 
+  // Un tratto a piedi dell'itinerario, con i minuti: nella riga della
+  // soluzione si legge come nella scheda di un pianificatore.
+  function camminoRigaHTML(secondi) {
+    const minuti = Math.round((Number(secondi) || 0) / 60);
+    if (minuti < 1) return '';
+    return '<span class="opzione-piedi">' + Icone.svg('footprints', 14) + minuti + '</span>';
+  }
+
+  function mezzoRigaHTML(tappa) {
+    const treno = tappa.tipo === 1 || tappa.tipo === 2;
+    return '<span class="opzione-mezzo">' + Icone.svg(treno ? 'train-front' : 'bus-front', 15) +
+      lineeBadge({ tappe: [tappa] }) + '</span>';
+  }
+
+  // Il percorso in una riga: piedi, linea, piedi, linea, piedi.
+  function rigaPercorsoHTML(e) {
+    const pezzi = [];
+    const iniziale = camminoRigaHTML(e.camminoIniziale);
+    if (iniziale) pezzi.push(iniziale);
+    (e.tappe || []).forEach((tappa, indice) => {
+      if (indice > 0) {
+        const cambio = camminoRigaHTML(tappa.camminoPrima && tappa.camminoPrima.secondi);
+        if (cambio) pezzi.push(cambio);
+      }
+      pezzi.push(mezzoRigaHTML(tappa));
+    });
+    const finale = camminoRigaHTML(e.camminoFinale);
+    if (finale) pezzi.push(finale);
+    const freccia = '<span class="opzione-freccia" aria-hidden="true">' + Icone.svg('chevron-right', 12) + '</span>';
+    return pezzi.join(freccia);
+  }
+
+  // Le corse successive della stessa linea, dallo stesso verso: «anche orario
+  // previsto». Se il dato non c'è, la riga non compare: meglio niente che un
+  // orario di un'altra direzione.
+  const cacheAltreCorse = new Map();
+  function altreCorse(e) {
+    const prima = e && e.tappe && e.tappe[0];
+    const fermata = prima && (typeof prima.da === 'object' ? prima.da : fermataPerId(prima.da));
+    if (!prima || !fermata || !fermata.id || !routing.giorno) return [];
+    if (typeof TPERRouting === 'undefined' || !TPERRouting.partenzeFermata) return [];
+    const capolinea = prima.capolineaId == null ? '' : String(prima.capolineaId);
+    const chiave = routing.giorno + '|' + fermata.id + '|' + prima.linea + '|' + capolinea + '|' + prima.partenza;
+    if (cacheAltreCorse.has(chiave)) return cacheAltreCorse.get(chiave);
+    let elenco = [];
+    try {
+      elenco = TPERRouting.partenzeFermata(fermata.id, dataDaGiornoEOra(routing.giorno, hhmm(prima.partenza))) || [];
+    } catch (errore) { elenco = []; }
+    const orari = elenco.filter((voce) =>
+      String(voce.linea) === String(prima.linea) &&
+      (!capolinea || String(voce.capolineaId) === capolinea) &&
+      voce.orario > prima.partenza + 60 &&
+      voce.orario <= prima.partenza + 90 * 60
+    ).map((voce) => hhmm(voce.orario)).slice(0, 2);
+    if (cacheAltreCorse.size > 300) cacheAltreCorse.clear();
+    cacheAltreCorse.set(chiave, orari);
+    return orari;
+  }
+
   function htmlAlternative() {
     const opzioni = routing.opzioni || [];
     if (opzioni.length < 2 && !routing.opzionePiedi) return '';
@@ -10206,32 +10264,51 @@
     const righe = opzioni.map((e, indice) => {
       const uscita = Math.max(0, e.partenza - (e.camminoIniziale || 0));
       const arrivo = e.arrivo + (e.camminoFinale || 0);
-      const piedi = Math.round(((e.camminoIniziale || 0) + (e.camminoFinale || 0)) / 60);
-      const meta = Utilita.durata(totaleMinuti(e)) + ' · ' +
-        (e.cambi === 0 ? 'diretto' : e.cambi === 1 ? '1 cambio' : e.cambi + ' cambi') +
-        (piedi ? ' · a piedi ' + piedi + ' min' : '');
       // Il margine è già calcolato dalla ricerca: qui si mostra, e sotto i due
       // minuti si dice che è poco invece di lasciarlo scoprire a destinazione.
       const margine = routing.modo === 'arrivo' && e.margine != null
         ? Math.round(e.margine / 60) : null;
-      const note =
-        (margine != null && margine >= 0
-          ? ' · ' + margine + ' min di margine' +
-            (e.margine < MARGINE_POCO ? ' <span class="margine-poco">poco margine</span>' : '')
-          : '') +
-        (piediStimati(e) ? ' · <span class="piedi-stimati">tempi a piedi stimati</span>' : '');
+      const note = [];
+      if (margine != null && margine >= 0) {
+        note.push(margine + ' min di margine' +
+          (e.margine < MARGINE_POCO ? ' <span class="margine-poco">poco margine</span>' : ''));
+      }
+      if (piediStimati(e)) note.push('<span class="piedi-stimati">tempi a piedi stimati</span>');
       const perche = indice === scelto ? percheScelta(e, opzioni) : '';
       const affidabilitaHTML = htmlGiudizioAffidabilita(giudizioAffidabilita(e), { soloDati: true });
       const etichettaScelta = indice === scelto && !perche
         ? '<span class="opzione-badge">Consigliata</span>' : '';
+      // Il piano di viaggio si legge come una riga di tabellone: durata a
+      // sinistra, poi orari, mezzi e cammino, e sotto da dove parte.
+      const prima = e.tappe && e.tappe[0];
+      const daNome = prima
+        ? (typeof prima.da === 'object' ? prima.da.nome : nomeFermata(prima.da))
+        : '';
+      const partenzaTesto = prima
+        ? 'Orario previsto: ' + hhmm(prima.partenza) + (daNome ? ' da ' + daNome : '')
+        : '';
+      const partenzaHTML = prima
+        ? '<span class="opzione-info partenza" title="' + esc(partenzaTesto) + '">' +
+          'Orario previsto: <b>' + hhmm(prima.partenza) + '</b>' +
+          (daNome ? ' da ' + esc(daNome) : '') + '</span>'
+        : '';
+      const altre = altreCorse(e);
+      const altreHTML = altre.length
+        ? '<span class="opzione-info tenue">Anche orario previsto: ' + esc(altre.join(', ')) + '</span>'
+        : '';
+      const noteHTML = note.length
+        ? '<span class="opzione-info">' + note.join(' · ') + '</span>'
+        : '';
       return '<button type="button" class="opzione-riga" data-opzione="' + indice + '" aria-current="' + (indice === scelto ? 'true' : 'false') + '">' +
-        '<span class="testo">' + etichettaScelta + '<span class="orari">' + hhmm(uscita) + ' → ' + hhmm(arrivo) + '</span>' +
-        '<span class="meta">' + esc(meta) + note + '</span>' +
+        '<span class="opzione-minuti"><b>' + totaleMinuti(e) + '</b><span>min</span></span>' +
+        '<span class="opzione-corpo">' +
+        '<span class="opzione-orari">' + hhmm(uscita) + ' – ' + hhmm(arrivo) + etichettaScelta + '</span>' +
+        '<span class="opzione-percorso">' + rigaPercorsoHTML(e) + '</span>' +
+        partenzaHTML + altreHTML + noteHTML +
         affidabilitaHTML +
         (perche ? '<span class="perche">' + Icone.svg('circle-check', 12) +
           'Consigliata perché: ' + esc(perche) + '</span>' : '') +
-        '</span>' +
-        '<span class="linee">' + lineeBadge(e) + '</span></button>';
+        '</span></button>';
     }).join('');
     // Le soluzioni sono il confronto principale: stanno subito sotto gli
     // orari, non dietro un altro tocco. Su un telefono la fila scorre.
@@ -10246,9 +10323,9 @@
     if (!offerta) return '';
     return '<button type="button" class="opzione-riga" data-opzione="piedi" aria-current="' +
       (routing.stato === 'piedi' ? 'true' : 'false') + '">' +
-      '<span class="testo"><span class="orari">A piedi · ' + offerta.minuti + ' min</span>' +
-      '<span class="meta">' + offerta.metri + ' m</span></span>' +
-      '<span class="linee"></span></button>';
+      '<span class="opzione-minuti"><b>' + offerta.minuti + '</b><span>min</span></span>' +
+      '<span class="opzione-corpo"><span class="opzione-orari">A piedi</span>' +
+      '<span class="opzione-info">' + esc(distanzaBreve(offerta.metri)) + '</span></span></button>';
   }
 
   function mostraPiedi() {
@@ -10771,7 +10848,6 @@
     sospendiStatoPercorso();
     chiudiMini();
     document.body.classList.remove('contesto-fermata');
-    orariGiorno.tab = 'orari';
     // La stessa fermata che torna tre volte è il segnale giusto per proporre il
     // push: l'utente l'ha già dimostrato di usarla, non glielo si chiede a caso.
     contaApertura(f.id);
@@ -10971,9 +11047,6 @@
     }
     if (vistaAttiva === 'orari' && live.fermata) {
       p.set('fermata', live.fermata.id);
-      // Anche il tab è stato della fermata: tornando indietro si riapre
-      // quello che si stava guardando.
-      if (orariGiorno.tab === 'linee') p.set('tab', 'linee');
     }
     const q = p.toString();
     const indirizzo = location.pathname + (q ? '?' + q : '') + location.hash;
@@ -11293,7 +11366,6 @@
         scritto = true;
       } else if (fermata) {
         apriOrari(fermata, { storia: false });
-        if (p.get('tab') === 'linee') mostraTabFermata('linee');
         scritto = true;
       } else if (linea) {
         apriLinea(linea, {
@@ -12138,8 +12210,7 @@
       }, 30);
       aggiornaScrim();
       aggiornaZonaIndicatore();
-      aggiornaBarraViste();
-      return;
+        return;
     }
     const r = tariffaCorrente();
     box.innerHTML = htmlRiepilogo(r) + htmlStatoPercorso();
@@ -12160,7 +12231,6 @@
     // aggiornamento dati): si porta una volta sola in vista anche da qui,
     // non solo dal percorso appena calcolato.
     portaAlRiepilogo(routing.chiave);
-    aggiornaBarraViste();
   }
 
   // La curva usa il motore locale su più istanti di partenza: sono percorsi
@@ -13915,10 +13985,7 @@
       (vivoPrimo && live.ts ? '<span class="pc-agg">aggiornato alle ' + esc(orarioCorto(live.ts)) + '</span>' : '') +
       '</div></div>';
     const resto = uniti.slice(1);
-    const notaOrari = resto.length
-      ? '<p class="nota-orari">Campanella: avviso 2 minuti prima. Le corse senza «Tempo reale» seguono l\'orario previsto.</p>'
-      : '';
-    return filtro + cardPrima + notaOrari + (resto.length ? '<ul class="lista-arrivi">' + resto.map((arrivo) => {
+    return filtro + cardPrima + (resto.length ? '<ul class="lista-arrivi">' + resto.map((arrivo) => {
       // Relativo solo per le corse vicine e solo se si guarda oggi: «tra 50
       // min» riferito a un altro giorno non vuol dire niente.
       const relativo = oggi && arrivo.minuti <= MINUTI_RELATIVI;
@@ -13998,7 +14065,7 @@
   /* ------------------------------------------------------------------ *
    * Orari programmati della giornata (GTFS)
    * ------------------------------------------------------------------ */
-  const orariGiorno = { chiave: null, elenco: [], linea: null, pedana: false, tab: 'orari' };
+  const orariGiorno = { chiave: null, elenco: [], linea: null, pedana: false };
 
   function partenzeDelGiorno(f) {
     if (!f || eIndirizzo(f)) return [];
@@ -14048,34 +14115,7 @@
     renderLive();
   }
 
-  // Lo stato dei due pannelli si applica da qui e da nessun'altra parte.
-  // I tasti visibili sono quelli in cima alla scheda: niente doppia tablist.
-  function aggiornaTabFermata() {
-    ['orari', 'linee'].forEach((nome) => {
-      const pannello = $('pannello-fermata-' + nome);
-      if (pannello) pannello.hidden = orariGiorno.tab !== nome;
-    });
-    aggiornaBarraViste();
-  }
-
-  // Cambiare tab non ricostruisce la fermata: i due pannelli sono già nel
-  // DOM e si mostra solo quello scelto. Così non si perde lo scorrimento
-  // né si richiede di nuovo il tempo reale.
-  function mostraTabFermata(scelta) {
-    const valore = scelta === 'linee' ? 'linee' : 'orari';
-    if (orariGiorno.tab === valore) return;
-    orariGiorno.tab = valore;
-    aggiornaTabFermata();
-    // Il pannello che entra fa la cascata delle righe; tornare al tab già
-    // visto lo rifà, perché la chiave cambia con il tab.
-    const pannello = $('pannello-fermata-' + valore);
-    if (pannello) animaIngresso(pannello, 'tab-' + valore);
-    aggiornaScrim();
-    aggiornaBarraViste();
-    aggiornaUrl('replace');
-  }
-
-  // Il secondo tab non è un secondo elenco di arrivi: sono le linee che
+  // Le linee che passano da qui, ognuna con la prossima corsa e il capolinea.
   // passano da qui, ognuna con la prossima corsa e il capolinea.
   function rigaServizioHTML(fermata, servizio) {
     const corsa = ServiziSpeciali.corsaPrincipale(servizio);
@@ -14226,20 +14266,22 @@
     const ruoloFermata = fermata ? (sel.partenza ? 'destinazione' : 'partenza') : null;
     const etichettaRuolo = ruoloFermata === 'partenza' ? 'Imposta come partenza'
       : 'Imposta come destinazione';
+    const testoRuolo = ruoloFermata === 'partenza' ? 'Partenza' : 'Arrivo';
     let html = '<div class="orari-testa"><div class="orari-testa-testo">' +
       '<h2 class="orari-nome">' + esc(fermata ? nomeLuogo(fermata) : 'Scegli una fermata') + '</h2>' +
       (fermata ? '<p class="orari-pos">' + esc(riferimentoFermata(fermata)) + '</p>' : '') +
       '</div><div class="orari-comandi">' +
       (fermata ? '<button type="button" class="icona orari-azione" data-azione="fermata-usa" data-ruolo="' +
         ruoloFermata + '" aria-label="' + etichettaRuolo + '" title="' + etichettaRuolo + '">' +
-        Icone.svg('map-pin', 18) + '</button>' +
+        Icone.svg('map-pin', 16) + '<span class="orari-azione-testo">' + testoRuolo + '</span></button>' +
         '<button type="button" class="icona orari-azione" data-azione="fermata-indicazioni"' +
-        ' aria-label="Indicazioni" title="Indicazioni">' + Icone.svg('navigation', 18) + '</button>' : '') +
+        ' aria-label="Indicazioni" title="Indicazioni">' + Icone.svg('navigation', 16) +
+        '<span class="orari-azione-testo">Indicazioni</span></button>' : '') +
       '<button type="button" class="btn-aggiorna' + (live.caricamento ? ' gira' : '') +
       '" data-azione="aggiorna" aria-label="Aggiorna gli arrivi"' + (fermata ? '' : ' disabled') + '>' +
       ICONA_REFRESH + '</button></div></div>';
-    // Le due azioni della fermata stanno in testa, come icone: il prossimo
-    // bus resta la prima cosa che si legge.
+    // Le due azioni della fermata stanno in testa come piccoli pulsanti:
+    // icona e parola su sfondo chiaro, senza rubare spazio al prossimo bus.
     if (fermata) {
       const servizioQui = serviziAttivi().filter((voce) =>
         voce.destinationStop && voce.destinationStop.id === fermata.id)[0];
@@ -14253,9 +14295,7 @@
     if (!fermata) {
       html += '<div class="box">Scegli una fermata.</div>';
     } else {
-      // I due tab sono due pannelli veri: restano entrambi nel DOM e si
-      // nasconde quello non scelto. Il tab Linee non eredita più il blocco
-      // accessibilità, che appartiene agli orari della fermata.
+      // Orari e linee stanno nella stessa scheda: niente tab, si scorre.
       let pannelloOrari;
       if (live.stato === 'senza-linee' || live.stato === 'non-gestita') {
         pannelloOrari = '<div class="box">Solo orari programmati.</div>' + arriviHTML();
@@ -14278,15 +14318,12 @@
         pannelloOrari += arriviHTML() || '<div class="box">Nessun passaggio.</div>';
       }
       pannelloOrari += htmlAccessibilitaFermata(fermata);
-      html += '<div class="pannello-fermata" id="pannello-fermata-orari" role="tabpanel"' +
-        ' aria-labelledby="tab-vista-orari" tabindex="0">' +
+      html += '<div class="pannello-fermata" id="pannello-fermata-orari">' +
         pannelloOrari + '</div>';
-      html += '<div class="pannello-fermata" id="pannello-fermata-linee" role="tabpanel"' +
-        ' aria-labelledby="tab-vista-linee" tabindex="0">' +
+      html += '<div class="pannello-fermata" id="pannello-fermata-linee">' +
         lineeFermataHTML(fermata) + '</div>';
     }
     box.innerHTML = html;
-    if (fermata) aggiornaTabFermata();
     aggiornaScrim();
     if (vistaAttiva === 'orari' && fermata) aggiornaBusMappa(fermata);
     aggiornaBannerAvvisi();
@@ -15318,85 +15355,6 @@
     aggiornaBannerAvvisi();
     // Aggiorna la visibilità delle fermate sulla mappa quando si cambia vista
     if (cambiata) aggiornaVisibilitaFermate();
-    aggiornaBarraViste();
-  }
-
-  // Fermata e linea da mostrare nella barra: in percorso sono quelle della
-  // prima tappa, così Orari e Linea funzionano senza uscire dal risultato.
-  function fermataBarraViste() {
-    if (vistaAttiva === 'orari') return fermataLive();
-    if (vistaAttiva !== 'percorso') return null;
-    const scelta = percorsoScelto();
-    const tappa = scelta && Array.isArray(scelta.tappe) ? scelta.tappe[0] : null;
-    return tappa && tappa.da != null ? fermataPerId(tappa.da) : null;
-  }
-
-  function lineaBarraViste() {
-    if (vistaAttiva === 'linea') return lineaVista && lineaVista.nome ? lineaVista.nome : '';
-    if (vistaAttiva !== 'percorso') return '';
-    const scelta = percorsoScelto();
-    const tappa = scelta && Array.isArray(scelta.tappe) ? scelta.tappe[0] : null;
-    return tappa && tappa.linea ? String(tappa.linea) : '';
-  }
-
-  // La barra dice sempre dove si trova l'utente. Un tasto compare solo se la
-  // sua vista ha qualcosa da mostrare: niente tasti spenti o decorativi.
-  function aggiornaBarraViste() {
-    const barra = $('barra-viste');
-    if (!barra) return;
-    const fermata = fermataBarraViste();
-    const linea = !!lineaBarraViste();
-    const inFermata = vistaAttiva === 'orari' && !!fermataLive();
-    const suLinee = inFermata && orariGiorno.tab === 'linee';
-    let visibili = 0;
-    barra.querySelectorAll('[data-vista]').forEach((bottone) => {
-      const nome = bottone.dataset.vista;
-      const disponibile = nome === 'percorso' ||
-        (nome === 'orari' ? !!fermata : (linea || inFermata));
-      const selezionato = nome === 'percorso'
-        ? vistaAttiva === 'percorso'
-        : nome === 'orari'
-          ? vistaAttiva === 'orari' && !suLinee
-          : vistaAttiva === 'linea' || suLinee;
-      bottone.hidden = !disponibile;
-      bottone.disabled = !disponibile;
-      bottone.setAttribute('aria-selected', selezionato ? 'true' : 'false');
-      bottone.tabIndex = selezionato ? 0 : -1;
-      if (nome === 'linea') bottone.textContent = inFermata ? 'Linee' : 'Linea';
-      if (disponibile) visibili += 1;
-    });
-    // Una barra con un tasto solo è solo spazio sprecato.
-    barra.hidden = visibili < 2;
-  }
-
-  // Un tasto della barra è una scorciatoia, non un secondo stato: chiama la
-  // stessa funzione della vista, cosi' URL, mappa e pannello restano allineati.
-  function apriBarraVista(nome) {
-    if (nome === 'percorso') {
-      if (vistaAttiva === 'percorso') return;
-      mostraVista('percorso');
-      impostaSheet('meta');
-      return;
-    }
-    if (nome === 'orari') {
-      if (vistaAttiva === 'orari') {
-        if (orariGiorno.tab !== 'orari') mostraTabFermata('orari');
-        return;
-      }
-      const f = fermataBarraViste();
-      if (f) apriOrari(f, { storia: false });
-      return;
-    }
-    if (nome === 'linea' && vistaAttiva === 'orari') {
-      // In fermata la terza scheda è l'elenco delle linee, non una linea sola.
-      if (orariGiorno.tab !== 'linee') mostraTabFermata('linee');
-      return;
-    }
-    const linea = lineaBarraViste();
-    const fermata = fermataBarraViste();
-    if (nome === 'linea' && linea && vistaAttiva !== 'linea') {
-      apriLinea(linea, fermata ? { fermata: fermata.id } : {});
-    }
   }
 
   // Salva il pannello del percorso solo quando si lascia davvero la vista
@@ -17280,30 +17238,6 @@
 
     const corpoPannello = $('sheet-corpo');
     if (corpoPannello) corpoPannello.addEventListener('scroll', aggiornaRiepilogoFisso, { passive: true });
-    const barraViste = $('barra-viste');
-    if (barraViste) barraViste.addEventListener('click', (evento) => {
-      const bottone = evento.target.closest('[data-vista]');
-      if (!bottone || bottone.disabled) return;
-      apriBarraVista(bottone.getAttribute('data-vista'));
-    });
-    if (barraViste) barraViste.addEventListener('keydown', (evento) => {
-      const tasti = ['ArrowRight', 'ArrowLeft', 'ArrowDown', 'ArrowUp', 'Home', 'End'];
-      if (tasti.indexOf(evento.key) < 0) return;
-      const bottoni = Array.prototype.slice.call(barraViste.querySelectorAll('[data-vista]'))
-        .filter((bottone) => !bottone.disabled);
-      if (!bottoni.length) return;
-      const attuale = bottoni.indexOf(document.activeElement);
-      let prossimo = 0;
-      if (evento.key === 'End') prossimo = bottoni.length - 1;
-      else if (evento.key !== 'Home') {
-        const passo = evento.key === 'ArrowRight' || evento.key === 'ArrowDown' ? 1 : -1;
-        prossimo = (attuale + passo + bottoni.length) % bottoni.length;
-      }
-      evento.preventDefault();
-      bottoni[prossimo].focus();
-      apriBarraVista(bottoni[prossimo].getAttribute('data-vista'));
-    });
-    aggiornaBarraViste();
     const btnLegenda = $('btn-legenda');
     const legendaPin = $('legenda-pin');
     const strumentiMappa = $('mappa-strumenti');

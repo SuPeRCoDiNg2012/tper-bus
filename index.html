@@ -339,10 +339,6 @@
 
   /* Barra delle viste: Percorso, Orari e Linea restano sempre nello stesso
      posto. Un tasto è attivo solo se la sua vista ha qualcosa da mostrare. */
-  .barra-viste{display:flex;gap:var(--sp-1);padding:0 var(--sp-4) var(--sp-2);flex:0 0 auto;}
-  .barra-viste button{flex:1;min-width:0;min-height:38px;border:0;border-radius:10px;background:transparent;color:var(--testo-2);font:600 var(--t-13)/1 var(--font);cursor:pointer;}
-  .barra-viste button[aria-selected="true"]{background:var(--campo);color:var(--testo);}
-  .barra-viste button:disabled{opacity:.4;cursor:default;}
 
   /* Riepilogo fisso: resta in alto mentre si scorre il percorso. Compare solo
      quando il titolo grande esce dal bordo, così non lo ripete. */
@@ -365,7 +361,6 @@
   .pc-stato::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--testo-2);}
   .pc-stato.live{color:var(--ok-testo);}
   .pc-stato.live::before{background:var(--ok-testo);}
-  .nota-orari{margin:var(--sp-3) 0 0;font-size:13px;line-height:1.4;color:var(--testo-2);}
 
   /* Ultimi viaggi in home: una riga per tratta, con le linee usate. */
   .viaggi-rapidi{display:flex;flex-direction:column;gap:var(--sp-1);margin:0 0 var(--sp-2);}
@@ -466,8 +461,8 @@
   .pref-toggle input{width:17px;height:17px;accent-color:var(--rosso-testo);flex:0 0 auto;}
 
   /* ---------- Riepilogo percorso (HALF) ---------- */
-  .riepilogo{display:flex;flex-direction:column;gap:var(--sp-1);padding-top:2px;}
-  .riep-titolo{font-size:28px;font-weight:700;letter-spacing:-.8px;line-height:1.12;font-variant-numeric:tabular-nums;display:flex;flex-wrap:wrap;align-items:baseline;column-gap:8px;row-gap:2px;}
+  .riepilogo{display:flex;flex-direction:column;gap:2px;padding-top:0;}
+  .riep-titolo{font-size:26px;font-weight:700;letter-spacing:-.8px;line-height:1.12;font-variant-numeric:tabular-nums;display:flex;flex-wrap:wrap;align-items:baseline;column-gap:8px;row-gap:2px;}
   /* Orari e linee sono il primo dato da confrontare, come nella scheda di
      un pianificatore: restano attaccati alla durata, non in fondo. */
   .riep-orari{font-size:16px;font-weight:600;letter-spacing:-.2px;line-height:1.25;font-variant-numeric:tabular-nums;}
@@ -526,13 +521,26 @@
   .altre[aria-expanded="true"] svg{transform:rotate(180deg);}
 
   /* ---------- Opzioni alternative ---------- */
+  /* Soluzioni come righe di tabellone: durata grande a sinistra, percorso a
+     destra. Niente card: una riga dopo l'altra, separate da una linea. */
   .opzioni{display:flex;flex-direction:column;}
-  .opzione-riga{display:flex;align-items:center;gap:8px;min-height:56px;width:100%;border:0;border-top:1px solid var(--bordo);background:transparent;padding:8px 0;cursor:pointer;text-align:left;}
-  .opzione-riga[aria-current="true"]{background:transparent;}
-  .opzione-riga .testo{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px;}
-  .opzione-riga .orari{font-size:16px;font-weight:600;letter-spacing:-.2px;font-variant-numeric:tabular-nums;}
-  .opzione-riga .meta{font-size:13px;color:var(--testo-2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
-  .opzione-riga .linee{display:flex;gap:3px;flex:0 0 auto;}
+  .opzione-riga{display:grid;grid-template-columns:50px minmax(0,1fr);column-gap:12px;align-items:start;width:100%;border:0;border-top:1px solid var(--bordo);border-radius:0;background:transparent;padding:12px 6px;cursor:pointer;text-align:left;}
+  .opzione-riga[aria-current="true"]{background:var(--sup-2);}
+  .opzione-minuti{display:flex;flex-direction:column;line-height:1;font-variant-numeric:tabular-nums;}
+  .opzione-minuti b{font-size:28px;font-weight:700;letter-spacing:-1px;}
+  .opzione-minuti span{margin-top:2px;font-size:13px;font-weight:500;color:var(--testo-2);}
+  .opzione-corpo{display:flex;flex-direction:column;gap:5px;min-width:0;}
+  .opzione-orari{display:flex;align-items:center;flex-wrap:wrap;gap:7px;font-size:16px;font-weight:600;letter-spacing:-.2px;font-variant-numeric:tabular-nums;}
+  .opzione-percorso{display:flex;flex-wrap:wrap;align-items:center;gap:4px;}
+  .opzione-piedi{display:inline-flex;align-items:center;gap:2px;font-size:13px;font-weight:600;color:var(--testo-2);}
+  .opzione-freccia{display:inline-flex;align-items:center;color:var(--testo-2);}
+  .opzione-mezzo{display:inline-flex;align-items:center;gap:3px;color:var(--testo-2);}
+  .opzione-info{font-size:13px;line-height:1.35;color:var(--testo-2);overflow-wrap:anywhere;}
+  .opzione-info b{font-weight:600;color:var(--testo);}
+  .opzione-info.tenue{color:var(--testo-2);}
+  /* La fermata di partenza sta su una riga: il nome completo resta nel
+     titolo, così la riga non cresce con i nomi lunghi. */
+  .opzione-info.partenza{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
   .linea,.opzione-linea,.badge-linea,.corsa-badge{display:inline-flex;align-items:center;justify-content:center;border-radius:8px;font-weight:700;line-height:1;font-variant-numeric:tabular-nums;white-space:nowrap;background:var(--rosso);color:#fff;}
   .linea{flex:0 0 auto;min-width:26px;height:22px;padding:0 6px;font-size:13px;}
   .opzione-linea{flex:0 0 auto;min-width:28px;height:22px;padding:0 7px;font-size:13px;}
@@ -546,7 +554,7 @@
   /* Note dentro la riga: margine quasi nullo sulla scadenza e tratti a piedi
      non ancora verificati da Valhalla. Testo, non badge: la riga è già stretta. */
   .opzione-riga .margine-poco{color:var(--rosso-testo);font-weight:600;}
-  .opzione-riga .piedi-stimati{color:var(--testo);font-weight:600;}
+  .opzione-riga .piedi-stimati{color:var(--testo-2);font-weight:600;}
   /* Perché la proposta scelta batte la prima alternativa: una riga sola,
      solo differenze già calcolate. */
   .opzione-riga .perche{display:flex;align-items:flex-start;gap:4px;font-size:13px;line-height:1.35;color:var(--testo-2);white-space:normal;}
@@ -1060,14 +1068,9 @@
   body.in-navigazione .mappa-strumenti,body.in-navigazione .mappa-scala{display:none !important;}
 
   /* Alternative impilate: una sotto l'altra, nessuna card tagliata. */
-  .opzioni{flex-direction:column;gap:8px;overflow:visible;padding:10px 0 6px;}
-  .opzione-riga{flex:1 1 auto;width:100%;min-height:0;flex-direction:column;align-items:stretch;justify-content:flex-start;gap:5px;border:1px solid var(--bordo);border-radius:var(--r-card);padding:12px 14px;}
-  .opzione-riga[aria-current="true"]{border-color:var(--rosso-testo);background:var(--sup-2);}
-  .opzione-riga .testo{width:100%;}
-  .opzione-riga .orari{font-size:16px;font-weight:700;}
-  .opzione-riga .meta{white-space:normal;line-height:1.35;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;}
-  .opzione-riga .linee{margin-top:2px;}
-  .opzione-riga .affidabilita{display:block;margin-top:3px;font-size:11px;line-height:1.3;font-weight:600;color:var(--testo-2);white-space:normal;}
+  .opzioni{flex-direction:column;gap:0;overflow:visible;padding:6px 0 4px;}
+  .opzione-riga{min-height:0;padding:12px 6px;}
+  .opzione-riga .affidabilita{display:block;font-size:11px;line-height:1.3;font-weight:600;color:var(--testo-2);white-space:normal;}
   .opzione-riga .affidabilita.buona{color:var(--ok-testo);}
   .opzione-riga .affidabilita.media{color:var(--attenzione-testo);}
   .opzione-riga .affidabilita.scarsa{color:var(--rosso-testo);}
@@ -1443,13 +1446,18 @@
   .sheet[data-contesto="viaggio"][data-stato="meta"] .riep-titolo{font-size:28px;}
   .sheet[data-contesto="viaggio"][data-stato="piena"] .riep-titolo{display:flex;font-size:28px;margin-bottom:4px;}
   .sheet[data-contesto="viaggio"][data-stato="meta"] .opzioni{display:flex;flex-direction:column;gap:8px;overflow:visible;margin-top:8px;padding-bottom:4px;}
-  .sheet[data-contesto="viaggio"][data-stato="meta"] .opzione-riga{flex:1 1 auto;width:100%;border:1px solid var(--bordo);border-radius:12px;padding:10px 12px;min-height:72px;}
+  .sheet[data-contesto="viaggio"][data-stato="meta"] .opzione-riga{min-height:0;}
   .viaggio-quando{display:flex;align-items:center;gap:3px;margin-top:8px;border-top:1px solid var(--bordo);}
   .viaggio-quando .quando-btn{width:auto;}
   .linea-frequenza{font-size:13px;font-weight:600;color:var(--testo-2);margin:4px 0 0;}
   .orari-testa-testo{min-width:0;}
-  .orari-comandi{display:flex;align-items:center;gap:2px;flex:0 0 auto;}
-  .orari-comandi .orari-azione{width:40px;height:40px;color:var(--testo-2);}
+  .orari-comandi{display:flex;align-items:center;gap:3px;flex:0 0 auto;}
+  /* Due veri pulsanti, non icone con una scritta sotto: sfondo chiaro e
+     raggio come il tasto Aggiorna. Restano alti 44 px, così l'intestazione
+     non cresce e il prossimo bus non scende. */
+  .orari-comandi .orari-azione{width:auto;min-width:44px;height:44px;padding:0 6px;gap:2px;border-radius:12px;background:var(--campo);color:var(--testo);flex-direction:column;font-size:11px;font-weight:600;line-height:1;}
+  .orari-comandi .orari-azione:active{background:var(--bordo);}
+  .orari-azione-testo{white-space:nowrap;font-size:11px;font-weight:600;letter-spacing:-.1px;}
   /* La pillola attiva scorre da un tab all'altro invece di comparire di colpo. */
   .pannello-fermata{display:flex;flex-direction:column;gap:13px;}
   .pannello-fermata[hidden]{display:none;}
@@ -1752,11 +1760,6 @@
 
 <section class="sheet" id="sheet" data-contesto="ricerca" data-stato="meta" aria-label="Percorso e orari">
   <div class="grab" id="grab" role="button" tabindex="0" aria-label="Espandi o riduci il pannello"><span></span></div>
-  <div class="barra-viste" id="barra-viste" role="tablist" aria-label="Viste dell'app">
-    <button type="button" role="tab" id="tab-vista-percorso" data-vista="percorso" aria-selected="true" aria-controls="vista-percorso">Percorso</button>
-    <button type="button" role="tab" id="tab-vista-orari" data-vista="orari" aria-selected="false" aria-controls="vista-orari" disabled>Orari</button>
-    <button type="button" role="tab" id="tab-vista-linee" data-vista="linea" aria-selected="false" aria-controls="vista-linea" disabled>Linea</button>
-  </div>
   <div class="sheet-corpo" id="sheet-corpo">
     <div class="config-banner" id="config-banner" role="status" aria-live="polite" hidden></div>
     <div class="avvisi-banner" id="avvisi-banner" hidden></div>
