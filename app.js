@@ -6620,6 +6620,64 @@
       htmlOpzioneAccessibilita() + '</div>';
   }
 
+  let qmModo = 'partenza';
+
+  function aggiornaQmTabs() {
+    document.querySelectorAll('[data-qm-modo]').forEach((bottone) => {
+      const attivo = bottone.getAttribute('data-qm-modo') === qmModo;
+      bottone.classList.toggle('attivo', attivo);
+      bottone.setAttribute('aria-selected', attivo ? 'true' : 'false');
+    });
+  }
+
+  function apriSelettoreQuando() {
+    const modale = $('quando-modale');
+    const velo = $('quando-velo');
+    if (!modale || !velo || !sel.partenza || !sel.destinazione) return;
+    qmModo = routing.modo === 'arrivo' ? 'arrivo' : 'partenza';
+    const data = $('qm-data');
+    const ora = $('qm-ora');
+    if (data) data.value = routing.giorno || oggiISO();
+    if (ora) ora.value = routing.orario || oraAdesso();
+    aggiornaQmTabs();
+    velo.hidden = false;
+    modale.hidden = false;
+    setTimeout(() => {
+      const chiudi = $('qm-chiudi');
+      if (chiudi && !modale.hidden) chiudi.focus();
+    }, 30);
+  }
+
+  function chiudiSelettoreQuando() {
+    const modale = $('quando-modale');
+    const velo = $('quando-velo');
+    if (modale) modale.hidden = true;
+    if (velo) velo.hidden = true;
+  }
+
+  function applicaSelettoreQuando() {
+    const data = $('qm-data');
+    const ora = $('qm-ora');
+    if (!data || !ora) return;
+    const giorno = data.value || oggiISO();
+    const orario = ora.value || oraAdesso();
+    chiudiSelettoreQuando();
+    routing.modo = qmModo;
+    routing.adesso = false;
+    aggiornaQuando(giorno, orario, false);
+    renderPercorso();
+  }
+
+  function spostaGiornoQm(delta) {
+    const campo = $('qm-data');
+    if (!campo) return;
+    const base = dataDaGiorno(campo.value) || new Date();
+    base.setDate(base.getDate() + delta);
+    const oggi = dataDaGiorno(oggiISO());
+    if (oggi && base < oggi) base.setTime(oggi.getTime());
+    campo.value = isoDi(base);
+  }
+
   /* --- Preferiti ----------------------------------------------------- */
   // Casa e lavoro sono gli unici due posti che si ripetono ogni giorno: due
   // scorciatoie, non un elenco da gestire. Restano sul dispositivo.
@@ -10110,6 +10168,37 @@
       '</div>';
   }
 
+  // Schede del modo: auto non è disponibile, mezzi, piedi e bici usano i
+  // percorsi che il pianificatore ha già calcolato.
+  function schedeModoHTML() {
+    const attivo = routing.stato === 'piedi' ? 'piedi' : (routing.stato === 'bici' ? 'bici' : 'mezzi');
+    const piediOk = !!routing.opzionePiedi;
+    const biciOk = !!routing.opzioneBici;
+    const scheda = (modo, etichetta, icona, pronto, motivo) =>
+      '<button type="button" class="modo-scheda' + (attivo === modo ? ' attivo' : '') + '"' +
+      ' data-modo-viaggio="' + modo + '" role="tab" aria-selected="' + (attivo === modo ? 'true' : 'false') + '"' +
+      (pronto ? '' : ' disabled aria-disabled="true"') +
+      (pronto ? '' : ' title="' + esc(motivo) + '"') + '>' +
+      icona + '<span>' + etichetta + '</span></button>';
+    return '<div class="modi-viaggio" role="tablist" aria-label="Modo di viaggio">' +
+      scheda('auto', 'Auto', '<svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 11 2-5h10l2 5"/><path d="M3 11h18v7H3z"/><circle cx="7" cy="18" r="2"/><circle cx="17" cy="18" r="2"/></svg>', false, 'Percorso in auto non disponibile: l’app usa mezzi pubblici, piedi e bici.') +
+      scheda('mezzi', 'Mezzi', '<svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="3" width="16" height="17" rx="2"/><path d="M7 7h10M7 11h10M7 17h.01M17 17h.01"/><path d="M7 20v1M17 20v1"/></svg>', true) +
+      scheda('piedi', 'A piedi', '<svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 4a2 2 0 1 0 4 0 2 2 0 0 0-4 0Z"/><path d="m10 8-2 5 3 2v6M10 8l4 3 2 4M8 13l-3 4"/></svg>', piediOk, 'Percorso a piedi non disponibile per questa tratta.') +
+      scheda('bici', 'Bici', '<svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="5.5" cy="17.5" r="3.5"/><circle cx="18.5" cy="17.5" r="3.5"/><path d="M5.5 17.5 10 8h4l4.5 9.5M8.5 8h4M14 8l3 9.5"/></svg>', biciOk, 'Percorso in bici non disponibile per questa tratta.') +
+      '</div>';
+  }
+
+  // Le offerte a piedi e in bici arrivano dopo il calcolo: le schede vanno
+  // riallineate quando ci sono, senza ridisegnare tutto il pannello.
+  function aggiornaSchedeModo() {
+    const box = document.querySelector('#vista-percorso .modi-viaggio');
+    if (!box) return;
+    const modello = document.createElement('div');
+    modello.innerHTML = schedeModoHTML();
+    const nuovo = modello.firstElementChild;
+    if (nuovo) box.replaceWith(nuovo);
+  }
+
   // Unica sorgente del pannello: ricerca in home, riepilogo quando c'è un
   // viaggio, e gli strumenti del quando subito sotto il risultato.
   function renderPercorso() {
@@ -10127,7 +10216,7 @@
     impostaContesto(tratta ? 'viaggio' : 'ricerca');
     vista.innerHTML = tratta
       ? '<div class="gm-testa">' +
-        '<h2>Trasporto pubblico</h2>' +
+        '<h2>' + (routing.stato === 'piedi' ? 'A piedi' : (routing.stato === 'bici' ? 'In bici' : 'Trasporto pubblico')) + '</h2>' +
         '<div class="gm-testa-azioni">' +
         '<button type="button" class="gm-tondo" data-azione="filtri-viaggio" aria-label="Filtra e cambia data e ora">' +
         '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h10M18 18h2"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="16" cy="18" r="2"/></svg></button>' +
@@ -10136,6 +10225,7 @@
         '<button type="button" class="gm-tondo" data-azione="chiudi-vista" aria-label="Riduci il pannello">' +
         '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button>' +
         '</div></div>' +
+        schedeModoHTML() +
         '<div class="viaggio-quando">' +
         '<button type="button" class="quando-btn" id="btn-quando" aria-expanded="' + (quandoAperto ? 'true' : 'false') + '">' +
         ICONA_OROLOGIO + '<span>' + esc(quandoEtichetta()) + '</span>' + ICONA_GIU + '</button>' +
@@ -10164,7 +10254,7 @@
 
   function collegaCampi() {
     const quando = $('btn-quando');
-    if (quando) quando.addEventListener('click', () => { quandoAperto = !quandoAperto; renderPercorso(); });
+    if (quando) quando.addEventListener('click', apriSelettoreQuando);
     const inputOra = $('input-ora');
     if (inputOra) {
       inputOra.addEventListener('change', () => {
@@ -11150,6 +11240,11 @@
     if (categorie) {
       categorie.hidden = haPercorso || vistaAttiva !== 'percorso' || navigazione.attiva;
     }
+    const barraBasso = $('barra-basso');
+    const mostraBasso = !haPercorso && vistaAttiva === 'percorso' && !navigazione.attiva &&
+      !miniFermata && statoSheet !== 'piena';
+    if (barraBasso) barraBasso.hidden = !mostraBasso;
+    document.body.classList.toggle('con-barra-basso', mostraBasso);
     const piede = $('drawer-aggiornato');
     if (piede) {
       const [anno, mese, giorno] = String(aggiornato || '').split('-');
@@ -11472,6 +11567,35 @@
     const e = routing.stato === 'ok' ? routing.esito : null;
     if (!e) return null;
     return hhmm(e.arrivo + (e.camminoFinale || 0));
+  }
+
+  async function condividiTesto(dati, testo, url, messaggioCopia) {
+    try {
+      if (navigator.share) {
+        await navigator.share({ title: dati.titolo, text: testo, url: url });
+        return;
+      }
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        await navigator.clipboard.writeText(testo + '\n' + url);
+        mostraToast(messaggioCopia);
+        return;
+      }
+      mostraToast('Condivisione non disponibile');
+    } catch (errore) {
+      if (errore && errore.name === 'AbortError') return;
+      mostraToast('Condivisione non riuscita');
+    }
+  }
+
+  function condividiApp() {
+    const url = location.origin + location.pathname;
+    condividiTesto({ titolo: 'Muovi Bologna' }, 'Orari e percorsi dei mezzi pubblici a Bologna.', url, 'Link dell’app copiato');
+  }
+
+  function condividiFermata(f) {
+    if (!f) return;
+    const url = location.origin + location.pathname + '?fermata=' + encodeURIComponent(f.id);
+    condividiTesto({ titolo: nomeLuogo(f) }, nomeLuogo(f) + (metaFermata(f) ? ' · ' + metaFermata(f) : ''), url, 'Link della fermata copiato');
   }
 
   async function condividiEta() {
@@ -12597,6 +12721,7 @@
     // La scheda legge da qui quanti minuti a piedi sono concessi.
     routing.camminata = camminata;
     aggiornaBarra();
+    aggiornaSchedeModo();
     if (!sel.destinazione) {
       // Tornando in home non deve restare il tracciato del viaggio precedente:
       // la mappa mostra solo le fermate.
@@ -16090,7 +16215,8 @@
     // Il contenuto si misura dal bordo del pannello, non dall'inizio della
     // vista: tra i due ci sono maniglia e padding, e il PEEK tagliava la
     // scheda proprio di quella misura.
-    let contenuto = PEEK_VISIBILE - 28;
+    const extraBarra = document.body.classList.contains('con-barra-basso') ? 64 : 0;
+    let contenuto = PEEK_VISIBILE - 28 + extraBarra;
     if (vista && !vista.hidden) {
       // In viaggio il PEEK finisce dopo tempo/prezzo e linee: il resto della
       // scheda (orari, alternative, azioni) arriva trascinando.
@@ -16098,7 +16224,7 @@
         ? (vista.querySelector('.riep-linee') || vista.querySelector('.riep-titolo'))
         : (vista.querySelector('[data-azione="cerca"]') ||
           vista.querySelector('.contesto-ricerca') || $('btn-quando'));
-      if (ultimo) contenuto = Math.max(0, ultimo.getBoundingClientRect().bottom - sheet.getBoundingClientRect().top);
+      if (ultimo) contenuto = Math.max(0, ultimo.getBoundingClientRect().bottom - sheet.getBoundingClientRect().top) + extraBarra;
     }
     const peekVisibile = Math.max(120, Math.min(altezza - 96, contenuto + 28));
     const peek = Math.max(0, altezza - peekVisibile);
@@ -17012,8 +17138,43 @@
       const azione = bottone.getAttribute('data-mini');
       if (azione === 'orari') { apriOrari(miniFermata); return; }
       const f = miniFermata;
+      if (azione === 'condividi') { condividiFermata(f); return; }
       chiudiMini();
-      selezionaFermata(azione, f);
+      selezionaFermata(azione === 'indicazioni' ? 'destinazione' : azione, f);
+    });
+
+    // ---- Finestra data e ora ----
+    const qmChiudi = $('qm-chiudi');
+    if (qmChiudi) qmChiudi.addEventListener('click', chiudiSelettoreQuando);
+    const qmVelo = $('quando-velo');
+    if (qmVelo) qmVelo.addEventListener('click', chiudiSelettoreQuando);
+    const qmAnnulla = $('qm-annulla');
+    if (qmAnnulla) qmAnnulla.addEventListener('click', chiudiSelettoreQuando);
+    const qmImposta = $('qm-imposta');
+    if (qmImposta) qmImposta.addEventListener('click', applicaSelettoreQuando);
+    const qmOggi = $('qm-oggi');
+    if (qmOggi) qmOggi.addEventListener('click', () => {
+      const data = $('qm-data');
+      if (data) data.value = oggiISO();
+    });
+    const qmAdesso = $('qm-adesso');
+    if (qmAdesso) qmAdesso.addEventListener('click', () => {
+      qmModo = 'partenza';
+      aggiornaQmTabs();
+      const data = $('qm-data');
+      const ora = $('qm-ora');
+      if (data) data.value = oggiISO();
+      if (ora) ora.value = oraAdesso();
+    });
+    const qmPrima = $('qm-prima');
+    if (qmPrima) qmPrima.addEventListener('click', () => spostaGiornoQm(-1));
+    const qmDopo = $('qm-dopo');
+    if (qmDopo) qmDopo.addEventListener('click', () => spostaGiornoQm(1));
+    document.querySelectorAll('[data-qm-modo]').forEach((bottone) => {
+      bottone.addEventListener('click', () => {
+        qmModo = bottone.getAttribute('data-qm-modo') === 'arrivo' ? 'arrivo' : 'partenza';
+        aggiornaQmTabs();
+      });
     });
 
     // ---- Menu laterale ----
@@ -17035,6 +17196,21 @@
       if (categoria === 'fermate') apriCerca('destinazione');
       if (categoria === 'preferiti') apriMenu();
       if (categoria === 'vicino') vaiVicino();
+    });
+    const barraBasso = $('barra-basso');
+    if (barraBasso) barraBasso.addEventListener('click', (evento) => {
+      const voce = evento.target.closest('[data-basso]');
+      if (!voce) return;
+      const sezione = voce.getAttribute('data-basso');
+      if (sezione === 'esplora') {
+        chiudiMenu();
+        chiudiOverlay();
+        if (miniFermata) chiudiMini();
+        impostaSheet('peek');
+        return;
+      }
+      if (sezione === 'tu') { apriMenu(); return; }
+      if (sezione === 'pubblica') condividiApp();
     });
     $('impostazioni-indietro').addEventListener('click', () => { chiudiImpostazioni(); apriMenu(); });
     $('impostazioni-chiudi').addEventListener('click', chiudiImpostazioni);
@@ -17271,6 +17447,7 @@
     });
     document.addEventListener('keydown', (evento) => {
       if (evento.key !== 'Escape') return;
+      if (!$('quando-modale').hidden) { chiudiSelettoreQuando(); return; }
       if (!$('admin').hidden) { chiudiAdmin(); return; }
       if (!$('impostazioni').hidden) { chiudiImpostazioni(); apriMenu(); return; }
       if ($('drawer').classList.contains('aperto')) { chiudiMenu(); return; }
@@ -17601,6 +17778,20 @@
       if (campo) { apriCerca(campo.getAttribute('data-campo')); return; }
       const chipLinea = evento.target.closest('[data-linea]');
       if (chipLinea) { filtraOrariLinea(chipLinea.getAttribute('data-linea')); return; }
+      const schedaModo = evento.target.closest('[data-modo-viaggio]');
+      if (schedaModo) {
+        const modo = schedaModo.getAttribute('data-modo-viaggio');
+        if (modo === 'piedi') { mostraPiedi(); renderPercorso(); return; }
+        if (modo === 'bici') { mostraBici(); renderPercorso(); return; }
+        if (modo === 'mezzi') {
+          routing.stato = 'ok';
+          routing.piedi = null;
+          routing.bici = null;
+          routing.biciRichiesta += 1;
+          renderPercorso();
+          return;
+        }
+      }
       const opzione = evento.target.closest('[data-opzione]');
       if (opzione) {
         if (opzione.getAttribute('data-opzione') === 'piedi') { mostraPiedi(); return; }
