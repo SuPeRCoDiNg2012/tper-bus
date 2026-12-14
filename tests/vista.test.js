@@ -574,6 +574,24 @@ test('la proposta viene calcolata per ogni tratta cancellata e il pulsante salta
   assert.deepEqual(Vista.chiaviDaSaltare([tappe[2]], 'regolare'), ['regolare']);
 });
 
+test('senza orari o capolinea la proposta è neutra, non «Nessun’altra corsa oggi»', () => {
+  const base = {
+    linea: '20', tipo: 3, da: 'A', a: 'C',
+    partenza: 8 * 3600, arrivo: 8 * 3600 + 600,
+    chiave: 'corsa-cancellata', cancellataLive: true
+  };
+  const casi = [
+    corsa(Object.assign({}, base, { capolineaId: null })),
+    corsa(Object.assign({}, base, { capolineaId: 'C' })) // orari non caricati
+  ];
+  casi.forEach((tappa) => {
+    const html = Vista.dettaglio(viaggio({ tappe: [tappa] }), (id) => id);
+    assert.match(html, /Corsa successiva non disponibile/);
+    assert.doesNotMatch(html, /Nessun['’]altra corsa oggi/);
+    assert.doesNotMatch(html, /data-azione="corsa-successiva"/);
+  });
+});
+
 test('una tratta in orario e una in ritardo hanno stati distinti', () => {
   const tappe = [
     corsa({ linea: '20', tipo: 3, da: 'A', a: 'B', partenza: 8 * 3600, arrivo: 8 * 3600 + 600, datoLive: true }),

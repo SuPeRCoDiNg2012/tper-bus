@@ -13225,7 +13225,12 @@
   function prossimaCorsaStessaLinea(tappa) {
     const fermata = tappa && fermataPerId(tappa.da);
     if (!fermata) return null;
-    return VistaPercorso.prossimaCorsaStessaLinea(partenzeDelGiorno(fermata), tappa);
+    const prossima = VistaPercorso.prossimaCorsaStessaLinea(partenzeDelGiorno(fermata), tappa);
+    // Il motore conosce il capolinea come codice. In scheda serve il nome.
+    if (prossima && prossima.capolineaId != null) {
+      prossima.capolinea = nomeCapolinea(prossima.capolineaId);
+    }
+    return prossima;
   }
 
   // La vista della tratta ha bisogno solo dei dati per la proposta: niente

@@ -462,12 +462,9 @@
     if (!tappa || (!tappa.cancellataLive && !tappa.mancanteLive)) return '';
     const prossima = tappa.prossimaCorsa;
     if (!prossima) {
-      // Senza capolinea il verso non è noto: non si può dire né quale sia la
-      // corsa dopo né che non ce ne siano altre.
-      if (tappa.capolineaId == null) {
-        return '<div class="corsa-proposta">Dati insufficienti per la corsa successiva.</div>';
-      }
-      return '<div class="corsa-proposta">Nessun\'altra corsa oggi.</div>';
+      // Orari o capolinea mancanti: non si può dire né quale sia la corsa dopo
+      // né che non ce ne siano altre. Il messaggio resta neutro.
+      return '<div class="corsa-proposta">Corsa successiva non disponibile.</div>';
     }
     return '<div class="corsa-proposta">La prossima <b>' +
       esc(prossima.nome || prossima.linea) + '</b>' +
