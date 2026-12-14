@@ -650,7 +650,12 @@
   const live = { items: [], ts: 0, stato: 'idle', caricamento: false, errore: null, stopId: null, avviso: '', fermata: null, avvisa: null };
   // Puntini dei bus sulla mappa mentre si guarda una fermata: posizione
   // stimata dall'orario o dal tempo reale, mai un GPS che non abbiamo.
-  const busMappa = { marker: [], token: 0, fermata: null, ultimi: [], inquadrata: null, ts: 0 };
+  const busMappa = {
+    marker: [], token: 0, fermata: null, ultimi: [], inquadrata: null, ts: 0,
+    // Mezzi di tutta la rete: strato separato dai bus di una fermata.
+    tuttiAttivo: false, tuttiMarker: [], tuttiVeicoli: [], tuttiTimer: null,
+    tuttiCaricando: false, tuttiUltimoDisegno: 0
+  };
 
   const $ = (id) => document.getElementById(id);
   // Set unico di icone: Lucide inline, nessuna CDN e nessun font esterno.
@@ -1023,7 +1028,8 @@
     // Le fermate simboliche dei servizi speciali dichiarano il proprio testo.
     if (f.speciale) return f.indirizzo || f.nome || 'Servizio speciale';
     if (eIndirizzo(f)) return f.indirizzo || f.nome || 'Indirizzo';
-    return 'Palina ' + f.id + (dettaglioFermata(f) ? ' · ' + dettaglioFermata(f) : '');
+    // Il codice palina resta nell'URL e nei dettagli, non sotto ogni nome.
+    return dettaglioFermata(f) || f.indirizzo || '';
   }
   // Niente toast: i messaggi vivono in una riga dentro il pannello.
   function mostraToast(messaggio, durata) {
@@ -1885,6 +1891,56 @@
     return { tipo: 'home' };
   }
 
+  // Le linee e le fermate che l'utente usa davvero: quelle dei viaggi
+  // salvati, dei preferiti e delle fermate fissate. Servono solo ad avvisi e
+  // notifiche, non cambiano il calcolo del percorso.
+  function mieLinee() {
+    const linee = [];
+    const aggiungi = (nome) => {
+      const pulita = String(nome == null ? '' : nome).trim().toUpperCase();
+      if (pulita && linee.indexOf(pulita) < 0) linee.push(pulita);
+    };
+    viaggiSalvati().forEach((voce) => (voce.linee || []).forEach(aggiungi));
+    const fermate = mieFermate().map(fermataPerId).filter(Boolean);
+    fermate.forEach((fermata) => lineeDellaFermata(fermata).forEach((voce) => aggiungi(voce.nome)));
+    return linee;
+  }
+
+  function mieFermate() {
+    const ids = [];
+    const aggiungi = (id) => {
+      const pulito = String(id == null ? '' : id).trim();
+      if (pulito && ids.indexOf(pulito) < 0) ids.push(pulito);
+    };
+    preferitiValidi().forEach((voce) => {
+      if (voce.luogo && !eIndirizzo(voce.luogo)) aggiungi(voce.luogo.id);
+    });
+    fermateFisse().forEach((fermata) => aggiungi(fermata.id));
+    return ids;
+  }
+
+  // Avvisi che riguardano le mie linee o le mie fermate. I globali restano
+  // fuori: sono già nel banner di tutti, non sono una cosa personale.
+  function avvisiMiei() {
+    if (!Avvisi || !avvisiStato.dati) return [];
+    const visti = new Set();
+    const elenco = [];
+    const aggiungi = (voce) => {
+      if (!voce || Avvisi.globale(voce) || visti.has(voce.id)) return;
+      visti.add(voce.id);
+      elenco.push(voce);
+    };
+    const linee = mieLinee();
+    if (linee.length && typeof Avvisi.perLinee === 'function') {
+      Avvisi.perLinee(avvisiStato.dati, linee).forEach(aggiungi);
+    }
+    const fermate = mieFermate();
+    if (fermate.length && typeof Avvisi.perFermate === 'function') {
+      Avvisi.perFermate(avvisiStato.dati, fermate).forEach(aggiungi);
+    }
+    return elenco;
+  }
+
   function avvisiRilevanti() {
     if (!Avvisi || !avvisiStato.dati) return [];
     const contesto = contestoAvvisi();
@@ -1892,7 +1948,11 @@
       return Avvisi.perFermata(avvisiStato.dati, contesto.fermata, contesto.linee);
     }
     if (contesto.tipo === 'linea') return Avvisi.perLinea(avvisiStato.dati, contesto.linea);
-    return Avvisi.perContesto(avvisiStato.dati, null);
+    // In home il viaggio non ha un contesto: oltre agli avvisi gravi si
+    // mostrano quelli delle mie linee, anche se sono di gravità media o bassa.
+    const base = Avvisi.perContesto(avvisiStato.dati, null);
+    const visti = new Set(base.map((voce) => voce.id));
+    return base.concat(avvisiMiei().filter((voce) => !visti.has(voce.id)));
   }
 
   function aggiornaBannerAvvisi() {
@@ -1914,11 +1974,14 @@
     }
     const primo = elenco[0];
     const resto = elenco.length - 1;
+    const miei = contesto.tipo === 'home'
+      ? new Set(avvisiMiei().map((voce) => voce.id)) : new Set();
     box.innerHTML = '<button type="button" class="avviso-banner' + (primo.gravita === 'alta' ? ' grave' : '') + '"' +
       ' data-azione="avviso-apri" data-avviso-id="' + esc(primo.id) + '">' +
       Icone.svg(primo.tipo === 'sciopero' ? 'triangle-alert' : 'info', 18) +
       '<span class="avviso-banner-testo"><b>' + esc(Avvisi.testoBreve(primo, 92)) + '</b>' +
-      '<small>' + esc(Avvisi.etichettaValidita(primo)) + ' · ' + esc(primo.fonte) +
+      '<small>' + (miei.has(primo.id) ? 'Per te · ' : '') +
+      esc(Avvisi.etichettaValidita(primo)) + ' · ' + esc(primo.fonte) +
       (Avvisi.daVerificare(primo) ? ' · da verificare' : '') +
       (resto > 0 ? ' · altri ' + resto : '') + '</small></span>' +
       Icone.svg('chevron-right', 16) + '</button>';
@@ -1928,6 +1991,8 @@
   function apriAvvisi() {
     const contesto = contestoAvvisi();
     const elenco = avvisiRilevanti();
+    const miei = contesto.tipo === 'home'
+      ? new Set(avvisiMiei().map((voce) => voce.id)) : new Set();
     let html = '';
     if (avvisiStato.stato === 'errore' && !elenco.length) {
       html = '<p class="box">Avvisi di servizio non disponibili: nessuna copia salvata e rete non raggiungibile. Riprova più tardi.</p>';
@@ -1939,6 +2004,8 @@
         const link = Avvisi.link(avviso);
         return '<article class="avviso-dettaglio' + (avviso.gravita === 'alta' ? ' grave' : '') + '">' +
           '<div class="avviso-dettaglio-testa"><h3>' + esc(avviso.titolo) + '</h3>' +
+          (miei.has(avviso.id)
+            ? '<span class="avviso-verifica avviso-per-te">Per te</span>' : '') +
           (Avvisi.daVerificare(avviso)
             ? '<span class="avviso-verifica">da verificare</span>' : '') + '</div>' +
           (avviso.testo ? '<p>' + esc(avviso.testo) + '</p>' : '') +
@@ -2498,6 +2565,7 @@
       mappa.easeTo({ pitch: 0, bearing: 0, duration: durataMovimento(450) });
     }
     aggiornaStato3D();
+    mostraToast(mappa3d ? 'Vista 3D attiva' : 'Vista 2D');
   }
 
   function aggiornaMarker() {
@@ -3290,6 +3358,22 @@
       paint: { 'line-color': '#1A1A1A', 'line-width': 3, 'line-opacity': 0.72, 'line-dasharray': [1.5, 1.6] }
     });
     mappa.addLayer({
+      id: 'percorso-bici-bordo',
+      type: 'line',
+      source: 'percorso',
+      filter: ['==', ['get', 'modo'], 'bici'],
+      layout: { 'line-cap': 'round', 'line-join': 'round' },
+      paint: { 'line-color': '#FFFFFF', 'line-width': 8, 'line-opacity': 0.9 }
+    });
+    mappa.addLayer({
+      id: 'percorso-bici',
+      type: 'line',
+      source: 'percorso',
+      filter: ['==', ['get', 'modo'], 'bici'],
+      layout: { 'line-cap': 'round', 'line-join': 'round' },
+      paint: { 'line-color': '#0F766E', 'line-width': 4 }
+    });
+    mappa.addLayer({
       id: 'percorso-bordo',
       type: 'line',
       source: 'percorso',
@@ -3710,6 +3794,20 @@
       nodi.push(nodo('partenza', da));
       nodi.push(nodo('arrivo', a));
     }
+    // Percorso in bici: geometria Valhalla quando c'è, altrimenti la linea
+    // dritta dichiarata come stima. Colore distinto dal cammino e dal bus.
+    if (routing.stato === 'bici' && routing.bici &&
+        sel.partenza && sel.destinazione &&
+        sel.partenza.lat != null && sel.partenza.lon != null &&
+        sel.destinazione.lat != null && sel.destinazione.lon != null) {
+      const da = [sel.partenza.lon, sel.partenza.lat];
+      const a = [sel.destinazione.lon, sel.destinazione.lat];
+      const geometria = routing.bici.geometria && routing.bici.geometria.length > 1
+        ? routing.bici.geometria : [da, a];
+      features.push(segmento('bici', geometria, true, '#0F766E'));
+      nodi.push(nodo('partenza', da));
+      nodi.push(nodo('arrivo', a));
+    }
     if (esito && esito.tappe && esito.tappe.length) {
       const tappe = esito.tappe;
       const ufficiali = geometrieUfficiali(tappe);
@@ -3833,6 +3931,9 @@
     routing.opzioni = [];
     routing.piedi = null;
     routing.opzionePiedi = null;
+    routing.bici = null;
+    routing.opzioneBici = null;
+    routing.biciRichiesta += 1;
     routing.candidatiDestinazione = null;
     routing.suggerimento = null;
     routing.avvisoRitardo = '';
@@ -6363,6 +6464,8 @@
     const box = $('menu-viaggi');
     if (!box) return;
     const elenco = viaggiSalvati();
+    const sezione = $('menu-viaggi-sezione');
+    if (sezione) sezione.hidden = !elenco.length;
     box.innerHTML = elenco.length
       ? elenco.map((voce) => '<div class="menu-pref-riga">' +
           '<button type="button" class="menu-pref" data-viaggio="' + esc(voce.id) + '">' +
@@ -6370,15 +6473,22 @@
           '<span class="nota">' + (voce.modo === 'arrivo' ? 'Arrivo ' : 'Partenza ') + esc(voce.orario) + '</span></button>' +
           '<button type="button" class="menu-pref-rimuovi" data-rimuovi-viaggio="' + esc(voce.id) +
           '" aria-label="Rimuovi ' + esc(etichettaViaggio(voce)) + '">' + Icone.svg('x', 15) + '</button></div>').join('')
-      : '<p class="menu-sezione" style="padding-top:0">Nessun viaggio salvato.</p>';
+      : '';
   }
 
-  function apriViaggioSalvato(id) {
+  function apriViaggioSalvato(id, opzioniViaggio) {
     const voce = viaggiSalvati().filter((salvato) => salvato.id === id)[0];
     if (!voce) return;
+    // Il ritorno è lo stesso viaggio al contrario: un tocco dal riquadro dei
+    // viaggi salvati, senza invertire i campi a mano.
+    const ritorno = !!(opzioniViaggio && opzioniViaggio.ritorno);
+    if (ritorno && !voce.partenza) {
+      mostraToast('Il ritorno ha bisogno di una partenza salvata');
+      return;
+    }
     chiudiMenu();
-    sel.partenza = luogoRipristinato(voce.partenza);
-    sel.destinazione = luogoRipristinato(voce.destinazione);
+    sel.partenza = luogoRipristinato(ritorno ? voce.destinazione : voce.partenza);
+    sel.destinazione = luogoRipristinato(ritorno ? voce.partenza : voce.destinazione);
     if (!sel.destinazione) return;
     impostaInput('partenza');
     impostaInput('destinazione');
@@ -6687,13 +6797,15 @@
             : '') +
           '</div>';
       }).join('');
+      // Di norma una sola azione: aggiungere e modificare si fanno nella
+      // stessa modalità, non con due link affiancati.
+      const aggiungiHTML = preferitiModifica && elenco.length < PREFERITI_MAX
+        ? '<button type="button" class="link-mini" data-azione="pref-aggiungi">Aggiungi preferito</button>'
+        : '';
       riquadro.innerHTML = righe +
-        '<div class="menu-pref-azioni">' +
-        (elenco.length < PREFERITI_MAX
-          ? '<button type="button" class="link-mini" data-azione="pref-aggiungi">Aggiungi preferito</button>'
-          : '') +
+        '<div class="menu-pref-azioni">' + aggiungiHTML +
         '<button type="button" class="link-mini" data-azione="pref-modifica">' +
-        (preferitiModifica ? 'Fatto' : 'Modifica') + '</button>' +
+        (preferitiModifica ? 'Fatto' : 'Gestisci preferiti') + '</button>' +
         '</div>';
     }
     if (vistaAttiva === 'percorso' && !(sel.partenza && sel.destinazione)) renderPercorso();
@@ -9837,21 +9949,31 @@
       const linee = (voce.linee || []).slice(0, 3).map((nome) =>
         '<span class="vr-linea"' + stileLinea(nome) + '>' + esc(nome) + '</span>'
       ).join('');
-      return '<div class="viaggio-riga">' +
+      const ritorno = voce.partenza
+        ? '<button type="button" class="viaggio-ritorno" data-ritorno-viaggio="' + esc(voce.id) +
+          '" aria-label="Pianifica il ritorno da ' + esc(nomeLuogo(voce.destinazione)) +
+          ' a ' + esc(nomeLuogo(voce.partenza)) + '" title="Pianifica il ritorno">' +
+          Icone.svg('arrow-up-down', 15) + '</button>'
+        : '';
+      return '<div class="viaggio-riga' + (ritorno ? ' con-ritorno' : '') + '">' +
         '<button type="button" class="viaggio-rapido" data-viaggio="' + esc(voce.id) + '"' +
         ' aria-label="Riapri il viaggio ' + esc(tratta) + '">' +
         '<span class="vr-tratta">' + esc(tratta) + '</span>' +
         '<span class="vr-piede"><span class="vr-meta">' +
         (voce.modo === 'arrivo' ? 'Arrivo ' : 'Partenza ') + esc(voce.orario || '') + '</span>' +
         (linee ? '<span class="vr-linee">' + linee + '</span>' : '') + '</span></button>' +
+        ritorno +
         '<button type="button" class="viaggio-rimuovi" data-rimuovi-viaggio="' + esc(voce.id) +
         '" aria-label="Rimuovi ' + esc(tratta) + '">' + Icone.svg('x', 14) + '</button>' +
         '</div>';
     };
-    const viaggiHTML = '<h2>Ultimi viaggi</h2>' + (salvati.length
-      ? '<div class="viaggi-rapidi">' + salvati.map(rigaViaggio).join('') + '</div>' +
+    // Se non ci sono viaggi salvati la sezione non esiste: una riga vuota
+    // non aiuta a scegliere dove andare.
+    const viaggiHTML = salvati.length
+      ? '<h2>Ultimi viaggi</h2>' +
+        '<div class="viaggi-rapidi">' + salvati.map(rigaViaggio).join('') + '</div>' +
         (viaggi.length > 2 ? '<button type="button" class="link-mini viaggi-tutti" data-azione="apri-viaggi">Vedi tutti</button>' : '')
-      : '<p class="viaggi-vuoto">Salva un percorso dal riepilogo e lo ritrovi qui.</p>');
+      : '';
     return '<div class="contesto-ricerca">' +
       ritualeHTML() +
       viaggiHTML +
@@ -9862,8 +9984,6 @@
       '<button type="button" class="chip-ricerca" data-azione="cerca-altro">' +
       Icone.svg('map-pin', 20) + '<span>Un altro posto</span></button>' +
       '</div>' +
-      '<button type="button" class="contesto-azione" data-azione="vicinanze">' +
-      Icone.svg('locate-fixed', 16) + 'Cerca nelle vicinanze</button>' +
       '</div>';
   }
 
@@ -10120,39 +10240,17 @@
     const prezzo = r && r.prezzo != null
       ? (r.prezzo === 0 ? 'Incluso' : euro(r.prezzoTotale != null ? r.prezzoTotale : r.prezzo))
       : '';
-    const tappa = e.tappe && e.tappe[0];
     // L'orario di arrivo è il dato che si guarda per primo dopo la durata.
     const arrivo = e.arrivo + (e.camminoFinale || 0);
     const uscita = Math.max(0, e.partenza - (e.camminoIniziale || 0));
-    const dettagli = [];
-    if (!tappa) dettagli.push('A piedi');
-    if (e.cambi) dettagli.push(e.cambi === 1 ? '1 cambio' : e.cambi + ' cambi');
-    const piedi = Math.round(((e.camminoIniziale || 0) + (e.camminoFinale || 0)) / 60);
-    if (piedi >= 1) dettagli.push('a piedi ' + piedi + ' min');
-    // Affidabilità live: una parola, non un numero. Se il feed ha risposto
-    // solo per una parte delle corse non è un verdetto, si dichiara la
-    // copertura. La stima storica che ha guidato la scelta resta separata.
-    const copertura = e.coperturaLive;
-    if (e.affidabilita != null) {
-      dettagli.push(e.affidabilita >= 0.75
-        ? 'in orario'
-        : e.affidabilita >= 0.5 ? 'qualche ritardo' : 'ritardi in corso');
-    } else if (copertura && copertura.note > 0 && !copertura.completa) {
-      // Un verdetto su una parte delle corse non è un verdetto: si dice
-      // quante ne conosciamo, senza aggiungere «in orario» o «ritardi».
-      const coperte = copertura.note === 1
-        ? '1 corsa su ' + copertura.corse
-        : copertura.note + ' corse su ' + copertura.corse;
-      dettagli.push(coperte + ' con dati in tempo reale');
-    }
-    if (e.stimaStorico) dettagli.push('ritardo stimato');
-    const meta = dettagli.join(' · ');
+    // Nel riepilogo resta solo il numero dei cambi: piedi, storico e
+    // copertura live sono dettagli della soluzione scelta.
+    const meta = e.cambi ? (e.cambi === 1 ? '1 cambio' : e.cambi + ' cambi') : '';
     // Abbonamento: una spunta accanto al prezzo, non un altro chip in alto.
     const spunta = prezzo === 'Incluso'
       ? '<span class="spunta-abb" role="img" aria-label="Coperto dall\'abbonamento urbano">' +
         '<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m20 6-11 11-5-5"/></svg></span>'
       : '';
-    const affidabilitaScelta = giudizioAffidabilita(e);
     const sintesiFissa = (e.cambi === 0 ? 'diretto' : e.cambi === 1 ? '1 cambio' : e.cambi + ' cambi') +
       ' · arrivo ' + hhmm(arrivo);
     return '<div class="riep-fisso" aria-hidden="true"><b>' + Utilita.durata(totaleMinuti(e)) +
@@ -10162,10 +10260,7 @@
       '<div class="riep-orari">' + hhmm(uscita) + ' → ' + hhmm(arrivo) + '</div>' +
       '<div class="riep-linee">' + lineeBadge(e) + '</div>' +
       zonePercorsoHTML(e, r) +
-      '<div class="riep-meta">' + esc(meta) + '</div>' +
-      (affidabilitaScelta
-        ? '<div class="riep-affidabilita">' + htmlGiudizioAffidabilita(affidabilitaScelta) + '</div>'
-        : '') +
+      (meta ? '<div class="riep-meta">' + esc(meta) + '</div>' : '') +
       htmlAlternative() +
       '<div id="curva-partenze" class="curva-slot" hidden></div>' +
       htmlAccessibilitaPercorso(e) +
@@ -10205,29 +10300,6 @@
     if ((e.camminoFinale || 0) > 0 && senzaGeometria(e.a, sel.destinazione)) return true;
     return (e.tappe || []).some((t) => t.camminoPrima && (t.camminoPrima.secondi || 0) > 0 &&
       senzaGeometria(t.camminoPrima.da, t.da));
-  }
-
-  // Perché la proposta scelta batte le altre: solo differenze già calcolate
-  // (cambi, metri a piedi, arrivo). Se non c'è niente da dire, non si dice.
-  function sintesiPerConfronto(e) {
-    const misure = e.punteggio || {};
-    return {
-      cambi: Number(e.cambi || 0),
-      metriCammino: Number(misure.metriCammino) || 0,
-      arrivo: Number(e.arrivo || 0) + Number(e.camminoFinale || 0)
-    };
-  }
-
-  function percheScelta(scelto, opzioni) {
-    if (!scelto || typeof Intelligenza === 'undefined' || !Intelligenza.spiegaConfronto) return '';
-    const base = sintesiPerConfronto(scelto);
-    for (let i = 0; i < opzioni.length; i += 1) {
-      const altra = opzioni[i];
-      if (!altra || altra === scelto) continue;
-      const testo = Intelligenza.spiegaConfronto(base, sintesiPerConfronto(altra));
-      if (testo) return testo;
-    }
-    return '';
   }
 
   // Un unico markup per l'affidabilità: la stessa stima compare nel riepilogo,
@@ -10308,9 +10380,13 @@
 
   function htmlAlternative() {
     const opzioni = routing.opzioni || [];
-    if (opzioni.length < 2 && !routing.opzionePiedi) return '';
+    if (opzioni.length < 2 && !routing.opzionePiedi && !routing.opzioneBici) return '';
     const scelto = routing.aperto >= 0 ? routing.aperto : 0;
-    const righe = opzioni.map((e, indice) => {
+    // Tre soluzioni bastano per scegliere: le altre restano dietro un tocco.
+    const visibili = routing.mostraTutte ? opzioni : opzioni.slice(0, 3);
+    const righe = visibili.map((e) => {
+      const indice = opzioni.indexOf(e);
+      const scelta = indice === scelto;
       const uscita = Math.max(0, e.partenza - (e.camminoIniziale || 0));
       const arrivo = e.arrivo + (e.camminoFinale || 0);
       // Il margine è già calcolato dalla ricerca: qui si mostra, e sotto i due
@@ -10322,13 +10398,13 @@
         note.push(margine + ' min di margine' +
           (e.margine < MARGINE_POCO ? ' <span class="margine-poco">poco margine</span>' : ''));
       }
-      if (piediStimati(e)) note.push('<span class="piedi-stimati">tempi a piedi stimati</span>');
-      const perche = indice === scelto ? percheScelta(e, opzioni) : '';
-      const affidabilitaHTML = htmlGiudizioAffidabilita(giudizioAffidabilita(e), { soloDati: true });
-      const etichettaScelta = indice === scelto && !perche
+      if (scelta && piediStimati(e)) note.push('<span class="piedi-stimati">tempi a piedi stimati</span>');
+      // I dettagli lunghi restano sulla soluzione scelta: ripeterli su ogni
+      // riga rendeva il tabellone più difficile da leggere.
+      const affidabilitaHTML = scelta
+        ? htmlGiudizioAffidabilita(giudizioAffidabilita(e), { soloDati: true }) : '';
+      const etichettaScelta = scelta
         ? '<span class="opzione-badge">Consigliata</span>' : '';
-      // Il piano di viaggio si legge come una riga di tabellone: durata a
-      // sinistra, poi orari, mezzi e cammino, e sotto da dove parte.
       const prima = e.tappe && e.tappe[0];
       const daNome = prima
         ? (typeof prima.da === 'object' ? prima.da.nome : nomeFermata(prima.da))
@@ -10336,33 +10412,33 @@
       const partenzaTesto = prima
         ? 'Orario previsto: ' + hhmm(prima.partenza) + (daNome ? ' da ' + daNome : '')
         : '';
-      const partenzaHTML = prima
+      // L'orario del bus si ripete solo quando è diverso dall'uscita di casa.
+      const partenzaHTML = scelta && prima && hhmm(prima.partenza) !== hhmm(uscita)
         ? '<span class="opzione-info partenza" title="' + esc(partenzaTesto) + '">' +
           'Orario previsto: <b>' + hhmm(prima.partenza) + '</b>' +
           (daNome ? ' da ' + esc(daNome) : '') + '</span>'
         : '';
-      const altre = altreCorse(e);
+      const altre = scelta ? altreCorse(e) : [];
       const altreHTML = altre.length
         ? '<span class="opzione-info tenue">Anche orario previsto: ' + esc(altre.join(', ')) + '</span>'
         : '';
       const noteHTML = note.length
         ? '<span class="opzione-info">' + note.join(' · ') + '</span>'
         : '';
-      return '<button type="button" class="opzione-riga" data-opzione="' + indice + '" aria-current="' + (indice === scelto ? 'true' : 'false') + '">' +
+      return '<button type="button" class="opzione-riga" data-opzione="' + indice + '" aria-current="' + (scelta ? 'true' : 'false') + '">' +
         '<span class="opzione-minuti"><b>' + totaleMinuti(e) + '</b><span>min</span></span>' +
         '<span class="opzione-corpo">' +
         '<span class="opzione-orari">' + hhmm(uscita) + ' – ' + hhmm(arrivo) + etichettaScelta + '</span>' +
         '<span class="opzione-percorso">' + rigaPercorsoHTML(e) + '</span>' +
-        partenzaHTML + altreHTML + noteHTML +
-        affidabilitaHTML +
-        (perche ? '<span class="perche">' + Icone.svg('circle-check', 12) +
-          'Consigliata perché: ' + esc(perche) + '</span>' : '') +
+        partenzaHTML + altreHTML + noteHTML + affidabilitaHTML +
         '</span></button>';
     }).join('');
-    // Le soluzioni sono il confronto principale: stanno subito sotto gli
-    // orari, non dietro un altro tocco. Su un telefono la fila scorre.
+    const altreSoluzioni = opzioni.length > 3 && !routing.mostraTutte
+      ? '<button type="button" class="opzione-altre link-mini" data-azione="tutte-soluzioni">' +
+        'Altre soluzioni (' + (opzioni.length - 3) + ')</button>'
+      : '';
     return '<div class="opzioni" role="group" aria-label="Soluzioni di viaggio">' +
-      righe + htmlPiediAlternativa() + '</div>';
+      righe + altreSoluzioni + htmlPiediAlternativa() + htmlBiciAlternativa() + '</div>';
   }
 
   // Alternativa a piedi fino a 2 km: una riga nella lista che c'è già, non una
@@ -10375,6 +10451,19 @@
       '<span class="opzione-minuti"><b>' + offerta.minuti + '</b><span>min</span></span>' +
       '<span class="opzione-corpo"><span class="opzione-orari">A piedi</span>' +
       '<span class="opzione-info">' + esc(distanzaBreve(offerta.metri)) + '</span></span></button>';
+  }
+
+  // La bici ha una riga sola come il cammino: stessa griglia delle soluzioni,
+  // così si confronta a colpo d'occhio con il bus senza cambiare schermata.
+  function htmlBiciAlternativa() {
+    const offerta = routing.opzioneBici;
+    if (!offerta) return '';
+    return '<button type="button" class="opzione-riga" data-opzione="bici" aria-current="' +
+      (routing.stato === 'bici' ? 'true' : 'false') + '">' +
+      '<span class="opzione-minuti"><b>' + offerta.minuti + '</b><span>min</span></span>' +
+      '<span class="opzione-corpo"><span class="opzione-orari">In bici</span>' +
+      '<span class="opzione-info">' + esc(distanzaBreve(offerta.metri)) +
+      (offerta.stimato ? ' · stima' : '') + '</span></span></button>';
   }
 
   function mostraPiedi() {
@@ -10390,7 +10479,60 @@
         [sel.destinazione.lon, sel.destinazione.lat]
       )
     };
+    routing.bici = null;
     disegnaPercorso();
+  }
+
+  // In bici: si vede subito la stima e la linea dritta, poi Valhalla porta la
+  // geometria vera. Se il servizio non risponde resta la stima dichiarata.
+  function mostraBici() {
+    const offerta = routing.opzioneBici;
+    if (!offerta || !sel.partenza || !sel.destinazione) return;
+    if (sel.partenza.lat == null || sel.destinazione.lat == null) return;
+    routing.stato = 'bici';
+    routing.bici = {
+      metri: offerta.metri,
+      minuti: offerta.minuti,
+      geometria: null,
+      stimato: true
+    };
+    routing.biciRichiesta += 1;
+    disegnaPercorso();
+    caricaBiciPercorso(routing.biciRichiesta);
+  }
+
+  function caricaBiciPercorso(richiesta) {
+    if (typeof Piedi === 'undefined' || !Piedi.corpoBici || !navigator.onLine) return;
+    const da = [sel.partenza.lon, sel.partenza.lat];
+    const a = [sel.destinazione.lon, sel.destinazione.lat];
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), TIMEOUT_OSRM);
+    fetch(Piedi.url(), {
+      method: 'POST',
+      headers: Piedi.intestazioni(),
+      body: Piedi.corpoBici(da, a),
+      signal: controller.signal
+    })
+      .then((risposta) => {
+        if (!risposta.ok) throw new Error('Valhalla bici HTTP ' + risposta.status);
+        return risposta.json();
+      })
+      .then((dati) => {
+        if (richiesta !== routing.biciRichiesta || routing.stato !== 'bici') return;
+        const geometria = Piedi.geometriaRisposta(dati);
+        if (!geometria || !Piedi.valida(geometria, BICI_MAX_METRI * 1.6)) return;
+        const metri = Math.round(Piedi.lunghezza(geometria));
+        const secondi = dati && dati.trip && dati.trip.summary && Number(dati.trip.summary.time);
+        routing.bici = {
+          metri: metri,
+          minuti: Math.max(1, Math.round((secondi > 0 ? secondi : metri / BICI_VELOCITA_MS) / 60)),
+          geometria: geometria,
+          stimato: false
+        };
+        disegnaPercorso();
+      })
+      .catch(() => { /* resta la stima e il segmento dritto */ })
+      .finally(() => clearTimeout(timer));
   }
 
   // Biglietto convalidato dall'utente: l'app non vende e non convalida, tiene
@@ -10632,6 +10774,16 @@
           ? '<button type="button" class="avviso-app-azione" data-azione="torna-bus">Mostra il bus</button>'
           : ''));
     }
+    if (routing.stato === 'bici' && routing.bici) {
+      return avvisoApp('info', 'In bici: ' + esc(distanzaBreve(routing.bici.metri)) + ', circa ' +
+        routing.bici.minuti + ' min. ' +
+        (routing.bici.stimato
+          ? 'Stima: sto calcolando il percorso su strada.'
+          : 'Percorso su strade percorribili in bici.') +
+        (routing.opzioni && routing.opzioni.length
+          ? '<button type="button" class="avviso-app-azione" data-azione="torna-bus">Mostra il bus</button>'
+          : ''));
+    }
     if (routing.stato === 'messaggio') {
       const codice = routing.esito && routing.esito.errore;
       const testo = codice === 'senza-orari'
@@ -10824,6 +10976,10 @@
     }
     const inquadra = $('btn-inquadra');
     if (inquadra) inquadra.hidden = !(haPercorso && routing.stato === 'ok');
+    // I bus di tutta la rete sono un livello della mappa del percorso: nella
+    // fermata ci sono già gli arrivi e i loro puntini.
+    const busTutti = $('btn-bus-mappa');
+    if (busTutti) busTutti.hidden = vistaAttiva !== 'percorso';
     // Il titolo si compone solo con entrambi i capi scelti: aprendo gli orari
     // di una fermata senza percorso il vecchio codice leggeva null.nome.
     document.title = (sel.partenza && sel.destinazione)
@@ -10834,9 +10990,10 @@
       const [anno, mese, giorno] = String(aggiornato || '').split('-');
       const passati = giorniDa(aggiornato);
       const vecchi = passati != null && passati > GIORNI_DATI_VECCHI;
-      piede.textContent = (anno ? 'Dati aggiornati al ' + giorno + '/' + mese + '/' + anno : 'Dati locali') +
-        (vecchi ? ' · non aggiornati da ' + passati + ' giorni' : '') +
-        ' · app non ufficiale';
+      // Il «non ufficiale» è già nella riga sopra: qui resta solo lo stato
+      // dei dati, senza ripeterlo.
+      piede.textContent = (anno ? 'Dati al ' + giorno + '/' + mese + '/' + anno : 'Dati locali') +
+        (vecchi ? ' · non aggiornati da ' + passati + ' giorni' : '');
       piede.classList.toggle('dati-vecchi', !!vecchi);
     }
     aggiornaVisibilitaFermate();
@@ -11038,6 +11195,7 @@
 
   const routing = {
     stato: 'idle', esito: null, errore: null, chiave: null, richiesta: 0, piedi: null,
+    bici: null, opzioneBici: null, biciRichiesta: 0, mostraTutte: false,
     opzioni: [], aperto: -1, scadenza: null,
     // Recupero su cambio perso: proposta pronta, mai applicata da sola.
     recupero: null, recuperoCaricamento: false, recuperoChiave: null,
@@ -11385,6 +11543,10 @@
         routing.opzioni = [];
         routing.piedi = null;
         routing.opzionePiedi = null;
+        routing.bici = null;
+        routing.opzioneBici = null;
+        routing.biciRichiesta += 1;
+        routing.mostraTutte = false;
         routing.suggerimento = null;
         routing.avvisoRitardo = '';
         routing.aperto = -1;
@@ -11659,6 +11821,24 @@
     if (!(aria >= 400 && aria <= PIEDI_ALTERNATIVA_MAX)) return null;
     const secondi = camminoReale([p.lon, p.lat], [d.lon, d.lat], aria);
     return { metri: Math.round(aria), secondi: secondi, minuti: Math.max(1, Math.round(secondi / 60)) };
+  }
+
+  // In bici fino a 12 km: la riga parte da una stima onesta (distanza d'aria
+  // con la maggiorazione della strada, 15 km/h). La geometria vera arriva da
+  // Valhalla quando si sceglie l'opzione, senza rallentare il calcolo del bus.
+  const BICI_MAX_METRI = 12000;
+  const BICI_VELOCITA_MS = 17000 / 3600;
+
+  function opzioneBici() {
+    const p = sel.partenza;
+    const d = sel.destinazione;
+    if (!p || !d || p.lat == null || p.lon == null || d.lat == null || d.lon == null) return null;
+    const aria = distanzaMetri(p, d);
+    if (!(aria >= 400 && aria <= BICI_MAX_METRI)) return null;
+    // 1,15 è la maggiorazione tipica della strada rispetto alla linea d'aria
+    // per un percorso urbano in bici; 17 km/h è la media di Valhalla a Bologna.
+    const metri = Math.round(aria * 1.15);
+    return { metri: metri, minuti: Math.max(1, Math.round(metri / BICI_VELOCITA_MS / 60)), stimato: true };
   }
 
   // Il motore restituisce il viaggio che arriva prima a una data ora. Per avere
@@ -12386,7 +12566,8 @@
     const orariMancanti = routing.stato === 'errore' &&
       String(routing.errore || '').indexOf('Orari non ancora caricati') >= 0;
     const terminale = !orariMancanti && (routing.stato === 'ok' || routing.stato === 'nessuno' ||
-      routing.stato === 'messaggio' || routing.stato === 'piedi' || routing.stato === 'errore');
+      routing.stato === 'messaggio' || routing.stato === 'piedi' || routing.stato === 'bici' ||
+      routing.stato === 'errore');
     if (routing.chiave === chiave && terminale) return;
 
     const distanza = (sel.partenza.lat != null && sel.destinazione.lat != null)
@@ -12397,6 +12578,10 @@
     routing.esito = null;
     routing.opzioni = [];
     routing.piedi = null;
+    routing.bici = null;
+    routing.opzioneBici = null;
+    routing.biciRichiesta += 1;
+    routing.mostraTutte = false;
     routing.recupero = null;
     routing.recuperoCaricamento = false;
     routing.recuperoChiave = null;
@@ -12462,6 +12647,7 @@
         segnaUltimaCorsa(routing.esito);
         routing.aperto = routing.esito ? Math.max(0, routing.opzioni.indexOf(routing.esito)) : -1;
         routing.opzionePiedi = risultato.piedi || null;
+        routing.opzioneBici = opzioneBici();
         routing.suggerimento = null;
         routing.avvisoRitardo = '';
         // Ultima destinazione e voce di storia: la prima serve al chip
@@ -14018,29 +14204,9 @@
       if (basso > MINUTI_RELATIVI || alto - basso < 2) return null;
       return { basso: basso, alto: alto, confidence: stats.affidabilita, n: stats.n };
     };
-    // La prima corsa in una scheda grande: e' la risposta che si cerca quando
-    // si arriva alla fermata. L'elenco completo resta sotto, senza buchi.
-    const primo = uniti[0];
-    const infoPrimo = perBase.get(baseLineaMappa(primo.linea));
-    const direzioniPrimo = infoPrimo && infoPrimo.direzioni ? infoPrimo.direzioni : [];
-    const direzionePrimo = direzioniPrimo.filter((voce) => voce.nome === primo.destinazione)[0] || direzioniPrimo[0];
-    const metaPrimo = primo.destinazione || (direzionePrimo ? direzionePrimo.nome : '');
-    const relativoPrimo = oggi && primo.minuti <= MINUTI_RELATIVI;
-    const tempoPrimo = relativoPrimo
-      ? (primo.minuti <= 0 ? 'ora' : Math.max(1, primo.minuti) + '<span class="unita">min</span>')
-      : '<span class="pc-alle">' + esc(primo.ora) + '</span>';
-    const vivoPrimo = primo.tipo === 'live';
-    const cardPrima = '<div class="prossima-corsa" role="group" aria-label="Prossima corsa">' +
-      '<span class="pc-occhiello">Prossima corsa</span>' +
-      '<div class="pc-riga"><span class="badge-linea"' + stileLinea(primo.linea) + '>' + esc(primo.linea) + '</span>' +
-      '<span class="pc-dest">' + esc(metaPrimo || 'Direzione') + '</span>' +
-      '<span class="pc-tempo">' + tempoPrimo + '</span></div>' +
-      '<div class="pc-meta"><span class="pc-stato' + (vivoPrimo ? ' live' : '') + '">' +
-      (vivoPrimo ? 'In tempo reale' : 'Orario previsto') + '</span><span>alle ' + esc(primo.ora) + '</span>' +
-      (vivoPrimo && live.ts ? '<span class="pc-agg">aggiornato alle ' + esc(orarioCorto(live.ts)) + '</span>' : '') +
-      '</div></div>';
-    const resto = uniti.slice(1);
-    return filtro + cardPrima + (resto.length ? '<ul class="lista-arrivi">' + resto.map((arrivo) => {
+    // Un solo elenco: la prima riga è già il prossimo bus, senza una card
+    // che ripete gli stessi dati.
+    const righe = uniti.map((arrivo, indiceRiga) => {
       // Relativo solo per le corse vicine e solo se si guarda oggi: «tra 50
       // min» riferito a un altro giorno non vuol dire niente.
       const relativo = oggi && arrivo.minuti <= MINUTI_RELATIVI;
@@ -14083,7 +14249,8 @@
         direzioni[0] || null;
       const meta = arrivo.destinazione || (direzione ? direzione.nome : '');
       return '<li class="arrivo-item">' +
-        '<button type="button" class="arrivo' + (pedana ? ' con-pedana' : '') + '" data-linea-arrivo="' + esc(arrivo.linea) + '"' +
+        '<button type="button" class="arrivo' + (pedana ? ' con-pedana' : '') +
+        (indiceRiga === 0 ? ' primario' : '') + '" data-linea-arrivo="' + esc(arrivo.linea) + '"' +
         ' data-linea-direzione="' + esc(direzione ? direzione.id : '') + '"' +
         ' data-linea-partenza="' + esc(arrivo.ora) + '"' +
         (fermata ? ' data-linea-fermata="' + esc(fermata.id) + '"' : '') +
@@ -14107,14 +14274,20 @@
           ? ' title="Intervallo stimato dallo storico: ' + intervallo.n + ' osservazioni"'
           : '') + '>' + tempo + '</span>' +
         '</button>' +
-        '<button type="button" class="arrivo-avviso' + (attivo ? ' attivo' : '') + '" data-azione="avvisa"' +
-        ' data-avvisa-linea="' + esc(arrivo.linea) + '" data-avvisa-ora="' + esc(arrivo.ora) + '"' +
-        ' aria-pressed="' + (attivo ? 'true' : 'false') + '"' +
-        ' aria-label="' + (attivo
-          ? 'Togli l\'avviso per la linea ' + esc(arrivo.linea)
-          : 'Avvisami 2 minuti prima per la linea ' + esc(arrivo.linea)) + '">' +
-        Icone.svg(attivo ? 'bell-off' : 'bell', 16) + '</button></li>';
-    }).join('') + '</ul>' : '') + lineeSpecialiHTML(fermata);
+        // Una sola campanella: sulla prima corsa o su quella già scelta.
+        (indiceRiga === 0 || attivo
+          ? '<button type="button" class="arrivo-avviso' + (attivo ? ' attivo' : '') + '" data-azione="avvisa"' +
+            ' data-avvisa-linea="' + esc(arrivo.linea) + '" data-avvisa-ora="' + esc(arrivo.ora) + '"' +
+            ' aria-pressed="' + (attivo ? 'true' : 'false') + '"' +
+            ' aria-label="' + (attivo
+              ? 'Togli l\'avviso per la linea ' + esc(arrivo.linea)
+              : 'Avvisami 2 minuti prima per la linea ' + esc(arrivo.linea)) + '">' +
+            Icone.svg(attivo ? 'bell-off' : 'bell', 16) + '</button>'
+          : '') +
+        '</li>';
+    });
+    return filtro + (uniti.length ? '<ul class="lista-arrivi">' + righe.join('') + '</ul>' : '') +
+      lineeSpecialiHTML(fermata);
   }
 
   /* ------------------------------------------------------------------ *
@@ -14415,6 +14588,109 @@
     busMappa.fermata = null;
     busMappa.inquadrata = null;
     busMappa.ts = 0;
+  }
+
+  // Tutti i bus della rete: strato separato dai bus di una fermata. Si
+  // disegna solo ciò che sta nella mappa, con un tetto, per non coprire le
+  // fermate con centinaia di etichette.
+  function rimuoviBusTutti() {
+    busMappa.tuttiMarker.forEach((m) => { try { m.remove(); } catch (errore) { /* già via */ } });
+    busMappa.tuttiMarker = [];
+    if (busMappa.tuttiTimer) {
+      clearTimeout(busMappa.tuttiTimer);
+      busMappa.tuttiTimer = null;
+    }
+  }
+
+  function aggiornaBtnBusTutti() {
+    const pulsante = $('btn-bus-mappa');
+    if (!pulsante) return;
+    pulsante.classList.toggle('attivo', busMappa.tuttiAttivo);
+    pulsante.setAttribute('aria-pressed', busMappa.tuttiAttivo ? 'true' : 'false');
+    pulsante.setAttribute('aria-label', busMappa.tuttiAttivo
+      ? 'Nascondi i bus in tempo reale' : 'Mostra i bus in tempo reale');
+  }
+
+  function disegnaBusTutti() {
+    if (!mappa || typeof maplibregl === 'undefined') return;
+    busMappa.tuttiMarker.forEach((m) => { try { m.remove(); } catch (errore) { /* già via */ } });
+    busMappa.tuttiMarker = [];
+    if (!busMappa.tuttiAttivo || vistaAttiva !== 'percorso') return;
+    const limiti = typeof mappa.getBounds === 'function' ? mappa.getBounds() : null;
+    const margine = 0.015;
+    const ovest = limiti ? limiti.getWest() - margine : -180;
+    const est = limiti ? limiti.getEast() + margine : 180;
+    const sud = limiti ? limiti.getSouth() - margine : -90;
+    const nord = limiti ? limiti.getNorth() + margine : 90;
+    const visibili = [];
+    busMappa.tuttiVeicoli.forEach((veicolo) => {
+      if (!veicolo || !veicolo.linea) return;
+      if (!Number.isFinite(veicolo.lat) || !Number.isFinite(veicolo.lon)) return;
+      if (veicolo.lon < ovest || veicolo.lon > est || veicolo.lat < sud || veicolo.lat > nord) return;
+      if (visibili.length < 120) visibili.push(veicolo);
+    });
+    // Sotto lo zoom 14 le sigle si accavallano: il punto colorato basta a
+    // dire dove sono i mezzi, la linea si legge ingrandendo.
+    const zoom = typeof mappa.getZoom === 'function' ? mappa.getZoom() : 14;
+    visibili.forEach((veicolo) => {
+      const elemento = document.createElement('button');
+      elemento.type = 'button';
+      elemento.className = 'bus-punto-mappa' + (zoom < 14 ? ' solo-punto' : '');
+      const colore = coloreTracciato(veicolo.linea) || '#C1121F';
+      elemento.style.setProperty('--bus-colore', colore);
+      elemento.style.setProperty('--bus-testo', Utilita.testoSuColore(colore, '#FFFFFF'));
+      elemento.textContent = veicolo.linea;
+      elemento.setAttribute('aria-label', 'Bus ' + veicolo.linea + ' in tempo reale');
+      elemento.title = 'Linea ' + veicolo.linea;
+      elemento.addEventListener('click', (evento) => {
+        evento.preventDefault();
+        evento.stopPropagation();
+        apriLinea(veicolo.linea);
+      });
+      busMappa.tuttiMarker.push(new maplibregl.Marker({ element: elemento, anchor: 'center' })
+        .setLngLat([veicolo.lon, veicolo.lat]).addTo(mappa));
+    });
+    busMappa.tuttiUltimoDisegno = Date.now();
+  }
+
+  async function aggiornaBusTutti() {
+    if (!busMappa.tuttiAttivo || busMappa.tuttiCaricando) return;
+    if (typeof BusOne === 'undefined' || typeof BusOne.prepara !== 'function') {
+      busMappa.tuttiAttivo = false;
+      aggiornaBtnBusTutti();
+      mostraToast('Posizioni dei bus non disponibili');
+      return;
+    }
+    busMappa.tuttiCaricando = true;
+    try {
+      const dati = await BusOne.prepara();
+      busMappa.tuttiVeicoli = ((dati && dati.veicoli) || []).filter((voce) =>
+        voce && voce.linea && Number.isFinite(voce.lat) && Number.isFinite(voce.lon));
+      disegnaBusTutti();
+      if (!busMappa.tuttiVeicoli.length) mostraToast('Nessun bus in transito adesso');
+    } catch (errore) {
+      mostraToast('Posizioni dei bus non disponibili');
+    } finally {
+      busMappa.tuttiCaricando = false;
+    }
+    if (!busMappa.tuttiAttivo || vistaAttiva !== 'percorso') return;
+    if (busMappa.tuttiTimer) clearTimeout(busMappa.tuttiTimer);
+    busMappa.tuttiTimer = setTimeout(() => {
+      busMappa.tuttiTimer = null;
+      aggiornaBusTutti();
+    }, 30000);
+  }
+
+  function alternaBusTutti() {
+    busMappa.tuttiAttivo = !busMappa.tuttiAttivo;
+    aggiornaBtnBusTutti();
+    if (!busMappa.tuttiAttivo) {
+      rimuoviBusTutti();
+      mostraToast('Bus nascosti');
+      return;
+    }
+    mostraToast('Bus in tempo reale');
+    aggiornaBusTutti();
   }
 
   // 13 e 13A sono la stessa corsa: una lettera di troppo non deve far fallire
@@ -15385,6 +15661,10 @@
     if (nome === 'linea') renderLinea();
     else pulisciLineaMappa();
     if (nome !== 'orari') pulisciBusMappa();
+    // I bus di tutta la rete si vedono solo sul percorso, dove non c'è già
+    // l'elenco degli arrivi di una fermata.
+    if (nome !== 'percorso') rimuoviBusTutti();
+    else if (busMappa.tuttiAttivo) aggiornaBusTutti();
     if (nome === 'percorso') {
       vistaRitorno = null;
       if (cambiata) ultimaChiaveRiepilogo = '';
@@ -16351,6 +16631,8 @@
       if (routing.stato === 'ok' && ultimeFeatures.length) inquadraPercorso(400);
       else inquadra();
     });
+    const btnBusTutti = $('btn-bus-mappa');
+    if (btnBusTutti) btnBusTutti.addEventListener('click', alternaBusTutti);
     /* binding spostato sopra: btn-menu-destra torna indietro */
     $('barra-percorso').addEventListener('click', () => {
       apriCerca(sel.partenza ? 'destinazione' : 'partenza');
@@ -16937,6 +17219,12 @@
         mostraToast('Viaggio rimosso');
         return;
       }
+      const viaggioRitorno = evento.target.closest('[data-ritorno-viaggio]');
+      if (viaggioRitorno) {
+        const id = viaggioRitorno.getAttribute('data-ritorno-viaggio');
+        if (id) apriViaggioSalvato(id, { ritorno: true });
+        return;
+      }
       const viaggioRapido = evento.target.closest('.viaggio-rapido[data-viaggio]');
       if (viaggioRapido) {
         const id = viaggioRapido.getAttribute('data-viaggio');
@@ -16974,6 +17262,7 @@
       const opzione = evento.target.closest('[data-opzione]');
       if (opzione) {
         if (opzione.getAttribute('data-opzione') === 'piedi') { mostraPiedi(); return; }
+        if (opzione.getAttribute('data-opzione') === 'bici') { mostraBici(); return; }
         const indice = parseInt(opzione.getAttribute('data-opzione'), 10);
         if (routing.opzioni && routing.opzioni[indice]) {
           routing.aperto = indice;
@@ -17210,6 +17499,11 @@
         if (azione === 'torna-bus') {
           routing.stato = 'ok';
           routing.piedi = null;
+          routing.bici = null;
+          disegnaPercorso();
+        }
+        if (azione === 'tutte-soluzioni') {
+          routing.mostraTutte = true;
           disegnaPercorso();
         }
         return;
@@ -17225,7 +17519,11 @@
     if (mappa) {
       // La pillola della zona segue la mappa, non il dito: si aggiorna quando
       // il trascinamento è finito.
-      mappa.on('moveend', aggiornaZonaIndicatore);
+      mappa.on('moveend', () => {
+        aggiornaZonaIndicatore();
+        // Lo strato dei bus segue la mappa: si ridisegna solo ciò che si vede.
+        if (busMappa.tuttiAttivo && Date.now() - busMappa.tuttiUltimoDisegno > 250) disegnaBusTutti();
+      });
       mappa.on('idle', () => {
         if (!visibilitaDaAggiornare) return;
         // Fuori dal render: cambiare i filtri durante l'evento idle può
@@ -17294,14 +17592,14 @@
 
     const corpoPannello = $('sheet-corpo');
     if (corpoPannello) corpoPannello.addEventListener('scroll', aggiornaRiepilogoFisso, { passive: true });
+    // La legenda vive nel menu: si apre lì, senza aggiungere un pannello
+    // sopra la mappa.
     const btnLegenda = $('btn-legenda');
     const legendaPin = $('legenda-pin');
-    const strumentiMappa = $('mappa-strumenti');
     if (btnLegenda && legendaPin) {
       btnLegenda.addEventListener('click', () => {
         legendaPin.hidden = !legendaPin.hidden;
         btnLegenda.setAttribute('aria-expanded', legendaPin.hidden ? 'false' : 'true');
-        if (strumentiMappa) strumentiMappa.classList.toggle('con-legenda', !legendaPin.hidden);
       });
     }
 

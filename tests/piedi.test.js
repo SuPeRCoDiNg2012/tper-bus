@@ -43,6 +43,13 @@ test('URL pedonale: Valhalla pubblico, coordinate [lon, lat] nel corpo', () => {
   assert.equal(Piedi.intestazioni()['X-Client-Id'], Piedi.CLIENTE);
 });
 
+test('la bici usa lo stesso servizio con il profilo bicycle', () => {
+  const corpo = JSON.parse(Piedi.corpoBici([11.300004, 44.500004], [11.310006, 44.510007]));
+  assert.equal(corpo.costing, 'bicycle');
+  assert.deepEqual(corpo.locations[0], { lat: 44.500004, lon: 11.300004 });
+  assert.equal(Piedi.corpoBici([11.3, 44.5], [11.31, 44.51]), Piedi.corpoProfilo([11.3, 44.5], [11.31, 44.51], 'bicycle'));
+});
+
 test('chiave di cache stabile e coerente con le coordinate', () => {
   const da = [11.3, 44.5];
   const a = [11.31, 44.51];

@@ -347,28 +347,15 @@
   .riep-fisso b{font-size:var(--t-16);font-weight:700;letter-spacing:-.2px;font-variant-numeric:tabular-nums;}
   .riep-fisso span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:var(--t-13);color:var(--testo-2);}
 
-  /* Prossima corsa: la risposta grande in cima agli orari. */
-  .prossima-corsa{display:flex;flex-direction:column;gap:var(--sp-2);margin:var(--sp-3) 0 var(--sp-1);padding:var(--sp-4);border-radius:16px;background:var(--campo);}
-  .pc-occhiello{font-size:var(--t-11);font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--testo-2);}
-  .pc-riga{display:flex;align-items:center;gap:var(--sp-3);min-width:0;}
-  .pc-dest{flex:1;min-width:0;font-size:var(--t-16);font-weight:600;letter-spacing:-.2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
-  .pc-tempo{font-size:var(--t-28);font-weight:700;line-height:1;letter-spacing:-1px;font-variant-numeric:tabular-nums;}
-  .pc-tempo .unita{font-size:var(--t-13);font-weight:600;color:var(--testo-2);margin-left:3px;letter-spacing:0;}
-  .pc-alle{font-size:var(--t-16);font-weight:700;letter-spacing:0;}
-  .pc-meta{display:flex;flex-wrap:wrap;align-items:center;gap:var(--sp-2);font-size:var(--t-13);color:var(--testo-2);}
-  .pc-agg{flex:1 0 100%;font-size:var(--t-13);}
-  .pc-stato{display:inline-flex;align-items:center;gap:5px;font-weight:600;}
-  .pc-stato::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--testo-2);}
-  .pc-stato.live{color:var(--ok-testo);}
-  .pc-stato.live::before{background:var(--ok-testo);}
-
   /* Ultimi viaggi in home: una riga per tratta, con le linee usate. */
   .viaggi-rapidi{display:flex;flex-direction:column;gap:var(--sp-1);margin:0 0 var(--sp-2);}
   .viaggio-riga{position:relative;}
   .viaggio-rapido{display:flex;flex-direction:column;align-items:stretch;gap:3px;width:100%;min-height:48px;padding:var(--sp-2) 44px var(--sp-2) var(--sp-3);border:1px solid var(--bordo);border-radius:12px;background:var(--sup);text-align:left;cursor:pointer;}
   .viaggio-rimuovi{position:absolute;top:7px;right:6px;display:flex;align-items:center;justify-content:center;width:34px;height:34px;padding:0;border:0;border-radius:50%;background:transparent;color:var(--testo-2);cursor:pointer;}
   .viaggio-rimuovi:active{background:var(--campo);}
-  .viaggi-vuoto{margin:0 0 12px;font-size:13px;line-height:1.4;color:var(--testo-2);}
+  .viaggio-riga.con-ritorno .viaggio-rapido{padding-right:78px;}
+  .viaggio-ritorno{position:absolute;top:7px;right:40px;display:flex;align-items:center;justify-content:center;width:34px;height:34px;padding:0;border:0;border-radius:50%;background:transparent;color:var(--rosso-testo);cursor:pointer;}
+  .viaggio-ritorno:active{background:var(--campo);}
   .viaggi-tutti{margin:-4px 0 12px;padding:0;border:0;background:transparent;color:var(--rosso-testo);font:inherit;font-size:13px;font-weight:700;cursor:pointer;}
   .viaggio-rapido .vr-tratta{font-size:var(--t-13);font-weight:600;line-height:1.25;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;}
   .viaggio-rapido .vr-piede{display:flex;align-items:center;justify-content:space-between;gap:var(--sp-3);min-width:0;}
@@ -738,6 +725,11 @@
   .bus-mappa.stimato .bus-mappa-punto{background:#fff;color:var(--bus-colore,#C1121F);border:2px dashed var(--bus-colore,#C1121F);box-shadow:var(--ombra-1);}
   .bus-mappa.gps .bus-mappa-punto{box-shadow:0 0 0 3px #fff,0 0 0 5px var(--bus-colore,#C1121F),var(--ombra-1);}
   .bus-mappa.vecchio{opacity:.48;}
+  .bus-punto-mappa{display:flex;align-items:center;justify-content:center;min-width:24px;height:22px;padding:0 5px;border:2px solid #fff;border-radius:7px;background:var(--bus-colore,#C1121F);color:var(--bus-testo,#fff);font-size:11px;font-weight:800;line-height:1;box-shadow:var(--ombra-1);cursor:pointer;}
+  .bus-punto-mappa:focus-visible{outline:2px solid #fff;outline-offset:2px;box-shadow:0 0 0 4px var(--bus-colore,#C1121F);}
+  /* A scala città le sigle si sovrappongono: restano punti colorati, il
+     numero della linea compare quando si ingrandisce. */
+  .bus-punto-mappa.solo-punto{min-width:14px;width:14px;height:14px;padding:0;border-width:1.5px;border-radius:50%;font-size:0;}
   .chip-pallino{width:8px;height:8px;border-radius:50%;flex:0 0 auto;}
   .chip-filtro{display:inline-flex;align-items:center;gap:5px;}
   .chip-filtro.inattiva{opacity:.62;}
@@ -1053,18 +1045,13 @@
   body.in-navigazione .mappa-comandi{opacity:0;pointer-events:none;}
   .mappa-comandi .mappa-btn{position:static;bottom:auto;border-radius:0;box-shadow:none;background:transparent;}
   .mappa-comandi .mappa-btn + .mappa-btn{border-top:1px solid var(--bordo);}
+  .mappa-comandi .mappa-btn.attivo{background:var(--campo);color:var(--rosso-testo);}
   .mappa-strumenti{position:fixed;right:12px;top:calc(var(--barra) + env(safe-area-inset-top,0px) + 10px);z-index:900;display:flex;flex-direction:column;background:var(--vetro);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);border-radius:14px;box-shadow:var(--ombra-1);overflow:hidden;}
   .mappa-strumenti .mappa-btn{position:static;width:44px;height:44px;background:transparent;border-radius:0;box-shadow:none;}
   .mappa-strumenti .mappa-btn + .mappa-btn{border-top:1px solid var(--bordo);}
   .mappa-strumenti .mappa-btn.attivo{background:var(--campo);color:var(--rosso-testo);}
-  .mappa-strumenti.con-legenda{width:190px;}
-  .mappa-strumenti.con-legenda .mappa-btn{width:100%;justify-content:flex-start;padding-left:13px;}
-  .mappa-altro{display:block;}
-  .mappa-altro summary{list-style:none;flex-direction:column;gap:1px;font-size:11px;font-weight:700;line-height:1;}
-  .mappa-altro summary::-webkit-details-marker{display:none;}
-  .mappa-altro[open] .mappa-altro-btn{background:var(--campo);color:var(--rosso-testo);}
-  .mappa-altro-corpo{display:flex;flex-direction:column;border-top:1px solid var(--bordo);}
-  .mappa-altro-corpo .mappa-btn + .mappa-btn{border-top:1px solid var(--bordo);}
+  /* 3D e legenda stanno nel menu: la mappa resta con pochi comandi. */
+  .voce-menu.attivo{color:var(--rosso-testo);}
   .mappa-3d{display:flex;align-items:center;justify-content:center;}
   .legenda-zone{position:fixed;top:calc(var(--barra) + env(safe-area-inset-top,0px) + 48px);left:12px;z-index:900;display:flex;align-items:center;gap:8px;padding:6px 10px;border-radius:999px;background:var(--vetro);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);box-shadow:var(--ombra-1);font:600 11px/1 var(--font);color:var(--testo);pointer-events:none;}
   .legenda-zone span{display:inline-flex;align-items:center;gap:3px;}
@@ -1089,6 +1076,7 @@
   .opzione-riga .affidabilita.media{color:var(--attenzione-testo);}
   .opzione-riga .affidabilita.scarsa{color:var(--rosso-testo);}
   .opzione-riga .affidabilita.insufficiente{font-weight:500;font-style:italic;}
+  .opzione-altre{align-self:flex-start;margin:2px 6px 8px;}
 
   /* Caricamento dei suggerimenti: righe grigie, non un testo che salta. */
   .skeleton-riga{display:flex;align-items:center;gap:13px;min-height:56px;padding:8px 0;}
@@ -1114,6 +1102,8 @@
   .arrivo-item{list-style:none;display:flex;align-items:center;gap:2px;}
   .arrivo-item + .arrivo-item{border-top:1px solid var(--bordo);}
   .arrivo{display:grid;grid-template-columns:44px 52px minmax(0,1fr);align-items:center;gap:var(--sp-3);flex:1;min-width:0;min-height:46px;padding:var(--sp-2) 0;border:0;background:transparent;text-align:left;cursor:pointer;}
+  .arrivo.primario .arrivo-tempo{font-size:18px;font-weight:800;}
+  .arrivo.primario .arrivo-meta{font-weight:650;}
   /* Con la pedana c'è una colonna in più per la sola icona: così il capolinea
      resta nella stessa riga e non finisce schiacciato nella prima colonna. */
   .arrivo.con-pedana{grid-template-columns:44px 52px auto minmax(0,1fr);}
@@ -1325,6 +1315,7 @@
   .avviso-dettaglio h3{margin:0;font-size:16px;line-height:1.3;letter-spacing:-.2px;}
   .avviso-dettaglio p{margin:7px 0 0;font-size:13px;line-height:1.45;}
   .avviso-verifica{flex:0 0 auto;font-size:11px;font-weight:700;letter-spacing:.02em;text-transform:uppercase;color:var(--testo-2);border:1px solid var(--bordo-2);border-radius:999px;padding:3px 7px;}
+  .avviso-per-te{color:#fff;background:var(--rosso-testo);border-color:transparent;}
   .avviso-linee,.avviso-meta,.avviso-nota{color:var(--testo-2);}
   .avviso-meta{font-size:11px !important;}
   .avviso-nota{font-size:11px !important;font-style:italic;}
@@ -1407,8 +1398,6 @@
   .chip-ricerca svg{color:var(--rosso-testo);}
   .chip-ricerca span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
   .chip-ricerca:active{background:var(--campo);border-color:var(--bordo-2);}
-  .contesto-azione{display:inline-flex;align-items:center;gap:8px;min-height:44px;margin-top:2px;padding:0 14px;border:1px solid var(--bordo);border-radius:999px;background:var(--sup-2);color:var(--testo);font:inherit;font-size:13px;font-weight:600;letter-spacing:-.01em;cursor:pointer;}
-  .contesto-azione svg{color:var(--rosso-testo);}
 
   /* ---------- Ricerca a tutto schermo: due campi, non uno ---------- */
   .cerca{background:var(--sup);}
@@ -1727,30 +1716,13 @@
     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>
     <span class="mappa-badge" id="btn-interruzioni-badge"></span>
   </button>
-  <details class="mappa-altro" id="mappa-altro">
-    <summary class="mappa-btn mappa-altro-btn" aria-label="Altro">
-      <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg>
-      <span class="mappa-altro-testo">Altro</span>
-    </summary>
-    <div class="mappa-altro-corpo">
-  <button class="mappa-btn mappa-3d" id="btn-3d" aria-label="Attiva la vista 3D" aria-pressed="false">
-    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 8 4.5v9L12 21l-8-4.5v-9L12 3Z"/><path d="M12 12 4 7.5M12 12l8-4.5M12 12v9"/></svg>
-  </button>
-  <button class="mappa-btn" id="btn-legenda" aria-label="Mostra la legenda dei simboli" aria-expanded="false" aria-controls="legenda-pin">
-    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5"/><path d="M12 8h.01"/></svg>
-  </button>
-  <div class="legenda-pin" id="legenda-pin" role="note" aria-label="Legenda dei simboli sulla mappa" hidden>
-    <span><i class="bus"></i>Fermata bus</span>
-    <span><i class="treno"></i>Fermata treno</span>
-    <span><i class="scelta"></i>Fermata scelta</span>
-    <span><i class="utente"></i>La tua posizione</span>
-  </div>
-    </div>
-  </details>
 </div>
 <div class="mappa-scala" id="mappa-scala" aria-hidden="true" hidden><i id="mappa-scala-barra"></i><b id="mappa-scala-testo"></b></div>
 
 <div class="mappa-comandi" id="mappa-comandi">
+<button class="mappa-btn" id="btn-bus-mappa" aria-label="Mostra i bus in tempo reale" aria-pressed="false" title="Bus in tempo reale">
+  <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M5 4.5A2.5 2.5 0 0 1 7.5 2h9A2.5 2.5 0 0 1 19 4.5V16a1 1 0 0 1-1 1h-1v1.5a1.5 1.5 0 0 1-3 0V17H10v1.5a1.5 1.5 0 0 1-3 0V17H6a1 1 0 0 1-1-1V4.5Zm2 .5v5h10V5H7Zm1.25 9.25a1.25 1.25 0 1 0 0-2.5 1.25 1.25 0 0 0 0 2.5Zm7.5 0a1.25 1.25 0 1 0 0-2.5 1.25 1.25 0 0 0 0 2.5Z"/></svg>
+</button>
 <button class="mappa-btn" id="btn-inquadra" aria-label="Inquadra il percorso" hidden>
   <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3H5a2 2 0 0 0-2 2v3"/><path d="M21 8V5a2 2 0 0 0-2-2h-3"/><path d="M3 16v3a2 2 0 0 0 2 2h3"/><path d="M16 21h3a2 2 0 0 0 2-2v-3"/></svg>
 </button>
@@ -1883,10 +1855,25 @@
     </button>
     <div class="menu-sezione" id="menu-recente-sezione" hidden>Percorso attuale</div>
     <button class="menu-recente" id="menu-recente" hidden></button>
-    <div class="menu-sezione">Viaggi salvati</div>
+    <div class="menu-sezione" id="menu-viaggi-sezione">Viaggi salvati</div>
     <div id="menu-viaggi"></div>
     <div class="menu-sezione">Preferiti</div>
     <div id="menu-preferiti"></div>
+    <div class="menu-sezione">Mappa</div>
+    <button class="voce-menu" id="btn-3d" aria-pressed="false" aria-label="Attiva la vista 3D">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 8 4.5v9L12 21l-8-4.5v-9L12 3Z"/><path d="M12 12 4 7.5M12 12l8-4.5M12 12v9"/></svg>
+      <span class="spazio">Vista 3D</span>
+    </button>
+    <button class="voce-menu" id="btn-legenda" aria-expanded="false" aria-controls="legenda-pin">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5"/><path d="M12 8h.01"/></svg>
+      <span class="spazio">Legenda della mappa</span>
+    </button>
+    <div class="legenda-pin" id="legenda-pin" role="note" aria-label="Legenda dei simboli sulla mappa" hidden>
+      <span><i class="bus"></i>Fermata bus</span>
+      <span><i class="treno"></i>Fermata treno</span>
+      <span><i class="scelta"></i>Fermata scelta</span>
+      <span><i class="utente"></i>La tua posizione</span>
+    </div>
     <div class="menu-sezione">Servizio</div>
     <button class="voce-menu" id="menu-aggiorna-dati">
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></svg>
@@ -1913,10 +1900,7 @@
   <div class="drawer-piede">
     <span class="piede-nota">App non ufficiale TPER. Orari e prezzi indicativi: verifica su tper.it.</span>
     <div class="piede-legale">
-      <a href="privacy.html">Privacy</a>
-      <a href="termini.html">Termini</a>
-      <a href="cookie.html">Cookie</a>
-      <a href="note-legali.html">Note legali</a>
+      <a href="note-legali.html">Privacy e note legali</a>
     </div>
     <span id="drawer-aggiornato"></span>
   </div>

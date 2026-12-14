@@ -182,6 +182,25 @@
     });
   }
 
+  /** Avvisi attivi che toccano almeno una delle linee indicate. */
+  function perLinee(dati, linee, adesso) {
+    const elenco = (Array.isArray(linee) ? linee : []).map(chiaveLinea).filter(Boolean);
+    if (!elenco.length) return [];
+    return attivi(dati, adesso).filter((avviso) =>
+      globale(avviso) || lineeDi(avviso).some((voce) => elenco.indexOf(chiaveLinea(voce)) !== -1)
+    );
+  }
+
+  /** Avvisi attivi che toccano almeno una delle fermate indicate. */
+  function perFermate(dati, fermate, adesso) {
+    const elenco = (Array.isArray(fermate) ? fermate : [])
+      .map((id) => String(id == null ? '' : id).trim()).filter(Boolean);
+    if (!elenco.length) return [];
+    return attivi(dati, adesso).filter((avviso) =>
+      globale(avviso) || fermateDi(avviso).some((id) => elenco.indexOf(id) !== -1)
+    );
+  }
+
   /**
    * Filtro per il banner: in home si mostrano gli avvisi che cambiano il
    * viaggio (alta gravità o sciopero), non ogni notizia di servizio.
@@ -249,7 +268,9 @@
     prossimi: prossimi,
     globale: globale,
     perLinea: perLinea,
+    perLinee: perLinee,
     perFermata: perFermata,
+    perFermate: perFermate,
     perContesto: perContesto,
     etichettaValidita: etichettaValidita,
     dataBreve: dataBreve,

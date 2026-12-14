@@ -57,6 +57,22 @@ test('per fermata unisce fermata esplicita, linee della fermata e avvisi globali
   assert.deepEqual(trovati.map((voce) => voce.id).sort(), ['fermata', 'globale', 'linea']);
 });
 
+test('più linee e più fermate: bastano una linea o una fermata in comune', () => {
+  const dati = { avvisi: [
+    base({ id: 'venti', linee: ['20'] }),
+    base({ id: 'tredici', linee: ['13A'] }),
+    base({ id: 'fermata', linee: [], fermate: ['BO0001'] }),
+    base({ id: 'globale', linee: [], fermate: [] }),
+    base({ id: 'altra', linee: ['99'], fermate: ['BO9999'] })
+  ] };
+  const linee = Avvisi.perLinee(dati, ['20', '13'], '2026-12-04');
+  assert.deepEqual(linee.map((voce) => voce.id).sort(), ['globale', 'tredici', 'venti']);
+  const fermate = Avvisi.perFermate(dati, ['BO0001'], '2026-12-04');
+  assert.deepEqual(fermate.map((voce) => voce.id).sort(), ['fermata', 'globale']);
+  assert.deepEqual(Avvisi.perLinee(dati, [], '2026-12-04'), []);
+  assert.deepEqual(Avvisi.perFermate(dati, [], '2026-12-04'), []);
+});
+
 test('«da verificare» è esplicito e non nasconde l’avviso', () => {
   assert.equal(Avvisi.daVerificare(base()), true);
   assert.equal(Avvisi.daVerificare(base({ verificato: true })), false);

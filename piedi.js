@@ -19,16 +19,25 @@
   }
 
   // Corpo POST: Valhalla non accetta le coordinate in query come OSRM.
-  function corpo(da, a) {
+  // Lo stesso contratto vale per la bici: cambia solo il profilo di costo.
+  function corpoProfilo(da, a, costing) {
     return JSON.stringify({
       locations: [
         { lat: da[1], lon: da[0] },
         { lat: a[1], lon: a[0] }
       ],
-      costing: 'pedestrian',
+      costing: costing,
       units: 'meters',
       language: 'it-IT'
     });
+  }
+
+  function corpo(da, a) {
+    return corpoProfilo(da, a, 'pedestrian');
+  }
+
+  function corpoBici(da, a) {
+    return corpoProfilo(da, a, 'bicycle');
   }
 
   function intestazioni() {
@@ -114,6 +123,8 @@
     chiave: chiave,
     url: url,
     corpo: corpo,
+    corpoProfilo: corpoProfilo,
+    corpoBici: corpoBici,
     intestazioni: intestazioni,
     decodifica: decodifica,
     geometriaRisposta: geometriaRisposta,
