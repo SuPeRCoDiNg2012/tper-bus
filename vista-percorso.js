@@ -42,7 +42,7 @@
   // e numera la linea base (13, 19): per confrontarle serve la stessa chiave.
   function chiaveLinea(linea) {
     const testo = String(linea == null ? '' : linea).trim().toUpperCase();
-    const variante = /^(\d+)[A-Z]+$/.exec(testo);
+    const variante = /^(\d+)(?:[A-Z]+|\/)$/.exec(testo);
     return variante ? variante[1] : testo;
   }
 
@@ -118,18 +118,35 @@
     const vivi = (realtime || [])
       .filter((arrivo) => arrivo.tipo === 'live')
       .map((arrivo) => ({
+        linea: String(arrivo.linea == null ? '' : arrivo.linea).trim().toUpperCase(),
         base: chiaveLinea(arrivo.linea),
         minuti: minutiVerso(arrivo.ora, adessoMinuti),
         preso: false
       }));
     const candidate = [];
-    const chiaviCandidate = new Set();
+    const indiceCandidate = new Map();
     const aggiungiCandidata = (linea, ora) => {
-      const base = chiaveLinea(linea);
+      const nome = String(linea == null ? '' : linea).trim().toUpperCase();
+      const base = chiaveLinea(nome);
       const chiave = base + '|' + ora;
-      if (chiaviCandidate.has(chiave)) return;
-      chiaviCandidate.add(chiave);
-      candidate.push({ chiave: chiave, base: base, minuti: minutiVerso(ora, adessoMinuti) });
+      const variante = nome !== base;
+      if (indiceCandidate.has(chiave)) {
+        // 19 e 19C alla stessa ora sono la stessa corsa: resta la variante,
+        // che è il nome più preciso che HelloBus ci dà.
+        const indice = indiceCandidate.get(chiave);
+        if (variante && !candidate[indice].variante) {
+          candidate[indice] = {
+            chiave: chiave, base: base, linea: nome, variante: true,
+            minuti: minutiVerso(ora, adessoMinuti)
+          };
+        }
+        return;
+      }
+      indiceCandidate.set(chiave, candidate.length);
+      candidate.push({
+        chiave: chiave, base: base, linea: nome, variante: variante,
+        minuti: minutiVerso(ora, adessoMinuti)
+      });
     };
     (realtime || []).forEach((arrivo) => {
       if (arrivo.tipo === 'live') return;
@@ -171,6 +188,10 @@
       const limite = finestra(c.base);
       vivi.forEach((vivo, indice) => {
         if (vivo.base !== c.base) return;
+        // Un 19 in tempo reale non è il 19C previsto un minuto dopo: senza
+        // questo controllo la variante spariva dall'elenco. La variante live
+        // può invece coprire la corsa base, perché il GTFS non la conosce.
+        if (c.variante && vivo.linea !== c.linea) return;
         const scarto = vivo.minuti - c.minuti;
         if (Math.abs(scarto) > limite) return;
         coppie.push({ chiave: c.chiave, indice: indice, peso: Math.abs(scarto) + (scarto < 0 ? 4 : 0) });

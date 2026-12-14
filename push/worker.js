@@ -1359,7 +1359,7 @@ async function provaPromemoria(env, id, record, voce, vapid, adesso) {
 
 function baseLinea(nome) {
   const testo = String(nome == null ? '' : nome).trim().toUpperCase();
-  const variante = /^(\d+)[A-Z]+$/.exec(testo);
+  const variante = /^(\d+)(?:[A-Z]+|\/)$/.exec(testo);
   return variante ? variante[1] : testo;
 }
 

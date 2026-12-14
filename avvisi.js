@@ -47,7 +47,7 @@
 
   function chiaveLinea(linea) {
     const valore = String(linea == null ? '' : linea).trim().toUpperCase();
-    const variante = /^(\d+)[A-Z]+$/.exec(valore);
+    const variante = /^(\d+)(?:[A-Z]+|\/)$/.exec(valore);
     return variante ? variante[1] : valore;
   }
 

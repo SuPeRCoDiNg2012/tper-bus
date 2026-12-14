@@ -782,7 +782,8 @@
   .menu-recente small{display:block;font-size:13px;color:var(--testo-2);margin-top:2px;}
   /* Preferiti: una riga per posto, con la X accanto alla voce da cambiare. */
   .menu-pref-riga{display:flex;align-items:center;gap:2px;}
-  .menu-pref{flex:1;min-width:0;display:flex;align-items:center;gap:13px;min-height:48px;border:0;background:transparent;padding:0 4px 0 16px;text-align:left;font-size:13px;color:var(--testo);cursor:pointer;}
+  /* 16px a destra: «Imposta» non deve toccare il bordo del menu. */
+  .menu-pref{flex:1;min-width:0;display:flex;align-items:center;gap:13px;min-height:48px;border:0;background:transparent;padding:0 16px;text-align:left;font-size:13px;color:var(--testo);cursor:pointer;}
   .menu-pref .spazio{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
   .menu-pref .nota{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:52%;}
   .menu-pref .nota.vuoto{color:var(--testo-2);}

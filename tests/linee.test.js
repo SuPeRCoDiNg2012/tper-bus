@@ -115,6 +115,8 @@ test('i tragitti di una fermata tengono tutti i versi e le varianti', () => {
     assert.ok(t.corse > 0);
   });
   assert.equal(Linee.base('S1A'), 'S1');
+  assert.equal(Linee.base('19A'), '19');
+  assert.equal(Linee.base('19/'), '19');
   assert.equal(Linee.base('N5'), 'N5');
   // Una fermata che non esiste non inventa linee.
   assert.deepEqual(Linee.tragittiAllaFermata(indice, 'Z'), []);

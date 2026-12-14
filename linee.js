@@ -18,12 +18,14 @@
   }
 
   // «S1A» e «S1B» sono varianti della stessa S1: sulla mappa contano come una
-  // linea sola. Vale per le SFM, dove la lettera finale è il ramo e non il
-  // numero della linea.
+  // linea sola. Lo stesso vale per le varianti dei bus: 19A, 19X e 19/ sono
+  // tutte la 19. N5 resta N5, perché la lettera non è dopo un numero.
   function lineaBase(nome) {
     const pulito = String(nome == null ? '' : nome).trim().toUpperCase();
     const sfm = /^S(\d+)[A-Z]$/.exec(pulito);
-    return sfm ? 'S' + sfm[1] : pulito;
+    if (sfm) return 'S' + sfm[1];
+    const bus = /^(\d+)(?:[A-Z]+|\/)$/.exec(pulito);
+    return bus ? bus[1] : pulito;
   }
 
   // L'indice si costruisce una volta sola: gli orari non cambiano mentre l'app

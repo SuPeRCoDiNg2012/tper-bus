@@ -328,6 +328,26 @@ test('la variante della linea non duplica la corsa programmata', () => {
   assert.equal(Vista.chiaveLinea('T1'), 'T1');
 });
 
+test('una variante prevista resta accanto al bus della linea base', () => {
+  // Il 19 in tempo reale non deve nascondere il 19C previsto un minuto dopo:
+  // sono due corse diverse, e la variante è il nome che l'utente deve leggere.
+  const uniti = Vista.arriviUniti(
+    [
+      { linea: '19', ora: '08:10', tipo: 'live', bus: '947' },
+      { linea: '19C', ora: '08:12', tipo: 'orario' }
+    ],
+    [
+      { linea: '19', ora: '08:10', destinazione: 'Stazione' },
+      { linea: '19', ora: '08:12', destinazione: 'Pertini' }
+    ],
+    8 * 60
+  );
+  assert.deepEqual(uniti.map((v) => v.linea + '@' + v.ora), ['19@08:10', '19C@08:12']);
+  assert.equal(uniti[1].destinazione, 'Pertini');
+  assert.equal(Vista.chiaveLinea('19C'), '19');
+  assert.equal(Vista.chiaveLinea('19/'), '19');
+});
+
 test('gli arrivi scartano le corse già passate', () => {
   const elenco = Vista.arriviUniti([], [
     { linea: '20', ora: '07:55' },

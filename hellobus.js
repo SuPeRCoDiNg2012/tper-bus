@@ -37,7 +37,9 @@
     if (!corpo || /NESSUNA ALTRA CORSA/i.test(corpo)) return [];
     const arrivi = [];
     corpo.split(/,\s*/).forEach((pezzo) => {
-      const m = pezzo.match(/([A-Za-z0-9]{1,5})\s+(DaSatellite|Previsto)\s+(\d{1,2}):(\d{2})(?:\s*\((.*?)\))?/i);
+      // La barra è una variante vera (19/), non un separatore: senza, la
+      // corsa non veniva riconosciuta e spariva dall'elenco.
+      const m = pezzo.match(/([A-Za-z0-9/]{1,5})\s+(DaSatellite|Previsto)\s+(\d{1,2}):(\d{2})(?:\s*\((.*?)\))?/i);
       if (!m) return;
       const extra = m[5] || '';
       const bus = (extra.match(/Bus\s*(\d+)/i) || [])[1] || null;

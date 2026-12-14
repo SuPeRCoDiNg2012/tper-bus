@@ -150,6 +150,41 @@ test('BusOne scarta il GPS vecchio ma tiene il ritardo della corsa', () => {
   assert.equal(trovato.ritardo, 110);
 });
 
+test('BusOne riconosce 19A e 19C nelle corse programmate', () => {
+  const elenco = [
+    { base: '19', variante: '19A', sec: 8 * 3600, capolinea: '100' },
+    { base: '19', variante: '19C', sec: 8 * 3600 + 600, capolinea: '100' },
+    { base: '19', variante: '19C', sec: 8 * 3600 + 600, capolinea: '200' },
+    { base: '19', variante: '19/', sec: 8 * 3600 + 1200, capolinea: '100' }
+  ];
+  assert.equal(BusOne.varianteAllaFermata(elenco, {
+    linea: '19', targetSec: 8 * 3600, capolineaId: '100'
+  }), '19A');
+  assert.equal(BusOne.varianteAllaFermata(elenco, {
+    linea: '19', targetSec: 8 * 3600 + 600, capolineaId: '100'
+  }), '19C');
+  assert.equal(BusOne.varianteAllaFermata(elenco, {
+    linea: '19', targetSec: 8 * 3600 + 600, capolineaId: '200'
+  }), '19C');
+  assert.equal(BusOne.varianteAllaFermata(elenco, {
+    linea: '19', targetSec: 8 * 3600 + 1200, capolineaId: '100'
+  }), '19/');
+  // Capolinea diverso: nessuna variante inventata.
+  assert.equal(BusOne.varianteAllaFermata(elenco, {
+    linea: '19', targetSec: 8 * 3600 + 600, capolineaId: '999'
+  }), null);
+});
+
+test('BusOne non sceglie una variante quando due passaggi sono sovrapposti', () => {
+  const elenco = [
+    { base: '19', variante: '19A', sec: 8 * 3600, capolinea: '100' },
+    { base: '19', variante: '19C', sec: 8 * 3600 + 60, capolinea: '100' }
+  ];
+  assert.equal(BusOne.varianteAllaFermata(elenco, {
+    linea: '19', targetSec: 8 * 3600 + 30, capolineaId: '100'
+  }), null);
+});
+
 test('BusOne restituisce anche il ritardo quando il mezzo non ha una posizione', () => {
   const corse = BusOne.indiceCorse(feedCorse(), LINEE);
   const trovato = BusOne.incrociaDati([], corse,

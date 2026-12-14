@@ -428,7 +428,7 @@
   let ultimaRichiestaIndirizzi = 0;
   const suggerimenti = { token: 0, campo: null, query: '', gruppi: [], indirizzi: [], linee: [], caricamento: false, errore: false, modifica: false, area: null };
   // Linea aperta nella vista dedicata e provenienza della vista orari.
-  const lineaVista = { nome: null, capolinea: null, fermata: null, ora: null, corsa: null, precedenti: false };
+  const lineaVista = { nome: null, variante: null, capolinea: null, fermata: null, ora: null, corsa: null, precedenti: false };
   // I servizi speciali (easter egg stagionali) arrivano da
   // data/servizi-speciali.json: decide la finestra, non il nome della linea.
   let serviziSpeciali = [];
@@ -648,6 +648,9 @@
   let lineeInCaricamento = false;
 
   const live = { items: [], ts: 0, stato: 'idle', caricamento: false, errore: null, stopId: null, avviso: '', fermata: null, avvisa: null };
+  // Varianti BusOne per la fermata aperta: gli orari GTFS hanno solo la linea
+  // base, il feed delle corse dice anche 19C, 94/ e così via.
+  const variantiBusOne = { chiave: null, ts: 0, perFermata: new Map(), token: 0 };
   // Puntini dei bus sulla mappa mentre si guarda una fermata: posizione
   // stimata dall'orario o dal tempo reale, mai un GPS che non abbiamo.
   const busMappa = {
@@ -959,7 +962,7 @@
     const chiavi = [testo, testo.toUpperCase()];
     // HelloBus aggiunge la variante alla linea (es. 60A, 20A), mentre il GTFS
     // colora la linea base (60, 20): senza questo il badge reale restava rosso.
-    const variante = /^(\d+)[A-Za-z]+$/.exec(testo);
+    const variante = /^(\d+)(?:[A-Za-z]+|\/)$/.exec(testo);
     if (variante) chiavi.push(variante[1]);
     for (let i = 0; i < chiavi.length; i += 1) {
       const chiave = chiavi[i];
@@ -2702,7 +2705,7 @@
       const filtroCluster = clusterVisibile
         ? ['has', 'point_count']
         : ['==', ['get', 'point_count'], -1];
-      ['fermate-cluster', 'fermate-cluster-numero'].forEach((id) => {
+      ['fermate-cluster-punto', 'fermate-cluster', 'fermate-cluster-numero'].forEach((id) => {
         if (mappa.getLayer(id)) mappa.setFilter(id, filtroCluster);
       });
     } catch (errore) {
@@ -3248,13 +3251,32 @@
       data: vuoto,
       cluster: true,
       clusterRadius: 38,
-      clusterMaxZoom: 14
+      // I gruppi restano fino a zoom 15: sotto quella soglia non mostrano
+      // numeri, così le strade restano libere.
+      clusterMaxZoom: 15
+    });
+    // Sotto lo zoom 15 i gruppi sono solo puntini: i cerchi grandi con il
+    // numero coprivano le strade e sembravano fermate singole.
+    mappa.addLayer({
+      id: 'fermate-cluster-punto',
+      type: 'circle',
+      source: 'fermate-mappa',
+      maxzoom: 15,
+      filter: ['has', 'point_count'],
+      paint: {
+        'circle-opacity': 0.9,
+        'circle-color': scuro ? '#1F1F1F' : '#F4F4F4',
+        'circle-radius': 3.2,
+        'circle-stroke-color': scuro ? '#8C8C8C' : '#A8A8A8',
+        'circle-stroke-width': 0.8
+      }
     });
     mappa.addLayer({
       id: 'fermate-cluster',
       type: 'circle',
       source: 'fermate-mappa',
-      maxzoom: 15,
+      minzoom: 15,
+      maxzoom: 16,
       filter: ['has', 'point_count'],
       paint: {
         'circle-opacity': 0.9,
@@ -3268,8 +3290,10 @@
       id: 'fermate-cluster-numero',
       type: 'symbol',
       source: 'fermate-mappa',
-      minzoom: 13,
-      maxzoom: 15,
+      // Il numero del gruppo compare solo ingrandendo: a scala di città
+      // coprirebbe le strade e sembrerebbe il numero di una linea.
+      minzoom: 15,
+      maxzoom: 16,
       filter: ['has', 'point_count'],
       layout: {
         'text-field': ['get', 'point_count_abbreviated'],
@@ -3397,7 +3421,9 @@
       id: 'percorso-linee-etichette',
       type: 'symbol',
       source: 'percorso',
-      minzoom: 10.5,
+      // Le sigle delle linee compaiono solo ingrandendo: a scala di città
+      // coprivano le strade del percorso.
+      minzoom: 15,
       filter: ['all', ['==', ['get', 'modo'], 'bus'], ['!=', ['get', 'ufficiale'], false], ['has', 'linea']],
       layout: {
         'symbol-placement': 'line',
@@ -10425,8 +10451,13 @@
       const noteHTML = note.length
         ? '<span class="opzione-info">' + note.join(' · ') + '</span>'
         : '';
+      // La durata della soluzione scelta è già nel riepilogo qui sopra: la
+      // riga tiene solo gli orari, senza ripetere gli stessi minuti.
+      const minutiHTML = scelta
+        ? '<span class="opzione-minuti" aria-hidden="true"></span>'
+        : '<span class="opzione-minuti"><b>' + totaleMinuti(e) + '</b><span>min</span></span>';
       return '<button type="button" class="opzione-riga" data-opzione="' + indice + '" aria-current="' + (scelta ? 'true' : 'false') + '">' +
-        '<span class="opzione-minuti"><b>' + totaleMinuti(e) + '</b><span>min</span></span>' +
+        minutiHTML +
         '<span class="opzione-corpo">' +
         '<span class="opzione-orari">' + hhmm(uscita) + ' – ' + hhmm(arrivo) + etichettaScelta + '</span>' +
         '<span class="opzione-percorso">' + rigaPercorsoHTML(e) + '</span>' +
@@ -11246,7 +11277,9 @@
     // fermata raggiunta da lì resta un URL di fermata pulito, e il tasto
     // indietro torna alla linea perché quella voce di cronologia li conserva.
     if (vistaAttiva === 'linea' && lineaVista.nome) {
-      p.set('linea', lineaVista.nome);
+      // L'URL porta la variante toccata (19C), non solo la base: chi riapre il
+      // link ritrova lo stesso titolo. apriLinea sa ricondurla alla 19.
+      p.set('linea', lineaVista.variante || lineaVista.nome);
       // La direzione fa parte dello stato: senza, tornando da una fermata la
       // linea ripartirebbe dal primo capolinea invece di quello scelto.
       if (lineaVista.capolinea != null) p.set('verso', String(lineaVista.capolinea));
@@ -13887,6 +13920,7 @@
       renderLive();
       return;
     }
+    preparaVariantiBusOne(palina);
     if (!forza) {
       const cache = leggiJSON('tperzc_live_' + palina.id);
       if (cache && cache.items && Date.now() - cache.ts < 120000) {
@@ -14017,13 +14051,61 @@
    * giorno, ordinati per quanto manca. Se la stessa corsa compare in entrambe
    * le fonti vince quella con la posizione del bus.
    */
+  // Si prepara una volta per fermata e per giorno. BusOne è già in cache per
+  // i bus sulla mappa: questa chiamata non aggiunge un download.
+  function preparaVariantiBusOne(fermata) {
+    if (!fermata || typeof BusOne === 'undefined' || typeof BusOne.prepara !== 'function') return;
+    const chiave = String(fermata.id) + '|' + giornoMappa();
+    if (variantiBusOne.chiave === chiave && Date.now() - variantiBusOne.ts < 60000) return;
+    variantiBusOne.chiave = chiave;
+    variantiBusOne.ts = Date.now();
+    const token = (variantiBusOne.token += 1);
+    BusOne.prepara().then((dati) => {
+      if (token !== variantiBusOne.token) return;
+      const perFermata = new Map();
+      ((dati && dati.corse) || []).forEach((corsa) => {
+        if (!corsa || corsa.cancellata || !corsa.linea) return;
+        const variante = String(corsa.linea).trim().toUpperCase();
+        const base = baseLineaMappa(variante);
+        if (!base || variante === base) return;
+        (corsa.fermate || []).forEach((stop) => {
+          if (!stop || stop.cancellata || stop.id == null) return;
+          const sec = stop.arrivoSec != null ? stop.arrivoSec : stop.partenzaSec;
+          if (sec == null) return;
+          const id = String(stop.id);
+          let elenco = perFermata.get(id);
+          if (!elenco) { elenco = []; perFermata.set(id, elenco); }
+          elenco.push({
+            base: base,
+            variante: variante,
+            sec: sec,
+            capolinea: corsa.capolinea == null ? null : String(corsa.capolinea)
+          });
+        });
+      });
+      variantiBusOne.perFermata = perFermata;
+      if (vistaAttiva === 'orari' && fermataLive() &&
+          String(fermataLive().id) === String(fermata.id)) renderLive();
+    }).catch(() => { /* senza BusOne restano gli orari base */ });
+  }
+
   function arriviUniti(f) {
     const programmati = [];
+    const varianti = f && variantiBusOne.chiave === String(f.id) + '|' + giornoMappa()
+      ? variantiBusOne.perFermata.get(String(f.id)) : null;
     if (f && !eIndirizzo(f)) {
       partenzeDelGiorno(f).forEach((partenza) => {
         const capolinea = fermataPerId(partenza.capolineaId);
+        const linea = varianti && typeof BusOne !== 'undefined' &&
+          typeof BusOne.varianteAllaFermata === 'function'
+          ? (BusOne.varianteAllaFermata(varianti, {
+            linea: partenza.linea,
+            targetSec: partenza.orario,
+            capolineaId: partenza.capolineaId
+          }) || String(partenza.linea))
+          : String(partenza.linea);
         programmati.push({
-          linea: String(partenza.linea),
+          linea: linea,
           ora: hhmm(partenza.orario),
           orario: partenza.orario,
           capolineaId: partenza.capolineaId,
@@ -14629,13 +14711,13 @@
       if (veicolo.lon < ovest || veicolo.lon > est || veicolo.lat < sud || veicolo.lat > nord) return;
       if (visibili.length < 120) visibili.push(veicolo);
     });
-    // Sotto lo zoom 14 le sigle si accavallano: il punto colorato basta a
-    // dire dove sono i mezzi, la linea si legge ingrandendo.
+    // Fino allo zoom 15 resta solo il punto colorato: con molti mezzi le
+    // sigle coprono le strade. Il numero della linea si legge ingrandendo.
     const zoom = typeof mappa.getZoom === 'function' ? mappa.getZoom() : 14;
     visibili.forEach((veicolo) => {
       const elemento = document.createElement('button');
       elemento.type = 'button';
-      elemento.className = 'bus-punto-mappa' + (zoom < 14 ? ' solo-punto' : '');
+      elemento.className = 'bus-punto-mappa' + (zoom < 15 ? ' solo-punto' : '');
       const colore = coloreTracciato(veicolo.linea) || '#C1121F';
       elemento.style.setProperty('--bus-colore', colore);
       elemento.style.setProperty('--bus-testo', Utilita.testoSuColore(colore, '#FFFFFF'));
@@ -14698,7 +14780,7 @@
   // A e non diventa una stringa vuota.
   function lineaBase(nome) {
     const testo = String(nome == null ? '' : nome).trim().toUpperCase();
-    const variante = /^(\d+)[A-Z]+$/.exec(testo);
+    const variante = /^(\d+)(?:[A-Z]+|\/)$/.exec(testo);
     return variante ? variante[1] : testo;
   }
 
@@ -15160,9 +15242,14 @@
   function apriLinea(nome, opzioni) {
     const pulito = String(nome || '').trim().toUpperCase();
     if (!pulito) return;
+    // 19A, 19C e 19/ sono varianti della 19: il GTFS ha una sola linea 19 e
+    // la scheda deve aprirsi lo stesso. La variante resta nel titolo.
+    const numerica = /^(\d+)(?:[A-Z]+|\/)$/.exec(pulito);
+    const nomeBase = numerica ? numerica[1] : pulito;
+    const variante = numerica ? pulito : null;
     const apri = () => {
       const indice = lineeIndice();
-      const linea = indice ? Linee.lineaDi(indice, pulito) : null;
+      const linea = indice ? Linee.lineaDi(indice, nomeBase) : null;
       // La linea può non avere corse oggi (scolastica o stagionale): la vista
       // si apre lo stesso e mostra il nome, invece di chiudere il pannello e
       // lasciare solo un avviso che sparisce.
@@ -15178,7 +15265,8 @@
         const scelto = gruppo && versi.filter((voce) => String(voce.capolinea) === String(gruppo.capolinea))[0];
         if (scelto) verso = scelto;
       }
-      lineaVista.nome = linea ? linea.nome : pulito;
+      lineaVista.nome = linea ? linea.nome : nomeBase;
+      lineaVista.variante = variante;
       lineaVista.capolinea = verso ? verso.capolinea : (versi.length ? versi[0].capolinea : null);
       // Se la linea è stata aperta da una fermata, la scheda parte da lì:
       // niente capolinea di origine inventato e niente elenco di tutte le
@@ -15405,7 +15493,7 @@
       html = '<div class="linea-testa linea-contesto"><div class="linea-contesto-blocco">' +
         '<div class="linea-titolo-riga"><span class="linea-mezzo">' + Icone.svg(treno ? 'train-front' : 'bus-front', 22) + '</span>' +
         '<span class="linea-titolo-badge"' + stileLineaVista + '>' +
-        esc(etichettaLinea(linea.nome, linea.tipo)) + '</span>' +
+        esc(etichettaLinea(lineaVista.variante || linea.nome, linea.tipo)) + '</span>' +
         '<h2 class="linea-nome">' + esc(capolinea) + '</h2></div>' +
         '<p class="linea-pos">da ' + esc(da) + '</p>' +
         lineaAffidabilitaHTML(linea) + '</div></div>';
@@ -15414,7 +15502,7 @@
       html = '<div class="linea-testa linea-contesto"><div class="linea-contesto-blocco">' +
         '<div class="linea-titolo-riga"><span class="linea-mezzo">' + Icone.svg(treno ? 'train-front' : 'bus-front', 22) + '</span>' +
         '<span class="linea-titolo-badge"' + stileLineaVista + '>' +
-        esc(etichettaLinea(linea.nome, linea.tipo)) + '</span>' +
+        esc(etichettaLinea(lineaVista.variante || linea.nome, linea.tipo)) + '</span>' +
         '<h2 class="linea-nome">' + esc(capolineaVista) + '</h2></div>' +
         (frequenza ? '<p class="linea-frequenza">' + esc(frequenza) + '</p>' : '') +
         lineaAffidabilitaHTML(linea) +
@@ -17537,7 +17625,7 @@
       // fermate che contiene si separano.
       mappa.on('click', (evento) => {
         const gruppi = mappa.getLayer('fermate-cluster')
-          ? mappa.queryRenderedFeatures(evento.point, { layers: ['fermate-cluster'] })
+          ? mappa.queryRenderedFeatures(evento.point, { layers: ['fermate-cluster-punto', 'fermate-cluster'] })
           : null;
         if (gruppi && gruppi.length) {
           const gruppo = gruppi[0];

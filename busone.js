@@ -196,6 +196,32 @@
     };
   }
 
+  /**
+   * Nome della variante per una corsa programmata. `elenco` contiene le
+   * fermate BusOne della fermata: { base, variante, sec, capolinea }.
+   * Restituisce null se non c'è una corrispondenza sicura.
+   */
+  function varianteAllaFermata(elenco, query) {
+    const q = query || {};
+    const base = chiaveLinea(q.linea);
+    const target = numero(q.targetSec);
+    const cap = q.capolineaId ? normalizzaFermata(q.capolineaId) : null;
+    if (!base || target == null) return null;
+    let migliore = null;
+    (elenco || []).forEach((voce) => {
+      if (!voce || chiaveLinea(voce.base) !== base) return;
+      if (cap && voce.capolinea && voce.capolinea !== cap) return;
+      const scarto = distanzaOraria(voce.sec, target);
+      if (scarto > TOLLERANZA) return;
+      if (!migliore || scarto < migliore.scarto) migliore = { voce: voce, scarto: scarto };
+    });
+    if (!migliore) return null;
+    const ambiguo = (elenco || []).some((voce) => voce.variante !== migliore.voce.variante &&
+      chiaveLinea(voce.base) === base && (!cap || !voce.capolinea || voce.capolinea === cap) &&
+      distanzaOraria(voce.sec, target) <= migliore.scarto + AMBIGUITA);
+    return ambiguo ? null : migliore.voce.variante;
+  }
+
   function chiedi(url, opzioni) {
     const controllore = typeof AbortController !== 'undefined' ? new AbortController() : null;
     const timer = controllore ? setTimeout(() => controllore.abort(), 8000) : null;
@@ -298,6 +324,7 @@
   globale.BusOne = {
     prepara: prepara,
     incrociaDati: incrociaDati,
+    varianteAllaFermata: varianteAllaFermata,
     indiceVeicoli: indiceVeicoli,
     indiceCorse: indiceCorse,
     chiaveLinea: chiaveLinea,
