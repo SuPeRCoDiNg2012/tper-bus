@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "aggiornato": "2026-12-10",
+  "aggiornato": "2026-12-14",
   "fonti": [
     {
       "id": "prima-pagina",
@@ -36,6 +36,15 @@
     }
   ],
   "notizie": [
+    {
+      "id": "tper-c9913a44faa4",
+      "titolo": "Boost e MiMuovo: ricarichi e viaggi subito",
+      "link": "https://www.tper.it/news/boost-mimuovo-ricarica-immediata",
+      "data": "2026-12-04",
+      "fonte": "Bologna",
+      "fonteId": "bologna",
+      "sommario": ""
+    },
     {
       "id": "tper-775f33b45c06",
       "titolo": "Sciopero generale nazionale di venerdì 4 dicembre: modalità per i servizi Tper",
@@ -386,15 +395,6 @@
       "fonte": "Bologna",
       "fonteId": "bologna",
       "sommario": "Il Comune di Bologna offre ai caregiver familiari registrati un Ecoticket gratuito per viaggiare sui mezzi urbani Tper. Il titolo, caricato su tessera \"Mi Muovo\", copre 20 giorni di viaggio entro 10 mesi. Possono…"
-    },
-    {
-      "id": "tper-b1ef2d85aebc",
-      "titolo": "Deviazioni del servizio: resta aggiornato prima di partire",
-      "link": "https://www.tper.it/content/deviazioni-del-servizio-resta-aggiornato-prima-di-partire",
-      "data": "2026-02-05",
-      "fonte": "Bologna",
-      "fonteId": "bologna",
-      "sommario": ""
     }
   ]
 }
