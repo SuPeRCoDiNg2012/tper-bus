@@ -1660,18 +1660,20 @@
   .pendolarismo-salva{display:block;margin:10px auto 2px;text-align:center;}
 
   /* ==================== Stile mappe: superfici e accento ==================== */
-  :root{--gm-teal:#007A87;--gm-teal-scuro:#00636E;--gm-teal-soft:#E6F3F4;--gm-grigio:#F1F3F4;}
-  :root[data-tema="scuro"]{--gm-teal:#62D4DE;--gm-teal-scuro:#8BE3EB;--gm-teal-soft:#123236;--gm-grigio:#202124;}
-  .btn-primario{background:var(--gm-teal);}
-  .btn-primario:active{background:var(--gm-teal-scuro);}
-  .interruttore input:checked + .binario{background:var(--gm-teal);}
-  .chip-filtro.attivo{background:var(--gm-teal);border-color:var(--gm-teal);}
-  .chip-avviso[aria-pressed="true"]{background:var(--gm-teal);border-color:var(--gm-teal);}
-  .nav-ico{background:var(--gm-teal);}
-  .b-corpo a.b-compra{background:var(--gm-teal);}
-  .quando-btn svg{color:var(--gm-teal);}
-  .segmento button.attivo{color:var(--gm-teal-scuro);}
-  .adesso{color:var(--gm-teal-scuro);}
+  /* Le parti nuove usano la stessa palette dell’app: rosso, nero, bianco
+     e grigi di superficie. Nessun colore estraneo. */
+  :root{--accento:var(--rosso);--accento-scuro:#9E0E19;--superficie-tenue:var(--campo);}
+  :root[data-tema="scuro"]{--accento:var(--rosso);--accento-scuro:var(--rosso-testo);--superficie-tenue:var(--campo);}
+  .btn-primario{background:var(--accento);}
+  .btn-primario:active{background:var(--accento-scuro);}
+  .interruttore input:checked + .binario{background:var(--accento);}
+  .chip-filtro.attivo{background:var(--accento);border-color:var(--accento);}
+  .chip-avviso[aria-pressed="true"]{background:var(--accento);border-color:var(--accento);}
+  .nav-ico{background:var(--accento);}
+  .b-corpo a.b-compra{background:var(--accento);}
+  .quando-btn svg{color:var(--accento);}
+  .segmento button.attivo{color:var(--accento-scuro);}
+  .adesso{color:var(--accento-scuro);}
 
   /* La barra non è una banda: la ricerca galleggia sulla mappa. */
   .barra{background:transparent;border-bottom:0;box-shadow:none;}
@@ -1679,23 +1681,15 @@
   .barra .icona{background:var(--sup);box-shadow:0 1px 3px rgba(0,0,0,.18),0 3px 8px rgba(0,0,0,.10);}
   .search-box{height:52px;background:var(--sup);box-shadow:0 1px 3px rgba(0,0,0,.18),0 4px 12px rgba(0,0,0,.10);border-radius:999px;}
   .search-box.con-percorso{height:56px;}
-  .search-lente{color:#5F6368;}
+  .search-lente{color:var(--testo-2);}
   #barra-percorso-testo{font-weight:600;color:var(--testo);}
   .barra[data-stato="dettaglio"] .search-box{display:none;}
   /* Mappa più sobria, come nelle foto. */
   #mappa .maplibregl-canvas{filter:saturate(.72) brightness(1.03);}
 
-  /* Categorie sopra la mappa, in una riga che scorre. */
-  .categorie-mappa{position:fixed;top:calc(var(--barra) + env(safe-area-inset-top,0px) + 48px);left:0;right:0;z-index:940;display:flex;gap:8px;overflow-x:auto;padding:0 12px 6px;scrollbar-width:none;pointer-events:none;}
-  .categorie-mappa[hidden]{display:none;}
-  .categorie-mappa::-webkit-scrollbar{display:none;}
-  .categoria-chip{pointer-events:auto;flex:0 0 auto;display:inline-flex;align-items:center;gap:7px;min-height:40px;padding:0 14px;border:1px solid rgba(0,0,0,.06);border-radius:999px;background:var(--sup);box-shadow:0 1px 3px rgba(0,0,0,.16);color:var(--testo);font:600 13px/1 var(--font);white-space:nowrap;cursor:pointer;}
-  .categoria-chip svg{color:var(--testo-2);flex:0 0 auto;}
-  .categoria-chip:active{background:var(--campo);}
-
   /* Foglio più arrotondato e maniglia discreta. */
   .sheet{border-radius:28px 28px 0 0;}
-  .grab span{width:36px;height:4px;background:#B8B8B8;}
+  .grab span{width:36px;height:4px;background:var(--bordo-2);}
 
   /* Testata del percorso: titolo e tre comandi tondi. */
   .gm-testa{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:-2px calc(-1 * var(--sp-5)) 0;padding:2px 16px 8px;}
@@ -1708,12 +1702,12 @@
   /* Profilo locale in cima al menu, come la scheda account delle foto. */
   .profilo-card{display:flex;align-items:center;gap:10px;margin:2px 12px 8px;padding:10px 10px 10px 12px;border-radius:24px;background:var(--sup-2);}
   .drawer{width:330px;max-width:92vw;}
-  .profilo-avatar{width:46px;height:46px;flex:0 0 46px;font-size:20px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:var(--gm-teal);color:#fff;font-size:22px;font-weight:600;letter-spacing:-.5px;}
+  .profilo-avatar{width:46px;height:46px;flex:0 0 46px;font-size:20px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:var(--accento);color:#fff;font-size:22px;font-weight:600;letter-spacing:-.5px;}
   .profilo-testo{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px;}
   .profilo-testo b{font-size:16px;font-weight:600;letter-spacing:-.2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
   .profilo-testo span{font-size:13px;color:var(--testo-2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
   .profilo-apri{width:40px;height:40px;flex:0 0 40px;border:0;border-radius:50%;background:var(--sup);color:var(--testo);display:flex;align-items:center;justify-content:center;cursor:pointer;}
-  .profilo-gestisci{display:flex;align-items:center;justify-content:center;gap:8px;width:calc(100% - 24px);margin:0 12px 6px;min-height:44px;border:0;border-radius:999px;background:var(--gm-grigio);color:var(--testo);font:600 13px/1 var(--font);cursor:pointer;}
+  .profilo-gestisci{display:flex;align-items:center;justify-content:center;gap:8px;width:calc(100% - 24px);margin:0 12px 6px;min-height:44px;border:0;border-radius:999px;background:var(--superficie-tenue);color:var(--testo);font:600 13px/1 var(--font);cursor:pointer;}
   .profilo-gestisci svg{flex:0 0 auto;}
 
   /* Risultati di ricerca: righe pulite con icona tonda. */
@@ -1721,11 +1715,11 @@
   .cerca .voce + .voce{border-top:1px solid var(--bordo);}
   .cerca .voce-con-rimuovi{border-bottom:1px solid var(--bordo);}
   .cerca .voce-con-rimuovi .voce{border-top:0;}
-  .cerca .voce-ico{width:40px;height:40px;border-radius:50%;background:var(--gm-grigio);}
+  .cerca .voce-ico{width:40px;height:40px;border-radius:50%;background:var(--superficie-tenue);}
   .cerca-preferiti{display:flex;gap:8px;overflow-x:auto;padding:10px 16px 2px;scrollbar-width:none;}
   .cerca-preferiti::-webkit-scrollbar{display:none;}
   .cerca-preferiti button{flex:0 0 auto;display:inline-flex;align-items:center;gap:7px;min-height:38px;padding:0 14px;border:1px solid var(--bordo);border-radius:999px;background:var(--sup);color:var(--testo);font:600 13px/1 var(--font);cursor:pointer;}
-  .cerca-preferiti svg{color:var(--gm-teal);flex:0 0 auto;}
+  .cerca-preferiti svg{color:var(--accento);flex:0 0 auto;}
   .cerca-preferiti[hidden]{display:none;}
   .cerca-lista .gruppo-titolo{font-size:13px;font-weight:600;color:var(--testo);margin:18px 6px 4px;}
 
@@ -1734,7 +1728,7 @@
   .barra-basso[hidden]{display:none;}
   .basso-voce{flex:1 1 0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-width:0;border:0;background:transparent;color:var(--testo-2);font:500 11px/1.1 var(--font);cursor:pointer;padding:0;}
   .basso-voce svg{flex:0 0 auto;}
-  .basso-voce.attivo{color:var(--gm-teal-scuro);font-weight:600;}
+  .basso-voce.attivo{color:var(--accento-scuro);font-weight:600;}
   .basso-voce:active{background:var(--sup-2);}
   body.con-barra-basso .barra-basso:not([hidden]){display:flex;}
 
@@ -1742,7 +1736,7 @@
   .modi-viaggio{display:flex;align-items:stretch;gap:2px;margin:0 calc(-1 * var(--sp-5)) 2px;padding:0 14px 6px;border-bottom:1px solid var(--bordo);}
   .modo-scheda{flex:1 1 0;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-height:52px;padding:4px 2px 6px;border:0;border-bottom:3px solid transparent;background:transparent;color:var(--testo-2);font:600 11px/1.1 var(--font);cursor:pointer;}
   .modo-scheda svg{flex:0 0 auto;}
-  .modo-scheda.attivo{color:var(--gm-teal-scuro);border-bottom-color:var(--gm-teal);}
+  .modo-scheda.attivo{color:var(--accento-scuro);border-bottom-color:var(--accento);}
   .modo-scheda:disabled{opacity:.38;cursor:default;}
   .modo-scheda:active:not(:disabled){background:var(--sup-2);}
 
@@ -1751,12 +1745,12 @@
   .quando-modale{position:fixed;z-index:1320;left:50%;top:50%;transform:translate(-50%,-50%);width:min(360px,calc(100vw - 32px));max-height:calc(100dvh - 48px);overflow-y:auto;padding:18px 20px 20px;border-radius:28px;background:var(--sup);box-shadow:0 12px 40px rgba(0,0,0,.28);display:flex;flex-direction:column;gap:10px;}
   .quando-modale[hidden]{display:none;}
   .qm-testa{display:flex;align-items:center;justify-content:space-between;gap:8px;}
-  .qm-testa .gm-tondo:focus-visible{outline:2px solid var(--gm-teal);outline-offset:2px;}
+  .qm-testa .gm-tondo:focus-visible{outline:2px solid var(--accento);outline-offset:2px;}
   .qm-testa h2{margin:0;font-size:20px;font-weight:650;letter-spacing:-.4px;}
   .qm-tabs{display:flex;gap:20px;border-bottom:1px solid var(--bordo);margin:4px 0 2px;}
   .qm-tabs button{position:relative;border:0;background:transparent;min-height:44px;padding:0 2px;color:var(--testo-2);font:600 14px/1 var(--font);cursor:pointer;}
-  .qm-tabs button.attivo{color:var(--gm-teal-scuro);}
-  .qm-tabs button.attivo::after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:3px;border-radius:3px 3px 0 0;background:var(--gm-teal);}
+  .qm-tabs button.attivo{color:var(--accento-scuro);}
+  .qm-tabs button.attivo::after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:3px;border-radius:3px 3px 0 0;background:var(--accento);}
   .qm-data-riga{display:flex;align-items:center;justify-content:space-between;margin-top:6px;}
   .qm-freccia{width:44px;height:44px;border:0;border-radius:50%;background:var(--campo);color:var(--testo);display:flex;align-items:center;justify-content:center;cursor:pointer;}
   .qm-oggi{border:0;background:transparent;color:var(--testo);font:600 15px/1 var(--font);padding:10px 18px;border-radius:999px;cursor:pointer;}
@@ -1765,9 +1759,13 @@
   .qm-campo span{font-size:11px;font-weight:600;color:var(--testo-2);text-transform:uppercase;letter-spacing:.04em;}
   .qm-campo input{width:100%;min-height:56px;border:1px solid var(--bordo-2);border-radius:14px;background:var(--sup);color:var(--testo);font:500 20px/1 var(--font);padding:0 14px;}
   .qm-campo-ora input{font-size:32px;font-weight:600;letter-spacing:-1px;text-align:center;}
-  .qm-adesso{align-self:center;border:0;background:transparent;color:var(--gm-teal-scuro);font:600 13px/1 var(--font);min-height:44px;cursor:pointer;}
+  .qm-adesso{align-self:center;border:0;background:transparent;color:var(--accento-scuro);font:600 13px/1 var(--font);min-height:44px;cursor:pointer;}
   .qm-azioni{display:flex;gap:8px;margin-top:4px;}
   .qm-azioni .btn{flex:1 1 0;}
+  .pref-titolo{margin:2px 0 4px;font-size:16px;font-weight:650;letter-spacing:-.2px;}
+  .quando-apri{display:flex;align-items:center;gap:8px;width:100%;min-height:48px;padding:0 12px;border:1px solid var(--bordo);border-radius:12px;background:var(--sup);color:var(--testo);font:600 13px/1.2 var(--font);text-align:left;cursor:pointer;}
+  .quando-apri svg{flex:0 0 auto;color:var(--accento);}
+  .quando-apri span{flex:1;min-width:0;}
 
   /* ---- Dettaglio fermata ---- */
   .mini-occhiello{display:block;font-size:11px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--testo-2);margin:0 0 1px;}
@@ -1812,21 +1810,6 @@
   </button>
   <span class="pill-offline" id="pill-offline" hidden>Offline</span>
 </header>
-
-<div class="categorie-mappa" id="categorie-mappa" role="group" aria-label="Scorciatoie della mappa">
-  <button type="button" class="categoria-chip" data-categoria="fermate">
-    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 17h16"/><path d="M6 17V7a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v10"/><path d="M8 9h8M8 13h8"/><circle cx="8" cy="19" r="1"/><circle cx="16" cy="19" r="1"/></svg>
-    Fermate
-  </button>
-  <button type="button" class="categoria-chip" data-categoria="preferiti">
-    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1.1 6.2-5.6-3-5.6 3 1.1-6.2L3 9.6l6.2-.9z"/></svg>
-    Preferiti
-  </button>
-  <button type="button" class="categoria-chip" data-categoria="vicino">
-    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>
-    Vicino a me
-  </button>
-</div>
 
 <div class="mappa-alto-sinistra">
   <div class="meteo-chip" id="meteo-chip" data-funzione="meteo" role="img" hidden>

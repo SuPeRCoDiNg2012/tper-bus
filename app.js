@@ -6590,16 +6590,10 @@
   }
 
   function pannelloQuandoHTML() {
-    const arrivo = routing.modo === 'arrivo';
     return '<div class="quando-pannello">' +
-      '<div class="segmento" role="group" aria-label="Tipo di orario">' +
-      '<button type="button" data-azione="modo-partenza" class="' + (arrivo ? '' : 'attivo') + '" aria-pressed="' + (arrivo ? 'false' : 'true') + '">Parti alle</button>' +
-      '<button type="button" data-azione="modo-arrivo" class="' + (arrivo ? 'attivo' : '') + '" aria-pressed="' + (arrivo ? 'true' : 'false') + '">Arriva entro</button>' +
-      '</div>' +
-      '<div class="quando-campi">' +
-      '<input id="input-data" type="date" value="' + esc(routing.giorno) + '" aria-label="Giorno">' +
-      '<input id="input-ora" type="time" step="300" value="' + esc(routing.orario) + '" aria-label="' + (arrivo ? 'Ora di arrivo' : 'Ora di partenza') + '">' +
-      '</div>' +
+      '<h3 class="pref-titolo">Opzioni di viaggio</h3>' +
+      '<button type="button" class="quando-apri" data-azione="apri-quando-modale">' +
+      ICONA_OROLOGIO + '<span>' + esc(quandoEtichetta()) + '</span>' + ICONA_GIU + '</button>' +
       '<div class="camminata">' +
       '<span class="eti">A piedi</span>' +
       '<input id="input-camminata" type="range" min="3" max="25" step="1" value="' + camminata + '" aria-label="Minuti disposti a camminare">' +
@@ -10218,7 +10212,7 @@
       ? '<div class="gm-testa">' +
         '<h2>' + (routing.stato === 'piedi' ? 'A piedi' : (routing.stato === 'bici' ? 'In bici' : 'Trasporto pubblico')) + '</h2>' +
         '<div class="gm-testa-azioni">' +
-        '<button type="button" class="gm-tondo" data-azione="filtri-viaggio" aria-label="Filtra e cambia data e ora">' +
+        '<button type="button" class="gm-tondo" data-azione="filtri-viaggio" aria-label="Opzioni di viaggio">' +
         '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h10M18 18h2"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="16" cy="18" r="2"/></svg></button>' +
         '<button type="button" class="gm-tondo" data-azione="condividi-eta" aria-label="Condividi percorso, data e ora">' +
         '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 13.5 6.8 4M15.4 6.5l-6.8 4"/></svg></button>' +
@@ -10227,7 +10221,7 @@
         '</div></div>' +
         schedeModoHTML() +
         '<div class="viaggio-quando">' +
-        '<button type="button" class="quando-btn" id="btn-quando" aria-expanded="' + (quandoAperto ? 'true' : 'false') + '">' +
+        '<button type="button" class="quando-btn" id="btn-quando" aria-haspopup="dialog">' +
         ICONA_OROLOGIO + '<span>' + esc(quandoEtichetta()) + '</span>' + ICONA_GIU + '</button>' +
         '<button type="button" class="icona" data-azione="inverti" aria-label="Inverti e pianifica il ritorno">' + ICONA_SCAMBIA + '</button>' +
         '</div>' +
@@ -11236,10 +11230,6 @@
     document.title = (sel.partenza && sel.destinazione)
       ? nomeLuogo(sel.partenza) + ' → ' + nomeLuogo(sel.destinazione) + ' · Muovi Bologna'
       : 'Muovi Bologna';
-    const categorie = $('categorie-mappa');
-    if (categorie) {
-      categorie.hidden = haPercorso || vistaAttiva !== 'percorso' || navigazione.attiva;
-    }
     const barraBasso = $('barra-basso');
     const mostraBasso = !haPercorso && vistaAttiva === 'percorso' && !navigazione.attiva &&
       !miniFermata && statoSheet !== 'piena';
@@ -17188,15 +17178,6 @@
     if (profileApri) profileApri.addEventListener('click', apriImpostazioni);
     const profileGestisci = $('profilo-gestisci');
     if (profileGestisci) profileGestisci.addEventListener('click', apriImpostazioni);
-    const categorieMappa = $('categorie-mappa');
-    if (categorieMappa) categorieMappa.addEventListener('click', (evento) => {
-      const chip = evento.target.closest('[data-categoria]');
-      if (!chip) return;
-      const categoria = chip.getAttribute('data-categoria');
-      if (categoria === 'fermate') apriCerca('destinazione');
-      if (categoria === 'preferiti') apriMenu();
-      if (categoria === 'vicino') vaiVicino();
-    });
     const barraBasso = $('barra-basso');
     if (barraBasso) barraBasso.addEventListener('click', (evento) => {
       const voce = evento.target.closest('[data-basso]');
@@ -17871,6 +17852,12 @@
           renderPercorso();
           const corpo = $('sheet-corpo');
           if (corpo) corpo.scrollTop = 0;
+          return;
+        }
+        if (azione === 'apri-quando-modale') {
+          quandoAperto = false;
+          renderPercorso();
+          apriSelettoreQuando();
           return;
         }
         if (azione === 'chiudi-vista') {
