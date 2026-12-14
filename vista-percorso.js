@@ -81,6 +81,26 @@
   }
 
   /**
+   * La prossima corsa della stessa linea e dello stesso verso dopo quella
+   * cancellata. Il capolinea è obbligatorio: su una linea con due direzioni
+   * non basta il numero per sapere dove sta andando il bus.
+   */
+  function prossimaCorsaStessaLinea(partenze, tappa) {
+    if (!tappa || tappa.tipo === 1 || tappa.tipo === 2) return null;
+    const base = chiaveLinea(tappa.linea);
+    const capolinea = tappa.capolineaId == null ? '' : String(tappa.capolineaId);
+    const partenza = Number(tappa.partenza);
+    if (!base || !capolinea || !Number.isFinite(partenza)) return null;
+    return (partenze || [])
+      .filter((corsa) => {
+        if (!corsa || chiaveLinea(corsa.linea) !== base) return false;
+        if (corsa.capolineaId == null || String(corsa.capolineaId) !== capolinea) return false;
+        return Number(corsa.orario) > partenza + 60;
+      })
+      .sort((a, b) => Number(a.orario) - Number(b.orario))[0] || null;
+  }
+
+  /**
    * Minuti al prossimo passaggio, senza l'ambiguità delle 12 ore: a mezzogiorno
    * esatto il calcolo circolare darebbe -720 (dodici ore fa) anche per una
    * corsa che deve ancora partire.
@@ -113,16 +133,42 @@
     // nella giornata. Il limite si può passare quando serve (test).
     const massimo = opzioni && opzioni.massimo != null ? opzioni.massimo : Infinity;
     const soglia = opzioni && opzioni.soglia != null ? opzioni.soglia : SOGLIA_STESSA_CORSA;
+    // Se una corsa programmata allo stesso minuto ha il nome della variante
+    // (19C), quella riga è più precisa del 19 live: il nome della variante
+    // vince sulla linea base anche quando il dato arriva dal satellite.
+    const nomiVarianti = new Map();
+    const ricordaVariante = (linea, ora) => {
+      const nome = String(linea == null ? '' : linea).trim().toUpperCase();
+      const base = chiaveLinea(nome);
+      if (!base || nome === base) return;
+      const chiave = base + '|' + ora;
+      if (!nomiVarianti.has(chiave)) nomiVarianti.set(chiave, nome);
+    };
+    (realtime || []).forEach((arrivo) => {
+      if (arrivo.tipo !== 'live') ricordaVariante(arrivo.linea, arrivo.ora);
+    });
+    (programmati || []).forEach((p) => ricordaVariante(p.linea, p.ora));
+    const nomeConVariante = (linea, ora) => {
+      const nome = String(linea == null ? '' : linea).trim().toUpperCase();
+      const base = chiaveLinea(nome);
+      // Una variante già presente (per esempio 19A live) è più precisa del
+      // nome programmato: non si sostituisce.
+      if (!base || nome !== base) return nome;
+      return nomiVarianti.get(base + '|' + ora) || nome;
+    };
     // Corse viste dal satellite e corse programmate (HelloBus «Previsto» e GTFS),
     // ridotte a una voce per linea e orario: le due fonti dicono la stessa cosa.
     const vivi = (realtime || [])
       .filter((arrivo) => arrivo.tipo === 'live')
-      .map((arrivo) => ({
-        linea: String(arrivo.linea == null ? '' : arrivo.linea).trim().toUpperCase(),
-        base: chiaveLinea(arrivo.linea),
-        minuti: minutiVerso(arrivo.ora, adessoMinuti),
-        preso: false
-      }));
+      .map((arrivo) => {
+        const nome = nomeConVariante(arrivo.linea, arrivo.ora);
+        return {
+          linea: nome,
+          base: chiaveLinea(nome),
+          minuti: minutiVerso(arrivo.ora, adessoMinuti),
+          preso: false
+        };
+      });
     const candidate = [];
     const indiceCandidate = new Map();
     const aggiungiCandidata = (linea, ora) => {
@@ -210,7 +256,11 @@
       const chiave = chiaveLinea(voce.linea) + '|' + voce.ora;
       if (visti.has(chiave)) return;
       visti.add(chiave);
-      elenco.push(voce);
+      // Anche la riga live prende il nome della variante, se allo stesso
+      // minuto il GTFS conosce il nome più preciso.
+      elenco.push(Object.assign({}, voce, {
+        linea: nomeConVariante(voce.linea, voce.ora)
+      }));
     };
     (realtime || []).forEach((arrivo) => {
       // HelloBus elenca anche i passaggi «Previsto» accanto a quelli reali:
@@ -348,16 +398,40 @@
     return '';
   }
 
-  // Ritardo live della singola corsa (secondi, calcolato dall'app). Sotto i due
-  // minuti non si scrive niente: è rumore, non informazione.
-  function ritardoHTML(e, indice) {
+  // Stato della singola corsa. Il dato live vince sulla stima storica; senza
+  // dati non si inventa un «in orario». La cancellazione è sempre esplicita.
+  function statoTrattaHTML(e, indice, tappa) {
+    if (tappa && tappa.cancellataLive) {
+      return '<span class="tratta-stato cancellata">Cancellata</span>';
+    }
+    if (tappa && tappa.mancanteLive) {
+      return '<span class="tratta-stato cancellata">Non disponibile</span>';
+    }
     const live = e && e.ritardi ? e.ritardi[indice] : null;
     const stima = live == null && e && e.ritardiStimati ? e.ritardiStimati[indice] : null;
     const scarto = live != null ? live : stima;
-    if (scarto == null || Math.abs(scarto) < 120) return '';
+    if (scarto == null) return '<span class="tratta-stato previsto">Orario previsto</span>';
+    if (Math.abs(scarto) < 120) return '<span class="tratta-stato ok">In orario</span>';
     const segno = scarto > 0 ? '+' : '−';
-    return ' · <b>' + segno + Math.round(Math.abs(scarto) / 60) + ' min</b>' +
-      (live == null ? ' <span class="stima">stimati</span>' : '');
+    return '<span class="tratta-stato ' + (live == null ? 'stimato' : 'ritardo') + '">' +
+      segno + Math.round(Math.abs(scarto) / 60) + ' min' +
+      (live == null ? ' stimati' : '') + '</span>';
+  }
+
+  // Per una corsa sparita si propone la stessa linea e lo stesso verso. Il
+  // pulsante usa la chiave della corsa cancellata, non quella della prossima.
+  function propostaTrattaHTML(tappa) {
+    if (!tappa || (!tappa.cancellataLive && !tappa.mancanteLive) ||
+        tappa.tipo === 1 || tappa.tipo === 2) return '';
+    const prossima = tappa.prossimaCorsa;
+    if (!prossima) return '<div class="corsa-proposta">Nessun\'altra corsa oggi.</div>';
+    return '<div class="corsa-proposta">La prossima <b>' +
+      esc(prossima.nome || prossima.linea) + '</b>' +
+      (prossima.capolinea ? ' per ' + esc(prossima.capolinea) : '') +
+      ' passa alle <b>' + hhmm(prossima.orario) + '</b>.' +
+      (tappa.chiave ? '<button type="button" class="live-azione" data-azione="corsa-successiva"' +
+        ' data-corsa="' + esc(tappa.chiave) + '">Cerca la successiva</button>' : '') +
+      '</div>';
   }
 
   // Affidabilità della singola tratta dallo storico: è il dato che spiega
@@ -530,9 +604,11 @@
         '<span class="corsa-badge' + (treno ? ' treno' : '') + '"' + colore + '>' + esc(tappa.linea) + '</span>' +
         '<div class="corsa-corpo">' +
         '<div class="corsa-riga"><span class="corsa-ora">' + hhmm(tappa.partenza) + '</span><span class="corsa-fermata">' + esc(etichetta(tappa.da)) + '</span></div>' +
-        '<div class="corsa-info">' + (peopleMover ? 'People mover' : treno ? 'Treno' : tappa.fermate + ' ' + (tappa.fermate === 1 ? 'fermata' : 'fermate')) + ' · ' + Utilita.durata(durata) +
-        ritardoHTML(e, indice) + affidabilitaTrattaHTML(tappa) + pedanaHTML(tappa) +
+        '<div class="corsa-info">' + statoTrattaHTML(e, indice, tappa) + ' · ' +
+        (peopleMover ? 'People mover' : treno ? 'Treno' : tappa.fermate + ' ' + (tappa.fermate === 1 ? 'fermata' : 'fermate')) + ' · ' + Utilita.durata(durata) +
+        affidabilitaTrattaHTML(tappa) + pedanaHTML(tappa) +
         (tappa.ultimaCorsa ? ' · <b class="ultima-corsa">ultima corsa</b>' : '') + '</div>' +
+        propostaTrattaHTML(tappa) +
         accessibilitaTrattaHTML(tappa) +
         '<div class="corsa-riga"><span class="corsa-ora">' + hhmm(tappa.arrivo) + '</span><span class="corsa-fermata">' + esc(etichetta(tappa.a)) + '</span></div>' +
         '</div></div>';
@@ -644,6 +720,7 @@
     lineeElenco: lineeElenco,
     filtraLinea: filtraLinea,
     filtraPedana: filtraPedana,
+    prossimaCorsaStessaLinea: prossimaCorsaStessaLinea,
     minutiA: minutiA,
     accessibilitaTrattaHTML: accessibilitaTrattaHTML,
     curvaPunti: curvaPunti,

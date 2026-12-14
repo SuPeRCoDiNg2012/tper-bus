@@ -463,6 +463,9 @@ test('partenzeFermata elenca tutte le corse del giorno, senza i capolinea', asyn
   assert.deepEqual(partenze.map((p) => p.orario), [28800, 32400]);
   assert.deepEqual(partenze.map((p) => p.linea), ['L1', 'L1']);
   assert.equal(partenze[0].capolinea, 'C');
+  // La variante usa una chiave stabile, non l'indice della corsa.
+  assert.match(partenze[0].chiave, /^[0-9a-f]{16}$/);
+  assert.ok(Number.isInteger(partenze[0].indice));
   // A C il bus arriva e non riparte: non è una partenza.
   assert.deepEqual(routing.partenzeFermata('C', GIORNO), []);
   // A B compaiono anche le corse che proseguono verso C, in ordine di orario.
@@ -470,6 +473,23 @@ test('partenzeFermata elenca tutte le corse del giorno, senza i capolinea', asyn
   assert.deepEqual(aB.map((p) => p.linea), ['L2', 'L1', 'L1']);
   assert.deepEqual(aB.map((p) => p.orario), [29100, 29400, 33000]);
   assert.deepEqual(routing.partenzeFermata('Z', GIORNO), []);
+});
+
+test('la chiave della corsa resta la stessa quando cambiano gli indici', async () => {
+  const originale = await caricaRouting(dati([
+    [0, 0, 0, 28800, 1, 600, 1, 600]   // L1 A 08:00 → B → C
+  ]));
+  const prima = originale.partenzeFermata('A', GIORNO)[0];
+
+  const spostato = await caricaRouting(dati([
+    [0, 0, 0, 25200, 1, 600, 1, 600],  // corsa nuova alle 07:00
+    [0, 0, 0, 28800, 1, 600, 1, 600]   // stessa corsa, ora indice 1
+  ]));
+  const dopo = spostato.partenzeFermata('A', GIORNO).filter(
+    (partenza) => partenza.orario === 28800)[0];
+
+  assert.equal(dopo.chiave, prima.chiave);
+  assert.notEqual(dopo.indice, prima.indice);
 });
 
 test('il peso del cammino cambia solo il costo ottimizzato', async () => {
@@ -620,4 +640,27 @@ test('il criterio «meno cammino» usa i metri a piedi, non il costo combinato',
   assert.equal(TPERRouting.costoDi(corto, 'cammino'), 120);
   assert.equal(TPERRouting.costoDi(lungo, 'cammino'), 900);
   assert.ok(TPERRouting.costoDi(corto, 'cammino') < TPERRouting.costoDi(lungo, 'cammino'));
+});
+
+test('salta solo la corsa cancellata e riprende la stessa linea nel verso giusto', async () => {
+  const routing = await caricaRouting(dati([
+    [0, 0, 0, 28800, 1, 600, 1, 600],       // L1 A 08:00 → B 08:10 → C 08:20
+    [0, 0, 0, 29400, 1, 600, 3, 600],       // L1 A 08:10 → B 08:20 → E 08:30 (altro verso)
+    [0, 0, 0, 30000, 1, 600, 1, 600],       // L1 A 08:20 → B 08:30 → C 08:40 (stesso verso)
+    [0, 0, 2, 29100, -1, 600, -1, 600]      // L1 C 08:05 → B 08:15 → A 08:25 (ritorno)
+  ]));
+
+  const prima = routing.calcola('A', 'C', new Date(2026, 10, 23, 7, 55), { maxCambi: 0 });
+  assert.equal(prima.partenza, 28800);
+  assert.equal(String(prima.tappe[0].capolineaId), 'C');
+  assert.ok(prima.tappe[0].chiave);
+
+  const dopo = routing.calcola('A', 'C', new Date(2026, 10, 23, 7, 55), {
+    maxCambi: 0,
+    saltaCorse: [prima.tappe[0].chiave]
+  });
+  assert.ok(dopo);
+  assert.equal(dopo.partenza, 30000);
+  assert.deepEqual(dopo.tappe.map((tappa) => tappa.linea), ['L1']);
+  assert.equal(String(dopo.tappe[0].capolineaId), 'C');
 });

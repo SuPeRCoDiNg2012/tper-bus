@@ -39,6 +39,10 @@
       "sha256": "15400985b9b1bd9cc3430a8adbca132113ec775ee0d8ef0cd74cc731f49e6a06",
       "byte": 2022
     },
+    "varianti-orari.json": {
+      "sha256": "2e2959209423cddc635d82a39863c66338f7f15eab086caaf8766c6ec4066259",
+      "byte": 118476
+    },
     "avvisi.json": {
       "sha256": "6aec46e4270d57b11c86d0d94bb58f53cd1683eb8cfe02818f5d69fb59bf901a",
       "byte": 1355

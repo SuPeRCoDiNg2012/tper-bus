@@ -13,10 +13,27 @@ const orari = leggi('orari.json');
 const tracciati = leggi('tracciati.json');
 const fermate = leggi('fermate.json');
 const lineePerFermata = leggi('linee-per-fermata.json');
+const variantiOrari = leggi('varianti-orari.json');
 const treniRt = leggi('treni-rt.json');
 const treniCorse = leggi('treni-corse.json');
 const versione = leggi('versione.json');
 const Linee = require('../linee');
+const TPERRouting = require('../routing');
+const { caricaRouting } = require('./helpers');
+
+function fermateCorsaTper(corsa) {
+  const ids = [String(orari.fermate[corsa[2]]).replace(/^[bf](?=\d)/, '')];
+  let posizione = corsa[2];
+  for (let i = 4; i < corsa.length; i += 2) {
+    posizione += corsa[i];
+    ids.push(String(orari.fermate[posizione]).replace(/^[bf](?=\d)/, ''));
+  }
+  return ids;
+}
+
+function chiaveCorsaTper(corsa) {
+  return TPERRouting.chiaveCorsa(orari.linee[corsa[0]][0], corsa[3], fermateCorsaTper(corsa));
+}
 
 test('manifesto: hash, byte e conteggi corrispondono ai file pubblicati', () => {
   assert.equal(versione.schema, 1);
@@ -33,6 +50,96 @@ test('manifesto: hash, byte e conteggi corrispondono ai file pubblicati', () => 
   assert.equal(versione.conteggi.corse, orari.corse.length);
   assert.equal(versione.conteggi.servizi, orari.servizi.length);
   assert.equal(versione.conteggi.forme, tracciati.forme.length);
+});
+
+test('varianti orari: ogni chiave stabile appartiene a una corsa e alla sua linea base', () => {
+  const voci = Object.entries(variantiOrari.chiavi || {});
+  assert.equal(variantiOrari.schema, 2);
+  assert.equal(variantiOrari.varianti, undefined, 'il mapping non deve tornare agli indici');
+  // Le chiavi stabili uniscono le corse identiche ripetute su più servizi:
+  // il numero è inferiore a quello dei vecchi indici, non è una perdita.
+  assert.ok(voci.length >= 4500, 'mapping troppo piccolo: ' + voci.length);
+  assert.match(variantiOrari.aggiornato, /^\d{4}-\d{2}-\d{2}$/);
+  // La data è informativa: la chiave resta valida anche se il file viene
+  // rigenerato dopo un aggiornamento di orari.json.
+  assert.match(variantiOrari.orariAggiornato, /^\d{4}-\d{2}-\d{2}$/);
+
+  const chiaviOrari = new Map();
+  orari.corse.forEach((corsa) => {
+    chiaviOrari.set(chiaveCorsaTper(corsa), Linee.base(orari.linee[corsa[0]][0]));
+  });
+
+  voci.forEach(([chiave, variante]) => {
+    assert.match(chiave, /^[0-9a-f]{16}$/, 'chiave non valida: ' + chiave);
+    const base = chiaviOrari.get(chiave);
+    assert.ok(base, 'chiave senza corsa TPER: ' + chiave);
+    assert.equal(Linee.base(variante), base, 'variante ' + variante + ' non appartiene a ' + base);
+    assert.notEqual(String(variante), String(base), 'la variante non deve essere la base');
+  });
+  assert.ok(voci.some(([, variante]) => /^19[A-Z/]$/.test(variante)),
+    'mancano le varianti della 19');
+});
+
+function dataAttiva(servizio) {
+  const datiServizio = orari.servizi[servizio];
+  if (!datiServizio) return null;
+  const data = new Date(
+    Math.floor(datiServizio[1] / 10000),
+    (Math.floor(datiServizio[1] / 100) % 100) - 1,
+    datiServizio[1] % 100,
+    12, 0, 0
+  );
+  for (let i = 0; i < 14; i += 1) {
+    const numero = Number(String(data.getFullYear()) +
+      String(data.getMonth() + 1).padStart(2, '0') +
+      String(data.getDate()).padStart(2, '0'));
+    const bit = 1 << ((data.getDay() + 6) % 7);
+    const eccezioni = orari.eccezioni[String(numero)] || {};
+    const rimossa = (eccezioni.r || []).indexOf(servizio) !== -1;
+    if ((datiServizio[0] & bit) && numero >= datiServizio[1] &&
+        numero <= datiServizio[2] && !rimossa) return new Date(data);
+    data.setDate(data.getDate() + 1);
+  }
+  return null;
+}
+
+test('il mapping resta corretto dopo un aggiornamento che sposta gli indici', async () => {
+  // Simula il caso reale: un aggiornamento aggiunge una corsa in testa a
+  // orari.corse, quindi tutti gli indici successivi aumentano di uno.
+  const corse = [orari.corse[0]].concat(orari.corse);
+  const aggiornati = Object.assign({}, orari, { corse: corse });
+  const routing = await caricaRouting(aggiornati);
+
+  const info = new Map();
+  orari.corse.forEach((corsa, indice) => {
+    if (corsa.length < 6) return;
+    const chiave = chiaveCorsaTper(corsa);
+    if (!info.has(chiave)) {
+      info.set(chiave, {
+        indice: indice,
+        servizio: corsa[1],
+        fermata: fermateCorsaTper(corsa)[0]
+      });
+    }
+  });
+
+  for (const [chiave, variante] of Object.entries(variantiOrari.chiavi)) {
+    const voce = info.get(chiave);
+    if (!voce) continue;
+    const quando = dataAttiva(voce.servizio);
+    if (!quando) continue;
+    const partenze = routing.partenzeFermata(voce.fermata, quando);
+    const dopo = partenze.filter((partenza) =>
+      partenza.chiave === chiave && partenza.indice === voce.indice + 1)[0];
+    if (!dopo) continue;
+
+    assert.equal(dopo.chiave, chiave);
+    assert.equal(variantiOrari.chiavi[dopo.chiave], variante);
+    assert.notEqual(dopo.indice, voce.indice);
+    return;
+  }
+
+  assert.fail('nessuna corsa con variante trovata per il test');
 });
 
 test('treni in tempo reale: la mappa usa fermate e codici RF validi', () => {

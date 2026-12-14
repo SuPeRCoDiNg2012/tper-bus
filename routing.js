@@ -193,6 +193,10 @@
       }
       const linea = dati.linee[voce[0]] || ['—', 3];
       corse.push({
+        // L'indice resta per diagnostica, ma la variante usa `chiave`: non
+        // cambia se un aggiornamento sposta le corse nell'array.
+        indice: i,
+        chiave: null,
         fermate: fermate,
         orari: orari,
         linea: voce[0],
@@ -252,10 +256,57 @@
     return fermata && typeof fermata === 'object' ? String(fermata.id) : String(fermata);
   }
 
+  // Nome della linea senza la variante: 19C -> 19, 11/ -> 11, S1A -> S1.
+  // È la stessa regola usata da scripts/genera-varianti-orari.py.
+  function baseLinea(nome) {
+    const testo = String(nome == null ? '' : nome).trim().toUpperCase();
+    const sfm = /^S(\d+)[A-Z]$/.exec(testo);
+    if (sfm) return 'S' + sfm[1];
+    const bus = /^(\d+)(?:[A-Z]+|\/)$/.exec(testo);
+    return bus ? bus[1] : testo;
+  }
+
+  // FNV-1a a 64 bit, in esadecimale. Il generatore Python usa lo stesso
+  // algoritmo: la chiave resta uguale anche se cambia l'indice della corsa.
+  function improntaCorsa(testo) {
+    let hash = 0xcbf29ce484222325n;
+    for (let i = 0; i < testo.length; i += 1) {
+      hash ^= BigInt(testo.charCodeAt(i));
+      hash = BigInt.asUintN(64, hash * 0x100000001b3n);
+    }
+    return hash.toString(16).padStart(16, '0');
+  }
+
+  /**
+   * Chiave stabile di una corsa: linea base, ora di partenza e sequenza delle
+   * fermate. Non usa l'indice del dataset, quindi resta valida dopo un
+   * aggiornamento di orari.json. Le fermate sono gli ID esterni, in ordine.
+   */
+  function chiaveCorsa(nome, inizio, fermate) {
+    const ids = (fermate || []).map((fermata) => String(fermata));
+    return improntaCorsa(baseLinea(nome) + '|' + Number(inizio) + '|' + ids.join(','));
+  }
+
+  // La chiave si calcola solo per le corse che una fermata mostra davvero:
+  // calcolarla per tutti i 32.000 tragitti all'avvio farebbe lavoro inutile.
+  function chiavePerCorsa(corsa) {
+    if (!corsa) return null;
+    const ids = Array.from(corsa.fermate, (indice) => idFermata(indice));
+    return chiaveCorsa(nomeLinea(corsa.linea).linea, corsa.orari[0], ids);
+  }
+
   function insiemeEsclusi(opzioni) {
     const elenco = opzioni && (opzioni.escludiFermate || opzioni.fermateEscluse);
     if (!Array.isArray(elenco) || !elenco.length) return null;
     return new Set(elenco.map((voce) => String(voce)));
+  }
+
+  // Corse singole da saltare, senza vietare tutta la linea: serve dopo una
+  // cancellazione, quando la stessa linea può ancora essere utile più tardi.
+  function insiemeCorseSaltate(opzioni) {
+    const elenco = opzioni && opzioni.saltaCorse;
+    return Array.isArray(elenco) && elenco.length
+      ? new Set(elenco.map((voce) => String(voce))) : null;
   }
 
   // I treni si chiamano per categoria, non per linea: RV per i regionali
@@ -275,8 +326,9 @@
    * in quel giro. Le tratte stanno per giro (e non per fermata), così la
    * ricostruzione non può entrare in loop quando una fermata migliora due volte.
    */
-  function pianifica(chiave, origini, destinazioni, oraPartenza, maxCambi, vietate, camminoMax, esclusi) {
+  function pianifica(chiave, origini, destinazioni, oraPartenza, maxCambi, vietate, camminoMax, esclusi, saltate) {
     const limitePiedi = camminoMax != null ? camminoMax : CAMMINO_CAMBIO_MASSIMO;
+    const salta = saltate && saltate.size ? saltate : null;
     const esclusa = (indice) => !!(esclusi && esclusi.has(idFermata(indice)));
     const rete = costruisciRete(chiave);
     const numeroFermate = dati.fermate.length;
@@ -372,6 +424,11 @@
           // Linea vietata: si sta cercando un'alternativa diversa da quella
           // già trovata, non la stessa corsa con qualche minuto di scarto.
           if (vietate && vietate.has(corsa.nome)) continue;
+          // Corsa cancellata: si salta solo questa, non tutte quelle della linea.
+          if (salta) {
+            if (!corsa.chiave) corsa.chiave = chiavePerCorsa(corsa);
+            if (salta.has(corsa.chiave)) continue;
+          }
           const attesaMinima = round === 0 ? 0 : tempoDiCambio(fermata, corsa);
           const pronto = orario[fermata] + attesaMinima;
           if (corsa.orari[posizione] < pronto) continue;
@@ -484,6 +541,7 @@
         return;
       }
       const info = nomeLinea(passo.corsa.linea);
+      if (!passo.corsa.chiave) passo.corsa.chiave = chiavePerCorsa(passo.corsa);
       const precedente = tappe.length ? tappe[tappe.length - 1] : null;
       const ferroviario = info.tipo === 1 || info.tipo === 2;
       // Il capolinea della corsa intera, non della tratta: serve a BusOne per
@@ -506,6 +564,7 @@
         inizioCorsa: passo.corsa.orari && Number.isFinite(Number(passo.corsa.orari[0]))
           ? Number(passo.corsa.orari[0]) : null,
         forma: passo.corsa.forma,
+        chiave: passo.corsa.chiave,
         capolineaId: fermataCapolinea && typeof fermataCapolinea === 'object'
           ? fermataCapolinea.id : fermataCapolinea,
         // Fermate della corsa tra salita e discesa: servono a tagliare il
@@ -569,6 +628,7 @@
     // fermate: lo decide l'utente dalla scheda (3–25 minuti).
     const camminoMax = opzioni && opzioni.camminoMax != null ? Number(opzioni.camminoMax) : null;
     const esclusi = insiemeEsclusi(opzioni);
+    const saltate = insiemeCorseSaltate(opzioni);
     const origini = normalizzaElenco(daId);
     const destinazioni = normalizzaElenco(aId);
     if (!origini.length || !destinazioni.length) return { errore: 'senza-orari' };
@@ -580,7 +640,7 @@
     // Dopo mezzanotte le corse serali appartengono al giorno precedente e
     // hanno orari oltre 24:00: pianificaQuando confronta entrambi i giorni
     // sullo stesso asse temporale (mezzanotte del giorno prima).
-    const esito = pianificaQuando(data, ora, origini, destinazioni, maxCambi, vietate, camminoMax, esclusi) || null;
+    const esito = pianificaQuando(data, ora, origini, destinazioni, maxCambi, vietate, camminoMax, esclusi, saltate) || null;
     if (esito) punteggio(esito);
     return esito;
   }
@@ -604,6 +664,7 @@
       if (posizione >= corsa.fermate.length - 1) continue;
       const info = nomeLinea(corsa.linea);
       const ferroviario = info.tipo === 1 || info.tipo === 2;
+      if (!corsa.chiave) corsa.chiave = chiavePerCorsa(corsa);
       const ultima = dati.fermate[corsa.fermate[corsa.fermate.length - 1]];
       const oggetto = ultima && typeof ultima === 'object';
       elenco.push({
@@ -614,6 +675,8 @@
         capolinea: oggetto ? ultima.nome : (ultima || ''),
         capolineaId: oggetto ? ultima.id : (ultima || null),
         forma: corsa.forma,
+        indice: corsa.indice,
+        chiave: corsa.chiave,
         // La corsa intera serve a stimare dove si trova il bus: fermate,
         // orari e forma vengono dalla stessa rete già costruita per il giorno.
         tragitto: corsa
@@ -636,11 +699,12 @@
       ? opzioni.vietate.map((nome) => String(nome).toUpperCase()) : [];
     const camminoMax = opzioni && opzioni.camminoMax != null ? Number(opzioni.camminoMax) : null;
     const esclusi = insiemeEsclusi(opzioni);
+    const saltate = insiemeCorseSaltate(opzioni);
     const origini = normalizzaElenco(daId);
     const destinazioni = normalizzaElenco(aId);
     if (!origini.length || !destinazioni.length) return [];
     if (origini.length === 1 && destinazioni.length === 1 && origini[0].indice === destinazioni[0].indice) return [];
-    return soluzioni(data, origini, destinazioni, maxCambi, camminoMax, vietate, esclusi);
+    return soluzioni(data, origini, destinazioni, maxCambi, camminoMax, vietate, esclusi, saltate);
   }
 
   /* ------------------------------------------------------------------ *
@@ -843,16 +907,16 @@
 
   // Come `calcola`, ma per la data scelta: dopo mezzanotte le corse serali
   // appartengono al giorno precedente e vanno confrontate sullo stesso asse.
-  function pianificaQuando(data, ora, origini, destinazioni, maxCambi, vietate, camminoMax, esclusi) {
+  function pianificaQuando(data, ora, origini, destinazioni, maxCambi, vietate, camminoMax, esclusi, saltate) {
     if (data.getHours() < 4) {
       const ieri = new Date(data.getTime() - 86400000);
-      const diIeri = pianifica(chiaveDi(ieri), origini, destinazioni, ora + 86400, maxCambi, vietate, camminoMax, esclusi);
-      const diOggi = pianifica(chiaveDi(data), origini, destinazioni, ora, maxCambi, vietate, camminoMax, esclusi);
+      const diIeri = pianifica(chiaveDi(ieri), origini, destinazioni, ora + 86400, maxCambi, vietate, camminoMax, esclusi, saltate);
+      const diOggi = pianifica(chiaveDi(data), origini, destinazioni, ora, maxCambi, vietate, camminoMax, esclusi, saltate);
       if (!diIeri) return diOggi || null;
       if (!diOggi) return diIeri;
       return diIeri.arrivo <= diOggi.arrivo + 86400 ? diIeri : diOggi;
     }
-    return pianifica(chiaveDi(data), origini, destinazioni, ora, maxCambi, vietate, camminoMax, esclusi) || null;
+    return pianifica(chiaveDi(data), origini, destinazioni, ora, maxCambi, vietate, camminoMax, esclusi, saltate) || null;
   }
 
   /**
@@ -860,12 +924,12 @@
    * ottenute vietando a turno le prime due linee. È lo stesso spazio di
    * ricerca che l'app esplora con i suoi tentativi, in piccolo.
    */
-  function soluzioni(data, origini, destinazioni, maxCambi, camminoMax, vietateBase, esclusi) {
+  function soluzioni(data, origini, destinazioni, maxCambi, camminoMax, vietateBase, esclusi, saltate) {
     const ora = secondiDa(data);
     const pool = [];
     const firme = new Set();
     const raccogli = (vietate) => {
-      const esito = pianificaQuando(data, ora, origini, destinazioni, maxCambi, vietate, camminoMax, esclusi);
+      const esito = pianificaQuando(data, ora, origini, destinazioni, maxCambi, vietate, camminoMax, esclusi, saltate);
       if (!esito) return null;
       const firma = firmaEsito(esito);
       if (!firme.has(firma)) { firme.add(firma); pool.push(esito); }
@@ -1036,6 +1100,7 @@
     calcola: calcola,
     alternative: alternative,
     partenzeFermata: partenzeFermata,
+    chiaveCorsa: chiaveCorsa,
     punteggio: punteggio,
     migliore: migliore,
     graduatoria: graduatoria,

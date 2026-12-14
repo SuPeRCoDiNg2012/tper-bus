@@ -98,6 +98,7 @@
   const K_APERTE = 'tperzc_fermate_aperte_v1';
   const K_PUSH_PROPOSTO = 'tperzc_push_proposto_v1';
   const K_PUSH_RITARDI = 'tperzc_push_ritardi_v1';
+  const K_PUSH_SILENZIO = 'tperzc_push_silenzio_v1';
   const K_PUSH_PROVA = 'tperzc_push_prova_v1';
   const K_GUARDIA = 'tperzc_guardia_v1';
   const K_FERIALE = 'tperzc_feriale_v1';
@@ -7060,6 +7061,33 @@
     return leggi(K_PUSH_RITARDI) !== '0';
   }
 
+  // Fascia in cui i push automatici non devono suonare. La scelta vive nel
+  // telefono e viene inviata al Worker; due orari uguali spengono il silenzio.
+  const SILENZIO_PUSH_DEFAULT = { da: '23:00', a: '06:00' };
+
+  function normalizzaSilenzioPush(valore) {
+    const scelte = valore && typeof valore === 'object' ? valore : {};
+    const valido = (testo) => /^([01]\d|2[0-3]):[0-5]\d$/.test(String(testo || ''));
+    return {
+      da: valido(scelte.da) ? String(scelte.da) : SILENZIO_PUSH_DEFAULT.da,
+      a: valido(scelte.a) ? String(scelte.a) : SILENZIO_PUSH_DEFAULT.a
+    };
+  }
+
+  function silenzioPush() {
+    return normalizzaSilenzioPush(leggiJSON(K_PUSH_SILENZIO));
+  }
+
+  function scriviSilenzioPush(scelte) {
+    const normalizzate = normalizzaSilenzioPush(scelte);
+    scrivi(K_PUSH_SILENZIO, JSON.stringify(normalizzate));
+    return normalizzate;
+  }
+
+  function testoFasciaSilenzio(scelte) {
+    return scelte.da + '–' + scelte.a;
+  }
+
   function promemoriaProssimiBus() {
     const elenco = [];
     if (!window.Push || typeof Push.pianificaPartenze !== 'function') return elenco;
@@ -7099,11 +7127,12 @@
         finestraOre: PUSH_BUS_FINESTRA_ORE,
         distanzaMinima: PUSH_BUS_DISTANZA_MIN
       });
+      const silenzio = silenzioPush();
       prossime.forEach((corsa) => {
         // Se all'ora della partenza è previsto bagnato si esce prima.
         const extra = Push.minutiPioggia(probabilitaPioggia(corsa.partenza));
         const quando = corsa.quando - extra * 60000;
-        if (Push.inSilenzio(quando, tag)) return;
+        if (Push.inSilenzio(quando, tag, silenzio)) return;
         const minutiUscita = soglia + extra;
         elenco.push({
           id: 'bus-' + voce.slot + '-' + corsa.linea + '-' + Math.round(corsa.quando / 60000),
@@ -7270,7 +7299,7 @@
   async function sincronizzaPush() {
     if (!window.Push || !Push.attivo()) return;
     try {
-      await Push.sincronizza(await promemoriaPush(), preferitiPush());
+      await Push.sincronizza(await promemoriaPush(), preferitiPush(), silenzioPush());
     } catch (errore) {
       // Il Worker o la rete non rispondono: ci riprova il giro dopo.
     }
@@ -7991,6 +8020,24 @@
       if (etichetta) etichetta.hidden = !mostraRitardi;
       if (notaRitardi) notaRitardi.hidden = !mostraRitardi;
     }
+    const sezioneSilenzio = $('menu-push-silenzio-sezione');
+    const rigaSilenzio = $('menu-push-silenzio');
+    const silenzioDa = $('menu-push-silenzio-da');
+    const silenzioA = $('menu-push-silenzio-a');
+    const notaSilenzio = $('menu-push-silenzio-nota');
+    const mostraSilenzio = !!(pronto && pushAttivo);
+    const scelteSilenzio = silenzioPush();
+    if (sezioneSilenzio) sezioneSilenzio.hidden = !mostraSilenzio;
+    if (rigaSilenzio) rigaSilenzio.hidden = !mostraSilenzio;
+    if (silenzioDa) silenzioDa.value = scelteSilenzio.da;
+    if (silenzioA) silenzioA.value = scelteSilenzio.a;
+    if (notaSilenzio) {
+      notaSilenzio.hidden = !mostraSilenzio;
+      notaSilenzio.textContent = scelteSilenzio.da === scelteSilenzio.a
+        ? 'Silenzio spento: la fascia non ha durata. I push arrivano anche di notte.'
+        : 'I push automatici tacciono dalle ' + testoFasciaSilenzio(scelteSilenzio) +
+          '. L\'ultima corsa e il promemoria feriale arrivano lo stesso.';
+    }
     const prova = $('menu-push-prova');
     if (prova) {
       const attesa = secondiProvaPush();
@@ -8196,7 +8243,7 @@
           else mostraToast("Condividi (□↑) → Aggiungi alla Home, poi apri l'app da lì");
           return;
         }
-        const esito = await Push.attiva();
+        const esito = await Push.attiva(silenzioPush());
         if (esito.esito !== 'ok') {
           mostraToast(esito.esito === 'denied'
             ? 'Notifiche bloccate dalle impostazioni del sito'
@@ -9312,7 +9359,7 @@
     // un permesso che c'è già (altrimenti resta muto senza dirlo).
     if (window.Push && Push.configurato() && typeof Notification !== 'undefined' &&
         Notification.permission === 'granted') {
-      try { await Push.attiva(); } catch (errore) { /* si riprova dal menu */ }
+      try { await Push.attiva(silenzioPush()); } catch (errore) { /* si riprova dal menu */ }
     }
     setTimeout(() => location.reload(), 900);
   }
@@ -9957,6 +10004,53 @@
     return '<div class="rituale">' +      '<div class="rituale-occhiello">' + Icone.svg('sparkles', 13) +      'Il tuo viaggio di oggi</div>' +      '<div class="rituale-tratta">' + esc(nomeDa) + ' → ' + esc(nomeA) + '</div>' +      '<div class="rituale-bus"><span>Prossima partenza</span></div>' +      '<button type="button" class="btn btn-primario rituale-azione" data-azione="apri-rituale">' +      'Apri il viaggio</button>' +      '</div>';
   }
 
+  // Le prossime partenze dai preferiti, sulla home: due fermate bastano per
+  // coprire casa e lavoro senza trasformare l'apertura in un tabellone.
+  function homePartenzeHTML() {
+    if (typeof TPERRouting === 'undefined' || typeof TPERRouting.disponibile !== 'function' ||
+        !TPERRouting.disponibile()) return '';
+    const validi = preferitiValidi().slice(0, 2);
+    if (!validi.length) return '';
+    const adesso = secondiMappa();
+    const righe = [];
+    validi.forEach((voce) => {
+      const fermata = fermataPerAvviso(voce.luogo);
+      if (!fermata) return;
+      const prossime = partenzeDelGiorno(fermata)
+        .filter((partenza) => partenza.orario >= adesso - 60)
+        .slice(0, 2)
+        .map((partenza) => ({
+          linea: varianteOrario(partenza) || String(partenza.linea),
+          minuti: Math.max(0, Math.round((partenza.orario - adesso) / 60))
+        }));
+      if (!prossime.length) return;
+      const corse = prossime.map((corsa) =>
+        '<span class="home-partenza-corsa"><b>' + esc(corsa.linea) + '</b> ' +
+        (corsa.minuti <= 0 ? 'ora' : corsa.minuti + ' min') + '</span>'
+      ).join('');
+      // L'etichetta del pulsante sostituisce il testo visibile per gli screen
+      // reader: deve contenere anche le corse, altrimenti la home diventa
+      // solo «Apri gli orari» e le partenze spariscono.
+      const letturaCorse = prossime.map((corsa) =>
+        'linea ' + corsa.linea + ' ' + (corsa.minuti <= 0
+          ? 'in partenza adesso'
+          : 'tra ' + corsa.minuti + (corsa.minuti === 1 ? ' minuto' : ' minuti'))
+      ).join(', ');
+      righe.push('<button type="button" class="home-partenza" data-azione="home-partenza"' +
+        ' data-fermata="' + esc(fermata.id) + '"' +
+        ' aria-label="Prossime partenze per ' + esc(voce.etichetta) + ' dalla fermata ' +
+        esc(nomeFermataBreve(fermata.nome, fermata.tipo)) + ': ' + esc(letturaCorse) +
+        '. Apri gli orari.">' +
+        '<span class="home-partenza-luogo">' + esc(voce.etichetta) + '</span>' +
+        '<span class="home-partenza-corse">' + corse + '</span>' +
+        '</button>');
+    });
+    if (!righe.length) return '';
+    return '<section class="home-partenze" aria-labelledby="home-partenze-titolo">' +
+      '<h2 id="home-partenze-titolo">Prossime partenze</h2>' +
+      '<div class="home-partenze-lista">' + righe.join('') + '</div></section>';
+  }
+
   // Home contestuale: niente modulo di ricerca nel pannello (la ricerca sta
   // nella barra), solo le tre scorciatoie che si usano davvero.
   function renderContestoRicercaHTML() {
@@ -10003,6 +10097,7 @@
     return '<div class="contesto-ricerca">' +
       ritualeHTML() +
       viaggiHTML +
+      homePartenzeHTML() +
       '<h2>Vai verso</h2>' +
       '<div class="chip-ricerca-riga">' +
       chip('casa', 'Casa', 'house') +
@@ -10451,12 +10546,27 @@
       const noteHTML = note.length
         ? '<span class="opzione-info">' + note.join(' · ') + '</span>'
         : '';
+      const durataSoluzione = totaleMinuti(e);
       // La durata della soluzione scelta è già nel riepilogo qui sopra: la
       // riga tiene solo gli orari, senza ripetere gli stessi minuti.
       const minutiHTML = scelta
-        ? '<span class="opzione-minuti" aria-hidden="true"></span>'
-        : '<span class="opzione-minuti"><b>' + totaleMinuti(e) + '</b><span>min</span></span>';
-      return '<button type="button" class="opzione-riga" data-opzione="' + indice + '" aria-current="' + (scelta ? 'true' : 'false') + '">' +
+        ? ''
+        : '<span class="opzione-minuti"><b>' + durataSoluzione + '</b><span>min</span></span>';
+      const lineeSoluzione = (e.tappe || [])
+        .filter((tappa) => tappa && tappa.linea)
+        .map((tappa) => 'linea ' + tappa.linea);
+      const piediSoluzione = Math.round(((e.camminoIniziale || 0) + (e.camminoFinale || 0)) / 60);
+      const etichettaOpzione = 'Soluzione ' + (indice + 1) + ': dalle ' + hhmm(uscita) +
+        ' alle ' + hhmm(arrivo) + ', ' + durataSoluzione +
+        (durataSoluzione === 1 ? ' minuto' : ' minuti') +
+        (piediSoluzione > 0 ? ', a piedi ' + piediSoluzione +
+          (piediSoluzione === 1 ? ' minuto' : ' minuti') : '') +
+        (lineeSoluzione.length ? ', ' + lineeSoluzione.join(', poi ') : '') +
+        (e.cambi ? ', ' + (e.cambi === 1 ? '1 cambio' : e.cambi + ' cambi') : ', senza cambi') +
+        (scelta ? ', consigliata' : '');
+      return '<button type="button" class="opzione-riga' + (scelta ? ' senza-minuti' : '') +
+        '" data-opzione="' + indice +
+        '" aria-label="' + esc(etichettaOpzione) + '" aria-current="' + (scelta ? 'true' : 'false') + '">' +
         minutiHTML +
         '<span class="opzione-corpo">' +
         '<span class="opzione-orari">' + hhmm(uscita) + ' – ' + hhmm(arrivo) + etichettaScelta + '</span>' +
@@ -10477,8 +10587,10 @@
   function htmlPiediAlternativa() {
     const offerta = routing.opzionePiedi;
     if (!offerta) return '';
-    return '<button type="button" class="opzione-riga" data-opzione="piedi" aria-current="' +
-      (routing.stato === 'piedi' ? 'true' : 'false') + '">' +
+    return '<button type="button" class="opzione-riga" data-opzione="piedi"' +
+      ' aria-label="A piedi, ' + offerta.minuti +
+      (offerta.minuti === 1 ? ' minuto, ' : ' minuti, ') + esc(distanzaBreve(offerta.metri)) + '"' +
+      ' aria-current="' + (routing.stato === 'piedi' ? 'true' : 'false') + '">' +
       '<span class="opzione-minuti"><b>' + offerta.minuti + '</b><span>min</span></span>' +
       '<span class="opzione-corpo"><span class="opzione-orari">A piedi</span>' +
       '<span class="opzione-info">' + esc(distanzaBreve(offerta.metri)) + '</span></span></button>';
@@ -10489,8 +10601,10 @@
   function htmlBiciAlternativa() {
     const offerta = routing.opzioneBici;
     if (!offerta) return '';
-    return '<button type="button" class="opzione-riga" data-opzione="bici" aria-current="' +
-      (routing.stato === 'bici' ? 'true' : 'false') + '">' +
+    return '<button type="button" class="opzione-riga" data-opzione="bici"' +
+      ' aria-label="In bici, ' + offerta.minuti +
+      (offerta.minuti === 1 ? ' minuto, ' : ' minuti, ') + esc(distanzaBreve(offerta.metri)) + '"' +
+      ' aria-current="' + (routing.stato === 'bici' ? 'true' : 'false') + '">' +
       '<span class="opzione-minuti"><b>' + offerta.minuti + '</b><span>min</span></span>' +
       '<span class="opzione-corpo"><span class="opzione-orari">In bici</span>' +
       '<span class="opzione-info">' + esc(distanzaBreve(offerta.metri)) +
@@ -11105,6 +11219,7 @@
     pulisciBusMappa();
     // Gli orari programmati arrivano dal GTFS: se non sono ancora in memoria
     // si caricano adesso e la vista si ridisegna da sola.
+    caricaVariantiOrari();
     if (typeof TPERRouting !== 'undefined' && TPERRouting.carica &&
         !(typeof TPERRouting.disponibile === 'function' && TPERRouting.disponibile())) {
       caricaOrari().then(() => {
@@ -11131,6 +11246,7 @@
   const URL_TRACC = APP_NATIVA ? ORIGINE_DATI_REMOTA + 'tracciati.json' : './data/tracciati.json';
   const URL_ORARI_LOCALE_GZ = './data/orari.json.gz';
   const URL_ORARI_LOCALE = './data/orari.json';
+  const URL_VARIANTI = APP_NATIVA ? ORIGINE_DATI_REMOTA + 'varianti-orari.json' : './data/varianti-orari.json';
   const URL_TRACC_LOCALE_GZ = './data/tracciati.json.gz';
   const URL_TRACC_LOCALE = './data/tracciati.json';
 
@@ -11147,6 +11263,7 @@
   // percorsi sono pronti senza far aspettare l'utente.
   let orariInSottofondo = false;
   function caricaOrariInSottofondo() {
+    caricaVariantiOrari();
     if (orariInSottofondo) return;
     if (typeof TPERRouting === 'undefined' || !TPERRouting.carica) return;
     if (typeof TPERRouting.disponibile === 'function' && TPERRouting.disponibile()) return;
@@ -11154,7 +11271,11 @@
     if (!reteConsentita()) return;
     orariInSottofondo = true;
     const avvia = () => {
-      caricaOrari().catch(() => { orariInSottofondo = false; });
+      caricaOrari().then(() => {
+        // La home mostra le prossime partenze solo quando gli orari ci sono:
+        // appena arrivano, si ridisegna senza aspettare un tocco.
+        if (vistaAttiva === 'percorso' && !(sel.partenza && sel.destinazione)) renderPercorso();
+      }).catch(() => { orariInSottofondo = false; });
     };
     if (typeof requestIdleCallback === 'function') requestIdleCallback(avvia, { timeout: 3000 });
     else setTimeout(avvia, 1500);
@@ -11878,9 +11999,10 @@
   // alternative come su Google Maps non basta spostare la partenza di qualche
   // minuto (uscivano quattro varianti della stessa linea): si ricalcola
   // vietando a turno la linea principale, così compare un'altra strada.
-  async function calcolaOpzioni(da, a, base, evitata) {
+  async function calcolaOpzioni(da, a, base, evitata, saltate) {
     const arrivo = routing.modo === 'arrivo';
     const extraVietate = evitata ? [evitata] : null;
+    const extraSaltate = saltate && saltate.length ? { saltaCorse: saltate } : {};
     // La scadenza si confronta come istante assoluto: dopo mezzanotte i
     // secondi del giorno ripartono da zero, mentre le corse serali hanno
     // orari oltre 86400 (es. 00:39 = 88740).
@@ -11898,7 +12020,7 @@
         maxCambi: maxCambiPreferito(),
         vietate: vietatePer(vietate).concat(extraVietate || []),
         camminoMax: camminata * 60
-      }, opzioniFermate()));
+      }, opzioniFermate(), extraSaltate));
     }
 
     // Tentativi 0/1/2/3 cambi: il diretto si prova sempre per primo, così non
@@ -11910,7 +12032,7 @@
       const comuni = Object.assign({
         camminoMax: camminata * 60,
         vietate: vietatePer(extraVietate)
-      }, opzioniFermate());
+      }, opzioniFermate(), extraSaltate);
       const prova = (cambi) => {
         const esito = TPERRouting.calcola(da, a, quando, Object.assign({ maxCambi: cambi }, comuni));
         if (esito && esito.errore) { errore = errore || esito; return null; }
@@ -12000,7 +12122,7 @@
         maxCambi: maxCambiPreferito(),
         camminoMax: camminata * 60,
         vietate: vietatePer(extraVietate)
-      }, opzioniFermate()));
+      }, opzioniFermate(), extraSaltate));
       (dalMotore || []).forEach((esito) => aggiungi(esito, migliore.quandoRichiesta));
     }
 
@@ -12042,7 +12164,7 @@
             maxCambi: Math.min(1, maxCambiPreferito()),
             camminoMax: camminata * 60,
             vietate: vietatePer(extraVietate)
-          }, opzioniFermate()));
+          }, opzioniFermate(), extraSaltate));
           if (esito && !esito.errore) { aggiungi(esito, quando); break; }
           const pausa = respira();
           if (pausa) await pausa;
@@ -12480,6 +12602,7 @@
       aggiornaZonaIndicatore();
         return;
     }
+    preparaProposteTratte();
     const r = tariffaCorrente();
     box.innerHTML = htmlRiepilogo(r) + htmlStatoPercorso();
     if (pannelloCorpo && scrollPannello) setTimeout(() => {
@@ -12578,6 +12701,7 @@
   function calcolaPercorso(opzioni) {
     if (!sel.partenza || !sel.destinazione) return;
     const evitata = opzioni && opzioni.evita ? opzioni.evita : null;
+    const saltate = opzioni && Array.isArray(opzioni.saltaCorse) ? opzioni.saltaCorse : null;
     aggiornaUrl('replace');
     if (typeof TPERRouting === 'undefined') {
       routing.stato = 'errore';
@@ -12650,7 +12774,8 @@
         candidatiP,
         candidatiA,
         dataDaGiornoEOra(routing.giorno, routing.orario),
-        evitata
+        evitata,
+        saltate
       );
     }).then((risultato) => {
       if (richiesta !== routing.richiesta || !risultato) return;
@@ -13048,6 +13173,25 @@
         html += '<span>Arrivo previsto con <b>' + Math.round(info.ultimo / 60) + ' min</b> di ritardo.</span>';
       }
     }
+    // Una corsa sparita dal feed si dice anche senza navigazione: la scheda
+    // del percorso non deve restare muta fino al tocco su «Naviga».
+    if (!navigazione.attiva && routing.esito && Array.isArray(routing.esito.tappe)) {
+      const salta = routing.esito.tappe.filter((tappa) =>
+        tappa && tappa.tipo !== 1 && tappa.tipo !== 2 && (tappa.cancellataLive || tappa.mancanteLive))[0];
+      if (salta) {
+        const dopo = salta.prossimaCorsa || prossimaCorsaStessaLinea(salta);
+        const nomeDopo = dopo && (dopo.nome || varianteOrario(dopo) || dopo.linea);
+        html += '<span><b>Corsa non disponibile:</b> la ' + esc(salta.linea) +
+          ' delle ' + hhmm(salta.partenza) + ' non risulta più in servizio.' +
+          (dopo
+            ? ' La prossima ' + esc(nomeDopo) +
+              (dopo.capolinea ? ' per ' + esc(dopo.capolinea) : '') +
+              ' passa alle ' + esc(hhmm(dopo.orario)) + '.'
+            : ' Non ci sono altre corse oggi.') + '</span>' +
+          (dopo && salta.chiave ? '<button type="button" class="live-azione" data-azione="corsa-successiva"' +
+            ' data-corsa="' + esc(salta.chiave) + '">Cerca la corsa successiva</button>' : '');
+      }
+    }
     // La prima corsa bus porta anche il dato BusOne: la posizione GPS
     // (distanza dalla fermata) e, se HelloBus non è live, il ritardo della
     // corsa esatta. Se l'incrocio non è certo `busOne` è null e non si scrive
@@ -13073,6 +13217,36 @@
     contenitore.innerHTML = tag + '<span class="live-testo">' + html + '</span>';
     contenitore.hidden = false;
     aggiornaBusNav();
+  }
+
+  // La prossima corsa della stessa linea e dello stesso verso dopo quella
+  // cancellata. Il verso conta: su una linea con due direzioni il solo numero
+  // non basta a sapere dove sta andando il bus.
+  function prossimaCorsaStessaLinea(tappa) {
+    const fermata = tappa && fermataPerId(tappa.da);
+    if (!fermata) return null;
+    return VistaPercorso.prossimaCorsaStessaLinea(partenzeDelGiorno(fermata), tappa);
+  }
+
+  // La vista della tratta ha bisogno solo dei dati per la proposta: niente
+  // oggetto `tragitto` intero, che resta nel motore.
+  function preparaProposteTratte() {
+    const tappe = routing.esito && Array.isArray(routing.esito.tappe)
+      ? routing.esito.tappe : [];
+    tappe.forEach((tappa) => {
+      if (!tappa || (!tappa.cancellataLive && !tappa.mancanteLive) ||
+          tappa.tipo === 1 || tappa.tipo === 2) {
+        if (tappa) delete tappa.prossimaCorsa;
+        return;
+      }
+      const prossima = prossimaCorsaStessaLinea(tappa);
+      tappa.prossimaCorsa = prossima ? {
+        linea: prossima.linea,
+        nome: varianteOrario(prossima) || prossima.linea,
+        orario: prossima.orario,
+        capolinea: prossima.capolinea
+      } : null;
+    });
   }
 
   // «Dov'è il mio bus»: una riga nella navigazione e un marker sulla mappa,
@@ -14104,14 +14278,17 @@
     if (f && !eIndirizzo(f)) {
       partenzeDelGiorno(f).forEach((partenza) => {
         const capolinea = fermataPerId(partenza.capolineaId);
-        const linea = varianti && typeof BusOne !== 'undefined' &&
+        // Prima il mapping locale (vale per tutta la giornata), poi BusOne
+        // live per le corse che il mapping non ha riconosciuto.
+        const daOrario = varianteOrario(partenza);
+        const linea = daOrario || (varianti && typeof BusOne !== 'undefined' &&
           typeof BusOne.varianteAllaFermata === 'function'
-          ? (BusOne.varianteAllaFermata(varianti, {
+          ? BusOne.varianteAllaFermata(varianti, {
             linea: partenza.linea,
             targetSec: partenza.orario,
             capolineaId: partenza.capolineaId
-          }) || String(partenza.linea))
-          : String(partenza.linea);
+          })
+          : null) || String(partenza.linea);
         programmati.push({
           linea: linea,
           ora: hhmm(partenza.orario),
@@ -14195,6 +14372,19 @@
         ? ' Prima corsa domani alle <b>' + esc(hhmm(prima.orario)) + '</b> · linea ' + esc(prima.linea) + '.'
         : ' Domani non ci sono corse.') +
       '</div>';
+  }
+
+  // Età leggibile dell'ultimo dato live: minuti per i dati freschi, ore o
+  // giorni quando il feed è fermo da troppo tempo.
+  function etaDato(ts) {
+    const istante = Number(ts);
+    if (!Number.isFinite(istante) || istante <= 0) return '';
+    const minuti = Math.max(0, Math.round((Date.now() - istante) / 60000));
+    if (minuti < 1) return 'ora';
+    if (minuti < 60) return minuti + ' min fa';
+    const ore = Math.floor(minuti / 60);
+    if (ore < 24) return ore + ' h fa';
+    return Math.floor(ore / 24) + ' g fa';
   }
 
   function arriviHTML() {
@@ -14296,6 +14486,7 @@
     };
     // Un solo elenco: la prima riga è già il prossimo bus, senza una card
     // che ripete gli stessi dati.
+    const etaUltimo = etaDato(live.ts);
     const righe = uniti.map((arrivo, indiceRiga) => {
       // Relativo solo per le corse vicine e solo se si guarda oggi: «tra 50
       // min» riferito a un altro giorno non vuol dire niente.
@@ -14322,12 +14513,21 @@
       // due minuti resta un'icona senza testo; numero del bus, orario e
       // ripetizioni della direzione non aggiungono niente.
       const quandoBase = relativo
-        ? (arrivo.minuti <= 0 ? 'ora' : Math.max(1, arrivo.minuti) + ' minuti')
+        ? (arrivo.minuti <= 0
+          ? 'in arrivo adesso'
+          : 'tra ' + Math.max(1, arrivo.minuti) +
+            (arrivo.minuti === 1 ? ' minuto' : ' minuti'))
         : 'alle ' + arrivo.ora;
       const quando = (finestra
-        ? 'tra ' + finestra[0] + ' e ' + finestra[1] + ' minuti'
+        ? (finestra[0] <= 0
+          ? 'entro ' + finestra[1] + (finestra[1] === 1 ? ' minuto' : ' minuti')
+          : 'tra ' + finestra[0] + ' e ' + finestra[1] +
+            (finestra[1] === 1 ? ' minuto' : ' minuti'))
         : quandoBase) + (nonVisto ? ', non ancora visto' : '');
-      const nota = nonVisto ? 'Non ancora visto' : (arrivo.tipo === 'live' ? 'Tempo reale' : '');
+      const nota = nonVisto ? 'Previsto · non ancora visto'
+        : (arrivo.tipo === 'live'
+          ? 'In tempo reale' + (etaUltimo ? ' · ' + etaUltimo : '')
+          : 'Previsto');
       const pedana = arrivo.pedana === true;
       const infoBase = perBase.get(base);
       const direzioni = infoBase && infoBase.direzioni ? infoBase.direzioni : [];
@@ -14350,7 +14550,8 @@
         ' data-last-seen="' + (arrivo.lastSeen ? esc(arrivo.lastSeen) : '') + '"' +
         ' data-source="' + esc(arrivo.source) + '"' +
         ' aria-label="Linea ' + esc(arrivo.linea) + ', ' + esc(quando) +
-        (arrivo.destinazione ? ', direzione ' + esc(arrivo.destinazione) : '') +
+        ', ' + (arrivo.tipo === 'live' ? 'tempo reale' : 'orario previsto') +
+        (meta ? ', direzione ' + esc(meta) : '') +
         (pedana ? ', con pedana' : '') + '">' +
         '<span class="arrivo-mezzo">' + Icone.svg(infoBase && (infoBase.tipo === 1 || infoBase.tipo === 2) ? 'train-front' : 'bus-front', 20) + '</span>' +
         '<span class="badge-linea"' + colore + '>' + esc(arrivo.linea) + '</span>' +
@@ -14384,6 +14585,47 @@
    * Orari programmati della giornata (GTFS)
    * ------------------------------------------------------------------ */
   const orariGiorno = { chiave: null, elenco: [], linea: null, pedana: false };
+
+  // Le varianti BusOne valgono tutto il giorno, non solo per le corse che il
+  // feed live sta seguendo. Il file è piccolo e si carica una volta sola.
+  let variantiOrari = null;
+  let variantiOrariCaricamento = null;
+  function caricaVariantiOrari() {
+    if (variantiOrariCaricamento) return variantiOrariCaricamento;
+    variantiOrariCaricamento = fetch(URL_VARIANTI, { cache: 'default' })
+      .then((risposta) => risposta.ok ? risposta.json() : null)
+      .then((dati) => {
+        // `chiavi` è il formato stabile; `varianti` resta solo per leggere un
+        // file vecchio durante un aggiornamento.
+        variantiOrari = {
+          chiavi: dati && dati.chiavi && typeof dati.chiavi === 'object' ? dati.chiavi : {},
+          indici: dati && dati.varianti && typeof dati.varianti === 'object' ? dati.varianti : {}
+        };
+        if (vistaAttiva === 'orari') renderLive();
+        else if (vistaAttiva === 'percorso' && !(sel.partenza && sel.destinazione)) renderPercorso();
+        return variantiOrari;
+      })
+      .catch(() => {
+        variantiOrari = { chiavi: {}, indici: {} };
+        return variantiOrari;
+      });
+    return variantiOrariCaricamento;
+  }
+
+  function varianteOrario(partenza) {
+    if (!partenza) return null;
+    if (partenza.variante) return partenza.variante;
+    if (!variantiOrari) return null;
+    if (partenza.chiave && variantiOrari.chiavi) {
+      const stabile = variantiOrari.chiavi[partenza.chiave];
+      if (stabile) return stabile;
+    }
+    // Fallback per un file vecchio, non ancora rigenerato con le chiavi.
+    if (partenza.indice != null && variantiOrari.indici) {
+      return variantiOrari.indici[String(partenza.indice)] || null;
+    }
+    return null;
+  }
 
   function partenzeDelGiorno(f) {
     if (!f || eIndirizzo(f)) return [];
@@ -14614,11 +14856,18 @@
       html += '<div class="box">Scegli una fermata.</div>';
     } else {
       // Orari e linee stanno nella stessa scheda: niente tab, si scorre.
+      const etaUltimo = etaDato(live.ts);
+      const fonteHTML = '<p class="fonte-riga" role="note">' +
+        '<b>In tempo reale</b>: posizione del bus. ' +
+        '<b>Previsto</b>: orario di tabella. ' +
+        '<span class="fonte-eta">Ultimo dato: ' + esc(etaUltimo || 'nessuno') + '.</span> ' +
+        (aggiornato ? 'Dati del ' + esc(dataEstesa(aggiornato)) + '. ' : '') +
+        'Se BusOne non riconosce la variante, resta la linea base.</p>';
       let pannelloOrari;
       if (live.stato === 'senza-linee' || live.stato === 'non-gestita') {
-        pannelloOrari = '<div class="box">Solo orari programmati.</div>' + arriviHTML();
+        pannelloOrari = '<div class="box">Solo orari programmati.</div>' + fonteHTML + arriviHTML();
       } else {
-        pannelloOrari = '';
+        pannelloOrari = fonteHTML;
         if (!mappaAdesso()) {
           pannelloOrari += '<div class="box">Orari programmati per ' +
             esc(giornoMappa() === oggiISO() ? 'oggi' : dataEstesa(giornoMappa())) +
@@ -14633,6 +14882,10 @@
             : 'Avviso: ' + esc(live.avvisa.linea) + ' alle ' + esc(live.avvisa.ora)) + '</div>';
         }
         // Un solo elenco: prima le corse reali, poi quelle programmate.
+        if (live.stato === 'errore' && live.ts && live.items.length) {
+          pannelloOrari += '<div class="box box-offline" role="status">Senza rete: mostro l\'ultimo dato salvato alle ' +
+            esc(hhmmDaSecondi(secondiDelGiorno(new Date(live.ts)))) + '.</div>';
+        }
         pannelloOrari += arriviHTML() || '<div class="box">Nessun passaggio.</div>';
       }
       pannelloOrari += htmlAccessibilitaFermata(fermata);
@@ -16739,7 +16992,7 @@
       pushMenu.addEventListener('change', async (evento) => {
         if (!window.Push) return;
         if (evento.target.checked) {
-          const esito = await Push.attiva();
+          const esito = await Push.attiva(silenzioPush());
           if (esito.esito !== 'ok') {
             evento.target.checked = false;
             const messaggi = {
@@ -16772,6 +17025,27 @@
     }
     const pushProva = $('menu-push-prova');
     if (pushProva) pushProva.addEventListener('click', provaNotificaPush);
+    const silenzioDa = $('menu-push-silenzio-da');
+    const silenzioA = $('menu-push-silenzio-a');
+    if (silenzioDa && silenzioA) {
+      const aggiornaSilenzio = () => {
+        const da = silenzioDa.value;
+        const a = silenzioA.value;
+        if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(da) || !/^([01]\d|2[0-3]):[0-5]\d$/.test(a)) {
+          renderNotificheMenu();
+          mostraToast('Scegli due orari validi per il silenzio dei push');
+          return;
+        }
+        const scelte = scriviSilenzioPush({ da: da, a: a });
+        renderNotificheMenu();
+        sincronizzaPush();
+        mostraToast(scelte.da === scelte.a
+          ? 'Silenzio dei push spento'
+          : 'Silenzio dei push: ' + testoFasciaSilenzio(scelte));
+      };
+      silenzioDa.addEventListener('change', aggiornaSilenzio);
+      silenzioA.addEventListener('change', aggiornaSilenzio);
+    }
     // Il menu è sempre a sinistra; il tasto destro torna indietro.
     $('btn-menu').addEventListener('click', apriMenu);
     $('btn-menu-destra').addEventListener('click', tornaIndietro);
@@ -17440,6 +17714,11 @@
           else apriCercaPreferito(slot);
           return;
         }
+        if (azione === 'home-partenza') {
+          const fermata = fermataPerId(pulsante.getAttribute('data-fermata'));
+          if (fermata) apriOrari(fermata);
+          return;
+        }
         if (azione === 'vicinanze') {
           vaiVicino();
           return;
@@ -17476,6 +17755,24 @@
           sel.partenza = fermata;
           impostaInput('partenza');
           apriCerca('destinazione');
+          return;
+        }
+        if (azione === 'corsa-successiva') {
+          const chiave = pulsante.getAttribute('data-corsa');
+          if (!chiave) return;
+          // La linea resta disponibile: si saltano tutte le corse sparite che
+          // il viaggio sta ancora usando, non solo quella del pulsante. Così
+          // due tratte cancellate non si ripropongono a vicenda.
+          const saltate = [chiave];
+          ((routing.esito && routing.esito.tappe) || []).forEach((tappa) => {
+            if (!tappa || tappa.chiave === chiave) return;
+            if (!tappa.cancellataLive && !tappa.mancanteLive) return;
+            saltate.push(tappa.chiave);
+          });
+          routing.modo = 'partenza';
+          routing.chiave = null;
+          routing.avvisoRitardo = 'Cerco il viaggio dopo la corsa cancellata.';
+          calcolaPercorso({ saltaCorse: saltate.filter(Boolean) });
           return;
         }
         if (azione === 'access-live-guasto' || azione === 'access-live-ok') {

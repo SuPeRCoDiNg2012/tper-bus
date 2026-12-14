@@ -513,6 +513,8 @@
   .opzioni{display:flex;flex-direction:column;}
   .opzione-riga{display:grid;grid-template-columns:50px minmax(0,1fr);column-gap:12px;align-items:start;width:100%;border:0;border-top:1px solid var(--bordo);border-radius:0;background:transparent;padding:12px 6px;cursor:pointer;text-align:left;}
   .opzione-riga[aria-current="true"]{background:var(--sup-2);}
+  /* La soluzione scelta non ripete i minuti: niente colonna vuota a sinistra. */
+  .opzione-riga.senza-minuti{grid-template-columns:minmax(0,1fr);}
   .opzione-minuti{display:flex;flex-direction:column;line-height:1;font-variant-numeric:tabular-nums;}
   .opzione-minuti b{font-size:28px;font-weight:700;letter-spacing:-1px;}
   .opzione-minuti span{margin-top:2px;font-size:13px;font-weight:500;color:var(--testo-2);}
@@ -586,6 +588,16 @@
   .corsa-ora{font-size:13px;font-weight:600;font-variant-numeric:tabular-nums;min-width:40px;}
   .corsa-fermata{font-size:13px;overflow-wrap:anywhere;}
   .corsa-info{font-size:13px;color:var(--testo-2);padding-left:49px;}
+  /* Stato della singola corsa: verde se il dato live dice in orario, ambra
+     per il ritardo, rosso per una corsa che non c'è più. */
+  .tratta-stato{display:inline-block;padding:1px 6px;border:1px solid currentColor;border-radius:999px;font-size:11px;font-weight:700;line-height:1.4;vertical-align:1px;}
+  .tratta-stato.ok{color:var(--ok-testo);}
+  .tratta-stato.ritardo,.tratta-stato.stimato{color:var(--attenzione-testo);}
+  .tratta-stato.cancellata{color:var(--rosso-testo);}
+  .tratta-stato.previsto{color:var(--testo-2);}
+  .corsa-proposta{padding-left:49px;font-size:13px;line-height:1.4;color:var(--testo-2);}
+  .corsa-proposta b{font-weight:600;color:var(--testo);}
+  .corsa-proposta .live-azione{display:block;margin-top:4px;}
   /* Accessibilità delle due fermate della tratta: separata dalla pedana, che
      resta l'accessibilità del mezzo. */
   .corsa-access{display:flex;align-items:flex-start;gap:5px;margin:2px 0 0;padding-left:49px;font-size:11px;line-height:1.35;color:var(--testo-2);}
@@ -800,6 +812,7 @@
   .feriale-riga input,.feriale-riga select{min-width:0;border:1px solid var(--bordo-2);border-radius:8px;padding:8px 10px;font:inherit;font-size:13px;background:var(--sup);color:var(--testo);}
   .feriale-riga input{flex:0 0 auto;width:104px;}
   .feriale-riga select{flex:1;}
+  .push-silenzio-campo{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--testo-2);}
   #cerca-voce.in-ascolto{color:var(--rosso-testo);}
   .pref-chips{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;}
   .chip-pref{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 14px;border:0;border-radius:999px;background:var(--campo);color:var(--testo);font-size:13px;font-weight:600;cursor:pointer;max-width:100%;}
@@ -1383,6 +1396,12 @@
 
   /* ---------- Contesto di ricerca: la casa non è un modulo vuoto ---------- */
   .contesto-ricerca{padding:2px 0 var(--sp-3);}
+  .home-partenze{margin:0 0 var(--sp-3);}
+  .home-partenze-lista{display:flex;flex-direction:column;gap:var(--sp-1);}
+  .home-partenza{display:flex;align-items:center;gap:10px;min-height:44px;padding:10px 12px;border:1px solid var(--bordo);border-radius:12px;background:var(--sup-2);color:inherit;font:inherit;text-align:left;cursor:pointer;}
+  .home-partenza-luogo{font-size:14px;font-weight:650;letter-spacing:-.01em;}
+  .home-partenza-corse{display:flex;gap:8px;margin-left:auto;font-size:13px;color:var(--testo-2);font-variant-numeric:tabular-nums;}
+  .home-partenza-corsa b{color:var(--testo);font-weight:700;}
   .contesto-ricerca h2{font-size:16px;font-weight:650;letter-spacing:-.3px;margin:0 0 var(--sp-3);color:var(--testo);}
   /* Il viaggio di ogni mattina: una card sola, in cima alla home. */
   .rituale{position:relative;display:flex;flex-direction:column;gap:8px;margin:0 0 12px;padding:13px 14px;border:1px solid var(--bordo);border-radius:var(--r-card);background:linear-gradient(135deg,var(--sup-2),var(--sup));overflow:hidden;}
@@ -1494,6 +1513,10 @@
   .arrivo-dest{display:flex;flex-direction:column;gap:1px;min-width:0;}
   .arrivo .arrivo-meta{font-size:13px;font-weight:500;line-height:1.2;color:var(--testo);}
   .arrivo-nota{display:block;font-size:13px;line-height:1.25;color:var(--testo-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .fonte-riga{margin:0 0 var(--sp-2);font-size:12px;line-height:1.4;color:var(--testo-2);}
+  .fonte-riga b{font-weight:650;color:var(--testo);}
+  .fonte-eta{color:var(--testo);font-weight:600;font-variant-numeric:tabular-nums;}
+  .box-offline{margin:0 0 var(--sp-2);font-size:13px;color:var(--testo-2);}
   .arrivo-tempo{display:flex;flex-direction:column;align-items:flex-end;justify-content:center;min-width:44px;font-size:20px;line-height:1;font-weight:600;letter-spacing:-.4px;}
   .arrivo-tempo .unita{display:block;margin:3px 0 0;font-size:11px;font-weight:500;line-height:1.2;}
   .arrivo-tempo .arrivo-alle{font-size:16px;font-weight:500;letter-spacing:-.2px;color:var(--testo);}
@@ -1951,6 +1974,12 @@
       <span class="interruttore"><input type="checkbox" id="menu-push-ritardi"><span class="binario"></span></span>
     </label>
     <p class="menu-nota-notifiche" id="menu-push-ritardi-nota" hidden>Un avviso quando il bus è in ritardo di almeno 2 minuti.</p>
+    <div class="menu-sezione" id="menu-push-silenzio-sezione" hidden>Silenzio dei push</div>
+    <div class="feriale-riga push-silenzio-riga" id="menu-push-silenzio" hidden>
+      <label class="push-silenzio-campo" for="menu-push-silenzio-da"><span>Da</span><input id="menu-push-silenzio-da" type="time" step="300" value="23:00" aria-label="Inizio del silenzio dei push"></label>
+      <label class="push-silenzio-campo" for="menu-push-silenzio-a"><span>A</span><input id="menu-push-silenzio-a" type="time" step="300" value="06:00" aria-label="Fine del silenzio dei push"></label>
+    </div>
+    <p class="menu-nota-notifiche" id="menu-push-silenzio-nota" hidden>I push automatici tacciono dalle 23:00 alle 06:00. L'ultima corsa e il promemoria feriale arrivano lo stesso.</p>
     <div class="menu-sezione">Promemoria feriale</div>
     <label class="voce-menu" for="menu-feriale">
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>

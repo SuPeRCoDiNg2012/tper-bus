@@ -16,6 +16,7 @@ let controllaGuardia;
 let guardiaPrioritaria;
 let limiteGuardia;
 let normalizzaPromemoria;
+let normalizzaSilenzio;
 let svuotaCache;
 let cancellataBus;
 let cancellataTreno;
@@ -106,6 +107,7 @@ test.before(async () => {
   guardiaPrioritaria = modulo.guardiaPrioritaria;
   limiteGuardia = modulo.limiteGuardia;
   normalizzaPromemoria = modulo.normalizzaPromemoria;
+  normalizzaSilenzio = modulo.normalizzaSilenzio;
   svuotaCache = modulo.svuotaCache;
   cancellataBus = modulo.cancellataBus;
   cancellataTreno = modulo.cancellataTreno;
@@ -1140,9 +1142,16 @@ test('normalizzaPreferiti toglie duplicati e valori non validi', () => {
   }), { linee: ['20', '13A', 'N3'], fermate: ['10002'] });
 });
 
-test('la guardia rispetta il silenzio notturno e normalizza i campi live', async () => {
+test('la guardia rispetta il silenzio scelto e normalizza i campi live', async () => {
   const notte = new Date(2026, 10, 29, 3, 30, 0).getTime();
-  assert.equal((await import('../push/worker.js')).inSilenzio(notte, 'guardia-uscita-x'), true);
+  const sera = new Date(2026, 10, 29, 21, 0, 0).getTime();
+  const { inSilenzio } = await import('../push/worker.js');
+  assert.equal(inSilenzio(notte, 'guardia-uscita-x'), true);
+  assert.equal(inSilenzio(notte, 'guardia-uscita-x', { da: '22:00', a: '07:00' }), true);
+  assert.equal(inSilenzio(sera, 'guardia-uscita-x', { da: '22:00', a: '07:00' }), false);
+  assert.equal(inSilenzio(notte, 'guardia-uscita-x', { da: '09:00', a: '17:00' }), false);
+  assert.equal(inSilenzio(notte, 'guardia-uscita-x', { da: '07:00', a: '07:00' }), false);
+  assert.deepEqual(normalizzaSilenzio({ da: '25:00', a: 'x' }), { da: '23:00', a: '06:00' });
   const normalizzati = normalizzaPromemoria([{
     id: 'g1',
     quando: Date.now() + 60000,
@@ -1181,6 +1190,86 @@ test('la sessione e l’evento arrivano al payload della guardia', () => {
   assert.equal(normalizzati[0].sessione, 'v1-abc');
   assert.equal(normalizzati[0].evento, 'guardia-cancellazione-25');
   assert.equal(normalizzati[0].indice, 1);
+});
+
+test('il Worker salva la fascia di silenzio scelta e la mostra in /stato', async () => {
+  const { sottoscrizione, env } = await chiaviProva();
+  const id = await idDi(sottoscrizione.endpoint);
+  const kv = kvFinta({});
+  env.PUSH_KV = kv;
+  env.ORIGIN = 'https://app.test';
+  const risposta = await Worker.fetch(
+    richiesta({
+      sottoscrizione: sottoscrizione,
+      promemoria: [],
+      preferiti: { linee: [], fermate: [] },
+      silenzio: { da: '22:30', a: '07:15' }
+    }, 'https://app.test', 'promemoria'),
+    env
+  );
+  assert.equal(risposta.status, 200);
+  const record = JSON.parse(kv.mappa.get('sub:' + id));
+  assert.deepEqual(record.silenzio, { da: '22:30', a: '07:15' });
+
+  // Cambiare solo la fascia deve aggiornare il record: l'app manda lo stesso
+  // elenco di promemoria e preferiti, quindi il confronto deve guardare anche
+  // il silenzio.
+  const secondo = await Worker.fetch(
+    richiesta({
+      sottoscrizione: sottoscrizione,
+      promemoria: [],
+      preferiti: { linee: [], fermate: [] },
+      silenzio: { da: '22:00', a: '06:30' }
+    }, 'https://app.test', 'promemoria'),
+    env
+  );
+  assert.equal(secondo.status, 200);
+  assert.deepEqual(JSON.parse(kv.mappa.get('sub:' + id)).silenzio, { da: '22:00', a: '06:30' });
+
+  const stato = await Worker.fetch(
+    richiesta({ sottoscrizione: sottoscrizione }, 'https://app.test', 'stato'),
+    env
+  );
+  assert.equal(stato.status, 200);
+  assert.deepEqual((await stato.json()).silenzio, { da: '22:00', a: '06:30' });
+});
+
+test('il cron scarta i push dentro la fascia di silenzio scelta', async () => {
+  const { sottoscrizione, env } = await chiaviProva();
+  const id = await idDi(sottoscrizione.endpoint);
+  const adesso = new Date(2026, 11, 4, 3, 0, 0).getTime();
+  const record = await recordGuardia(sottoscrizione, {
+    silenzio: { da: '00:00', a: '23:59' },
+    promemoria: [{
+      id: 'bus-silenzio',
+      quando: adesso - 1000,
+      titolo: 'Bus 13 tra 5 min',
+      corpo: 'Casa · 13',
+      fermata: '10002',
+      tag: 'avviso-casa'
+    }]
+  });
+  const kv = kvFinta({
+    ['sub:' + id]: JSON.stringify(record),
+    indice: JSON.stringify({ [id]: adesso - 1000 })
+  });
+  env.PUSH_KV = kv;
+  const adessoOriginale = Date.now;
+  const fetchOriginale = global.fetch;
+  let invii = 0;
+  Date.now = () => adesso;
+  global.fetch = async () => { invii += 1; return new Response('', { status: 201 }); };
+  try {
+    await consegna(env);
+    assert.equal(invii, 0, 'dentro la fascia non deve partire nessun push');
+    const dopo = JSON.parse(kv.mappa.get('sub:' + id));
+    assert.deepEqual(dopo.promemoria, []);
+    assert.deepEqual(dopo.outbox, []);
+    assert.equal(JSON.parse(kv.mappa.get('indice'))[id], undefined);
+  } finally {
+    Date.now = adessoOriginale;
+    global.fetch = fetchOriginale;
+  }
 });
 
 test('accessibilità live: POST salva, GET restituisce senza sottoscrizione', async () => {

@@ -102,6 +102,7 @@ const FILE_DATI = [
   'linee-per-fermata.json',
   'orari.json',
   'orari.json.gz',
+  'varianti-orari.json',
   'tracciati.json',
   'tracciati.json.gz',
   'linee-colori.json',

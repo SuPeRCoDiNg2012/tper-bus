@@ -17,10 +17,26 @@
   // Tetto dell'elenco consegnato al Worker. Con i controlli di ritardo ogni
   // preferito aggiunge una voce: 40 lasciava fuori il promemoria feriale.
   const LIMITE_PROMEMORIA = 48;
+  const SILENZIO_DEFAULT = { da: '23:00', a: '06:00' };
 
   let chiaveCache = null;
   let promemoriaInCoda = [];
   let preferitiInCoda = { linee: [], fermate: [] };
+  let silenzioInCoda = { da: SILENZIO_DEFAULT.da, a: SILENZIO_DEFAULT.a };
+
+  function normalizzaSilenzio(valore) {
+    const scelte = valore && typeof valore === 'object' ? valore : {};
+    const valido = (testo) => /^([01]\d|2[0-3]):[0-5]\d$/.test(String(testo || ''));
+    return {
+      da: valido(scelte.da) ? String(scelte.da) : SILENZIO_DEFAULT.da,
+      a: valido(scelte.a) ? String(scelte.a) : SILENZIO_DEFAULT.a
+    };
+  }
+
+  function minutiDaOrario(testo) {
+    const parti = String(testo || '').split(':');
+    return (Number(parti[0]) || 0) * 60 + (Number(parti[1]) || 0);
+  }
 
   function normalizzaPreferiti(preferiti) {
     const p = preferiti || {};
@@ -119,7 +135,8 @@
     return registrazione.pushManager.getSubscription();
   }
 
-  async function attiva() {
+  async function attiva(silenzio) {
+    if (silenzio) silenzioInCoda = normalizzaSilenzio(silenzio);
     if (!configurato()) return { esito: 'non-configurato' };
     if (!supportato()) return { esito: 'non-supportato' };
     const permesso = await Notification.requestPermission();
@@ -138,7 +155,8 @@
       await chiama('/iscrizione', {
         sottoscrizione: sotto.toJSON(),
         promemoria: promemoriaInCoda,
-        preferiti: preferitiInCoda
+        preferiti: preferitiInCoda,
+        silenzio: silenzioInCoda
       });
     } catch (errore) {
       return { esito: 'errore', dettaglio: String(errore && errore.message ? errore.message : errore) };
@@ -169,7 +187,7 @@
    * l'elenco viene sincronizzato subito, così quello che l'app sa (l'ultima
    * corsa di stasera) arriva anche se poi l'app viene chiusa.
    */
-  async function sincronizza(elenco, preferiti) {
+  async function sincronizza(elenco, preferiti, silenzio) {
     // Si tengono i promemoria più vicini, non i primi arrivati: con i controlli
     // di ritardo in coda, un taglio per ordine di inserimento poteva lasciare
     // fuori proprio quelli di oggi.
@@ -180,6 +198,7 @@
         .slice(0, LIMITE_PROMEMORIA)
       : [];
     preferitiInCoda = normalizzaPreferiti(preferiti || preferitiInCoda);
+    if (silenzio) silenzioInCoda = normalizzaSilenzio(silenzio);
     if (!attivo()) return { esito: 'spento' };
     const sotto = await sottoscrizione();
     if (!sotto) return { esito: 'senza-sottoscrizione' };
@@ -187,7 +206,8 @@
       await chiama('/promemoria', {
         sottoscrizione: sotto.toJSON(),
         promemoria: promemoriaInCoda,
-        preferiti: preferitiInCoda
+        preferiti: preferitiInCoda,
+        silenzio: silenzioInCoda
       });
       return { esito: 'ok', quanti: promemoriaInCoda.length };
     } catch (errore) {
@@ -567,14 +587,19 @@
     }));
   }
 
-  // Silenzio notturno: fra le 23 e le 6 non parte niente, perché un avviso
-  // alle tre sveglia e basta. L'ultima corsa e il promemoria feriale sono
-  // l'eccezione: sono a un'ora scelta (o a mezzanotte) e servono proprio lì.
-  function inSilenzio(quandoMs, tag) {
+  // Silenzio scelto per i push. La stessa regola vive nel Worker: qui serve
+  // mentre l'app calcola i promemoria da consegnare. Ultima corsa e feriale
+  // restano fuori: sono a un'ora scelta dall'utente.
+  function inSilenzio(quandoMs, tag, silenzio) {
     const categoria = String(tag || '');
     if (categoria.indexOf('ultima') === 0 || categoria.indexOf('feriale') === 0) return false;
-    const ora = new Date(Number(quandoMs)).getHours();
-    return ora >= 23 || ora < 6;
+    const scelte = normalizzaSilenzio(silenzio);
+    const da = minutiDaOrario(scelte.da);
+    const a = minutiDaOrario(scelte.a);
+    if (da === a) return false;
+    const data = new Date(Number(quandoMs));
+    const minuto = data.getHours() * 60 + data.getMinutes();
+    return da < a ? minuto >= da && minuto < a : minuto >= da || minuto < a;
   }
 
   // Con il bagnato previsto si esce un po' prima: il cammino dichiarato è
@@ -646,6 +671,7 @@
     pianificaRitardoGuardia: pianificaRitardoGuardia,
     pianificaGuardiePercorso: pianificaGuardiePercorso,
     minutiUscita: minutiUscita,
+    normalizzaSilenzio: normalizzaSilenzio,
     inSilenzio: inSilenzio,
     minutiPioggia: minutiPioggia,
     stato: stato,

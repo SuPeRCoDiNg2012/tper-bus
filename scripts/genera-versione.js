@@ -44,7 +44,7 @@ const FILE_CORE = [
   'treni-corse.json',
   'treni-rt.json'
 ];
-const FILE = FILE_CORE.concat(['avvisi.json', 'accessibilita.json', 'indirizzi.json']);
+const FILE = FILE_CORE.concat(['varianti-orari.json', 'avvisi.json', 'accessibilita.json', 'indirizzi.json']);
 const SCHEMA = 1;
 
 /* ------------------------------------------------------------------ *

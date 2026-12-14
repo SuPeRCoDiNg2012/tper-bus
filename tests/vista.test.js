@@ -348,6 +348,22 @@ test('una variante prevista resta accanto al bus della linea base', () => {
   assert.equal(Vista.chiaveLinea('19/'), '19');
 });
 
+test('la variante programmata dà il nome alla corsa live allo stesso orario', () => {
+  // Il bus è localizzato come 19, ma allo stesso minuto il GTFS conosce la
+  // 19C: la riga deve mostrare la variante, non la linea base.
+  const uniti = Vista.arriviUniti(
+    [{ linea: '19', ora: '08:10', tipo: 'live', bus: '947', pedana: true }],
+    [{ linea: '19C', ora: '08:10', destinazione: 'San Lazzaro' }],
+    8 * 60
+  );
+  assert.equal(uniti.length, 1);
+  assert.equal(uniti[0].linea, '19C');
+  assert.equal(uniti[0].tipo, 'live');
+  assert.equal(uniti[0].bus, '947');
+  assert.equal(uniti[0].pedana, true);
+  assert.equal(uniti[0].destinazione, 'San Lazzaro');
+});
+
 test('gli arrivi scartano le corse già passate', () => {
   const elenco = Vista.arriviUniti([], [
     { linea: '20', ora: '07:55' },
@@ -504,4 +520,58 @@ test('la curva disegna solo con almeno due punti e indica quando uscire', () => 
   assert.match(html, /curva-punto-consigliato/);
   assert.equal(Vista.curvaHTML([{ partenza: 1, arrivo: 2 }]), '');
   assert.equal(Vista.curvaHTML([]), '');
+});
+
+test('ogni tratta mostra il proprio stato live e una corsa cancellata propone la successiva', () => {
+  const tappa = corsa({
+    linea: '20',
+    tipo: 3,
+    da: 'A',
+    a: 'C',
+    partenza: 8 * 3600,
+    arrivo: 8 * 3600 + 1200,
+    capolineaId: 'C',
+    chiave: 'corsa-cancellata',
+    cancellataLive: true,
+    prossimaCorsa: { linea: '20', nome: '20A', orario: 8 * 3600 + 1200, capolinea: 'C' }
+  });
+  const html = Vista.dettaglio(viaggio({}, tappa), (id) => id);
+  assert.match(html, /tratta-stato cancellata[^>]*>Cancellata/);
+  assert.match(html, /La prossima <b>20A<\/b>/);
+  assert.match(html, /passa alle <b>08:20<\/b>/);
+  assert.match(html, /data-azione="corsa-successiva"/);
+  assert.match(html, /data-corsa="corsa-cancellata"/);
+});
+
+test('una tratta in orario e una in ritardo hanno stati distinti', () => {
+  const tappe = [
+    corsa({ linea: '20', tipo: 3, da: 'A', a: 'B', partenza: 8 * 3600, arrivo: 8 * 3600 + 600 }),
+    corsa({ linea: '25', tipo: 3, da: 'B', a: 'C', partenza: 8 * 3600 + 900, arrivo: 8 * 3600 + 1500, attesa: 300 })
+  ];
+  const html = Vista.dettaglio(viaggio({ ritardi: [0, 180], tappe: tappe }), (id) => id);
+  assert.match(html, /tratta-stato ok[^>]*>In orario/);
+  assert.match(html, /tratta-stato ritardo[^>]*>\+3 min/);
+});
+
+test('la prossima corsa di una linea con due direzioni resta nel verso giusto', () => {
+  const tappa = corsa({
+    linea: '20',
+    tipo: 3,
+    da: 'A',
+    partenza: 8 * 3600,
+    capolineaId: 'C'
+  });
+  const partenze = [
+    { linea: '20', orario: 8 * 3600 + 120, capolinea: 'E', capolineaId: 'E' },
+    { linea: '20A', orario: 8 * 3600 + 300, capolinea: 'C', capolineaId: 'C' },
+    { linea: '20', orario: 8 * 3600 + 600, capolinea: 'C', capolineaId: 'C' }
+  ];
+
+  const dopo = Vista.prossimaCorsaStessaLinea(partenze, tappa);
+  assert.ok(dopo);
+  assert.equal(dopo.linea, '20A');
+  assert.equal(dopo.capolineaId, 'C');
+  assert.equal(dopo.orario, 8 * 3600 + 300);
+  // Senza una corsa nello stesso verso non si propone quella opposta.
+  assert.equal(Vista.prossimaCorsaStessaLinea([partenze[0]], tappa), null);
 });

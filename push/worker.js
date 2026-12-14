@@ -100,10 +100,10 @@ const OUTBOX_MAX_TENTATIVI = 5;
 const OUTBOX_ATTESE = [60, 120, 300, 600, 1200]; // secondi
 const INDICE = 'indice';
 const ACCESSIBILITA_KEY = 'accessibilita-live';
-// Silenzio notturno: un avviso alle 3 fa disattivare tutto. L'ultima corsa è
-// l'eccezione, perché a mezzanotte serve.
-const SILENZIO_DA = 23;
-const SILENZIO_A = 6;
+// Silenzio dei push: la fascia è scelta dall'app, questa è solo la default
+// per i telefoni che non l'hanno ancora inviata. L'ultima corsa e il
+// promemoria feriale restano eccezioni: sono a un'ora scelta.
+const SILENZIO_DEFAULT = { da: '23:00', a: '06:00' };
 // Freno locale alle raffiche: 60 richieste al minuto per IP *dentro un isolate*.
 // Misurato: 65 richieste di fila nella produzione hanno passato tutte, perché
 // Cloudflare distribuisce le richieste su isolate diversi e questa mappa non è
@@ -531,26 +531,49 @@ function vapidDi(env) {
   return { chiavePrivata: chiave, chiavePubblica: env.VAPID_PUBLIC, soggetto: env.VAPID_SUBJECT };
 }
 
-/** Ora locale di Bologna: il cron gira in UTC e il silenzio notturno è locale. */
-function oraLocale(ms) {
+/** Minuti dopo la mezzanotte di Bologna: il cron gira in UTC. */
+function minutiLocali(ms) {
   try {
-    const formato = new Intl.DateTimeFormat('it-IT', {
+    const parti = new Intl.DateTimeFormat('it-IT', {
       timeZone: 'Europe/Rome',
       hour: '2-digit',
-      hour12: false
-    });
-    return Number(formato.format(new Date(ms))) % 24;
-  } catch (errore) {
-    return new Date(ms).getUTCHours() + 1;
-  }
+      minute: '2-digit',
+      hourCycle: 'h23'
+    }).formatToParts(new Date(ms));
+    const ora = Number((parti.find((parte) => parte.type === 'hour') || {}).value) % 24;
+    const minuto = Number((parti.find((parte) => parte.type === 'minute') || {}).value);
+    if (Number.isFinite(ora) && Number.isFinite(minuto)) return ora * 60 + minuto;
+  } catch (errore) { /* si usa l'ora UTC, come prima di Intl */ }
+  // Cloudflare esegue in UTC: l'ora locale di Bologna è UTC+1 (ora solare).
+  const data = new Date(ms);
+  return ((data.getUTCHours() + 1) % 24) * 60 + data.getUTCMinutes();
 }
 
-function inSilenzio(ms, tag) {
+function normalizzaSilenzio(valore) {
+  const scelte = valore && typeof valore === 'object' ? valore : {};
+  const valido = (testo) => /^([01]\d|2[0-3]):[0-5]\d$/.test(String(testo || ''));
+  return {
+    da: valido(scelte.da) ? String(scelte.da) : SILENZIO_DEFAULT.da,
+    a: valido(scelte.a) ? String(scelte.a) : SILENZIO_DEFAULT.a
+  };
+}
+
+function minutiDaOrario(testo) {
+  const parti = String(testo || '').split(':');
+  return (Number(parti[0]) || 0) * 60 + (Number(parti[1]) || 0);
+}
+
+function inSilenzio(ms, tag, silenzio) {
   const categoria = String(tag || '');
   // Ultima corsa e promemoria feriale sono a un'ora scelta: si rispettano.
   if (categoria.indexOf('ultima') === 0 || categoria.indexOf('feriale') === 0) return false;
-  const ora = oraLocale(ms);
-  return ora >= SILENZIO_DA || ora < SILENZIO_A;
+  const scelte = normalizzaSilenzio(silenzio);
+  const da = minutiDaOrario(scelte.da);
+  const a = minutiDaOrario(scelte.a);
+  // Una fascia vuota equivale a silenzio spento.
+  if (da === a) return false;
+  const ora = minutiLocali(ms);
+  return da < a ? ora >= da && ora < a : ora >= da || ora < a;
 }
 
 function troppoTaffrico(richiesta) {
@@ -1146,7 +1169,7 @@ async function controllaRitardo(env, id, record, voce, vapid, adesso) {
   const esito = { inviato: false, scaduta: false, ritentare: false };
   if (!voce.fermata || !voce.linea || voce.partenza == null) return esito;
   if (voce.giorno && voce.giorno !== giornoLocale(adesso)) return esito;
-  if (inSilenzio(adesso, voce.tag)) return esito;
+  if (inSilenzio(adesso, voce.tag, record.silenzio)) return esito;
   const giorno = giornoLocale(adesso);
   const stato = record.ritardi && record.ritardi.giorno === giorno
     ? record.ritardi : { giorno: giorno, n: 0 };
@@ -1472,7 +1495,7 @@ async function controllaAvvisi(env, id, record, adesso, vapid, datiAvvisi) {
     if (!globale && !linea && !fermata) continue;
     const tag = 'avviso-' + String(avviso.id || impronta(avviso.titolo || '')).slice(0, 48);
     if (tags[tag]) continue;
-    if (inSilenzio(adesso, tag)) continue;
+    if (inSilenzio(adesso, tag, record.silenzio)) continue;
     let risposta;
     try {
       risposta = await inviaPush({
@@ -1550,7 +1573,7 @@ async function controllaDeviazioni(env, id, record, adesso, vapid, datiDeviazion
     if (!scelta) continue;
     const tag = 'deviazione-' + (await impronta(chiave));
     if (tags[tag]) continue;
-    if (inSilenzio(adesso, tag)) continue;
+    if (inSilenzio(adesso, tag, record.silenzio)) continue;
     let risposta;
     try {
       risposta = await inviaPush({
@@ -1638,7 +1661,7 @@ async function consegna(env) {
       if (spenta) return;
       // In silenzio notturno si scarta invece di rimandare: rinviandolo
       // arriverebbe alle 6 un «Bus 13 tra 5 min» di tre ore prima.
-      if (inSilenzio(adesso, voce.tag)) {
+      if (inSilenzio(adesso, voce.tag, record.silenzio)) {
         scartati += 1;
         return;
       }
@@ -2007,9 +2030,11 @@ export default {
       // le scritture (1.000 al giorno sul piano gratuito) finirebbero in poche
       // ore di app aperta.
       const preferiti = normalizzaPreferiti(corpo.preferiti || (precedente && precedente.preferiti));
+      const silenzio = normalizzaSilenzio(corpo.silenzio || (precedente && precedente.silenzio));
       const uguale = precedente &&
         JSON.stringify(precedente.promemoria || []) === JSON.stringify(promemoria) &&
         JSON.stringify(precedente.preferiti || { linee: [], fermate: [] }) === JSON.stringify(preferiti) &&
+        JSON.stringify(normalizzaSilenzio(precedente.silenzio)) === JSON.stringify(silenzio) &&
         JSON.stringify(precedente.sottoscrizione) === JSON.stringify(corpo.sottoscrizione);
       if (uguale) {
         return json({ id, promemoria: promemoria.length, invariato: true }, 200, env);
@@ -2033,6 +2058,8 @@ export default {
         inviate: precedente ? precedente.inviate || null : null,
         // Preferiti per gli avvisi di servizio: linee e fermate, mai coordinate.
         preferiti: normalizzaPreferiti(corpo.preferiti || (precedente && precedente.preferiti)),
+        // Fascia scelta dall'utente per non ricevere push automatici.
+        silenzio: silenzio,
         avvisiInviate: precedente ? precedente.avvisiInviate || null : null,
         prossimoAvvisi: null
       };
@@ -2060,6 +2087,7 @@ export default {
           ? Object.keys(record.inviate.tags || {}).length : 0,
         promemoria: (record.promemoria || []).length,
         preferiti: normalizzaPreferiti(record.preferiti),
+        silenzio: normalizzaSilenzio(record.silenzio),
         prossimo: prossimaScadenza(record)
       }, 200, env);
     }
@@ -2133,6 +2161,6 @@ export {
   consegna, controllaGuardia, controllaAvvisi, controllaDeviazioni,
   estraiLineeDeviazione, normalizzaPreferiti,
   cancellataBus, cancellataTreno, ritardoBusFeed, ritardoCorsa,
-  ritardoTreno, normalizzaPromemoria, svuotaCache, inSilenzio, secondiDaTesto,
+  ritardoTreno, normalizzaPromemoria, normalizzaSilenzio, svuotaCache, inSilenzio, secondiDaTesto,
   corsaDaIndice, servizioAttivoIndice, baseCorsa, guardiaPrioritaria, limiteGuardia
 };

@@ -15,7 +15,8 @@ const app = fs.readFileSync(path.join(radice, 'app.js'), 'utf8');
 test('gli ID critici cercati dall’app esistono nell’HTML', () => {
   const critici = [
     'menu-push', 'menu-push-nota', 'menu-push-prova', 'menu-push-ritardi',
-    'menu-notifiche-stato', 'menu-mappa-nota', 'menu-mappa-salva', 'menu-mappa-svuota',
+    'menu-push-silenzio', 'menu-push-silenzio-da', 'menu-push-silenzio-a',
+    'menu-push-silenzio-nota', 'menu-notifiche-stato', 'menu-mappa-nota', 'menu-mappa-salva', 'menu-mappa-svuota',
     'mappa-avviso', 'menu-stato-servizio', 'menu-notizie', 'menu-deviazioni', 'zona-indicatore', 'riga-stato',
     'meteo-chip', 'meteo-icona', 'meteo-temp', 'menu-aggiorna-dati', 'menu-aggiorna-dati-nota'
   ];
@@ -40,6 +41,13 @@ test('il pulsante della notifica di prova ha un gestore e un limite', () => {
   assert.match(app, /provaNotificaPush/);
   assert.match(app, /secondiProvaPush/);
   assert.match(app, /K_PUSH_PROVA/);
+});
+
+test('la fascia di silenzio push è salvata e sincronizzata', () => {
+  assert.match(app, /K_PUSH_SILENZIO/);
+  assert.match(app, /Push\.sincronizza\([^;]*silenzioPush\(\)/s);
+  assert.match(app, /menu-push-silenzio-da/);
+  assert.match(app, /menu-push-silenzio-a/);
 });
 
 test('lo stato del servizio non dichiara valido un HelloBus qualsiasi', () => {

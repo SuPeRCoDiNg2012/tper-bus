@@ -158,15 +158,38 @@ test('due corse ravvicinate non diventano due notifiche', () => {
   assert.deepEqual(scelte.map((v) => v.linea), ['94', '13', '20']);
 });
 
-test('il silenzio notturno vale per i bus ma non per ultima corsa e feriale', () => {
+test('il silenzio usa la fascia scelta, anche a cavallo della mezzanotte', () => {
   const notte = new Date(2026, 10, 28, 3, 30, 0).getTime();
   const sera = new Date(2026, 10, 28, 21, 0, 0).getTime();
   const tarda = new Date(2026, 10, 28, 23, 30, 0).getTime();
+  const mattina = new Date(2026, 10, 28, 12, 0, 0).getTime();
+
+  // Senza scelta si usa la default 23:00–06:00.
   assert.equal(push.inSilenzio(notte, 'avviso-casa'), true);
   assert.equal(push.inSilenzio(tarda, 'avviso-casa'), true);
   assert.equal(push.inSilenzio(sera, 'avviso-casa'), false);
-  assert.equal(push.inSilenzio(notte, 'ultima-casa'), false);
-  assert.equal(push.inSilenzio(notte, 'feriale'), false);
+
+  // Una fascia scelta dall'utente può iniziare prima e finire dopo.
+  const notturna = { da: '22:00', a: '07:00' };
+  assert.equal(push.inSilenzio(tarda, 'avviso-casa', notturna), true);
+  assert.equal(push.inSilenzio(notte, 'avviso-casa', notturna), true);
+  assert.equal(push.inSilenzio(sera, 'avviso-casa', notturna), false);
+
+  // La stessa fascia vale anche tutta dentro la giornata.
+  const diurna = { da: '09:00', a: '17:00' };
+  assert.equal(push.inSilenzio(mattina, 'avviso-casa', diurna), true);
+  assert.equal(push.inSilenzio(notte, 'avviso-casa', diurna), false);
+
+  // Due orari uguali spengono il silenzio; i tag scelti restano esclusi.
+  assert.equal(push.inSilenzio(notte, 'avviso-casa', { da: '07:00', a: '07:00' }), false);
+  assert.equal(push.inSilenzio(notte, 'ultima-casa', notturna), false);
+  assert.equal(push.inSilenzio(notte, 'feriale', notturna), false);
+});
+
+test('la fascia di silenzio accetta solo orari validi e ha una default', () => {
+  assert.deepEqual(push.normalizzaSilenzio({ da: '22:15', a: '06:45' }), { da: '22:15', a: '06:45' });
+  assert.deepEqual(push.normalizzaSilenzio({ da: '25:00', a: 'x' }), { da: '23:00', a: '06:00' });
+  assert.deepEqual(push.normalizzaSilenzio(null), { da: '23:00', a: '06:00' });
 });
 
 test('con il bagnato previsto si esce quattro minuti prima', () => {
