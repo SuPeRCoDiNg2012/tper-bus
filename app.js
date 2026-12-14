@@ -167,6 +167,18 @@
   const voceNavigazione = { ultimo: null };
   let coloriLinee = {};
   let aggiornato = null;
+  // Oltre tre giorni senza aggiornamento il dato non è più affidabile per gli
+  // orari: l'avviso resta, senza contare i giorni.
+  const GIORNI_DATI_VECCHI = 3;
+
+  function giorniDa(iso) {
+    const parti = String(iso || '').split('-').map(Number);
+    if (parti.length !== 3 || !parti[0] || !parti[1] || !parti[2]) return null;
+    const quando = Date.UTC(parti[0], parti[1] - 1, parti[2]);
+    const oggi = new Date();
+    const adesso = Date.UTC(oggi.getFullYear(), oggi.getMonth(), oggi.getDate());
+    return Math.round((adesso - quando) / 86400000);
+  }
 
   const sel = { partenza: null, destinazione: null };
   // Riconoscimento vocale in corso: chiudere la ricerca deve fermare il microfono.
@@ -6116,6 +6128,8 @@
     const testo = (query || '').trim();
     suggerimenti.campo = campo;
     suggerimenti.query = testo;
+    const preferitiCerca = $('cerca-preferiti');
+    if (preferitiCerca) preferitiCerca.hidden = testo.length > 0;
     suggerimenti.indirizzi = [];
     suggerimenti.errore = false;
     suggerimenti.caricamento = false;
@@ -10112,7 +10126,17 @@
     if (scrollCorpo) bloccoScrollPannello = true;
     impostaContesto(tratta ? 'viaggio' : 'ricerca');
     vista.innerHTML = tratta
-      ? '<div class="viaggio-quando">' +
+      ? '<div class="gm-testa">' +
+        '<h2>Trasporto pubblico</h2>' +
+        '<div class="gm-testa-azioni">' +
+        '<button type="button" class="gm-tondo" data-azione="filtri-viaggio" aria-label="Filtra e cambia data e ora">' +
+        '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h10M18 18h2"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="16" cy="18" r="2"/></svg></button>' +
+        '<button type="button" class="gm-tondo" data-azione="condividi-eta" aria-label="Condividi percorso, data e ora">' +
+        '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 13.5 6.8 4M15.4 6.5l-6.8 4"/></svg></button>' +
+        '<button type="button" class="gm-tondo" data-azione="chiudi-vista" aria-label="Riduci il pannello">' +
+        '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button>' +
+        '</div></div>' +
+        '<div class="viaggio-quando">' +
         '<button type="button" class="quando-btn" id="btn-quando" aria-expanded="' + (quandoAperto ? 'true' : 'false') + '">' +
         ICONA_OROLOGIO + '<span>' + esc(quandoEtichetta()) + '</span>' + ICONA_GIU + '</button>' +
         '<button type="button" class="icona" data-azione="inverti" aria-label="Inverti e pianifica il ritorno">' + ICONA_SCAMBIA + '</button>' +
@@ -11122,13 +11146,20 @@
     document.title = (sel.partenza && sel.destinazione)
       ? nomeLuogo(sel.partenza) + ' → ' + nomeLuogo(sel.destinazione) + ' · Muovi Bologna'
       : 'Muovi Bologna';
+    const categorie = $('categorie-mappa');
+    if (categorie) {
+      categorie.hidden = haPercorso || vistaAttiva !== 'percorso' || navigazione.attiva;
+    }
     const piede = $('drawer-aggiornato');
     if (piede) {
       const [anno, mese, giorno] = String(aggiornato || '').split('-');
-      // Il «non ufficiale» è già nella riga sopra: qui resta solo la data
-      // dei dati, senza ripetere ogni volta quanti giorni sono passati.
-      piede.textContent = anno ? 'Dati al ' + giorno + '/' + mese + '/' + anno : 'Dati locali';
-      piede.classList.remove('dati-vecchi');
+      const passati = giorniDa(aggiornato);
+      const vecchi = passati != null && passati > GIORNI_DATI_VECCHI;
+      // Il «non ufficiale» è già nella riga sopra: qui resta la data dei dati
+      // e un avviso esplicito quando sono vecchi, senza conteggio dei giorni.
+      piede.textContent = (anno ? 'Dati al ' + giorno + '/' + mese + '/' + anno : 'Dati locali') +
+        (vecchi ? ' · dati non aggiornati' : '');
+      piede.classList.toggle('dati-vecchi', !!vecchi);
     }
     aggiornaVisibilitaFermate();
   }
@@ -16992,6 +17023,19 @@
     });
     $('menu-posizione').addEventListener('click', () => { chiudiMenu(); posizioneComePartenza(); });
     $('menu-impostazioni').addEventListener('click', apriImpostazioni);
+    const profileApri = $('profilo-menu');
+    if (profileApri) profileApri.addEventListener('click', apriImpostazioni);
+    const profileGestisci = $('profilo-gestisci');
+    if (profileGestisci) profileGestisci.addEventListener('click', apriImpostazioni);
+    const categorieMappa = $('categorie-mappa');
+    if (categorieMappa) categorieMappa.addEventListener('click', (evento) => {
+      const chip = evento.target.closest('[data-categoria]');
+      if (!chip) return;
+      const categoria = chip.getAttribute('data-categoria');
+      if (categoria === 'fermate') apriCerca('destinazione');
+      if (categoria === 'preferiti') apriMenu();
+      if (categoria === 'vicino') vaiVicino();
+    });
     $('impostazioni-indietro').addEventListener('click', () => { chiudiImpostazioni(); apriMenu(); });
     $('impostazioni-chiudi').addEventListener('click', chiudiImpostazioni);
     $('menu-onboarding').addEventListener('click', () => {
@@ -17288,6 +17332,15 @@
       }
     });
     $('cerca-indietro').addEventListener('click', chiudiOverlay);
+    const cercaPreferiti = $('cerca-preferiti');
+    if (cercaPreferiti) cercaPreferiti.addEventListener('click', (evento) => {
+      const chip = evento.target.closest('[data-cerca-pref]');
+      if (!chip) return;
+      const slot = chip.getAttribute('data-cerca-pref');
+      const scelto = preferitiValidi().find((voce) => voce.slot === slot);
+      if (scelto) selezionaFermata(campoAttivo || 'destinazione', scelto.luogo);
+      else apriCercaPreferito(slot);
+    });
     // ---- Ricerca a voce ----
     // Web Speech API del browser: dove non c'è, il pulsante resta nascosto e
     // non si chiede nessun permesso. L'audio lo elabora il servizio del
@@ -17621,6 +17674,19 @@
         if (azione === 'cerca') {
           if (!sel.destinazione) apriCerca(sel.partenza ? 'destinazione' : 'partenza');
           else { routing.chiave = null; impostaSheet('meta'); calcolaPercorso(); }
+        }
+        if (azione === 'filtri-viaggio') {
+          quandoAperto = true;
+          renderPercorso();
+          const corpo = $('sheet-corpo');
+          if (corpo) corpo.scrollTop = 0;
+          return;
+        }
+        if (azione === 'chiudi-vista') {
+          quandoAperto = false;
+          renderPercorso();
+          impostaSheet('peek');
+          return;
         }
         if (azione === 'cerca-altro') {
           apriCerca(sel.partenza ? 'destinazione' : 'partenza');
