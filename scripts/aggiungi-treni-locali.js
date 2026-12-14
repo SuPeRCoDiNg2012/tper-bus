@@ -47,8 +47,8 @@ const TESTO = indiceTesto >= 0 && ARGS[indiceTesto + 1] ? ARGS[indiceTesto + 1] 
 const VALIDITA = periodiValidita.periodi.S2A;
 const LINEA = 'S2A';
 const FESTIVITA = [
-  20251225, 20251226, 20260101, 20260106, 20260405, 20260406,
-  20260425, 20260501, 20260602, 20260815, 20261101, 20261208
+  20261225, 20261226, 20270101, 20270106, 20270328, 20270329,
+  20270425, 20270501, 20270602, 20270815, 20271101, 20271208
 ];
 
 const STAZIONI = [
@@ -108,10 +108,14 @@ function estraiTesto() {
 
 function nomeFermata(riga) {
   const testo = riga.trimStart();
+  // Nel PDF alcune fermate perdono lo spazio (CasalecchioGaribaldi):
+  // si confronta il nome senza spazi e si controlla che dopo inizi l'orario.
+  const compatto = testo.replace(/\s+/g, '');
   for (const stazione of STAZIONI) {
-    if (!testo.startsWith(stazione.nome)) continue;
-    const resto = testo.slice(stazione.nome.length);
-    if (!resto || /^\s/.test(resto)) return stazione.nome;
+    const nome = stazione.nome.replace(/\s+/g, '');
+    if (!compatto.startsWith(nome)) continue;
+    const resto = compatto.slice(nome.length);
+    if (!resto || /^\d/.test(resto)) return stazione.nome;
   }
   return null;
 }
@@ -142,27 +146,36 @@ function secondiRaw(testo) {
 }
 
 /**
- * Corregge l'unico errore noto dell'estrazione: a volte una nota si attacca
- * all'ora e produce "122:07" al posto di "12:07". La scelta del candidato
- * viene fatta solo se una delle cifre può essere tolta e resta un orario
- * compreso tra i due passaggi vicini; altrimenti la corsa viene scartata.
+ * Corregge gli errori noti dell'estrazione: a volte una cifra di troppo si
+ * attacca all'ora e produce "122:07" o "8:450". Si prova a togliere una cifra
+ * e si tiene solo l'orario compreso tra i due passaggi vicini; altrimenti la
+ * corsa viene scartata.
  */
+function candidatiOrario(testo) {
+  const parti = String(testo || '').split(':');
+  if (parti.length !== 2) return [];
+  const cifre = (parti[0] + parti[1]).replace(/\D/g, '');
+  const candidati = [];
+  for (let i = 0; i < cifre.length; i += 1) {
+    const resto = cifre.slice(0, i) + cifre.slice(i + 1);
+    if (resto.length < 3) continue;
+    const ore = Number(resto.slice(0, -2));
+    const minuti = Number(resto.slice(-2));
+    if (ore > 23 || minuti > 59) continue;
+    const secondi = ore * 3600 + minuti * 60;
+    if (!candidati.includes(secondi)) candidati.push(secondi);
+  }
+  return candidati;
+}
+
 function interpretaTempi(passaggi, etichetta) {
   const risultati = passaggi.map((p) => ({ ...p, ore: p.raw.ore, minuti: p.raw.minuti }));
   for (let i = 0; i < risultati.length; i += 1) {
     const voce = risultati[i];
     if (voce.ore <= 23 && voce.minuti <= 59) continue;
-    if (voce.minuti > 59) errore(etichetta + ': minuti non validi in ' + voce.testo);
-    const cifre = String(voce.ore);
-    const candidati = [];
-    for (let k = 0; k < cifre.length; k += 1) {
-      const ore = Number(cifre.slice(0, k) + cifre.slice(k + 1));
-      if (ore <= 23 && !candidati.includes(ore)) candidati.push(ore);
-    }
     const precedente = risultati[i - 1] ? risultati[i - 1].ore * 3600 + risultati[i - 1].minuti * 60 : -Infinity;
     const successivo = risultati[i + 1] ? risultati[i + 1].ore * 3600 + risultati[i + 1].minuti * 60 : Infinity;
-    const validi = candidati
-      .map((ore) => ore * 3600 + voce.minuti * 60)
+    const validi = candidatiOrario(voce.testo)
       .filter((sec) => sec > precedente && sec < successivo);
     if (!validi.length) errore(etichetta + ': orario non interpretabile "' + voce.testo + '"');
     const scelto = validi.sort((a, b) => a - b)[0];
@@ -178,14 +191,14 @@ function serviziPer(nota, tipo) {
   if (nota === 0) return [[63, VALIDITA.inizio, VALIDITA.fine]];
   if (nota === 1) {
     return [
-      [63, VALIDITA.inizio, 20260801],
-      [63, 20260831, VALIDITA.fine]
+      [63, VALIDITA.inizio, 20270801],
+      [63, 20270831, VALIDITA.fine]
     ];
   }
   if (nota === 2) {
     return [
-      [63, VALIDITA.inizio, 20260613],
-      [63, 20260914, VALIDITA.fine]
+      [63, VALIDITA.inizio, 20270612],
+      [63, 20270913, VALIDITA.fine]
     ];
   }
   if (nota === 3) return null; // periodicità estiva con sabati soppressi: non importata
@@ -238,7 +251,7 @@ function righePerFermata(righe, ordine, lato) {
 }
 
 function tempiDaRiga(riga) {
-  return [...riga.matchAll(/\d{1,3}:\d{2}/g)].map((m) => ({ testo: m[0], posizione: m.index, raw: secondiRaw(m[0]) }));
+  return [...riga.matchAll(/\d{1,3}:\d{2,3}/g)].map((m) => ({ testo: m[0], posizione: m.index, raw: secondiRaw(m[0]) }));
 }
 
 function colonnaPerPosizione(posizione, colonne) {
@@ -296,13 +309,19 @@ function leggiFeriali(sezione) {
 
 function leggiFestivi(sezione) {
   const { indice, colonne } = trovaIntestazioni(sezione.righe);
-  const sinistra = [];
-  const destra = [];
-  colonne.forEach((colonna) => (colonna.inizio < 110 ? sinistra : destra).push(colonna));
-  if (sinistra.length !== 5 || destra.length !== 5) errore('colonne festive inattese.');
   const righe = sezione.righe.slice(indice + 1);
-  const mappaSinistra = righePerFermata(righe, NOMI_ANDATA, [0, 110]);
-  const mappaDestra = righePerFermata(righe, NOMI_RITORNO, [110, Infinity]);
+  // La tabella festiva ha due tabelle affiancate. Il confine non è fisso:
+  // dipende dal numero di colonne del PDF, quindi si prende dalla prima
+  // fermata della tabella di ritorno.
+  const primaRitorno = righe.find((riga) => riga.indexOf('Bologna Centrale') >= 0 &&
+    riga.indexOf(NOMI_RITORNO[0]) > 0);
+  const limite = primaRitorno ? primaRitorno.indexOf(NOMI_RITORNO[0]) : 110;
+  if (!(limite > 0)) errore('confine delle tabelle festive non trovato.');
+  const sinistra = colonne.filter((colonna) => colonna.inizio < limite);
+  const destra = colonne.filter((colonna) => colonna.inizio >= limite);
+  if (!sinistra.length || !destra.length) errore('colonne festive inattese.');
+  const mappaSinistra = righePerFermata(righe, NOMI_ANDATA, [0, limite]);
+  const mappaDestra = righePerFermata(righe, NOMI_RITORNO, [limite, Infinity]);
   const corse = [];
   [['andata', sinistra, mappaSinistra], ['ritorno', destra, mappaDestra]].forEach(([direzione, cols, mappa]) => {
     cols.forEach((colonna, indiceColonna) => {
