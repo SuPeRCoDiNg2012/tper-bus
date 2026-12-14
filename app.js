@@ -14070,7 +14070,15 @@
         if (!base || variante === base) return;
         (corsa.fermate || []).forEach((stop) => {
           if (!stop || stop.cancellata || stop.id == null) return;
-          const sec = stop.arrivoSec != null ? stop.arrivoSec : stop.partenzaSec;
+          const previsto = stop.arrivoSec != null ? stop.arrivoSec : stop.partenzaSec;
+          if (previsto == null) return;
+          // BusOne dà l'ora prevista, ritardo compreso. Togliendo il ritardo
+          // si torna all'orario di tabella: una corsa in ritardo non viene
+          // scambiata per quella successiva.
+          const ritardo = stop.ritardo != null ? stop.ritardo : (corsa.ritardo || 0);
+          const sec = typeof BusOne.orarioTabella === 'function'
+            ? BusOne.orarioTabella(previsto, ritardo)
+            : ((previsto - (Number(ritardo) || 0)) % 86400 + 86400) % 86400;
           if (sec == null) return;
           const id = String(stop.id);
           let elenco = perFermata.get(id);

@@ -150,11 +150,17 @@ test('BusOne scarta il GPS vecchio ma tiene il ritardo della corsa', () => {
   assert.equal(trovato.ritardo, 110);
 });
 
-test('BusOne riconosce 19A e 19C nelle corse programmate', () => {
+test('BusOne riporta l\'ora prevista all\'orario di tabella', () => {
+  assert.equal(BusOne.orarioTabella(8 * 3600 + 300, 300), 8 * 3600);
+  assert.equal(BusOne.orarioTabella(60, 120), 86340);
+  assert.equal(BusOne.orarioTabella(8 * 3600, null), 8 * 3600);
+  assert.equal(BusOne.orarioTabella(null, 300), null);
+});
+
+test('BusOne abbina una variante chiara', () => {
   const elenco = [
     { base: '19', variante: '19A', sec: 8 * 3600, capolinea: '100' },
     { base: '19', variante: '19C', sec: 8 * 3600 + 600, capolinea: '100' },
-    { base: '19', variante: '19C', sec: 8 * 3600 + 600, capolinea: '200' },
     { base: '19', variante: '19/', sec: 8 * 3600 + 1200, capolinea: '100' }
   ];
   assert.equal(BusOne.varianteAllaFermata(elenco, {
@@ -164,18 +170,11 @@ test('BusOne riconosce 19A e 19C nelle corse programmate', () => {
     linea: '19', targetSec: 8 * 3600 + 600, capolineaId: '100'
   }), '19C');
   assert.equal(BusOne.varianteAllaFermata(elenco, {
-    linea: '19', targetSec: 8 * 3600 + 600, capolineaId: '200'
-  }), '19C');
-  assert.equal(BusOne.varianteAllaFermata(elenco, {
     linea: '19', targetSec: 8 * 3600 + 1200, capolineaId: '100'
   }), '19/');
-  // Capolinea diverso: nessuna variante inventata.
-  assert.equal(BusOne.varianteAllaFermata(elenco, {
-    linea: '19', targetSec: 8 * 3600 + 600, capolineaId: '999'
-  }), null);
 });
 
-test('BusOne non sceglie una variante quando due passaggi sono sovrapposti', () => {
+test('BusOne lascia la linea base se due varianti sono troppo vicine', () => {
   const elenco = [
     { base: '19', variante: '19A', sec: 8 * 3600, capolinea: '100' },
     { base: '19', variante: '19C', sec: 8 * 3600 + 60, capolinea: '100' }
@@ -183,6 +182,33 @@ test('BusOne non sceglie una variante quando due passaggi sono sovrapposti', () 
   assert.equal(BusOne.varianteAllaFermata(elenco, {
     linea: '19', targetSec: 8 * 3600 + 30, capolineaId: '100'
   }), null);
+});
+
+test('BusOne lascia la linea base se il capolinea non corrisponde', () => {
+  const elenco = [
+    { base: '19', variante: '19C', sec: 8 * 3600 + 600, capolinea: '200' }
+  ];
+  assert.equal(BusOne.varianteAllaFermata(elenco, {
+    linea: '19', targetSec: 8 * 3600 + 600, capolineaId: '100'
+  }), null);
+  // Con il capolinea giusto la variante si può usare.
+  assert.equal(BusOne.varianteAllaFermata(elenco, {
+    linea: '19', targetSec: 8 * 3600 + 600, capolineaId: '200'
+  }), '19C');
+});
+
+test('BusOne non usa una variante troppo lontana dall\'orario di tabella', () => {
+  const elenco = [
+    { base: '19', variante: '19C', sec: 8 * 3600 + 300, capolinea: '100' }
+  ];
+  // Cinque minuti di distanza: può essere la corsa successiva, non questa.
+  assert.equal(BusOne.varianteAllaFermata(elenco, {
+    linea: '19', targetSec: 8 * 3600, capolineaId: '100'
+  }), null);
+  // Un minuto e mezzo è ancora la stessa corsa.
+  assert.equal(BusOne.varianteAllaFermata(elenco, {
+    linea: '19', targetSec: 8 * 3600 + 210, capolineaId: '100'
+  }), '19C');
 });
 
 test('BusOne restituisce anche il ritardo quando il mezzo non ha una posizione', () => {

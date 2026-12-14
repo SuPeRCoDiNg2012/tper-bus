@@ -17,6 +17,12 @@
   const TOLLERANZA = 420;        // secondi fra l'ora TPER e quella BusOne
   const ETA_MASSIMA_VEICOLO = 150; // oltre, quella posizione non è più "adesso"
   const AMBIGUITA = 120;           // due corse più vicine di così non si distinguono
+  // Per il nome della variante serve più prudenza: una corsa in ritardo non
+  // deve prendere il posto di quella successiva. Due minuti bastano per
+  // l'orario previsto, non per un ritardo lungo.
+  const TOLLERANZA_VARIANTE = 120;
+  // Due varianti dentro la stessa finestra non si distinguono: resta la base.
+  const AMBIGUITA_VARIANTE = TOLLERANZA_VARIANTE;
 
   let mappaLinee = null;
   let mappaInCorso = null;
@@ -66,6 +72,15 @@
   function distanzaOraria(a, b) {
     const d = Math.abs(a - b) % 86400;
     return d > 43200 ? 86400 - d : d;
+  }
+
+  // BusOne dà l'ora prevista, ritardo compreso. Togliendo il ritardo si
+  // torna all'orario di tabella, quello che usa l'app per le corse programmate.
+  function orarioTabella(previsto, ritardo) {
+    const p = numero(previsto);
+    if (p == null) return null;
+    const r = numero(ritardo);
+    return ((p - (r == null ? 0 : r)) % 86400 + 86400) % 86400;
   }
 
   function lineaDaRoute(routeId, linee) {
@@ -212,13 +227,13 @@
       if (!voce || chiaveLinea(voce.base) !== base) return;
       if (cap && voce.capolinea && voce.capolinea !== cap) return;
       const scarto = distanzaOraria(voce.sec, target);
-      if (scarto > TOLLERANZA) return;
+      if (scarto > TOLLERANZA_VARIANTE) return;
       if (!migliore || scarto < migliore.scarto) migliore = { voce: voce, scarto: scarto };
     });
     if (!migliore) return null;
     const ambiguo = (elenco || []).some((voce) => voce.variante !== migliore.voce.variante &&
       chiaveLinea(voce.base) === base && (!cap || !voce.capolinea || voce.capolinea === cap) &&
-      distanzaOraria(voce.sec, target) <= migliore.scarto + AMBIGUITA);
+      distanzaOraria(voce.sec, target) <= migliore.scarto + AMBIGUITA_VARIANTE);
     return ambiguo ? null : migliore.voce.variante;
   }
 
@@ -324,6 +339,7 @@
   globale.BusOne = {
     prepara: prepara,
     incrociaDati: incrociaDati,
+    orarioTabella: orarioTabella,
     varianteAllaFermata: varianteAllaFermata,
     indiceVeicoli: indiceVeicoli,
     indiceCorse: indiceCorse,
