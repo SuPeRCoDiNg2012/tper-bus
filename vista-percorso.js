@@ -83,18 +83,24 @@
   /**
    * La prossima corsa della stessa linea e dello stesso verso dopo quella
    * cancellata. Il capolinea è obbligatorio: su una linea con due direzioni
-   * non basta il numero per sapere dove sta andando il bus.
+   * non basta il numero per sapere dove sta andando il mezzo. Per i treni,
+   * quando il dato GTFS c'è, conta anche la linea reale (S1A, S2A…), non solo
+   * la categoria REG/RV mostrata sul badge.
    */
   function prossimaCorsaStessaLinea(partenze, tappa) {
-    if (!tappa || tappa.tipo === 1 || tappa.tipo === 2) return null;
+    if (!tappa) return null;
     const base = chiaveLinea(tappa.linea);
     const capolinea = tappa.capolineaId == null ? '' : String(tappa.capolineaId);
     const partenza = Number(tappa.partenza);
+    const lineaGtfs = tappa.tipo === 1 || tappa.tipo === 2
+      ? String(tappa.lineaGtfs == null ? '' : tappa.lineaGtfs).trim().toUpperCase() : '';
     if (!base || !capolinea || !Number.isFinite(partenza)) return null;
     return (partenze || [])
       .filter((corsa) => {
         if (!corsa || chiaveLinea(corsa.linea) !== base) return false;
         if (corsa.capolineaId == null || String(corsa.capolineaId) !== capolinea) return false;
+        if (lineaGtfs && corsa.lineaGtfs != null &&
+            String(corsa.lineaGtfs).trim().toUpperCase() !== lineaGtfs) return false;
         return Number(corsa.orario) > partenza + 60;
       })
       .sort((a, b) => Number(a.orario) - Number(b.orario))[0] || null;
@@ -398,8 +404,9 @@
     return '';
   }
 
-  // Stato della singola corsa. Il dato live vince sulla stima storica; senza
-  // dati non si inventa un «in orario». La cancellazione è sempre esplicita.
+  // Stato della singola corsa. «In orario» richiede un dato live: un orario
+  // solo programmato non è una promessa sull'arrivo. La stima storica resta
+  // separata e dichiarata come tale; la cancellazione è sempre esplicita.
   function statoTrattaHTML(e, indice, tappa) {
     if (tappa && tappa.cancellataLive) {
       return '<span class="tratta-stato cancellata">Cancellata</span>';
@@ -408,23 +415,60 @@
       return '<span class="tratta-stato cancellata">Non disponibile</span>';
     }
     const live = e && e.ritardi ? e.ritardi[indice] : null;
-    const stima = live == null && e && e.ritardiStimati ? e.ritardiStimati[indice] : null;
-    const scarto = live != null ? live : stima;
-    if (scarto == null) return '<span class="tratta-stato previsto">Orario previsto</span>';
-    if (Math.abs(scarto) < 120) return '<span class="tratta-stato ok">In orario</span>';
-    const segno = scarto > 0 ? '+' : '−';
-    return '<span class="tratta-stato ' + (live == null ? 'stimato' : 'ritardo') + '">' +
-      segno + Math.round(Math.abs(scarto) / 60) + ' min' +
-      (live == null ? ' stimati' : '') + '</span>';
+    // Solo un booleano esplicito vale: un valore vero per caso non basta.
+    const liveValido = live != null && !!tappa && tappa.datoLive === true;
+    const stima = liveValido ? null : (e && e.ritardiStimati ? e.ritardiStimati[indice] : null);
+    if (!liveValido) {
+      if (stima == null || Math.abs(stima) < 120) {
+        return '<span class="tratta-stato previsto">Orario previsto</span>';
+      }
+      const segnoStima = stima > 0 ? '+' : '−';
+      return '<span class="tratta-stato stimato">' + segnoStima +
+        Math.round(Math.abs(stima) / 60) + ' min stimati</span>';
+    }
+    if (Math.abs(live) < 120) return '<span class="tratta-stato ok">In orario</span>';
+    const segno = live > 0 ? '+' : '−';
+    return '<span class="tratta-stato ritardo">' + segno +
+      Math.round(Math.abs(live) / 60) + ' min</span>';
+  }
+
+  // Riempie la proposta di ogni tratta cancellata. La ricerca degli orari
+  // resta al chiamante: la vista non conosce il giorno scelto dall'app.
+  function preparaProposteTratte(tappe, prossimaDi) {
+    (tappe || []).forEach((tappa) => {
+      if (!tappa || (!tappa.cancellataLive && !tappa.mancanteLive)) {
+        if (tappa) delete tappa.prossimaCorsa;
+        return;
+      }
+      tappa.prossimaCorsa = prossimaDi ? prossimaDi(tappa) : null;
+    });
+  }
+
+  // Chiavi da saltare per «Cerca la successiva»: prima quella premuta, poi
+  // tutte le altre corse cancellate ancora presenti nel viaggio.
+  function chiaviDaSaltare(tappe, chiave) {
+    const saltate = chiave ? [chiave] : [];
+    (tappe || []).forEach((tappa) => {
+      if (!tappa || tappa.chiave === chiave) return;
+      if (!tappa.cancellataLive && !tappa.mancanteLive) return;
+      if (tappa.chiave) saltate.push(tappa.chiave);
+    });
+    return saltate;
   }
 
   // Per una corsa sparita si propone la stessa linea e lo stesso verso. Il
   // pulsante usa la chiave della corsa cancellata, non quella della prossima.
   function propostaTrattaHTML(tappa) {
-    if (!tappa || (!tappa.cancellataLive && !tappa.mancanteLive) ||
-        tappa.tipo === 1 || tappa.tipo === 2) return '';
+    if (!tappa || (!tappa.cancellataLive && !tappa.mancanteLive)) return '';
     const prossima = tappa.prossimaCorsa;
-    if (!prossima) return '<div class="corsa-proposta">Nessun\'altra corsa oggi.</div>';
+    if (!prossima) {
+      // Senza capolinea il verso non è noto: non si può dire né quale sia la
+      // corsa dopo né che non ce ne siano altre.
+      if (tappa.capolineaId == null) {
+        return '<div class="corsa-proposta">Dati insufficienti per la corsa successiva.</div>';
+      }
+      return '<div class="corsa-proposta">Nessun\'altra corsa oggi.</div>';
+    }
     return '<div class="corsa-proposta">La prossima <b>' +
       esc(prossima.nome || prossima.linea) + '</b>' +
       (prossima.capolinea ? ' per ' + esc(prossima.capolinea) : '') +
@@ -721,6 +765,8 @@
     filtraLinea: filtraLinea,
     filtraPedana: filtraPedana,
     prossimaCorsaStessaLinea: prossimaCorsaStessaLinea,
+    preparaProposteTratte: preparaProposteTratte,
+    chiaviDaSaltare: chiaviDaSaltare,
     minutiA: minutiA,
     accessibilitaTrattaHTML: accessibilitaTrattaHTML,
     curvaPunti: curvaPunti,

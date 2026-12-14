@@ -543,14 +543,111 @@ test('ogni tratta mostra il proprio stato live e una corsa cancellata propone la
   assert.match(html, /data-corsa="corsa-cancellata"/);
 });
 
+test('la proposta viene calcolata per ogni tratta cancellata e il pulsante salta tutte le corse sparite', () => {
+  const tappe = [
+    corsa({ linea: '20', tipo: 3, da: 'A', a: 'B', partenza: 8 * 3600, arrivo: 8 * 3600 + 600, chiave: 'prima', cancellataLive: true }),
+    corsa({ linea: '25', tipo: 3, da: 'B', a: 'C', partenza: 8 * 3600 + 900, arrivo: 8 * 3600 + 1500, attesa: 300, chiave: 'seconda', mancanteLive: true }),
+    corsa({ linea: '30', tipo: 3, da: 'C', a: 'D', partenza: 8 * 3600 + 1800, arrivo: 8 * 3600 + 2400, attesa: 300, chiave: 'regolare' })
+  ];
+  const chieste = [];
+  Vista.preparaProposteTratte(tappe, (tappa) => {
+    chieste.push(tappa.chiave);
+    return {
+      linea: tappa.linea,
+      nome: tappa.linea + 'A',
+      orario: tappa.partenza + 600,
+      capolinea: tappa.a
+    };
+  });
+  assert.deepEqual(chieste, ['prima', 'seconda']);
+  assert.equal(tappe[2].prossimaCorsa, undefined);
+
+  const html = Vista.dettaglio(viaggio({ tappe: tappe }), (id) => id);
+  assert.match(html, /La prossima <b>20A<\/b>/);
+  assert.match(html, /La prossima <b>25A<\/b>/);
+  assert.match(html, /data-corsa="prima"/);
+  assert.match(html, /data-corsa="seconda"/);
+  assert.equal((html.match(/data-azione="corsa-successiva"/g) || []).length, 2);
+
+  assert.deepEqual(Vista.chiaviDaSaltare(tappe, 'prima'), ['prima', 'seconda']);
+  assert.deepEqual(Vista.chiaviDaSaltare(tappe, 'seconda'), ['seconda', 'prima']);
+  assert.deepEqual(Vista.chiaviDaSaltare([tappe[2]], 'regolare'), ['regolare']);
+});
+
 test('una tratta in orario e una in ritardo hanno stati distinti', () => {
   const tappe = [
-    corsa({ linea: '20', tipo: 3, da: 'A', a: 'B', partenza: 8 * 3600, arrivo: 8 * 3600 + 600 }),
-    corsa({ linea: '25', tipo: 3, da: 'B', a: 'C', partenza: 8 * 3600 + 900, arrivo: 8 * 3600 + 1500, attesa: 300 })
+    corsa({ linea: '20', tipo: 3, da: 'A', a: 'B', partenza: 8 * 3600, arrivo: 8 * 3600 + 600, datoLive: true }),
+    corsa({ linea: '25', tipo: 3, da: 'B', a: 'C', partenza: 8 * 3600 + 900, arrivo: 8 * 3600 + 1500, attesa: 300, datoLive: true })
   ];
   const html = Vista.dettaglio(viaggio({ ritardi: [0, 180], tappe: tappe }), (id) => id);
   assert.match(html, /tratta-stato ok[^>]*>In orario/);
   assert.match(html, /tratta-stato ritardo[^>]*>\+3 min/);
+});
+
+test('«In orario» compare solo con un dato live, non con l’orario programmato', () => {
+  const live = corsa({
+    linea: '20', tipo: 3, da: 'A', a: 'B',
+    partenza: 8 * 3600, arrivo: 8 * 3600 + 600, datoLive: true
+  });
+  const liveHtml = Vista.dettaglio(viaggio({ ritardi: [0] }, live), (id) => id);
+  assert.match(liveHtml, /tratta-stato ok[^>]*>In orario/);
+
+  const programmata = corsa({
+    linea: '20', tipo: 3, da: 'A', a: 'B',
+    partenza: 8 * 3600, arrivo: 8 * 3600 + 600, datoLive: false
+  });
+  const programmataHtml = Vista.dettaglio(viaggio({ ritardi: [0] }, programmata), (id) => id);
+  assert.match(programmataHtml, /tratta-stato previsto[^>]*>Orario previsto/);
+  assert.doesNotMatch(programmataHtml, /In orario/);
+});
+
+test('un passaggio previsto con uno scarto resta Orario previsto', () => {
+  const programmata = corsa({
+    linea: '20', tipo: 3, da: 'A', a: 'B',
+    partenza: 8 * 3600, arrivo: 8 * 3600 + 600, datoLive: false
+  });
+  const html = Vista.dettaglio(viaggio({ ritardi: [180] }, programmata), (id) => id);
+  assert.match(html, /tratta-stato previsto[^>]*>Orario previsto/);
+  assert.doesNotMatch(html, /In orario|tratta-stato ritardo/);
+});
+
+test('una corsa cancellata propone il treno successivo della stessa linea e verso', () => {
+  const tappa = corsa({
+    linea: 'REG',
+    lineaGtfs: 'S1A',
+    tipo: 2,
+    da: 'TRN011',
+    a: 'TRN001',
+    partenza: 8 * 3600,
+    arrivo: 8 * 3600 + 1200,
+    capolineaId: 'TRN001',
+    chiave: 'treno-cancellato',
+    cancellataLive: true
+  });
+  const partenze = [
+    { linea: 'REG', lineaGtfs: 'S2A', orario: 8 * 3600 + 120, capolineaId: 'TRN001' },
+    { linea: 'REG', lineaGtfs: 'S1A', orario: 8 * 3600 + 180, capolineaId: 'TRN010' },
+    { linea: 'REG', lineaGtfs: 'S1A', orario: 8 * 3600 + 300, capolinea: 'Bologna Centrale', capolineaId: 'TRN001' },
+    { linea: 'REG', lineaGtfs: 'S1A', orario: 8 * 3600 + 600, capolineaId: 'TRN001' }
+  ];
+
+  const dopo = Vista.prossimaCorsaStessaLinea(partenze, tappa);
+  assert.ok(dopo);
+  assert.equal(dopo.orario, 8 * 3600 + 300);
+  assert.equal(dopo.capolineaId, 'TRN001');
+  // Senza capolinea GTFS non si può scegliere il verso: nessuna proposta.
+  assert.equal(Vista.prossimaCorsaStessaLinea(partenze, Object.assign({}, tappa, { capolineaId: null })), null);
+
+  Vista.preparaProposteTratte([tappa], () => ({
+    linea: dopo.linea,
+    nome: dopo.linea,
+    orario: dopo.orario,
+    capolinea: dopo.capolinea
+  }));
+  const html = Vista.dettaglio(viaggio({ tappe: [tappa] }), (id) => id);
+  assert.match(html, /La prossima <b>REG<\/b>/);
+  assert.match(html, /passa alle <b>08:05<\/b>/);
+  assert.match(html, /data-corsa="treno-cancellato"/);
 });
 
 test('la prossima corsa di una linea con due direzioni resta nel verso giusto', () => {

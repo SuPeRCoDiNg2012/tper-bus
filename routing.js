@@ -550,6 +550,9 @@
       const fermataCapolinea = dati.fermate[capolineaCorsa];
       tappe.push({
         linea: ferroviario ? etichettaTreno(info.linea) : info.linea,
+        // Linea GTFS reale: per i treni il badge mostra la categoria (REG),
+        // ma la proposta deve restare sulla stessa linea (per esempio S1A).
+        lineaGtfs: info.linea,
         // Le linee FER (suburbani S1A/S2A: Bologna–Vignola, –Portomaggiore)
         // viaggiano con i titoli a zone, non con la tariffa a km.
         fer: ferroviario && /^s\d/i.test(String(info.linea)),
@@ -669,6 +672,7 @@
       const oggetto = ultima && typeof ultima === 'object';
       elenco.push({
         linea: ferroviario ? etichettaTreno(info.linea) : info.linea,
+        lineaGtfs: info.linea,
         tipo: info.tipo,
         fer: ferroviario && /^s\d/i.test(String(info.linea)),
         orario: corsa.orari[posizione],

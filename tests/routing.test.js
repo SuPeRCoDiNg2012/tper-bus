@@ -154,8 +154,10 @@ test('vietando la linea diretta emerge un percorso alternativo', async () => {
 
   const alternativa = routing.calcola('A', 'C', GIORNO, { maxCambi: 3, vietate: ['L1'] });
   assert.ok(alternativa);
-  // La linea T1 è un treno (tipo 2): in scheda si chiama REG, non col nome GTFS.
+  // La linea T1 è un treno (tipo 2): in scheda si chiama REG, non col nome GTFS,
+  // ma la linea reale resta disponibile per la proposta successiva.
   assert.deepEqual(alternativa.tappe.map((t) => t.linea), ['L2', 'REG']);
+  assert.equal(alternativa.tappe[1].lineaGtfs, 'T1');
   assert.equal(alternativa.cambi, 1);
   assert.equal(alternativa.arrivo, 30000);
 });

@@ -13177,7 +13177,7 @@
     // del percorso non deve restare muta fino al tocco su «Naviga».
     if (!navigazione.attiva && routing.esito && Array.isArray(routing.esito.tappe)) {
       const salta = routing.esito.tappe.filter((tappa) =>
-        tappa && tappa.tipo !== 1 && tappa.tipo !== 2 && (tappa.cancellataLive || tappa.mancanteLive))[0];
+        tappa && (tappa.cancellataLive || tappa.mancanteLive))[0];
       if (salta) {
         const dopo = salta.prossimaCorsa || prossimaCorsaStessaLinea(salta);
         const nomeDopo = dopo && (dopo.nome || varianteOrario(dopo) || dopo.linea);
@@ -13233,14 +13233,9 @@
   function preparaProposteTratte() {
     const tappe = routing.esito && Array.isArray(routing.esito.tappe)
       ? routing.esito.tappe : [];
-    tappe.forEach((tappa) => {
-      if (!tappa || (!tappa.cancellataLive && !tappa.mancanteLive) ||
-          tappa.tipo === 1 || tappa.tipo === 2) {
-        if (tappa) delete tappa.prossimaCorsa;
-        return;
-      }
+    VistaPercorso.preparaProposteTratte(tappe, (tappa) => {
       const prossima = prossimaCorsaStessaLinea(tappa);
-      tappa.prossimaCorsa = prossima ? {
+      return prossima ? {
         linea: prossima.linea,
         nome: varianteOrario(prossima) || prossima.linea,
         orario: prossima.orario,
@@ -13781,11 +13776,13 @@
         // Per i bus l'assenza di una corsa è un indizio, non una sentenza.
         tappa.cancellataLive = !!(trovato && trovato.cancellata);
         tappa.mancanteLive = false;
+        tappa.datoLive = !!(trovato && !trovato.cancellata);
         if (!trovato || trovato.cancellata) return null;
         const scarto = trovato.arrivo != null ? trovato.arrivo : trovato.partenza;
         return scarto == null ? null : Math.round(scarto);
       }
       delete tappa.cancellataLive;
+      tappa.datoLive = false;
       const testo = testi.get(tappa.da + '|' + tappa.linea);
       tappa.lettoLive = !!(testo && !/NON GESTITA/i.test(testo));
       if (!tappa.lettoLive) {
@@ -13797,6 +13794,9 @@
       // La pedana è del mezzo: si annota sulla tappa, non sulla fermata.
       tappa.pedana = trovato && trovato.corsa ? trovato.corsa.pedana : null;
       if (!trovato) return null;
+      // «Previsto» è l'orario di tabella, non un arrivo osservato: non vale
+      // come dato live per lo stato «In orario».
+      tappa.datoLive = trovato.corsa.tipo === 'live';
       return Math.round(trovato.scarto);
     });
     // Una corsa bus già vista che sparisce dal feed per almeno 45 secondi è
@@ -13823,7 +13823,10 @@
       const trovatoPrima = testoPrima && !/NON GESTITA/i.test(testoPrima)
         ? arrivoDellaCorsa(parseHellobus(testoPrima), tappe[0]) : null;
       const livePrima = !!(trovatoPrima && trovatoPrima.corsa.tipo === 'live');
-      if (!livePrima) valori[0] = Math.round(busOneDato.ritardo);
+      if (!livePrima) {
+        valori[0] = Math.round(busOneDato.ritardo);
+        tappe[0].datoLive = true;
+      }
     }
     liveTappe.valori = valori;
     diagnostica.corse = richieste.size;
@@ -17763,12 +17766,8 @@
           // La linea resta disponibile: si saltano tutte le corse sparite che
           // il viaggio sta ancora usando, non solo quella del pulsante. Così
           // due tratte cancellate non si ripropongono a vicenda.
-          const saltate = [chiave];
-          ((routing.esito && routing.esito.tappe) || []).forEach((tappa) => {
-            if (!tappa || tappa.chiave === chiave) return;
-            if (!tappa.cancellataLive && !tappa.mancanteLive) return;
-            saltate.push(tappa.chiave);
-          });
+          const saltate = VistaPercorso.chiaviDaSaltare(
+            routing.esito && routing.esito.tappe, chiave);
           routing.modo = 'partenza';
           routing.chiave = null;
           routing.avvisoRitardo = 'Cerco il viaggio dopo la corsa cancellata.';
