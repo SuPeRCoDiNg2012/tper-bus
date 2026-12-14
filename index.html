@@ -470,21 +470,6 @@
   .riep-affidabilita .affidabilita.media{color:var(--attenzione-testo);}
   .riep-affidabilita .affidabilita.scarsa{color:var(--rosso-testo);}
   .riep-affidabilita .affidabilita.insufficiente{font-weight:500;font-style:italic;}
-  /* Curva delle partenze: dati GTFS reali, disegnata solo quando ci sono
-     almeno due punti. */
-  .curva-slot[hidden]{display:none;}
-  .curva-partenze{margin:10px 0 2px;padding:10px 12px;border:1px solid var(--bordo);border-radius:12px;background:var(--sup);}
-  .curva-testa{display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin-bottom:4px;}
-  .curva-testa h3{margin:0;font-size:13px;font-weight:700;}
-  .curva-testa span{font-size:11px;font-weight:600;color:var(--testo-2);}
-  .curva-svg{display:block;width:100%;height:132px;overflow:visible;}
-  .curva-griglia{stroke:var(--bordo);stroke-width:1;stroke-dasharray:3 3;}
-  .curva-linea{fill:none;stroke:var(--testo);stroke-width:2;stroke-linejoin:round;stroke-linecap:round;}
-  .curva-punto{fill:var(--sup);stroke:var(--testo);stroke-width:1.6;}
-  .curva-punto-consigliato{fill:var(--rosso-testo);stroke:var(--rosso-testo);stroke-width:2;}
-  .curva-etichetta{fill:var(--testo-2);font-size:11px;font-weight:600;font-family:inherit;}
-  .curva-consiglio{margin:6px 0 0;font-size:13px;font-weight:600;line-height:1.35;color:var(--testo);}
-  .curva-nota{margin:4px 0 0;font-size:11px;line-height:1.35;color:var(--testo-2);}
   /* La tratta non è un campo: è la scorciatoia per riaprire i campi quando il
      riepilogo ha già preso il posto della ricerca. Una riga sola, subito sotto
      la durata, così non spinge in basso soluzioni e alternative. */
@@ -520,6 +505,7 @@
   .opzione-minuti span{margin-top:2px;font-size:13px;font-weight:500;color:var(--testo-2);}
   .opzione-corpo{display:flex;flex-direction:column;gap:5px;min-width:0;}
   .opzione-orari{display:flex;align-items:center;flex-wrap:wrap;gap:7px;font-size:16px;font-weight:600;letter-spacing:-.2px;font-variant-numeric:tabular-nums;}
+  .opzione-orari svg{flex:0 0 auto;}
   .opzione-percorso{display:flex;flex-wrap:wrap;align-items:center;gap:4px;}
   .opzione-piedi{display:inline-flex;align-items:center;gap:2px;font-size:13px;font-weight:600;color:var(--testo-2);}
   .opzione-freccia{display:inline-flex;align-items:center;color:var(--testo-2);}
@@ -588,6 +574,7 @@
   .corsa-ora{font-size:13px;font-weight:600;font-variant-numeric:tabular-nums;min-width:40px;}
   .corsa-fermata{font-size:13px;overflow-wrap:anywhere;}
   .corsa-info{font-size:13px;color:var(--testo-2);padding-left:49px;}
+  .corsa-info-extra{margin-top:1px;line-height:1.4;}
   /* Stato della singola corsa: verde se il dato live dice in orario, ambra
      per il ritardo, rosso per una corsa che non c'è più. */
   .tratta-stato{display:inline-block;padding:1px 6px;border:1px solid currentColor;border-radius:999px;font-size:11px;font-weight:700;line-height:1.4;vertical-align:1px;}

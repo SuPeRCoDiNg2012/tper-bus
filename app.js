@@ -10383,7 +10383,6 @@
       zonePercorsoHTML(e, r) +
       (meta ? '<div class="riep-meta">' + esc(meta) + '</div>' : '') +
       htmlAlternative() +
-      '<div id="curva-partenze" class="curva-slot" hidden></div>' +
       htmlAccessibilitaPercorso(e) +
       bigliettoHTML(r) +
       htmlSuggerimenti() +
@@ -10508,6 +10507,9 @@
     const righe = visibili.map((e) => {
       const indice = opzioni.indexOf(e);
       const scelta = indice === scelto;
+      // La prima soluzione è quella scelta dal motore. Il badge non deve
+      // spostarsi quando si apre un'altra riga per leggerne i dettagli.
+      const consigliata = indice === 0;
       const uscita = Math.max(0, e.partenza - (e.camminoIniziale || 0));
       const arrivo = e.arrivo + (e.camminoFinale || 0);
       // Il margine è già calcolato dalla ricerca: qui si mostra, e sotto i due
@@ -10524,7 +10526,7 @@
       // riga rendeva il tabellone più difficile da leggere.
       const affidabilitaHTML = scelta
         ? htmlGiudizioAffidabilita(giudizioAffidabilita(e), { soloDati: true }) : '';
-      const etichettaScelta = scelta
+      const etichettaScelta = consigliata
         ? '<span class="opzione-badge">Consigliata</span>' : '';
       const prima = e.tappe && e.tappe[0];
       const daNome = prima
@@ -10563,7 +10565,7 @@
           (piediSoluzione === 1 ? ' minuto' : ' minuti') : '') +
         (lineeSoluzione.length ? ', ' + lineeSoluzione.join(', poi ') : '') +
         (e.cambi ? ', ' + (e.cambi === 1 ? '1 cambio' : e.cambi + ' cambi') : ', senza cambi') +
-        (scelta ? ', consigliata' : '');
+        (consigliata ? ', consigliata' : '');
       return '<button type="button" class="opzione-riga' + (scelta ? ' senza-minuti' : '') +
         '" data-opzione="' + indice +
         '" aria-label="' + esc(etichettaOpzione) + '" aria-current="' + (scelta ? 'true' : 'false') + '">' +
@@ -10592,7 +10594,8 @@
       (offerta.minuti === 1 ? ' minuto, ' : ' minuti, ') + esc(distanzaBreve(offerta.metri)) + '"' +
       ' aria-current="' + (routing.stato === 'piedi' ? 'true' : 'false') + '">' +
       '<span class="opzione-minuti"><b>' + offerta.minuti + '</b><span>min</span></span>' +
-      '<span class="opzione-corpo"><span class="opzione-orari">A piedi</span>' +
+      '<span class="opzione-corpo"><span class="opzione-orari">' +
+      Icone.svg('footprints', 16) + '<span>A piedi</span></span>' +
       '<span class="opzione-info">' + esc(distanzaBreve(offerta.metri)) + '</span></span></button>';
   }
 
@@ -10606,7 +10609,8 @@
       (offerta.minuti === 1 ? ' minuto, ' : ' minuti, ') + esc(distanzaBreve(offerta.metri)) + '"' +
       ' aria-current="' + (routing.stato === 'bici' ? 'true' : 'false') + '">' +
       '<span class="opzione-minuti"><b>' + offerta.minuti + '</b><span>min</span></span>' +
-      '<span class="opzione-corpo"><span class="opzione-orari">In bici</span>' +
+      '<span class="opzione-corpo"><span class="opzione-orari">' +
+      Icone.svg('bike', 16) + '<span>In bici</span></span>' +
       '<span class="opzione-info">' + esc(distanzaBreve(offerta.metri)) +
       (offerta.stimato ? ' · stima' : '') + '</span></span></button>';
   }
@@ -11351,8 +11355,6 @@
     opzioni: [], aperto: -1, scadenza: null,
     // Recupero su cambio perso: proposta pronta, mai applicata da sola.
     recupero: null, recuperoCaricamento: false, recuperoChiave: null,
-    // Curva «quando mi conviene partire»: punti calcolati dal motore locale.
-    curva: { chiave: null, punti: [], calcolando: false },
     ...leggiQuando()
   };
 
@@ -12617,85 +12619,10 @@
     disegnaTracciato();
     aggiornaScrim();
     aggiornaZonaIndicatore();
-    aggiornaCurvaPartenze();
     // Il risultato può arrivare dopo l'apertura del pannello (o dopo un
     // aggiornamento dati): si porta una volta sola in vista anche da qui,
     // non solo dal percorso appena calcolato.
     portaAlRiepilogo(routing.chiave);
-  }
-
-  // La curva usa il motore locale su più istanti di partenza: sono percorsi
-  // veri, non una proiezione. Si calcola dopo il disegno e si riusa finché
-  // la richiesta non cambia.
-  function aggiornaCurvaPartenze() {
-    const slot = $('curva-partenze');
-    if (!slot) return;
-    const valida = routing.stato === 'ok' && routing.esito && routing.modo === 'partenza' &&
-      routing.esito.tappe && routing.esito.tappe.length &&
-      typeof VistaPercorso !== 'undefined' && typeof VistaPercorso.curvaHTML === 'function' &&
-      typeof TPERRouting !== 'undefined' && typeof TPERRouting.calcola === 'function' &&
-      Array.isArray(routing.candidatiPartenza) && routing.candidatiPartenza.length &&
-      Array.isArray(routing.candidatiDestinazione) && routing.candidatiDestinazione.length;
-    if (!valida) {
-      slot.hidden = true;
-      slot.innerHTML = '';
-      return;
-    }
-    if (routing.curva.chiave === routing.chiave) {
-      if (routing.curva.punti && routing.curva.punti.length) {
-        slot.innerHTML = VistaPercorso.curvaHTML(routing.curva.punti);
-        slot.hidden = !slot.innerHTML;
-      } else {
-        slot.hidden = true;
-      }
-      return;
-    }
-    if (routing.curva.calcolando) return;
-    const chiave = routing.chiave;
-    const richiesta = routing.richiesta;
-    const base = dataDaGiornoEOra(routing.giorno, routing.orario);
-    if (!base || !isFinite(base.getTime())) {
-      slot.hidden = true;
-      return;
-    }
-    const da = routing.candidatiPartenza;
-    const a = routing.candidatiDestinazione;
-    const opzioni = Object.assign({
-      maxCambi: maxCambiPreferito(),
-      camminoMax: camminata * 60,
-      vietate: vietatePer()
-    }, opzioniFermate());
-    routing.curva = { chiave: chiave, punti: [], calcolando: true };
-    const istanti = [];
-    for (let i = 0; i < 6; i += 1) {
-      const quando = new Date(base.getTime() + i * 15 * 60000);
-      if (quando.getDate() !== base.getDate() || quando.getMonth() !== base.getMonth()) break;
-      istanti.push(quando);
-    }
-    (async () => {
-      const punti = [];
-      for (const quando of istanti) {
-        if (richiesta !== routing.richiesta || routing.chiave !== chiave) return;
-        try {
-          const esito = TPERRouting.calcola(da, a, quando, opzioni);
-          if (esito && !esito.errore && Array.isArray(esito.tappe) && esito.tappe.length) {
-            punti.push({
-              partenza: esito.partenza - (esito.camminoIniziale || 0),
-              arrivo: esito.arrivo + (esito.camminoFinale || 0)
-            });
-          }
-        } catch (errore) { /* un punto mancante non inventa la curva */ }
-        const pausa = respira();
-        if (pausa) await pausa;
-      }
-      if (richiesta !== routing.richiesta || routing.chiave !== chiave) return;
-      routing.curva = { chiave: chiave, punti: punti, calcolando: false };
-      const nodo = $('curva-partenze');
-      if (!nodo) return;
-      const html = VistaPercorso.curvaHTML(punti);
-      nodo.innerHTML = html;
-      nodo.hidden = !html;
-    })();
   }
 
   function calcolaPercorso(opzioni) {
@@ -12742,7 +12669,6 @@
     routing.recupero = null;
     routing.recuperoCaricamento = false;
     routing.recuperoChiave = null;
-    routing.curva = { chiave: null, punti: [], calcolando: false };
 
     if (distanza != null && distanza < 400) {
       routing.stato = 'piedi';
@@ -12764,8 +12690,8 @@
     caricaOrari().then(() => {
       if (richiesta !== routing.richiesta) return null;
       preparaCammini();
-      // I candidati servono anche al suggerimento "cammina alla fermata dopo"
-      // e alla curva delle partenze: si calcolano una volta sola.
+      // I candidati servono anche al suggerimento "cammina alla fermata dopo":
+      // si calcolano una volta sola.
       const candidatiP = candidatiPercorso(sel.partenza);
       const candidatiA = candidatiPercorso(sel.destinazione);
       routing.candidatiPartenza = candidatiP;
@@ -13070,8 +12996,8 @@
   function pedanaPercorsoHTML(corsa) {
     if (!corsa) return '';
     if (corsa.pedana === true) return ' · <span class="live-pedana">' + Icone.svg('accessibility', 14) + ' pedana</span>';
-    if (corsa.pedana === false) return ' · senza pedana';
-    return ' · pedana non disponibile';
+    if (corsa.pedana === false) return ' · <span class="pedana-assente">senza pedana</span>';
+    return ' · <span class="pedana-ignota">pedana non dichiarata</span>';
   }
 
   function disegnaLivePercorso() {

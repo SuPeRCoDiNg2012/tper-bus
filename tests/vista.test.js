@@ -491,37 +491,6 @@ test('un guasto live rende rossa la tratta anche se il dato statico è buono', (
   assert.match(html, /ascensore o accesso guasto alla discesa/);
 });
 
-test('la curva tiene solo punti validi, ordina e sceglie l’arrivo più presto', () => {
-  const curva = Vista.curvaPunti([
-    { partenza: 8 * 3600 + 30 * 60, arrivo: 9 * 3600 },
-    { partenza: 8 * 3600 + 10 * 60, arrivo: 9 * 3600 + 5 * 60 },
-    { partenza: 8 * 3600 + 30 * 60, arrivo: 9 * 3600 - 5 * 60 },
-    { partenza: 8 * 3600 + 20 * 60, arrivo: 8 * 3600 + 50 * 60 },
-    { partenza: 'x', arrivo: 9 * 3600 },
-    null
-  ]);
-  assert.deepEqual(curva.punti.map((p) => p.partenza), [8 * 3600 + 10 * 60, 8 * 3600 + 20 * 60, 8 * 3600 + 30 * 60]);
-  assert.equal(curva.consigliata.partenza, 8 * 3600 + 20 * 60);
-  assert.equal(curva.consigliata.arrivo, 8 * 3600 + 50 * 60);
-  // Meno di due punti: nessuna curva inventata.
-  assert.equal(Vista.curvaPunti([{ partenza: 1, arrivo: 2 }]).punti.length, 0);
-  assert.equal(Vista.curvaPunti(null).consigliata, null);
-});
-
-test('la curva disegna solo con almeno due punti e indica quando uscire', () => {
-  const html = Vista.curvaHTML([
-    { partenza: 8 * 3600 + 10 * 60, arrivo: 8 * 3600 + 40 * 60 },
-    { partenza: 8 * 3600 + 20 * 60, arrivo: 8 * 3600 + 35 * 60 },
-    { partenza: 8 * 3600 + 30 * 60, arrivo: 8 * 3600 + 45 * 60 }
-  ]);
-  assert.match(html, /Quando conviene partire/);
-  assert.match(html, /Esci alle 08:20 e arrivi alle 08:35/);
-  assert.match(html, /Orari GTFS, non tempo reale/);
-  assert.match(html, /curva-punto-consigliato/);
-  assert.equal(Vista.curvaHTML([{ partenza: 1, arrivo: 2 }]), '');
-  assert.equal(Vista.curvaHTML([]), '');
-});
-
 test('ogni tratta mostra il proprio stato live e una corsa cancellata propone la successiva', () => {
   const tappa = corsa({
     linea: '20',
