@@ -462,7 +462,7 @@ test('il pannello servizi distingue un HTTP 200 con contenuto non valido', async
   }));
   await page.goto('/');
   await chiudiOnboarding(page);
-  await apriMenu(page);
+  await apriImpostazioni(page);
   await page.locator('#menu-stato-servizio').click();
   const pannello = page.locator('#pannello-stato-servizio');
   await expect(pannello).toBeVisible();
@@ -494,7 +494,7 @@ test('la sezione notizie mostra le notizie salvate e apre i link TPER', async ({
   }));
   await page.goto('/');
   await chiudiOnboarding(page);
-  await apriMenu(page);
+  await apriImpostazioni(page);
   await page.locator('#menu-notizie').click();
   const pannello = page.locator('#pannello-notizie');
   await expect(pannello).toBeVisible();
@@ -534,7 +534,7 @@ test('la sezione deviazioni mostra le voci e apre i link TPER e Telegram', async
   }));
   await page.goto('/');
   await chiudiOnboarding(page);
-  await apriMenu(page);
+  await apriImpostazioni(page);
   await page.locator('#menu-deviazioni').click();
   const pannello = page.locator('#pannello-deviazioni');
   await expect(pannello).toBeVisible();
@@ -579,7 +579,7 @@ test('le deviazioni si filtrano sulle mie linee e si possono tenere', async ({ p
   }));
   await page.goto('/');
   await chiudiOnboarding(page);
-  await apriMenu(page);
+  await apriImpostazioni(page);
   await page.locator('#menu-deviazioni').click();
   const pannello = page.locator('#pannello-deviazioni');
   const filtro = pannello.getByRole('button', { name: 'Le mie linee (1)' });
@@ -598,7 +598,7 @@ test('le deviazioni si filtrano sulle mie linee e si possono tenere', async ({ p
   await expect(filtro).toHaveAttribute('aria-pressed', 'false');
   // Il filtro spento resta spento anche riaprendo il pannello.
   await pannello.getByRole('button', { name: 'Chiudi' }).click();
-  await apriMenu(page);
+  await apriImpostazioni(page);
   await page.locator('#menu-deviazioni').click();
   await expect(pannello.getByRole('button', { name: 'Le mie linee (1)' })).toHaveAttribute('aria-pressed', 'false');
   const tieni = pannello.locator('[data-tieni]').first();
@@ -655,7 +655,7 @@ test('le notizie nuove mostrano il numero nel menu finché non le apri', async (
   const badge = page.locator('#notizie-nuovi');
   await expect(badge).toBeVisible({ timeout: 9000 });
   await expect(badge).toHaveText('1');
-  await apriMenu(page);
+  await apriImpostazioni(page);
   await page.locator('#menu-notizie').click();
   await expect(page.locator('#pannello-notizie')).toContainText('Una notizia nuova');
   await expect(badge).toBeHidden();
@@ -689,7 +689,7 @@ test('le deviazioni nuove mostrano il numero nel menu finché non le apri', asyn
   const badge = page.locator('#deviazioni-nuovi');
   await expect(badge).toBeVisible({ timeout: 9000 });
   await expect(badge).toHaveText('1');
-  await apriMenu(page);
+  await apriImpostazioni(page);
   await page.locator('#menu-deviazioni').click();
   await expect(page.locator('#pannello-deviazioni')).toContainText('Nuova deviazione linea 20');
   await expect(badge).toBeHidden();
@@ -1925,10 +1925,12 @@ test('la proposta scelta dice perché, con le differenze già calcolate', async 
   await percorsoFisso(page);
   await senzaRete(page);
   await page.goto('/?da=10002&a=4305&g=2026-11-28&o=09:00');
-  // Le alternative sono già nella scheda: il confronto non richiede un tocco
-  // in più. La scelta mostra il perché e apre le tappe con un tocco.
+  // In cima c'è solo la soluzione più veloce: le altre si aprono con un tocco.
+  // La scelta mostra il perché e apre le tappe con un tocco.
   const soluzioni = page.locator('.opzione-riga');
   await expect(soluzioni.first()).toBeVisible({ timeout: 20000 });
+  await expect(soluzioni).toHaveCount(1);
+  await page.locator('[data-azione="tutte-soluzioni"]').click();
   expect(await soluzioni.count()).toBeGreaterThan(1);
   const perche = page.locator('.opzione-riga[aria-current="true"] .perche');
   await expect(perche).toBeVisible();
@@ -1965,8 +1967,7 @@ test('la configurazione centrale mostra il banner e spegne le funzioni scelte', 
   await expect(page.locator('#config-banner')).toContainText('Servizio');
   await expect(page.locator('html')).toHaveAttribute('data-funzione-notizie', 'off');
   await expect(page.locator('html')).toHaveAttribute('data-testo', 'grande');
-  await page.locator('#btn-menu').click();
-  await expect(page.locator('#drawer')).toBeVisible();
+  await apriImpostazioni(page);
   await expect(page.locator('#menu-notizie')).toBeHidden();
   await expect(page.locator('#menu-deviazioni')).toBeVisible();
 });
@@ -1998,7 +1999,7 @@ test('il menu ha il tasto Aggiorna dati e mostra l’esito', async ({ page }) =>
   await senzaRete(page);
   await page.goto('/');
   await expect(page.locator('#avvio')).toBeHidden({ timeout: 20000 });
-  await page.locator('#btn-menu').click();
+  await apriImpostazioni(page);
   const pulsante = page.locator('#menu-aggiorna-dati');
   await expect(pulsante).toBeVisible();
   await expect(pulsante).toContainText('Aggiorna dati');

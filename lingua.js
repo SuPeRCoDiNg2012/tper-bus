@@ -158,6 +158,7 @@
     'Linea': 'Line',
     'Viaggio': 'Trip',
     'Altre soluzioni': 'Other options',
+    'Nascondi altre soluzioni': 'Hide other options',
     'Soluzione': 'Option',
     'Cambio': 'Change',
     'Cambi': 'Changes',
@@ -241,6 +242,18 @@
     'Preferiti': 'Favourites',
     'Nessun percorso aperto.': 'No route open.',
     'Informazioni e fonti dati': 'About and data sources',
+    'Privacy e note legali': 'Privacy and legal notes',
+    'Mappa': 'Map',
+    'Servizio': 'Service',
+    'Vista 3D': '3D view',
+    'Legenda della mappa': 'Map legend',
+    'Aggiorna dati': 'Update data',
+    'Stato del servizio': 'Service status',
+    'Notifiche e promemoria': 'Notifications and reminders',
+    'I tuoi dati': 'Your data',
+    'Cosa sa l\'app di te': 'What the app knows about you',
+    'Domande frequenti': 'Frequently asked questions',
+    'Chiama il 112': 'Call 112',
     'Notizie TPER': 'TPER news',
     'Carico le notizie…': 'Loading news…',
     'Aggiornate al': 'Updated on',
@@ -337,7 +350,8 @@
     [/^Ultima corsa alle (.+)$/, 'Last bus at $1'],
     [/^Bus (\S+) alle (.+)$/, 'Bus $1 at $2'],
     [/(\d+) min a piedi/, '$1 min on foot'],
-    [/(\d+) min · valido a ogni cambio/, '$1 min · validate at every change']
+    [/(\d+) min · valido a ogni cambio/, '$1 min · validate at every change'],
+    [/^Altre soluzioni \((\d+)\)$/, 'Other options ($1)']
   ];
 
   function traduci(testo) {

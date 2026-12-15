@@ -17,8 +17,8 @@ test('gli ID critici cercati dall’app esistono nell’HTML', () => {
     'menu-push', 'menu-push-nota', 'menu-push-prova', 'menu-push-ritardi',
     'menu-push-silenzio', 'menu-push-silenzio-da', 'menu-push-silenzio-a',
     'menu-push-silenzio-nota', 'menu-notifiche-stato', 'menu-mappa-nota', 'menu-mappa-salva', 'menu-mappa-svuota',
-    'mappa-avviso', 'menu-stato-servizio', 'menu-notizie', 'menu-deviazioni', 'zona-indicatore', 'riga-stato',
-    'meteo-chip', 'meteo-icona', 'meteo-temp', 'menu-aggiorna-dati', 'menu-aggiorna-dati-nota'
+    'mappa-avviso', 'menu-stato-servizio', 'menu-notizie', 'menu-deviazioni', 'riga-stato',
+    'barra-percorso', 'menu-aggiorna-dati', 'menu-aggiorna-dati-nota'
   ];
   critici.forEach((id) => {
     assert.ok(html.includes('id="' + id + '"'), 'manca #' + id);

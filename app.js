@@ -6878,16 +6878,21 @@
             : '') +
           '</div>';
       }).join('');
-      // Di norma una sola azione: aggiungere e modificare si fanno nella
-      // stessa modalità, non con due link affiancati.
+      // La modifica si accende dal titolo della sezione: una sola azione,
+      // senza una riga di link in fondo all'elenco.
       const aggiungiHTML = preferitiModifica && elenco.length < PREFERITI_MAX
-        ? '<button type="button" class="link-mini" data-azione="pref-aggiungi">Aggiungi preferito</button>'
+        ? '<button type="button" class="menu-pref-aggiungi" data-azione="pref-aggiungi">' +
+          '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>' +
+          '<span>Aggiungi preferito</span></button>'
         : '';
-      riquadro.innerHTML = righe +
-        '<div class="menu-pref-azioni">' + aggiungiHTML +
-        '<button type="button" class="link-mini" data-azione="pref-modifica">' +
-        (preferitiModifica ? 'Fatto' : 'Gestisci preferiti') + '</button>' +
-        '</div>';
+      riquadro.innerHTML = righe + aggiungiHTML;
+    }
+    const pulsanteModifica = $('menu-pref-modifica');
+    if (pulsanteModifica) {
+      pulsanteModifica.textContent = preferitiModifica
+        ? testoUI('Fatto', 'Done')
+        : testoUI('Modifica', 'Edit');
+      pulsanteModifica.setAttribute('aria-pressed', preferitiModifica ? 'true' : 'false');
     }
     if (vistaAttiva === 'percorso' && !(sel.partenza && sel.destinazione)) renderPercorso();
   }
@@ -8417,9 +8422,10 @@
   // delle impostazioni, così tastiera, screen reader e chiusura si comportano
   // come il resto dell'app senza altri stili da tenere allineati.
   function apriPannello(id, titolo, contenuto) {
-    // Le voci che aprono un pannello stanno nel menu: chiudilo prima, o il
-    // pannello resta sotto il velo.
+    // Le voci che aprono un pannello stanno nel menu o nelle impostazioni:
+    // chiudi quello che c'è sotto, o il pannello resta coperto.
     chiudiMenu();
+    if ($('impostazioni') && !$('impostazioni').hidden) chiudiImpostazioni();
     let pannello = document.getElementById(id);
     if (!pannello) {
       pannello = document.createElement('section');
@@ -10105,92 +10111,10 @@
       '<div class="home-partenze-lista">' + righe.join('') + '</div></section>';
   }
 
-  // Home contestuale: niente modulo di ricerca nel pannello (la ricerca sta
-  // nella barra), solo le tre scorciatoie che si usano davvero.
+  // Home: nessun contenuto nel pannello. Si cerca dalla barra in alto e il
+  // pannello compare solo quando c'è un viaggio o una fermata da leggere.
   function renderContestoRicercaHTML() {
-    const validi = preferitiValidi();
-    const perSlot = (slot) => validi.find((voce) => voce.slot === slot);
-    const chip = (slot, etichetta, icona) => {
-      const voce = perSlot(slot);
-      return '<button type="button" class="chip-ricerca" data-azione="cerca-preferito" data-slot="' + slot + '"' +
-        (voce ? ' aria-label="Cerca verso ' + esc(voce.etichetta) + ': ' + esc(nomeLuogo(voce.luogo)) + '"' : '') + '>' +
-        Icone.svg(icona, 20) + '<span>' + esc(etichetta) + '</span></button>';
-    };
-    const viaggi = viaggiSalvati();
-    const salvati = viaggi.slice(0, 2);
-    const rigaViaggio = (voce) => {
-      const tratta = etichettaViaggio(voce);
-      const linee = (voce.linee || []).slice(0, 3).map((nome) =>
-        '<span class="vr-linea"' + stileLinea(nome) + '>' + esc(nome) + '</span>'
-      ).join('');
-      const ritorno = voce.partenza
-        ? '<button type="button" class="viaggio-ritorno" data-ritorno-viaggio="' + esc(voce.id) +
-          '" aria-label="Pianifica il ritorno da ' + esc(nomeLuogo(voce.destinazione)) +
-          ' a ' + esc(nomeLuogo(voce.partenza)) + '" title="Pianifica il ritorno">' +
-          Icone.svg('arrow-up-down', 15) + '</button>'
-        : '';
-      return '<div class="viaggio-riga' + (ritorno ? ' con-ritorno' : '') + '">' +
-        '<button type="button" class="viaggio-rapido" data-viaggio="' + esc(voce.id) + '"' +
-        ' aria-label="Riapri il viaggio ' + esc(tratta) + '">' +
-        '<span class="vr-tratta">' + esc(tratta) + '</span>' +
-        '<span class="vr-piede"><span class="vr-meta">' +
-        (voce.modo === 'arrivo' ? 'Arrivo ' : 'Partenza ') + esc(voce.orario || '') + '</span>' +
-        (linee ? '<span class="vr-linee">' + linee + '</span>' : '') + '</span></button>' +
-        ritorno +
-        '<button type="button" class="viaggio-rimuovi" data-rimuovi-viaggio="' + esc(voce.id) +
-        '" aria-label="Rimuovi ' + esc(tratta) + '">' + Icone.svg('x', 14) + '</button>' +
-        '</div>';
-    };
-    // Se non ci sono viaggi salvati la sezione non esiste: una riga vuota
-    // non aiuta a scegliere dove andare.
-    const viaggiHTML = salvati.length
-      ? '<h2>Ultimi viaggi</h2>' +
-        '<div class="viaggi-rapidi">' + salvati.map(rigaViaggio).join('') + '</div>' +
-        (viaggi.length > 2 ? '<button type="button" class="link-mini viaggi-tutti" data-azione="apri-viaggi">Vedi tutti</button>' : '')
-      : '';
-    return '<div class="contesto-ricerca">' +
-      ritualeHTML() +
-      viaggiHTML +
-      homePartenzeHTML() +
-      '<h2>Vai verso</h2>' +
-      '<div class="chip-ricerca-riga">' +
-      chip('casa', 'Casa', 'house') +
-      chip('lavoro', 'Lavoro', 'briefcase') +
-      '<button type="button" class="chip-ricerca" data-azione="cerca-altro">' +
-      Icone.svg('map-pin', 20) + '<span>Un altro posto</span></button>' +
-      '</div>' +
-      '</div>';
-  }
-
-  // Schede del modo: auto non è disponibile, mezzi, piedi e bici usano i
-  // percorsi che il pianificatore ha già calcolato.
-  function schedeModoHTML() {
-    const attivo = routing.stato === 'piedi' ? 'piedi' : (routing.stato === 'bici' ? 'bici' : 'mezzi');
-    const piediOk = !!routing.opzionePiedi;
-    const biciOk = !!routing.opzioneBici;
-    const scheda = (modo, etichetta, icona, pronto, motivo) =>
-      '<button type="button" class="modo-scheda' + (attivo === modo ? ' attivo' : '') + '"' +
-      ' data-modo-viaggio="' + modo + '" role="tab" aria-selected="' + (attivo === modo ? 'true' : 'false') + '"' +
-      (pronto ? '' : ' disabled aria-disabled="true"') +
-      (pronto ? '' : ' title="' + esc(motivo) + '"') + '>' +
-      icona + '<span>' + etichetta + '</span></button>';
-    return '<div class="modi-viaggio" role="tablist" aria-label="Modo di viaggio">' +
-      scheda('auto', 'Auto', '<svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 11 2-5h10l2 5"/><path d="M3 11h18v7H3z"/><circle cx="7" cy="18" r="2"/><circle cx="17" cy="18" r="2"/></svg>', false, 'Percorso in auto non disponibile: l’app usa mezzi pubblici, piedi e bici.') +
-      scheda('mezzi', 'Mezzi', '<svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="3" width="16" height="17" rx="2"/><path d="M7 7h10M7 11h10M7 17h.01M17 17h.01"/><path d="M7 20v1M17 20v1"/></svg>', true) +
-      scheda('piedi', 'A piedi', '<svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 4a2 2 0 1 0 4 0 2 2 0 0 0-4 0Z"/><path d="m10 8-2 5 3 2v6M10 8l4 3 2 4M8 13l-3 4"/></svg>', piediOk, 'Percorso a piedi non disponibile per questa tratta.') +
-      scheda('bici', 'Bici', '<svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="5.5" cy="17.5" r="3.5"/><circle cx="18.5" cy="17.5" r="3.5"/><path d="M5.5 17.5 10 8h4l4.5 9.5M8.5 8h4M14 8l3 9.5"/></svg>', biciOk, 'Percorso in bici non disponibile per questa tratta.') +
-      '</div>';
-  }
-
-  // Le offerte a piedi e in bici arrivano dopo il calcolo: le schede vanno
-  // riallineate quando ci sono, senza ridisegnare tutto il pannello.
-  function aggiornaSchedeModo() {
-    const box = document.querySelector('#vista-percorso .modi-viaggio');
-    if (!box) return;
-    const modello = document.createElement('div');
-    modello.innerHTML = schedeModoHTML();
-    const nuovo = modello.firstElementChild;
-    if (nuovo) box.replaceWith(nuovo);
+    return '';
   }
 
   // Unica sorgente del pannello: ricerca in home, riepilogo quando c'è un
@@ -10206,23 +10130,15 @@
     const corpo = $('sheet-corpo');
     preparaScrollPannello(corpo);
     const scrollCorpo = scrollPannelloVoluto;
+    const generazioneScroll = generazioneScrollPannello;
     if (scrollCorpo) bloccoScrollPannello = true;
     impostaContesto(tratta ? 'viaggio' : 'ricerca');
     vista.innerHTML = tratta
-      ? '<div class="gm-testa">' +
-        '<h2>' + (routing.stato === 'piedi' ? 'A piedi' : (routing.stato === 'bici' ? 'In bici' : 'Trasporto pubblico')) + '</h2>' +
-        '<div class="gm-testa-azioni">' +
-        '<button type="button" class="gm-tondo" data-azione="filtri-viaggio" aria-label="Opzioni di viaggio">' +
-        '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h10M18 18h2"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="16" cy="18" r="2"/></svg></button>' +
-        '<button type="button" class="gm-tondo" data-azione="condividi-eta" aria-label="Condividi percorso, data e ora">' +
-        '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 13.5 6.8 4M15.4 6.5l-6.8 4"/></svg></button>' +
-        '<button type="button" class="gm-tondo" data-azione="chiudi-vista" aria-label="Riduci il pannello">' +
-        '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button>' +
-        '</div></div>' +
-        schedeModoHTML() +
-        '<div class="viaggio-quando">' +
+      ? '<div class="viaggio-quando">' +
         '<button type="button" class="quando-btn" id="btn-quando" aria-haspopup="dialog">' +
         ICONA_OROLOGIO + '<span>' + esc(quandoEtichetta()) + '</span>' + ICONA_GIU + '</button>' +
+        '<button type="button" class="icona" data-azione="filtri-viaggio" aria-label="Opzioni di viaggio">' +
+        '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h10M18 18h2"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="16" cy="18" r="2"/></svg></button>' +
         '<button type="button" class="icona" data-azione="inverti" aria-label="Inverti e pianifica il ritorno">' + ICONA_SCAMBIA + '</button>' +
         '</div>' +
         (quandoAperto ? pannelloQuandoHTML() : '') +
@@ -10233,6 +10149,7 @@
     // soluzioni (o mentre si aspetta un dato live). Il ripristino avviene
     // dopo il layout, altrimenti l'altezza ancora vuota lo riporta a zero.
     if (corpo && scrollCorpo) setTimeout(() => {
+      if (generazioneScroll !== generazioneScrollPannello) return;
       if (corpo.isConnected) corpo.scrollTop = scrollCorpo;
       scrollPannelloVoluto = scrollCorpo;
       bloccoScrollPannello = false;
@@ -10598,8 +10515,14 @@
     const opzioni = routing.opzioni || [];
     if (opzioni.length < 2 && !routing.opzionePiedi && !routing.opzioneBici) return '';
     const scelto = routing.aperto >= 0 ? routing.aperto : 0;
-    // Tre soluzioni bastano per scegliere: le altre restano dietro un tocco.
-    const visibili = routing.mostraTutte ? opzioni : opzioni.slice(0, 3);
+    // In cima resta solo la soluzione più veloce: le altre (bus, a piedi, in
+    // bici) arrivano con un tocco, per non riempire lo schermo.
+    const extra = (routing.opzionePiedi ? 1 : 0) + (routing.opzioneBici ? 1 : 0);
+    const altre = Math.max(0, opzioni.length - 1) + extra;
+    const mostraExtra = routing.mostraTutte || !opzioni.length;
+    const visibili = routing.mostraTutte || !opzioni.length
+      ? opzioni
+      : opzioni.filter((e, indice) => indice === scelto);
     const righe = visibili.map((e) => {
       const indice = opzioni.indexOf(e);
       const scelta = indice === scelto;
@@ -10672,12 +10595,15 @@
         partenzaHTML + altreHTML + noteHTML + affidabilitaHTML +
         '</span></button>';
     }).join('');
-    const altreSoluzioni = opzioni.length > 3 && !routing.mostraTutte
-      ? '<button type="button" class="opzione-altre link-mini" data-azione="tutte-soluzioni">' +
-        'Altre soluzioni (' + (opzioni.length - 3) + ')</button>'
+    const altreSoluzioni = opzioni.length && altre > 0
+      ? '<button type="button" class="opzione-altre link-mini" data-azione="tutte-soluzioni"' +
+        ' aria-expanded="' + (routing.mostraTutte ? 'true' : 'false') + '">' +
+        (routing.mostraTutte ? 'Nascondi altre soluzioni' : 'Altre soluzioni (' + altre + ')') + '</button>'
       : '';
     return '<div class="opzioni" role="group" aria-label="Soluzioni di viaggio">' +
-      righe + altreSoluzioni + htmlPiediAlternativa() + htmlBiciAlternativa() + '</div>';
+      righe +
+      (mostraExtra ? htmlPiediAlternativa() + htmlBiciAlternativa() : '') +
+      altreSoluzioni + '</div>';
   }
 
   // Alternativa a piedi fino a 2 km: una riga nella lista che c'è già, non una
@@ -11230,18 +11156,18 @@
     document.title = (sel.partenza && sel.destinazione)
       ? nomeLuogo(sel.partenza) + ' → ' + nomeLuogo(sel.destinazione) + ' · Muovi Bologna'
       : 'Muovi Bologna';
-    const barraBasso = $('barra-basso');
-    const mostraBasso = !haPercorso && vistaAttiva === 'percorso' && !navigazione.attiva &&
-      !miniFermata && statoSheet !== 'piena';
-    if (barraBasso) barraBasso.hidden = !mostraBasso;
-    document.body.classList.toggle('con-barra-basso', mostraBasso);
+    // Home: solo mappa e ricerca. Il pannello serve quando c'è un viaggio o
+    // una fermata da leggere, non per riempire lo schermo di scorciatoie.
+    const homePulita = !haPercorso && vistaAttiva === 'percorso' &&
+      !miniFermata && !navigazione.attiva && statoSheet !== 'piena';
+    document.body.classList.toggle('home-pulita', homePulita);
     const piede = $('drawer-aggiornato');
     if (piede) {
       const [anno, mese, giorno] = String(aggiornato || '').split('-');
       const passati = giorniDa(aggiornato);
       const vecchi = passati != null && passati > GIORNI_DATI_VECCHI;
-      // Il «non ufficiale» è già nella riga sopra: qui resta la data dei dati
-      // e un avviso esplicito quando sono vecchi, senza conteggio dei giorni.
+      // Il «non ufficiale» resta nelle informazioni: qui c'è solo la data
+      // dei dati e un avviso esplicito quando sono vecchi.
       piede.textContent = (anno ? 'Dati al ' + giorno + '/' + mese + '/' + anno : 'Dati locali') +
         (vecchi ? ' · dati non aggiornati' : '');
       piede.classList.toggle('dati-vecchi', !!vecchi);
@@ -11575,11 +11501,6 @@
       if (errore && errore.name === 'AbortError') return;
       mostraToast('Condivisione non riuscita');
     }
-  }
-
-  function condividiApp() {
-    const url = location.origin + location.pathname;
-    condividiTesto({ titolo: 'Muovi Bologna' }, 'Orari e percorsi dei mezzi pubblici a Bologna.', url, 'Link dell’app copiato');
   }
 
   function condividiFermata(f) {
@@ -12619,6 +12540,17 @@
   // contenuto lo azzera per un istante e il browser non sempre lo ripristina.
   let scrollPannelloVoluto = 0;
   let bloccoScrollPannello = false;
+  // Cambia quando si apre un percorso nuovo: i ripristini di scorrimento
+  // rimasti in sospeso non devono riportare la scheda a metà.
+  let generazioneScrollPannello = 0;
+
+  function riportaPannelloInCima() {
+    const corpo = $('sheet-corpo');
+    generazioneScrollPannello += 1;
+    scrollPannelloVoluto = 0;
+    bloccoScrollPannello = false;
+    if (corpo) corpo.scrollTop = 0;
+  }
 
   function preparaScrollPannello(corpo) {
     if (!corpo || corpo.__scrollAscoltato) return;
@@ -12645,11 +12577,11 @@
     if (!visibile) return;
     const fondo = azioni.getBoundingClientRect().bottom - rect.top + corpo.scrollTop + 8;
     let top = Math.max(0, fondo - visibile);
-    // Su schermi bassi non si scorre oltre il titolo del viaggio: le azioni
-    // possono restare sotto il bordo, ma durata e orari non devono sparire.
-    const titolo = corpo.querySelector('.riep-titolo');
-    if (titolo) {
-      const limite = Math.max(0, corpo.scrollTop + titolo.getBoundingClientRect().top - rect.top + 4);
+    // Non si scorre oltre l'intestazione del viaggio: data/ora e durata
+    // devono restare in cima, anche se le azioni restano sotto il bordo.
+    const testa = corpo.querySelector('.viaggio-quando') || corpo.querySelector('.riep-titolo');
+    if (testa) {
+      const limite = Math.max(0, corpo.scrollTop + testa.getBoundingClientRect().top - rect.top);
       top = Math.min(top, limite);
     }
     if (top <= corpo.scrollTop + 1) return;
@@ -12684,17 +12616,17 @@
     else if (r.top - margine < top) corpo.scrollTop -= top - r.top + margine;
   }
 
-  // Dopo un nuovo percorso si porta una volta sola il risultato in vista: un
-  // aggiornamento live non deve spostare la scheda mentre la si legge.
+  // Dopo un nuovo percorso il pannello parte dall'inizio: data/ora e titolo
+  // restano in cima. Un aggiornamento live non sposta la scheda.
   function portaAlRiepilogo(chiave) {
     if (statoSheet !== 'meta' || !chiave || chiave === ultimaChiaveRiepilogo) return;
     const corpo = $('sheet-corpo');
     // Lo scheletro di caricamento può avere già il contenitore del riepilogo
-    // ma non le azioni: non va segnato come «già portato in vista», altrimenti
-    // il risultato vero non riceve più lo scorrimento iniziale.
+    // ma non le azioni: non va segnato come «già pronto», altrimenti il
+    // risultato vero non verrebbe riportato in cima.
     if (!corpo || !corpo.querySelector('.riepilogo') || !corpo.querySelector('.riep-azioni')) return;
     ultimaChiaveRiepilogo = chiave;
-    portaAzioniInVista();
+    riportaPannelloInCima();
   }
 
   function disegnaPercorso() {
@@ -12706,12 +12638,12 @@
     const pannelloCorpo = $('sheet-corpo');
     preparaScrollPannello(pannelloCorpo);
     const scrollPannello = scrollPannelloVoluto;
+    const generazioneScroll = generazioneScrollPannello;
     if (scrollPannello) bloccoScrollPannello = true;
     assicuraQuando();
     // La scheda legge da qui quanti minuti a piedi sono concessi.
     routing.camminata = camminata;
     aggiornaBarra();
-    aggiornaSchedeModo();
     if (!sel.destinazione) {
       // Tornando in home non deve restare il tracciato del viaggio precedente:
       // la mappa mostra solo le fermate.
@@ -12727,6 +12659,7 @@
       inquadratoPerFermate = null;
       box.innerHTML = listaViciniHTML();
       if (pannelloCorpo && scrollPannello) setTimeout(() => {
+        if (generazioneScroll !== generazioneScrollPannello) return;
         if (pannelloCorpo.isConnected) pannelloCorpo.scrollTop = scrollPannello;
         scrollPannelloVoluto = scrollPannello;
         bloccoScrollPannello = false;
@@ -16205,8 +16138,7 @@
     // Il contenuto si misura dal bordo del pannello, non dall'inizio della
     // vista: tra i due ci sono maniglia e padding, e il PEEK tagliava la
     // scheda proprio di quella misura.
-    const extraBarra = document.body.classList.contains('con-barra-basso') ? 64 : 0;
-    let contenuto = PEEK_VISIBILE - 28 + extraBarra;
+    let contenuto = PEEK_VISIBILE - 28;
     if (vista && !vista.hidden) {
       // In viaggio il PEEK finisce dopo tempo/prezzo e linee: il resto della
       // scheda (orari, alternative, azioni) arriva trascinando.
@@ -16214,7 +16146,7 @@
         ? (vista.querySelector('.riep-linee') || vista.querySelector('.riep-titolo'))
         : (vista.querySelector('[data-azione="cerca"]') ||
           vista.querySelector('.contesto-ricerca') || $('btn-quando'));
-      if (ultimo) contenuto = Math.max(0, ultimo.getBoundingClientRect().bottom - sheet.getBoundingClientRect().top) + extraBarra;
+      if (ultimo) contenuto = Math.max(0, ultimo.getBoundingClientRect().bottom - sheet.getBoundingClientRect().top);
     }
     const peekVisibile = Math.max(120, Math.min(altezza - 96, contenuto + 28));
     const peek = Math.max(0, altezza - peekVisibile);
@@ -17042,12 +16974,6 @@
       if (mappa) mappa.easeTo({ bearing: 0, duration: durataMovimento(350) });
     });
     $('btn-geo').addEventListener('click', vaiVicino);
-    $('btn-inquadra').addEventListener('click', () => {
-      if (routing.stato === 'ok' && ultimeFeatures.length) inquadraPercorso(400);
-      else inquadra();
-    });
-    const btnBusTutti = $('btn-bus-mappa');
-    if (btnBusTutti) btnBusTutti.addEventListener('click', alternaBusTutti);
     /* binding spostato sopra: btn-menu-destra torna indietro */
     $('barra-percorso').addEventListener('click', () => {
       apriCerca(sel.partenza ? 'destinazione' : 'partenza');
@@ -17174,25 +17100,6 @@
     });
     $('menu-posizione').addEventListener('click', () => { chiudiMenu(); posizioneComePartenza(); });
     $('menu-impostazioni').addEventListener('click', apriImpostazioni);
-    const profileApri = $('profilo-menu');
-    if (profileApri) profileApri.addEventListener('click', apriImpostazioni);
-    const profileGestisci = $('profilo-gestisci');
-    if (profileGestisci) profileGestisci.addEventListener('click', apriImpostazioni);
-    const barraBasso = $('barra-basso');
-    if (barraBasso) barraBasso.addEventListener('click', (evento) => {
-      const voce = evento.target.closest('[data-basso]');
-      if (!voce) return;
-      const sezione = voce.getAttribute('data-basso');
-      if (sezione === 'esplora') {
-        chiudiMenu();
-        chiudiOverlay();
-        if (miniFermata) chiudiMini();
-        impostaSheet('peek');
-        return;
-      }
-      if (sezione === 'tu') { apriMenu(); return; }
-      if (sezione === 'pubblica') condividiApp();
-    });
     $('impostazioni-indietro').addEventListener('click', () => { chiudiImpostazioni(); apriMenu(); });
     $('impostazioni-chiudi').addEventListener('click', chiudiImpostazioni);
     $('menu-onboarding').addEventListener('click', () => {
@@ -17759,20 +17666,6 @@
       if (campo) { apriCerca(campo.getAttribute('data-campo')); return; }
       const chipLinea = evento.target.closest('[data-linea]');
       if (chipLinea) { filtraOrariLinea(chipLinea.getAttribute('data-linea')); return; }
-      const schedaModo = evento.target.closest('[data-modo-viaggio]');
-      if (schedaModo) {
-        const modo = schedaModo.getAttribute('data-modo-viaggio');
-        if (modo === 'piedi') { mostraPiedi(); renderPercorso(); return; }
-        if (modo === 'bici') { mostraBici(); renderPercorso(); return; }
-        if (modo === 'mezzi') {
-          routing.stato = 'ok';
-          routing.piedi = null;
-          routing.bici = null;
-          routing.biciRichiesta += 1;
-          renderPercorso();
-          return;
-        }
-      }
       const opzione = evento.target.closest('[data-opzione]');
       if (opzione) {
         if (opzione.getAttribute('data-opzione') === 'piedi') { mostraPiedi(); return; }
@@ -17781,6 +17674,7 @@
         if (routing.opzioni && routing.opzioni[indice]) {
           routing.aperto = indice;
           routing.esito = routing.opzioni[indice];
+          routing.mostraTutte = false;
           disegnaTracciato();
           renderPercorso();
           // Toccare una soluzione significa volerne vedere le tappe.
@@ -18052,10 +17946,11 @@
           routing.stato = 'ok';
           routing.piedi = null;
           routing.bici = null;
+          routing.mostraTutte = false;
           disegnaPercorso();
         }
         if (azione === 'tutte-soluzioni') {
-          routing.mostraTutte = true;
+          routing.mostraTutte = !routing.mostraTutte;
           disegnaPercorso();
         }
         return;
@@ -18154,19 +18049,6 @@
         btnLegenda.setAttribute('aria-expanded', legendaPin.hidden ? 'false' : 'true');
       });
     }
-
-    // La pillola della zona apre la scheda della zona che sta indicando.
-    $('zona-indicatore').addEventListener('click', () => {
-      const riga = $('zona-indicatore');
-      const zona = riga ? riga.dataset.zona : '';
-      if (!zona || !mappa) return;
-      const etichetta = Tariffe.etichettaZona(zona);
-      const forme = zonePerZona.get(zona) || [];
-      mostraZonaToccata(
-        forme[0] || { properties: { zona: zona, titolo: etichetta.titolo, nota: etichetta.nota } },
-        mappa.getCenter()
-      );
-    });
 
     $('nav-chiudi').addEventListener('click', () => fermaNavigazione());
     $('nav-volume').addEventListener('click', () => impostaVoce(!vocePreferita()));
