@@ -786,6 +786,9 @@
   /* Filtro per linea: una fila di chip che scorre in orizzontale. */
   .chips-linea{display:flex;gap:var(--sp-2);overflow-x:auto;margin:var(--sp-3) 0 var(--sp-1);padding-bottom:2px;scrollbar-width:none;mask-image:linear-gradient(to right,#000 calc(100% - 28px),transparent);-webkit-mask-image:linear-gradient(to right,#000 calc(100% - 28px),transparent);}
   .chips-linea::-webkit-scrollbar{display:none;}
+  .linea-tutti-orari{display:inline-flex;align-items:center;gap:6px;min-height:36px;margin:2px 0 var(--sp-2);padding:0 12px;border:1px solid var(--bordo);border-radius:var(--r-pill);background:var(--sup-2);color:var(--testo);font:inherit;font-size:12px;font-weight:650;cursor:pointer;}
+  .linea-tutti-orari svg:first-child{color:var(--rosso-testo);}
+  .linea-tutti-orari svg:last-child{color:var(--testo-2);}
   .chip-filtro{flex:0 0 auto;min-height:40px;padding:0 14px;border:0;border-radius:var(--r-pill);background:var(--campo);color:var(--testo);font-size:13px;font-weight:600;white-space:nowrap;cursor:pointer;}
   .chip-filtro.attivo{background:var(--rosso);border-color:var(--rosso-testo);color:#fff;}
 
@@ -1513,7 +1516,8 @@
   .mini-meta{font-size:13px;color:var(--testo-2);margin:0 0 8px;}
   .mini-arrivi{display:flex;gap:5px;flex-wrap:wrap;min-height:28px;margin-bottom:10px;}
   .mini-arrivi-label{font-size:11px;font-weight:600;color:var(--testo-2);margin:0 0 4px;}
-  .mini-arrivo{display:inline-flex;align-items:center;gap:5px;min-height:28px;padding:0 9px;border-radius:var(--r-s);background:var(--campo);font-size:13px;color:var(--testo);white-space:nowrap;}
+  .mini-arrivo{display:inline-flex;align-items:center;gap:5px;min-height:32px;padding:0 10px;border:0;border-radius:var(--r-s);background:var(--campo);font:inherit;font-size:13px;color:var(--testo);white-space:nowrap;cursor:pointer;}
+  .mini-arrivo:active{background:var(--bordo);}
   .mini-arrivo b{font-weight:700;}
   .mini-arrivo .min{color:var(--testo-2);}
   .mini-azioni{display:flex;gap:5px;}
@@ -1890,8 +1894,8 @@
   <button type="button" class="mini-nome" id="mini-nome"></button>
   <p class="mini-meta" id="mini-meta"></p>
   <div class="mini-azioni mini-azioni-luogo">
-    <button class="btn btn-primario" data-mini="indicazioni">Indicazioni</button>
-    <button class="btn btn-tenue" data-mini="orari">Orari</button>
+    <button class="btn btn-primario" data-mini="orari">Orari</button>
+    <button class="btn btn-tenue" data-mini="indicazioni">Indicazioni</button>
     <button class="btn btn-tenue mini-condividi" data-mini="condividi" aria-label="Condividi la fermata">
       <span data-icona="share-2" data-dim="17"></span>
     </button>

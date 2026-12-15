@@ -11442,8 +11442,10 @@
     return elenco.map((voce) => {
       const minuti = Math.max(0, Math.round((voce.secondi - adesso) / 60));
       const quando = minuti <= 0 ? 'ora' : minuti + ' min';
-      return '<span class="mini-arrivo"><b>' + esc(voce.linea) + '</b>' +
-        '<span class="min">· ' + esc(quando) + '</span></span>';
+      return '<button type="button" class="mini-arrivo" data-mini-linea="' + esc(voce.linea) + '"' +
+        ' aria-label="Apri gli orari della linea ' + esc(voce.linea) + ' a ' + esc(nomeLuogo(f)) + '">' +
+        '<b>' + esc(voce.linea) + '</b>' +
+        '<span class="min">· ' + esc(quando) + '</span></button>';
     }).join('');
   }
 
@@ -11497,7 +11499,10 @@
     // La stessa fermata che torna tre volte è il segnale giusto per proporre il
     // push: l'utente l'ha già dimostrato di usarla, non glielo si chiede a caso.
     contaApertura(f.id);
+    // Chi apre una fermata solo per vedere gli orari la deve ritrovare in home.
+    if (!eIndirizzo(f)) aggiungiRecente(f);
     setTimeout(proponiPushSeServe, 1200);
+    const filtroLinea = opzioni && opzioni.linea ? baseLineaMappa(opzioni.linea) : null;
     live.fermata = f;
     live.stopId = null;
     live.items = [];
@@ -11516,6 +11521,12 @@
       }).catch(() => { /* resta il tempo reale */ });
     }
     mostraVista('orari');
+    // Il filtro va applicato dopo il primo disegno: renderLive lo azzera
+    // quando cambia fermata.
+    if (filtroLinea) {
+      orariGiorno.linea = filtroLinea;
+      renderLive();
+    }
     impostaContesto('fermata');
     // A metà schermo, non a tutto schermo: le linee della fermata stanno
     // sulla mappa e con il pannello alto resterebbero coperte, soprattutto
@@ -15030,6 +15041,12 @@
           ' data-azione="filtra-pedana" aria-pressed="' + (orariGiorno.pedana ? 'true' : 'false') + '"' +
           ' title="Solo le corse in cui HelloBus dichiara la pedana. Le corse senza dato non sono un no.">' +
           Icone.svg('accessibility', 14) + ' Solo con pedana</button></div>'
+        : '') +
+      (orariGiorno.linea
+        ? '<button type="button" class="linea-tutti-orari" data-azione="orari-linea"' +
+          ' data-nome-linea="' + esc(orariGiorno.linea) + '">' +
+          Icone.svg('clock', 14) + 'Orari della linea ' + esc(orariGiorno.linea) +
+          Icone.svg('chevron-right', 14) + '</button>'
         : '');
     if (!uniti.length && (live.caricamento || live.stato === 'idle')) {
       const riga = '<div class="skeleton-arrivo"><span class="s-badge"></span>' +
@@ -17718,6 +17735,11 @@
     // ---- Mini-card fermata ----
     $('mini-chiudi').addEventListener('click', chiudiMini);
     $('mini-fermata').addEventListener('click', (evento) => {
+      const lineaMini = evento.target.closest('[data-mini-linea]');
+      if (lineaMini && miniFermata) {
+        apriOrari(miniFermata, { linea: lineaMini.getAttribute('data-mini-linea') });
+        return;
+      }
       if (miniFermata && evento.target.closest('#mini-nome, .mini-arrivi')) {
         apriOrari(miniFermata);
         return;
@@ -18547,6 +18569,12 @@
           sel.partenza = fermata;
           impostaInput('partenza');
           apriCerca('destinazione');
+          return;
+        }
+        if (azione === 'orari-linea') {
+          const nomeLinea = pulsante.getAttribute('data-nome-linea');
+          const fermata = live.fermata || miniFermata;
+          if (nomeLinea && fermata) apriLinea(nomeLinea, { fermata: fermata.id });
           return;
         }
         if (azione === 'corsa-successiva') {

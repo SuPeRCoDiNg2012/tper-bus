@@ -340,6 +340,31 @@ test('la freccia da una fermata aperta da link torna al percorso @smoke', async 
   await expect(page).not.toHaveURL(/fermata=/);
 });
 
+test('gli orari aperti da una fermata la salvano nei recenti e portano alla linea filtrata', async ({ page }) => {
+  await senzaRete(page, { hellobus: true });
+  await page.goto('/?fermata=2');
+  await expect(page.locator('#vista-orari')).toBeVisible({ timeout: 20000 });
+  // La fermata consultata solo per gli orari entra nei recenti della home.
+  await expect.poll(() => page.evaluate(() => {
+    try { return JSON.parse(localStorage.getItem('tperzc_recenti_v2') || '[]'); } catch (e) { return []; }
+  })).toContain('2');
+  // Filtrando una linea compare la scorciatoia ai suoi orari completi.
+  const chip = page.locator('.chips-linea .chip-filtro[data-linea]:not([data-linea=""])').first();
+  const base = await chip.getAttribute('data-linea');
+  await chip.click();
+  const scorciatoia = page.locator('[data-azione="orari-linea"]');
+  await expect(scorciatoia).toContainText('Orari della linea ' + base);
+  await scorciatoia.click();
+  await expect(page.locator('#vista-linea')).toBeVisible();
+  await expect(page.locator('#vista-linea .linea-contesto')).toBeVisible();
+  // Riaprendo la home, la fermata è tra le recenti e riapre gli orari con un tocco.
+  await page.goto('/');
+  const recente = page.locator('#home-pannello [data-azione="home-fermata"]').first();
+  await expect(recente).toBeVisible();
+  await recente.click();
+  await expect(page.locator('#vista-orari')).toBeVisible();
+});
+
 test('la riga della fermata ha icona, destinazione e tempo come un tabellone', async ({ page }) => {
   await senzaRete(page, { hellobus: true });
   await page.goto('/?fermata=2');

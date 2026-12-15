@@ -315,6 +315,12 @@ test('con la lingua inglese fermata e linea sono tradotte @smoke', async ({ page
     await expect(orari).not.toContainText(italiano);
   }
 
+  // Filtrando una linea, la scorciatoia agli orari è tradotta.
+  const chipLinea = orari.locator('.chips-linea .chip-filtro[data-linea]:not([data-linea=""])').first();
+  const nomeLinea = await chipLinea.getAttribute('data-linea');
+  await chipLinea.click();
+  await expect(orari.locator('[data-azione="orari-linea"]')).toContainText('Times for line ' + nomeLinea);
+
   // Vista linea aperta da URL.
   await page.goto('/?linea=30');
   const linea = page.locator('#vista-linea');

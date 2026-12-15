@@ -29,3 +29,4 @@
 - T-27: stato offline e «dati vecchi» uniforme con età e «Riprova» in home, percorso, linea, fermata e pannelli. (fatto)
 - T-28: completare la verifica inglese fuori da Impostazioni e l'accessibilità con test tastiera e lettori di schermo. (fatto)
 - T-29: misurare avvio e peso dati e ottimizzare il precache selettivo, differendo gli indirizzi alla ricerca. (fatto)
+- T-30: rendere il flusso fermata→orari più diretto: recenti, mini-card con Orari primario e linee cliccabili, scorciatoia agli orari della linea filtrata. (fatto)

@@ -1,6 +1,11 @@
 # STATUS
 
 ## Fatto
+- Flusso fermata→orari (15/12/2026, cache v493):
+  - Aprire gli orari di una fermata la salva nei recenti della home (senza toccare la partenza).
+  - Mini-card mappa: «Orari» è il pulsante primario e i prossimi passaggi sono pulsanti per linea che aprono gli orari già filtrati su quella linea.
+  - Scheda fermata: con una linea filtrata compare «Orari della linea X» che apre la vista linea dal contesto della fermata.
+  - Aggiunte traduzioni inglesi per le nuove etichette; test e2e dedicato e controllo inglese; unit 513/513, e2e mirati 7/7.
 - Miglioramenti del 15/12/2026 (cache v492, unit 513/513, e2e completa 210/210 in 8,9 min):
   - Home a 1/4 utile: linguette Recenti/Vicine con frecce e Home/Fine, «Vedi tutte» apre il pannello pieno (~85% con «Riduci»), stato dati compatto con età e «Riprova».
   - Avvisi e deviazioni nel percorso scelto: badge, motivo e alternativa sulle tappe (riepilogo e dettaglio), con la linea giusta dell'avviso.

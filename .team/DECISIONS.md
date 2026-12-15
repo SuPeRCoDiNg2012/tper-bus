@@ -6,6 +6,7 @@
 - [assunta] In Impostazioni le voci simili sono raggruppate: Notifiche e promemoria, Viaggio, Aspetto, Mappa (con Mappa offline), Servizio, I tuoi dati, App.
 - [assunta] Il footer del menù ha solo il link legale e la data dei dati; l’avviso «app non ufficiale» resta in Informazioni e fonti dati.
 - [assunta] Un percorso nuovo apre il pannello in cima (scroll 0): data/ora e titolo restano visibili; gli aggiornamenti live non spostano la scheda.
+- [assunta] Chi consulta una fermata solo per gli orari (da mappa, mini-card, home o link) la ritrova tra le recenti della home. Sulla mini-card della mappa «Orari» è il comando primario; i prossimi passaggi aprono gli orari filtrati sulla loro linea. Nella scheda fermata, con una linea filtrata, il pulsante «Orari della linea X» porta agli orari completi della linea partendo da quella fermata.
 - [assunta] In compatto si vedono tutte le soluzioni (bus, a piedi, in bici) senza il dettaglio del viaggio. Toccando una soluzione si apre il dettaglio espanso con l’itinerario, solo quella scelta e le azioni fisse in fondo (Avvia, Salva, Condividi). Tornando indietro si rivede l’elenco completo.
 - [assunta] In home il pannello mostra ultime tratte A→B, fermate recenti e fermate vicine. Le tratte recenti si salvano da sole (max 5, mostrate 2; niente tratte con partenza GPS) e si riaprono da adesso con un tocco. Toccando una fermata si aprono i suoi orari.
 - [assunta] Senza posizione, «Fermate vicine» usa l'ultima posizione nota o il centro della mappa, lo dichiara e offre «Attiva il GPS»; non salva coordinate GPS.
