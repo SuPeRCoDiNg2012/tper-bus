@@ -21,3 +21,4 @@
 - T-19: sistemare i marker dei bus quando si sovrappongono vicino alla fermata: marker in colonna, etichette sui lati liberi e forma compatta solo se serve. (fatto)
 - T-20: tradurre in inglese Impostazioni e pannelli (fermata, linea, percorso, FAQ, dati, notizie/deviazioni, stato servizio) con test e2e. (fatto)
 - T-21: unificare gli angoli arrotondati di app, pagine legali e admin con una scala unica di raggi. (fatto)
+- T-22: limitare la scheda della home a un quarto dello schermo. (fatto)

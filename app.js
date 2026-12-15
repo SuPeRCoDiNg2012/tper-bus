@@ -16352,11 +16352,17 @@
           vista.querySelector('.contesto-ricerca') || $('btn-quando'));
       if (ultimo) contenuto = Math.max(0, ultimo.getBoundingClientRect().bottom - sheet.getBoundingClientRect().top);
     }
-    const peekVisibile = Math.max(120, Math.min(altezza - 96, contenuto + 28));
+    let peekVisibile = Math.max(120, Math.min(altezza - 96, contenuto + 28));
+    // In home la scheda resta a un quarto dello schermo: la mappa ha più
+    // spazio e l'elenco di tratte e fermate si scorre dentro il pannello.
+    if (contestoSheet === 'ricerca') {
+      peekVisibile = Math.min(peekVisibile, Math.max(120, Math.round(window.innerHeight * 0.25)));
+    }
     const peek = Math.max(0, altezza - peekVisibile);
     if (stato === 'peek') return Math.round(peek);
-    // HALF: il 45% dello schermo, sempre sopra il punto ridotto.
-    const meta = Math.max(0, Math.round(altezza - Math.min(window.innerHeight * 0.45, altezza - 96)));
+    // HALF: il 45% dello schermo (un quarto in home), sempre sopra il punto ridotto.
+    const quotaMeta = contestoSheet === 'ricerca' ? 0.25 : 0.45;
+    const meta = Math.max(0, Math.round(altezza - Math.min(window.innerHeight * quotaMeta, altezza - 96)));
     return Math.round(Math.min(meta, peek));
   }
 
