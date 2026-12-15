@@ -4,7 +4,8 @@
 - Home con pannello: ultime tratte A→B (si salvano da sole e si riaprono con un tocco), fermate recenti e fermate vicine; la ricerca resta nella barra in alto.
 - Fermate vicine senza GPS: ultima posizione nota o centro della mappa, con nota chiara e tasto «Attiva il GPS»; distanze dichiarate.
 - Orari live: se HelloBus non risponde, torna l'ultimo dato salvato della giornata con l'ora del dato e «In tempo reale · X min fa».
-- Cache v481; test 501/501.
+- Ritocchi grafici: «Tutte le soluzioni» nel percorso espanso, legenda orari compatta, chip filtro più facili da toccare.
+- Cache v483; test 501/501.
 - Via meteo, zona, bus e inquadratura dalla mappa.
 - Ricerca a schermo intero con partenza, destinazione e recenti.
 - Menù ripulito: via profilo, doppio tasto Impostazioni, sezioni Mappa e Servizio.

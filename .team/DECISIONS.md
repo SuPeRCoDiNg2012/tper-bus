@@ -11,3 +11,4 @@
 - [assunta] Senza posizione, «Fermate vicine» usa l'ultima posizione nota o il centro della mappa, lo dichiara e offre «Attiva il GPS»; non salva coordinate GPS.
 - [assunta] Se HelloBus non risponde, il pannello orari recupera l'ultimo dato salvato della giornata (solo se di oggi) e mostra l'ora del dato; l'elenco live resta dichiarato come dato non aggiornato.
 - [assunta] Le tratte recenti e le cache live vecchie non vengono inventate: la cache live di un altro giorno si scarta.
+- [assunta] Nel percorso espanso un tasto «Tutte le soluzioni» (e un secondo tocco sulla soluzione scelta) torna all'elenco. La legenda degli orari sta in due righe compatte; il dettaglio sulle varianti BusOne resta nel titolo. I chip filtro sono alti 40px per essere più facili da toccare.

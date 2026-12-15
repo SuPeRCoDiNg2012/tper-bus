@@ -1947,6 +1947,13 @@ test('la proposta scelta dice perché, con le differenze già calcolate', async 
   await soluzioni.nth(1).click();
   await expect(page.locator('#sheet')).toHaveAttribute('data-stato', 'piena');
   await expect(page.locator('.dettaglio')).toBeVisible();
+  // In espanso resta un ritorno esplicito all'elenco di tutte le soluzioni.
+  await expect(page.locator('.torna-soluzioni')).toBeVisible();
+  await expect(page.locator('.opzione-riga:visible')).toHaveCount(1);
+  await page.locator('.torna-soluzioni').click();
+  await expect(page.locator('#sheet')).toHaveAttribute('data-stato', 'meta');
+  await expect(page.locator('.dettaglio')).toBeHidden();
+  expect(await page.locator('.opzione-riga:visible').count()).toBeGreaterThan(1);
 });
 
 test('la configurazione centrale mostra il banner e spegne le funzioni scelte', async ({ page }) => {

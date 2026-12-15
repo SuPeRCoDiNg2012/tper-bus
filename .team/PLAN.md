@@ -15,3 +15,4 @@
 - T-13: in home le ultime tratte A→B si salvano da sole e si riaprono con un tocco. (fatto)
 - T-14: se HelloBus non risponde, mostrare l'ultimo dato valido salvato con l'ora del dato. (fatto)
 - T-15: fermate vicine senza GPS da ultima posizione nota o centro mappa, con nota chiara e tasto «Attiva il GPS». (fatto)
+- T-16: ritocchi grafici: ritorno «Tutte le soluzioni» nel percorso espanso, legenda orari compatta, chip filtro più grandi. (fatto)

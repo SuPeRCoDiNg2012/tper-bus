@@ -135,6 +135,7 @@
     'Chiudi la ricerca': 'Close search',
     'Recenti': 'Recent',
     'Ultime tratte': 'Recent journeys',
+    'Tutte le soluzioni': 'All options',
     'Fermate vicine': 'Nearby stops',
     'Usa la posizione per trovarle': 'Use your location to find them',
     'Attiva il GPS': 'Turn on GPS',

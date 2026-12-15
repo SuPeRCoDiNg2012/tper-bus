@@ -10535,6 +10535,9 @@
     return '<div class="riep-fisso" aria-hidden="true"><b>' + Utilita.durata(totaleMinuti(e)) +
       '</b><span>' + esc(sintesiFissa) + '</span></div>' +
       '<div class="riepilogo">' +
+      // In espanso si vede una sola soluzione: il tasto riporta al confronto.
+      '<button type="button" class="torna-soluzioni" data-azione="tutte-soluzioni">' +
+      Icone.svg('chevron-left', 16) + '<span>Tutte le soluzioni</span></button>' +
       '<div class="riep-titolo">' + Utilita.durata(totaleMinuti(e)) + (prezzo ? ' · ' + esc(prezzo) + spunta : '') + htmlAvvisoPiano(e) + '</div>' +
       '<div class="riep-orari">' + hhmm(uscita) + ' → ' + hhmm(arrivo) + '</div>' +
       '<div class="riep-linee">' + lineeBadge(e) + '</div>' +
@@ -14975,12 +14978,12 @@
     } else {
       // Orari e linee stanno nella stessa scheda: niente tab, si scorre.
       const etaUltimo = etaDato(live.ts);
-      const fonteHTML = '<p class="fonte-riga" role="note">' +
-        '<b>In tempo reale</b>: posizione del bus. ' +
-        '<b>Previsto</b>: orario di tabella. ' +
-        '<span class="fonte-eta">Ultimo dato: ' + esc(etaUltimo || 'nessuno') + '.</span> ' +
-        (aggiornato ? 'Dati del ' + esc(dataEstesa(aggiornato)) + '. ' : '') +
-        'Se BusOne non riconosce la variante, resta la linea base.</p>';
+      // Legenda in due righe corte: il dettaglio tecnico resta nel titolo,
+      // così il primo bus non scende sotto il bordo dello schermo.
+      const fonteHTML = '<p class="fonte-riga" role="note" title="Se BusOne non riconosce la variante, resta la linea base.">' +
+        '<span class="fonte-legenda"><b>In tempo reale</b>: posizione del bus · <b>Previsto</b>: orario di tabella</span>' +
+        '<span class="fonte-meta"><span class="fonte-eta">Ultimo dato: ' + esc(etaUltimo || 'nessuno') + '.</span>' +
+        (aggiornato ? ' Dati del ' + esc(dataEstesa(aggiornato)) + '.' : '') + '</span></p>';
       let pannelloOrari;
       if (live.stato === 'senza-linee' || live.stato === 'non-gestita') {
         pannelloOrari = '<div class="box">Solo orari programmati.</div>' + fonteHTML + arriviHTML();
@@ -17792,6 +17795,11 @@
         if (opzione.getAttribute('data-opzione') === 'bici') { mostraBici(); return; }
         const indice = parseInt(opzione.getAttribute('data-opzione'), 10);
         if (routing.opzioni && routing.opzioni[indice]) {
+          // Un secondo tocco sulla soluzione già aperta torna all'elenco.
+          if (statoSheet === 'piena' && routing.aperto === indice) {
+            impostaSheet('meta');
+            return;
+          }
           routing.aperto = indice;
           routing.esito = routing.opzioni[indice];
           disegnaTracciato();
@@ -17956,7 +17964,8 @@
           if (fermata) void segnalaAccessibilita(fermata, azione === 'access-live-guasto' ? 'guasto' : 'ok');
           return;
         }
-        if (azione === 'dettagli') impostaSheet('piena');
+        if (azione === 'dettagli') { impostaSheet('piena'); return; }
+        if (azione === 'tutte-soluzioni') { impostaSheet('meta'); return; }
         if (azione === 'linea-mappa') {
           disegnaLineaMappa();
           impostaSheet('peek');

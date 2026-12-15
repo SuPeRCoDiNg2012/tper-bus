@@ -17,3 +17,4 @@
 - Home con GPS simulato (Stazione Centrale): compaiono 2 fermate vicine «a 30 m» e «a 60 m», senza nota né tasto GPS; con GPS negato resta la lista del centro con nota e tasto.
 - Orari live: simulato HelloBus irraggiungibile su Galeazza con cache di 15 minuti fa; il pannello mostra «HelloBus non risponde: mostro l'ultimo dato salvato alle 07:11.», la corsa 19 live e «Ultimo dato: 15 min fa». Con cache fresca in memoria viene usato il dato in memoria.
 - Minificazione ok, cache v481, test 501/501 (inclusi lingua, interfaccia, minificato). E2E aggiornati ma non eseguiti.
+- Ritocchi grafici: in percorso espanso il tasto «Tutte le soluzioni» (44px) riporta a metà con 5 soluzioni visibili e dettaglio nascosto; un secondo tocco sulla soluzione scelta chiude l'espansione. Nella scheda fermata la legenda passa da 3 righe a 2 (35px), il primo arrivo sale a y=616 su 844. Chip filtro portati da 32 a 40px. E2E aggiornati per il ritorno all'elenco, non eseguiti.
