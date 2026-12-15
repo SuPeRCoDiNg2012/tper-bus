@@ -342,10 +342,482 @@
     'min': 'min',
     'ora': 'now',
     'metri': 'm',
-    'chilometri': 'km'
+    'chilometri': 'km',
+
+    // --- Impostazioni: testi e note ---
+    'Torna al menu': 'Back to menu',
+    'Chiudi le impostazioni': 'Close settings',
+    'Invia una notifica di prova': 'Send a test notification',
+    'Prova': 'Test',
+    'Avvisi di ritardo': 'Delay alerts',
+    'Un avviso quando il bus è in ritardo di almeno 2 minuti.': 'An alert when the bus is at least 2 minutes late.',
+    'Silenzio dei push': 'Push quiet hours',
+    'Inizio del silenzio dei push': 'Start of push quiet hours',
+    'Fine del silenzio dei push': 'End of push quiet hours',
+    "I push automatici tacciono dalle 23:00 alle 06:00. L'ultima corsa e il promemoria feriale arrivano lo stesso.":
+      'Automatic pushes stay quiet from 23:00 to 06:00. The last bus and the weekday reminder still arrive.',
+    'Silenzio spento: la fascia non ha durata. I push arrivano anche di notte.':
+      'Quiet hours off: the period has no length. Pushes arrive at night too.',
+    'Un promemoria al giorno, dal lunedì al venerdì, dal preferito scelto.':
+      'One reminder a day, Monday to Friday, from the chosen favourite.',
+    'Nessun viaggio salvato: calcola la tratta Casa → Lavoro e tocca «Salva come viaggio feriale» nel riepilogo.':
+      'No saved trip: calculate Casa → Lavoro and tap “Save as weekday trip” in the summary.',
+    'Mostra i confini delle zone': 'Show fare zone boundaries',
+    'Avvisi visivi e vibrazione': 'Visual alerts and vibration',
+    "Banner a tutto schermo e vibrazione per discesa, cambio, ritardo e corsa cancellata. Su iPhone vibrazione e notifiche in background dipendono dal sistema: il banner resta la garanzia quando l'app è aperta.":
+      'Full-screen banner and vibration for getting off, changes, delays and cancelled buses. On iPhone vibration and background notifications depend on the system: the banner is still guaranteed when the app is open.',
+    "Banner e vibrazione restano finché non confermi. A schermo spento il sistema può sospendere la vibrazione: la notifica persistente resta, nei limiti del browser.":
+      'Banner and vibration stay until you confirm. With the screen off the system may stop vibration: the persistent notification stays, within browser limits.',
+    'Prova un avviso': 'Test an alert',
+    'Banner + vibrazione': 'Banner + vibration',
+    'Nessun avviso ancora mostrato.': 'No alerts shown yet.',
+    'Silenzia 15 minuti': 'Mute for 15 minutes',
+    'Solo sul telefono': 'Phone only',
+    'Dimensione testo': 'Text size',
+    'Esempio: la prossima corsa passa tra 4 minuti.': 'Example: the next bus comes in 4 minutes.',
+    'Fermata bus': 'Bus stop',
+    'Fermata treno': 'Train stop',
+    'Fermata scelta': 'Selected stop',
+    'La tua posizione': 'Your location',
+    'Legenda dei simboli sulla mappa': 'Map symbol legend',
+    'Ora del promemoria feriale': 'Weekday reminder time',
+    'Preferito da cui parte il promemoria': 'Favourite the reminder starts from',
+    'Attiva la vista 3D': 'Turn on 3D view',
+    'Leggo lo stato del Worker…': 'Reading Worker status…',
+    'Stato non disponibile: il Worker non risponde.': 'Status unavailable: the Worker does not respond.',
+    'La sottoscrizione è scaduta: spegni e riaccendi il push.': 'The subscription has expired: turn push off and on again.',
+    'Il Worker ha ricevuto troppe prove ravvicinate: riprova tra un minuto.': 'The Worker received too many recent tests: try again in a minute.',
+    'Il Worker delle notifiche non è configurato.': 'The notification Worker is not configured.',
+    'Questo telefono non ha più una sottoscrizione: spegni e riaccendi il push.':
+      'This phone no longer has a subscription: turn push off and on again.',
+    'Questo telefono non risulta iscritto: spegni e riaccendi il push.':
+      'This phone is not subscribed: turn push off and on again.',
+    'nessun promemoria in coda': 'no reminders queued',
+    'nessuna notifica inviata finora': 'no notifications sent yet',
+    'Attiva prima le notifiche ad app chiusa': 'Turn on notifications with the app closed first',
+    'Invio la notifica di prova…': 'Sending the test notification…',
+    "Prova inviata: la notifica arriva dal Worker, non dall'app aperta.":
+      'Test sent: the notification comes from the Worker, not from the open app.',
+    'Il Worker non ha risposto: la prova non è partita.': 'The Worker did not respond: the test did not start.',
+    'Le notifiche sono bloccate dalle impostazioni del sito': 'Notifications are blocked in the site settings',
+    'Notifiche attive.': 'Notifications on.',
+
+    // --- Info, privacy e dati ---
+    'Tempo reale': 'Real time',
+    "Gli arrivi dei bus arrivano da HelloBus, il servizio TPER. LIVE = posizione reale del bus. ORARIO = orario programmato. Per i treni, dove la stazione è coperta, il ritardo arriva dal GTFS-RT nazionale Trenitalia pubblicato da BusOne; altrove resta l'orario programmato.":
+      'Bus arrivals come from HelloBus, the TPER service. LIVE = real bus position. SCHEDULED = scheduled time. For trains, where the station is covered, the delay comes from the national Trenitalia GTFS-RT published by BusOne; elsewhere the scheduled time applies.',
+    'Fermate, zone e linee: open data TPER / Regione Emilia-Romagna (CC BY 3.0 IT). Orari bus: GTFS TPER. Orari treni: GTFS Trenitalia (CC BY 4.0), conversione deryclem/trenitalia-gtfs. Ritardi treni: GTFS-RT Trenitalia via BusOne, uso non commerciale con attribuzione. Percorsi a piedi: Valhalla (OpenStreetMap) tramite FOSSGIS.':
+      'Stops, zones and lines: TPER / Emilia-Romagna Region open data (CC BY 3.0 IT). Bus times: TPER GTFS. Train times: Trenitalia GTFS (CC BY 4.0), conversion by deryclem/trenitalia-gtfs. Train delays: Trenitalia GTFS-RT via BusOne, non-commercial use with attribution. Walking routes: Valhalla (OpenStreetMap) via FOSSGIS.',
+    'Treni coperti: Bologna C.le, Imola, Bologna–Pianoro, la S1 Bologna–Porretta e la S2A Bologna–Vignola.':
+      'Covered trains: Bologna C.le, Imola, Bologna–Pianoro, S1 Bologna–Porretta and S2A Bologna–Vignola.',
+    'Apri tper.it': 'Open tper.it',
+    'Cancella tutti i dati': 'Delete all data',
+    'App non ufficiale': 'Unofficial app',
+    ": non è realizzata, approvata né supportata da TPER, e non è l'app del servizio pubblico. Orari e prezzi possono essere imprecisi: per decisioni importanti verifica sempre su":
+      ': it is not made, approved or supported by TPER, and it is not the public transport app. Times and fares may be inaccurate: for important decisions always check',
+    'Nessun dato personale lascia il telefono: preferenze e percorsi recenti restano in localStorage, la posizione serve solo a trovare le fermate vicine e non viene salvata. Nessun tracciamento, nessuno cookie, nessuna statistica.':
+      'No personal data leaves the phone: preferences and recent routes stay in localStorage, location is only used to find nearby stops and is not saved. No tracking, no cookies, no analytics.',
+
+    // --- FAQ ---
+    "L'app è ufficiale TPER?": 'Is the app official TPER?',
+    'No: è un progetto indipendente che usa i dati aperti di TPER. Per comunicazioni ufficiali vale tper.it.':
+      'No: it is an independent project that uses TPER open data. For official information see tper.it.',
+    'Come segnalo un problema?': 'How do I report a problem?',
+    'Apri una segnalazione su GitHub (voce Contatti nel menu del browser) indicando linea, fermata e ora: senza account non possiamo risalire a te, quindi serve che la scriva tu.':
+      'Open an issue on GitHub (Contact in the browser menu) with line, stop and time: without an account we cannot trace you, so you need to write it yourself.',
+    'Perché a volte il tempo reale non risponde?': 'Why does live data sometimes not respond?',
+    'Le previsioni dei bus arrivano da HelloBus, che non espone CORS: passiamo da un relay. Le posizioni GPS dei bus e i ritardi dei treni arrivano dai feed GTFS-RT pubblicati da BusOne. Se un servizio è giù restano gli orari programmati, senza ritardi o posizioni inventati.':
+      'Bus predictions come from HelloBus, which does not expose CORS: we use a relay. Bus GPS positions and train delays come from GTFS-RT feeds published by BusOne. If a service is down, timetable times remain, with no invented delays or positions.',
+    'I miei dati sono al sicuro?': 'Is my data safe?',
+    "Sì: preferiti, viaggi e impostazioni restano nel telefono. Non c'è tracking, non c'è analytics, non c'è pubblicità.":
+      'Yes: favourites, trips and settings stay on the phone. No tracking, no analytics, no advertising.',
+    'Perché manca la linea che cerco?': 'Why is the line I am looking for missing?',
+      'Gli orari coprono il bacino bolognese. Le fermate di altri bacini (Ferrara, Ravenna) possono non avere orari programmati: lì si vede solo il tempo reale, quando disponibile.':
+      'Timetables cover the Bologna area. Stops in other areas (Ferrara, Ravenna) may not have timetable times: there only live data is shown, when available.',
+    'Posso usarla offline?': 'Can I use it offline?',
+    'Sì per fermate, orari e preferiti già scaricati. La mappa ha bisogno della rete, salvo le tessere già viste.':
+      'Yes, for stops, times and favourites already downloaded. The map needs the network, except tiles already seen.',
+    'Come la installo?': 'How do I install it?',
+    'Android: menu del browser → Installa app. iPhone: Condividi → Aggiungi alla schermata Home.':
+      'Android: browser menu → Install app. iPhone: Share → Add to Home Screen.',
+    'Come attivo le notifiche?': 'How do I turn on notifications?',
+    "Menu → Notifiche. Su iPhone servono iOS 16.4 o successivo e l'app aggiunta alla Home.":
+      'Menu → Notifications. On iPhone you need iOS 16.4 or later and the app added to the Home screen.',
+    'Come cambio lingua o dimensione del testo?': 'How do I change language or text size?',
+    'Menu → Impostazioni → Aspetto: lingua, dimensione, alto contrasto, caratteri leggibili.':
+      'Menu → Settings → Appearance: language, size, high contrast, readable fonts.',
+    'Perché non ci sono scooter o taxi?': 'Why are there no scooters or taxis?',
+      "L'app è nata per il trasporto pubblico di Bologna: aggiungere altri modi significherebbe dati che non possiamo verificare.":
+      'The app was made for public transport in Bologna: adding other modes would mean data we cannot verify.',
+    'Cerca nelle domande': 'Search questions',
+    'Cerca nelle domande frequenti': 'Search frequently asked questions',
+
+    // --- Pannelli: avvisi, dati, stato servizio ---
+    'Avvisi di servizio': 'Service alerts',
+    'Avvisi di servizio non disponibili: nessuna copia salvata e rete non raggiungibile. Riprova più tardi.':
+      'Service alerts unavailable: no saved copy and no network. Try again later.',
+    'Apri la notizia TPER': 'Open the TPER news item',
+    'Le mie linee': 'My lines',
+    'Aggiungi un preferito, una linea da evitare o salva un viaggio per usare «Le mie linee».':
+      'Add a favourite, a line to avoid or save a trip to use “My lines”.',
+    'Tutte le città': 'All cities',
+    'Cerca via, linea o quartiere': 'Search street, line or neighbourhood',
+    'Cerca nelle voci': 'Search items',
+    'Filtri delle voci': 'Item filters',
+    'Pubblicate da TPER. Restano salvate sul telefono per leggerle anche senza rete.':
+      'Published by TPER. They stay saved on your phone so you can read them offline too.',
+    'Resta 1 voce su ': 'Showing 1 of ',
+    'Restano ': 'Showing ',
+    'Torna a tutte': 'Show all',
+    'Nessun risultato con questi filtri.': 'No results with these filters.',
+    'Scaduta': 'Expired',
+    'Ascolta questa voce': 'Listen to this item',
+    'Tieni questa': 'Save this',
+    'Togli dai tenuti': 'Remove from saved',
+    'Voce tenuta sul telefono': 'Item saved on your phone',
+    'Voce tolta dai tenuti': 'Item removed from saved',
+    'Intervalo': 'Interval',
+    'Deviazioni e aggiornamenti': 'Diversions and updates',
+    'Deviazioni non disponibili.': 'Diversions unavailable.',
+    'Deviazioni salvate: potrebbero non essere aggiornate.': 'Saved diversions: they may be out of date.',
+    'Notizie salvate: potrebbero non essere aggiornate.': 'Saved news: they may be out of date.',
+    'Domande frequenti': 'Frequently asked questions',
+    'Nessun risultato.': 'No results.',
+    'I tuoi dati': 'Your data',
+    'Niente salvato': 'Nothing saved',
+    "Queste sono tutte le chiavi che l'app scrive nel tuo telefono: preferiti, viaggi, storico ritardi, impostazioni. Nessuna di queste è inviata a un server di terze parti, e l'app non ha analytics né tracking.":
+      'These are all the keys the app writes on your phone: favourites, trips, delay history, settings. None of them is sent to a third-party server, and the app has no analytics or tracking.',
+    'Esporta (JSON)': 'Export (JSON)',
+    'Cancella tutto': 'Delete everything',
+    'La cancellazione toglie preferiti, viaggi e impostazioni da questo telefono: non si può annullare. Esporta prima, se ti servono.':
+      'Deleting removes favourites, trips and settings from this phone: it cannot be undone. Export first if you need them.',
+    'Stato dell\'app': 'App status',
+    'Stato del servizio': 'Service status',
+    'Controllo in corso…': 'Checking…',
+    'Controlla i servizi': 'Check services',
+    'La mappa non si carica. Fermate, orari e percorsi restano negli elenchi.':
+      'The map does not load. Stops, times and routes are still in the lists.',
+    "Se un servizio è offline restano orari programmati, percorsi e dati già salvati. Riprova più tardi: l'app non inventa dati per riempire il vuoto.":
+      'If a service is offline, timetable times, routes and saved data remain. Try again later: the app does not invent data to fill the gap.',
+    'Orari in tempo reale (HelloBus)': 'Live times (HelloBus)',
+    'Aggiornamenti TPER (BusOne)': 'TPER updates (BusOne)',
+    'Posizioni dei bus (BusOne)': 'Bus positions (BusOne)',
+    'Ritardi dei treni (BusOne)': 'Train delays (BusOne)',
+    'Notifiche ad app chiusa (Worker)': 'Notifications with the app closed (Worker)',
+    'Meteo (Open-Meteo)': 'Weather (Open-Meteo)',
+    'Mappa (OpenFreeMap)': 'Map (OpenFreeMap)',
+    'Percorsi a piedi (Valhalla)': 'Walking routes (Valhalla)',
+    'degradato': 'degraded',
+    'dato vecchio': 'stale data',
+    'mai provato': 'never tested',
+    'nessuna risposta': 'no response',
+    'irraggiungibile': 'unreachable',
+    'contenuto non valido': 'invalid content',
+    'JSON non valido': 'invalid JSON',
+    'Un servizio esterno non risponde: restano orari programmati e dati già salvati.':
+      'An external service is not responding: timetable times and saved data remain.',
+    'Un servizio risponde ma con dati non validi: i risultati possono essere stimati.':
+      'A service responds but with invalid data: results may be estimates.',
+    'Alcuni dati non si aggiornano da troppo tempo: controlla prima di partire.':
+      'Some data has not updated for too long: check before you leave.',
+    'Stato dei servizi non ancora verificato.': 'Service status not checked yet.',
+    'Interruzioni sulla mappa': 'Disruptions on the map',
+    'Nessuna interruzione verificata e attiva oggi. Gli avvisi non verificati restano separati.':
+      'No verified active disruption today. Unverified alerts stay separate.',
+    'Solo avvisi verificati con gravità alta e una parola di interruzione nel testo: non sono tutte le notizie TPER.':
+      'Only verified high-severity alerts with a disruption word in the text: not all TPER news.',
+    'Fonte non indicata': 'Source not given',
+    'Fonte': 'Source',
+
+    // --- Fermata, linea e percorso ---
+    'Imposta come partenza': 'Set as start',
+    'Imposta come destinazione': 'Set as destination',
+    'Indicazioni': 'Directions',
+    'Aggiorna gli arrivi': 'Refresh arrivals',
+    'Se BusOne non riconosce la variante, resta la linea base.':
+      'If BusOne does not recognise the variant, the base line remains.',
+    'In tempo reale': 'Live',
+    'Previsto': 'Scheduled',
+    'Filtra per linea': 'Filter by line',
+    'Tutte': 'All',
+    'Linee senza orari:': 'Lines without times:',
+    'Linee:': 'Lines:',
+    'Fermate:': 'Stops:',
+    'Accessibilità della fermata': 'Stop accessibility',
+    'Nessun dato di accessibilità verificato per questa fermata. Non significa che non sia accessibile.':
+      'No verified accessibility data for this stop. This does not mean it is not accessible.',
+    "Nessuno stato live recente: non significa che l'ascensore funzioni.":
+      'No recent live status: this does not mean the lift works.',
+    'Segnala ascensore guasto': 'Report broken lift',
+    'Segnala funzionante': 'Report working',
+    "Le segnalazioni della comunità non sono verificate dall'operatore e valgono solo se recenti.":
+      'Community reports are not verified by the operator and only count if recent.',
+    'Accessibile': 'Accessible',
+    'Parzialmente accessibile': 'Partly accessible',
+    'Non accessibile': 'Not accessible',
+    'Accessibilità sconosciuta': 'Accessibility unknown',
+    'Ascensore regolare': 'Lift working',
+    'Ascensore guasto': 'Lift broken',
+    'Ascensore in manutenzione': 'Lift under maintenance',
+    'Ascensore non disponibile': 'Lift unavailable',
+    'Pedana presente sul mezzo': 'Wheelchair ramp on board',
+    'Solo con pedana': 'Ramp only',
+    'Filtra per accessibilità del mezzo': 'Filter by vehicle accessibility',
+    'Solo le corse in cui HelloBus dichiara la pedana. Le corse senza dato non sono un no.':
+      'Only buses where HelloBus declares a wheelchair ramp. Buses without data are not a no.',
+    'Caricamento arrivi': 'Loading arrivals',
+    'Nessuna corsa con pedana confermata. Le altre corse non dicono se la pedana c’è: togli il filtro per vederle.':
+      'No buses with a confirmed wheelchair ramp. Other buses do not say whether there is a ramp: turn off the filter to see them.',
+    'Solo orari programmati.': 'Timetable times only.',
+    'Nessun altro bus oggi.': 'No more buses today.',
+    'Domani non ci sono corse.': 'There are no buses tomorrow.',
+    'Scegli una fermata.': 'Choose a stop.',
+    'Scegli una fermata': 'Choose a stop',
+    'orario non disponibile': 'time unavailable',
+    'Affidabilità': 'Reliability',
+    'Storico ancora breve: orari da tabella': 'History still short: timetable times',
+    'Servono almeno 5 osservazioni per corsa. Lo storico è locale e copre gli ultimi 30 giorni.':
+      'At least 5 observations per bus are needed. History is local and covers the last 30 days.',
+    'Mostra fermate precedenti': 'Show earlier stops',
+    "Secondo l'orario previsto": 'According to the timetable',
+    'Orario precedente': 'Previous time',
+    'Orario successivo': 'Next time',
+    'Direzione della linea': 'Line direction',
+    'Nessun orario oggi per questa direzione': 'No times today for this direction',
+    'Mostra sulla mappa': 'Show on map',
+    'Anche qui': 'Also here',
+    'Basta salire: passa di qui': 'Just get on: it passes here',
+    '… e tutte le altre fermate': '… and all other stops',
+    'Tutte le fermate': 'All stops',
+    'ferma in tutte le': 'stops at all',
+    'Orari a ': 'Times at ',
+    'Avvisami 2 minuti prima per la linea ': 'Notify me 2 minutes before for line ',
+    "Togli l'avviso per la linea ": 'Turn off the alert for line ',
+
+    // --- Percorso ---
+    'Opzioni di viaggio': 'Trip options',
+    'Inverti e pianifica il ritorno': 'Reverse and plan the return',
+    'Calcolo del percorso': 'Route calculation',
+    'Zone tariffarie del percorso: ': 'Route fare zones: ',
+    'Soluzioni di viaggio': 'Trip options',
+    'Tutte le soluzioni': 'All options',
+    'Dettagli': 'Details',
+    'Avvia': 'Start',
+    'Salva': 'Save',
+    'Salva come viaggio feriale': 'Save as weekday trip',
+    'Condividi percorso, data e ora': 'Share route, date and time',
+    'Coperto dall\'abbonamento urbano': 'Covered by urban pass',
+    'Coperto dall\'abbonamento': 'Covered by your pass',
+    'Incluso': 'Included',
+    'Consigliata': 'Recommended',
+    'In bici': 'By bike',
+    'Cerca la prossima corsa': 'Find the next bus',
+    'Bologna urbana': 'Bologna urban area',
+    'Zone': 'Zones',
+    'Biglietto urbano necessario': 'Urban ticket needed',
+    'Biglietto regionale necessario': 'Regional ticket needed',
+    'Biglietto a 2 zone necessario': 'Two-zone ticket needed',
+    'Biglietto Marconi Express': 'Marconi Express ticket',
+    'Serve un secondo biglietto': 'You need a second ticket',
+    'Ho l\'abbonamento urbano': 'I have the urban pass',
+    'Ho convalidato': 'I have validated it',
+    'Biglietto scaduto.': 'Ticket expired.',
+    'Nuovo': 'New',
+    'Ti conviene l\'abbonamento?': 'Is the pass better for you?',
+    'Corse a settimana': 'Trips per week',
+    'Abbonamento al mese (€)': 'Monthly pass (€)',
+    'Valido fino alle ': 'Valid until ',
+    'Scrivi quante corse fai a settimana.': 'Enter how many trips you make each week.',
+    'Il biglietto Marconi Express è separato dai titoli TPER: acquistalo sul sito o alle emettitrici. L\'abbonamento urbano non lo copre.':
+      'The Marconi Express ticket is separate from TPER tickets: buy it on the website or at ticket machines. The urban pass does not cover it.',
+    "L'abbonamento urbano vale tra le stazioni dell'area urbana di Bologna: per uscire serve il biglietto regionale fino a destinazione.":
+      'The urban pass is valid between stations in the Bologna urban area: to leave it you need a regional ticket to your destination.',
+    'Nessun costo aggiuntivo': 'No extra cost',
+    '1 zona · Area Urbana Bologna': '1 zone · Bologna urban area',
+    '1 zona · area urbana di Bologna': '1 zone · Bologna urban area',
+    'tariffa separata': 'separate fare',
+    'tariffa a km': 'fare by distance',
+    'Cancellata': 'Cancelled',
+    'Non disponibile': 'Unavailable',
+    'Orario previsto': 'Scheduled time',
+    'In orario': 'On time',
+    'Corsa successiva non disponibile.': 'Next bus unavailable.',
+    'Cerca la successiva': 'Find the next one',
+    'senza pedana': 'without wheelchair ramp',
+    'pedana non dichiarata': 'wheelchair ramp not declared',
+    'pedana': 'wheelchair ramp',
+    'affidabile': 'reliable',
+    'qualche ritardo': 'some delays',
+    'ritardi frequenti': 'frequent delays',
+    'Storico della linea': 'Line history',
+    'accessibile': 'accessible',
+    'parziale': 'partly accessible',
+    'non-accessibile': 'not accessible',
+    'sconosciuto': 'unknown',
+    'non verificata': 'not verified',
+    'salita': 'boarding',
+    'discesa': 'alighting',
+    'Nessun dato verificato per le fermate': 'No verified data for the stops',
+    'Fermate: salita ': 'Stops: boarding ',
+    ' · discesa ': ' · alighting ',
+    'Fermo': 'Stopped',
+    'Fonte ': 'Source ',
+    'Nessun dato verificato per le fermate': 'No verified data for the stops',
+    'Cambio': 'Change',
+    'a rischio': 'at risk',
+    'ultima corsa': 'last bus',
+    'A piedi': 'Walk',
+    'Percorso non calcolato. Controlla la connessione.': 'Route not calculated. Check your connection.',
+    'Percorso non disponibile per queste fermate.': 'Route unavailable for these stops.',
+    'Prova domani alle 08:00': 'Try tomorrow at 08:00',
+    'Senza tracciato: sulla mappa è una linea tratteggiata.': 'No track: on the map it is a dashed line.',
+    'Avvia navigazione': 'Start navigation',
+    'Parti alle': 'Leave at',
+    'Arriva entro': 'Arrive by',
+    'Giorno': 'Day',
+    'Ora di arrivo': 'Arrival time',
+    'Ora di partenza': 'Departure time',
+    'Tra 1 ora': 'In 1 hour',
+    'Minuti disposti a camminare': 'Minutes willing to walk',
+    'Tipo di orario': 'Time type',
+    'Data e ora': 'Date and time',
+    'Ripristina ora attuale': 'Reset to current time',
+    'Chiudi data e ora': 'Close date and time',
+    'Giorno precedente': 'Previous day',
+    'Giorno successivo': 'Next day',
+    'Oggi': 'Today',
+    'Data': 'Date',
+    'Ora': 'Time',
+    'Arrivo': 'Arrival',
+    'Non ora': 'Not now',
+    'Era corretto?': 'Was it right?',
+    'Sì, corretto': 'Yes, right',
+    'No, sbagliato': 'No, wrong',
+    "Qualità dell'avviso": 'Alert quality',
+    'Vuoi che ti avvisi durante il viaggio?': 'Shall I alert you during the trip?',
+    'Banner e vibrazione per discesa, cambio, ritardo e cancellazione. Restano finché non confermi.':
+      'Banner and vibration for getting off, changes, delays and cancellations. They stay until you confirm.',
+    'Attiva e prova': 'Turn on and test',
+    'Attiva gli avvisi di viaggio': 'Turn on trip alerts',
+    'Scorciatoie di ricerca': 'Search shortcuts',
+    'Navigazione': 'Navigation',
+    'Cerco la tua posizione…': 'Finding your location…',
+    'Sei offline': 'You are offline',
+    '— il percorso salvato resta, ma ritardi e alternative non si aggiornano. Riprovo appena torna la rete.':
+      '— the saved route remains, but delays and alternatives do not update. I will retry as soon as the network returns.',
+    'Termina la navigazione': 'End navigation',
+    'Disattiva la voce': 'Turn off voice',
+    'Attiva la voce': 'Turn on voice',
+    'arrivo previsto': 'expected arrival',
+    'Ho perso il bus': 'I missed the bus',
+    'Condividi arrivo previsto, data e ora': 'Share expected arrival, date and time',
+    'Navigazione interrotta di recente. Riprendi da dove eri?': 'Navigation stopped recently. Resume from where you were?',
+    'Riprendi': 'Resume',
+    'Navigazione interrotta': 'Navigation stopped',
+    'Alternativa proposta': 'Proposed alternative',
+    "Il percorso attuale non è cambiato.": 'The current route has not changed.',
+    'Accetta': 'Accept',
+    'Ignora': 'Ignore',
+    'Centra la mappa sulla tua posizione': 'Centre the map on your location',
+
+    // --- Impostazioni tecniche ---
+    'Impostazioni tecniche': 'Technical settings',
+    'Chiudi le impostazioni tecniche': 'Close technical settings',
+    'Linee da evitare': 'Lines to avoid',
+    'Numero di linea': 'Line number',
+    'Linea da non proporre più': 'Line not to suggest again',
+    'Nessuna linea esclusa.': 'No line excluded.',
+    'Aggiungi': 'Add',
+    'Fermate da evitare': 'Stops to avoid',
+    'Nessuna fermata esclusa.': 'No stop excluded.',
+    'Le fermate in questo elenco non vengono usate come cambio, ma restano scegliibili come partenza o arrivo.':
+      'Stops in this list are not used for changes, but can still be chosen as start or destination.',
+    'Relay HelloBus': 'HelloBus relay',
+    'Indirizzo del relay': 'Relay address',
+    'Indirizzo del relay HelloBus': 'HelloBus relay address',
+    'Usa il relay predefinito': 'Use the default relay',
+    'Log errori': 'Error log',
+    'Nessun errore registrato.': 'No errors recorded.',
+    'Copia log': 'Copy log',
+    'Cancella il log': 'Delete log',
+    'Dati': 'Data',
+    'Per te': 'For you',
+    'da verificare': 'to verify',
+    'Prima corsa domani alle': 'First bus tomorrow at',
+    'passa alle': 'leaves at',
+    'La prossima': 'The next',
+    'Orario previsto:': 'Scheduled:',
+    'Mappa salvata cancellata': 'Saved map cleared',
+    'Dati cancellati. L\'app si riavvia vuota.': 'Data deleted. The app restarts empty.',
+    'Nessun dato da esportare': 'No data to export',
+    'File troppo grande per un backup': 'File too large for a backup',
+    'File non valido': 'Invalid file',
+    'Nessun dato importato': 'No data imported',
+    'Segnalazione della comunità': 'Community report',
+    'Riprova': 'Try again',
+    'Riprova più tardi': 'Try again later',
+    'Giorno': 'Day',
+    'Data': 'Date',
+    'Ora': 'Time',
+    'Fermata selezionata': 'Selected stop',
+    'Fermata': 'Stop',
+    'Prossimi passaggi': 'Next departures',
+    'Condividi la fermata': 'Share stop',
+    ': posizione del bus ·': ': bus position ·',
+    ': orario di tabella': ': timetable time',
+    'Numero di linea': 'Line number',
+    'Dati locali': 'Local data',
+    'Dove vuoi andare?': 'Where do you want to go?',
+    'Cerca dove vuoi andare': 'Search where you want to go',
+    'delle': 'at',
+    'ORARIO': 'SCHEDULED',
+    'alle': 'at',
+    '· ore': '· at',
+    'ore': 'at',
+    'Accessibile': 'Accessible',
+    'Parzialmente accessibile': 'Partly accessible',
+    'Non accessibile': 'Not accessible',
+    'Accessibilità sconosciuta': 'Accessibility unknown',
+    'Orari in tempo reale (HelloBus)': 'Live bus times (HelloBus)',
+    'Aggiornamenti TPER (BusOne)': 'TPER updates (BusOne)',
+    'Posizioni dei bus (BusOne)': 'Bus positions (BusOne)',
+    'Ritardi dei treni (BusOne)': 'Train delays (BusOne)',
+    'Notifiche ad app chiusa (Worker)': 'Notifications with app closed (Worker)',
+    'Meteo (Open-Meteo)': 'Weather (Open-Meteo)',
+    'Mappa (OpenFreeMap)': 'Map (OpenFreeMap)',
+    'Aggiornamenti TPER': 'TPER updates',
+    'Aggiornamenti Trenitalia': 'Trenitalia updates',
+    'Posizioni BusOne': 'BusOne positions',
+    'degradato': 'degraded',
+    'dato vecchio': 'stale data',
+    'mai provato': 'never tried',
+    'nessuna risposta': 'no response',
+    'irraggiungibile': 'unreachable',
+    'contenuto non valido': 'invalid content',
+    'tipo di feed non riconosciuto': 'unknown feed type',
+    'radice JSON non valida': 'invalid JSON root',
+    'entity assente o non array': 'missing or non-array entity',
+    'feed vuoto': 'empty feed',
+    'nessuna entità con forma GTFS-RT valida': 'no valid GTFS-RT entity',
+    'header/versione GTFS-RT assente': 'missing GTFS-RT header/version',
+    'timestamp di freschezza assente': 'missing freshness timestamp',
+    'timestamp nel futuro': 'timestamp in the future',
+    'errore': 'error',
+    'Torna al menu': 'Back to menu'
+  };
+
+  const MESI_BREVI = {
+    gen: 'Jan', feb: 'Feb', mar: 'Mar', apr: 'Apr', mag: 'May', giu: 'Jun',
+    lug: 'Jul', ago: 'Aug', set: 'Sep', ott: 'Oct', nov: 'Nov', dic: 'Dec'
+  };
+  const MESI_LUNGHI = {
+    gennaio: 'January', febbraio: 'February', marzo: 'March', aprile: 'April',
+    maggio: 'May', giugno: 'June', luglio: 'July', agosto: 'August',
+    settembre: 'September', ottobre: 'October', novembre: 'November', dicembre: 'December'
   };
 
   // Sostituzioni per i testi composti: «Palina 100 · Zona 500 · 29».
+  // Le voci con funzione servono per i testi che contengono altri pezzi da tradurre.
   const MODELLI = [
     [/\bPalina (\S+)/g, 'Stop $1'],
     [/\bZona ([0-9A-Za-z]+)/g, 'Zone $1'],
@@ -356,10 +828,346 @@
     [/^Ultima corsa tra (\d+) min$/, 'Last bus in $1 min'],
     [/^Ultima corsa alle (.+)$/, 'Last bus at $1'],
     [/^Bus (\S+) alle (.+)$/, 'Bus $1 at $2'],
-    [/(\d+) min a piedi/, '$1 min on foot'],
-    [/(\d+) min · valido a ogni cambio/, '$1 min · validate at every change'],
+    [/(\d+) min a piedi/g, '$1 min on foot'],
+    [/(\d+) min · valido a ogni cambio/g, '$1 min · validate at every change'],
     [/^Altre soluzioni \((\d+)\)$/, 'Other options ($1)'],
-    [/^Linee (.+)$/, 'Lines $1']
+    [/^linea (affidabile|qualche ritardo|ritardi frequenti) (\d+)%$/, function (tutto, stato, pct) {
+      if (stato === 'affidabile') return 'reliable line ' + pct + '%';
+      if (stato === 'qualche ritardo') return 'some delays on line ' + pct + '%';
+      return 'frequent delays on line ' + pct + '%';
+    }],
+
+    // Date brevi italiane («14 dic 2026», «25 dicembre · mezzanotte»).
+    // Solo le date intere: i titoli delle notizie TPER non si traducono.
+    [/^(\d{1,2}) (gen|feb|mar|apr|mag|giu|lug|ago|set|ott|nov|dic) (\d{4}), (\d{2}:\d{2})$/,
+      function (tutto, giorno, mese, anno, ora) {
+        return giorno + ' ' + MESI_BREVI[mese.toLowerCase()] + ' ' + anno + ', ' + ora;
+      }],
+    [/^(\d{1,2}) (gen|feb|mar|apr|mag|giu|lug|ago|set|ott|nov|dic) (\d{4})$/,
+      function (tutto, giorno, mese, anno) {
+        return giorno + ' ' + MESI_BREVI[mese.toLowerCase()] + ' ' + anno;
+      }],
+    [/^(\d{1,2}) (gennaio|febbraio|marzo|aprile|maggio|giugno|luglio|agosto|settembre|ottobre|novembre|dicembre) (\d{4})$/,
+      function (tutto, giorno, mese, anno) {
+        return giorno + ' ' + MESI_LUNGHI[mese.toLowerCase()] + ' ' + anno;
+      }],
+    [/^(\d{1,2}) (gennaio|febbraio|marzo|aprile|maggio|giugno|luglio|agosto|settembre|ottobre|novembre|dicembre) · mezzanotte$/,
+      function (tutto, giorno, mese) {
+        return giorno + ' ' + MESI_LUNGHI[mese.toLowerCase()] + ' · midnight';
+      }],
+    [/^Solo (\d{1,2}) (gen|feb|mar|apr|mag|giu|lug|ago|set|ott|nov|dic)$/,
+      function (tutto, giorno, mese) { return 'Only ' + giorno + ' ' + MESI_BREVI[mese.toLowerCase()]; }],
+    [/^Dal (\d{1,2}) (gen|feb|mar|apr|mag|giu|lug|ago|set|ott|nov|dic) al (\d{1,2}) (gen|feb|mar|apr|mag|giu|lug|ago|set|ott|nov|dic)$/,
+      function (tutto, g1, m1, g2, m2) {
+        return 'From ' + g1 + ' ' + MESI_BREVI[m1.toLowerCase()] + ' to ' + g2 + ' ' + MESI_BREVI[m2.toLowerCase()];
+      }],
+
+    // Importi, durate e riepiloghi del percorso.
+    [/\b(\d+)\s*h e (\d+)\s*min\b/g, '$1h $2min'],
+    [/(\d+),(\d{2}) €/g, '€$1.$2'],
+    [/(\d+) €/g, '€$1'],
+    [/^Partenza (Oggi|Domani) (.+)$/, function (tutto, giorno, ora) {
+      return 'Departure ' + (giorno === 'Oggi' ? 'Today' : 'Tomorrow') + ' ' + ora;
+    }],
+    [/^Partenza (.+)$/, 'Departure $1'],
+    [/^Arrivo entro (.+)$/, function (tutto, q) { return 'Arrive by ' + traduci(q); }],
+    [/^Arrivo (.+)$/, 'Arrival $1'],
+    [/^Adesso · (.+)$/, 'Now · $1'],
+    [/^Nessun altro bus oggi\. Prima corsa domani alle (.+) · linea (.+)\.$/, 'No more buses today. First bus tomorrow at $1 · line $2.'],
+    [/^Nessun altro bus oggi\. Domani non ci sono corse\.$/, 'No more buses today. There are no buses tomorrow.'],
+    [/^Nessun altro bus oggi\.$/, 'No more buses today.'],
+    [/^Dalle (\d{2}:\d{2}) alle (\d{2}:\d{2})/g, 'from $1 to $2'],
+    [/^dalle (\d{2}:\d{2}) alle (\d{2}:\d{2})/g, 'from $1 to $2'],
+    [/^1 corsa su (\d+) con dati in tempo reale$/, '1 of $1 buses with live data'],
+    [/^(\d+) corse su (\d+) con dati in tempo reale$/, '$1 of $2 buses with live data'],
+    [/\b(\d+) corse su (\d+) con dati in tempo reale\b/g, '$1 of $2 buses with live data'],
+    [/\bdalle (\d{2}:\d{2}) alle (\d{2}:\d{2})\b/g, 'from $1 to $2'],
+    [/^Oggi (.+)$/, function (tutto, q) { return 'Today ' + traduci(q); }],
+    [/^Domani (.+)$/, function (tutto, q) { return 'Tomorrow ' + traduci(q); }],
+    [/\bOggi\b/g, 'Today'],
+    [/\bDomani\b/g, 'Tomorrow'],
+    [/^Parti alle$/, 'Leave at'],
+
+    // Tempo reale, previsioni e arrivi.
+    [/^In tempo reale · ora$/, 'Live · now'],
+    [/\bIn tempo reale\b/g, 'Live'],
+    [/\btempo reale\b/g, 'live'],
+    [/^Previsto · non ancora visto$/, 'Scheduled · not seen yet'],
+    [/\bnon ancora visto\b/g, 'not seen yet'],
+    [/^(\d{2}:\d{2}) da (.+)$/, function (tutto, ora, luogo) { return ora + ' from ' + luogo; }],
+    [/^Orario previsto: (.+)$/, function (tutto, q) { return 'Scheduled: ' + traduci(q); }],
+    [/^Orario previsto$/, 'Scheduled time'],
+    [/\bAnche orario previsto:/g, 'Also scheduled:'],
+    [/\bOrario previsto:/g, 'Scheduled:'],
+    [/\borario previsto\b/g, 'scheduled'],
+    [/\bPrevisto\b/g, 'Scheduled'],
+    [/\bprevisto\b/g, 'scheduled'],
+    [/\bdirezione ([^,]+)(?=,|$)/g, 'towards $1'],
+    [/^Ultimo dato: ora\.$/, 'Last update: now.'],
+    [/^Ultimo dato: (.+)\.$/, function (tutto, q) {
+      const valore = q === 'nessuno' ? 'none' : traduci(q);
+      return 'Last update: ' + valore + '.';
+    }],
+    [/^Dati del (.+)\.$/, function (tutto, data) { return 'Data from ' + data + '.'; }],
+    [/^(\d+) min fa$/, '$1 min ago'],
+    [/^(\d+) h fa$/, '$1 h ago'],
+    [/^(\d+) g fa$/, '$1 d ago'],
+    [/\b(\d+) min fa\b/g, '$1 min ago'],
+    [/\b(\d+) h fa\b/g, '$1 h ago'],
+    [/\b(\d+) g fa\b/g, '$1 d ago'],
+    [/\btra (\d+) minuto\b/g, 'in $1 minute'],
+    [/\btra (\d+) minuti\b/g, 'in $1 minutes'],
+    [/\bentro (\d+) minuto\b/g, 'within $1 minute'],
+    [/\bentro (\d+) minuti\b/g, 'within $1 minutes'],
+    [/\btra (\d+) e (\d+) minuti\b/g, 'in $1 to $2 minutes'],
+    [/\btra (\d+) e (\d+) minuto\b/g, 'in $1 to $2 minutes'],
+    [/\bin arrivo adesso\b/g, 'arriving now'],
+    [/^in arrivo$/, 'arriving'],
+    [/^in arrivo adesso$/, 'arriving now'],
+    [/^alle (\d{2}:\d{2})$/, 'at $1'],
+    [/\balle (\d{2}:\d{2})\b/g, 'at $1'],
+    [/^tra (\d+) min$/, 'in $1 min'],
+    [/^Prossima corsa: (.+)$/, function (tutto, q) { return 'Next bus: ' + traduci(q); }],
+    [/^Linea (\S+) · in arrivo$/, 'Line $1 · arriving'],
+    [/\bAvvisami 2 minuti prima per la linea /g, 'Notify me 2 minutes before for line '],
+    [/\bTogli l'avviso per la linea /g, 'Turn off the alert for line '],
+    [/\bcon pedana\b/g, 'with wheelchair ramp'],
+    [/^Nessun avviso attivo per questa fermata\.$/, 'No active alerts for this stop.'],
+    [/^Nessun avviso attivo per questa linea\.$/, 'No active alerts for this line.'],
+    [/^Nessun avviso attivo per oggi\.$/, 'No active alerts for today.'],
+
+    // Testi dinamici delle impostazioni e dei pannelli.
+    [/^tra (\d+)s$/, 'in $1s'],
+    [/^I push automatici tacciono dalle (.+?)\. L'ultima corsa e il promemoria feriale arrivano lo stesso\.$/,
+      function (tutto, fascia) {
+        return 'Automatic pushes stay quiet from ' + fascia + '. The last bus and the weekday reminder still arrive.';
+      }],
+    [/^(\d+) promemoria in coda$/, '$1 reminders queued'],
+    [/^ultima notifica (\d{2}\/\d{2}\/\d{4}) alle (\d{2}:\d{2})$/, 'last notification on $1 at $2'],
+    [/^(\d+) consegnate$/, '$1 delivered'],
+    [/^ultimo errore: (.+)$/, 'last error: $1'],
+    [/^(\d+) corse$/, '$1 trips'],
+    [/^mediana /, 'median '],
+    [/\bultimo successo (\d+) s fa\b/g, 'last success $1 s ago'],
+    [/\b(\d+)\/(\d+) entità valide\b/g, '$1/$2 valid entries'],
+    [/\bfeed (\d+) s fa\b/g, 'feed $1 s ago'],
+    [/\bnuovo tentativo tra (\d+) s\b/g, 'next attempt in $1 s'],
+    [/\bLa mappa non si carica\. Fermate, orari e percorsi restano negli elenchi\./g,
+      'The map does not load. Stops, times and routes are still in the lists.'],
+    [/^Aggiornate al (.+)$/, function (tutto, q) { return 'Updated on ' + traduci(q); }],
+    [/^Aggiornato (.+)$/, function (tutto, q) { return 'Updated ' + traduci(q); }],
+    [/^· fonte (.+)$/, '· source $1'],
+    [/^· aggiornato (.+)$/, function (tutto, q) { return '· updated ' + traduci(q); }],
+    [/ · fonte /g, ' · source '],
+    [/ · aggiornato /g, ' · updated '],
+    [/^Dati al (.+) · dati non aggiornati$/, 'Data as of $1 · data out of date'],
+    [/^Dati al (.+)$/, 'Data as of $1'],
+    [/^Apri la linea (.+)$/, 'Open line $1'],
+    [/^Zone tariffarie del percorso: (.+)$/, 'Route fare zones: $1'],
+    [/· stima/g, '· estimate'],
+    [/^dal (.+) al (.+)$/, 'from $1 to $2'],
+    [/^Solo (.+)$/, 'Only $1'],
+    [/^Fino a oggi$/, 'Until today'],
+    [/^Dal (.+) al (.+)$/, 'From $1 to $2'],
+    [/^Cerca alternativa senza (.+)$/, 'Find an option without $1'],
+    [/\bAscensore regolare\b/g, 'Lift working'],
+    [/\bAscensore guasto\b/g, 'Lift broken'],
+    [/\bAscensore in manutenzione\b/g, 'Lift under maintenance'],
+    [/\bAscensore non disponibile\b/g, 'Lift unavailable'],
+    [/\baccesso regolare\b/g, 'access working'],
+    [/\baccesso guasto\b/g, 'access broken'],
+    [/\baccesso in manutenzione\b/g, 'access under maintenance'],
+    [/\baccesso non disponibile\b/g, 'access unavailable'],
+    [/\baccesso sconosciuto\b/g, 'access unknown'],
+    [/\bnon disponibile\b/g, 'unavailable'],
+    [/^Cerca la prossima corsa$/, 'Find the next bus'],
+    [/^Resta 1 voce su (\d+)\.$/, 'Showing 1 of $1 items.'],
+    [/^Restano (\d+) voci su (\d+)\.$/, 'Showing $1 of $2 items.'],
+    [/^altri (\d+)$/, '$1 more'],
+    [/\baltri (\d+)\b/g, '$1 more'],
+    [/^Fermate aggiornate al ([^.]+)\. Prezzi indicativi: verifica su tper\.it\.$/,
+      function (tutto, data) {
+        const quando = data === 'non disponibile' ? 'not available' : traduci(data);
+        return 'Stops updated on ' + quando + '. Fares are indicative: check tper.it.';
+      }],
+    [/^Fermate aggiornate al /, 'Stops updated on '],
+    [/^Data e ora$/, 'Date and time'],
+    [/^Nessun dato di accessibilità verificato per questa fermata\. Non significa che non sia accessibile\.$/,
+      'No verified accessibility data for this stop. This does not mean it is not accessible.'],
+
+    // Vista linea.
+    [/^Partenze da (.+)$/, 'Departures from $1'],
+    [/^da ([A-ZÀ-Ù].+)$/, 'from $1'],
+    [/^Ogni (.+)$/, 'Every $1'],
+    [/^Servizio attivo oggi · ultima corsa (.+)$/, 'Service running today · last bus $1'],
+    [/^Servizio attivo oggi$/, 'Service running today'],
+    [/\b(\d+) fermate\b/g, '$1 stops'],
+    [/\b(\d+) fermata\b/g, '$1 stop'],
+    [/^ferma in tutte le (\d+) fermate$/, 'stops at all $1 stops'],
+    [/^Orari a (.+)$/, 'Times at $1'],
+    [/^Unico collegamento: (.+), il (.+) alle (.+) da (.+)\.$/,
+      function (tutto, nome, data, ora, da) {
+        return 'Only connection: ' + nome + ', on ' + traduci(data) + ' at ' + ora + ' from ' + da + '.';
+      }],
+    [/^Linee senza orari:$/, 'Lines without times:'],
+    [/^Solo orari programmati\.$/, 'Timetable times only.'],
+    [/^Orari programmati per (.+) alle (.+)\.$/, function (tutto, g, ora) {
+      return 'Timetable times for ' + traduci(g) + ' at ' + ora + '.';
+    }],
+    [/^HelloBus non risponde: mostro l'ultimo dato salvato alle (.+)\.$/,
+      'HelloBus is not responding: showing the last saved data from $1.'],
+    [/^Nessun altro bus oggi\.$/, 'No more buses today.'],
+    [/^Nessun altro bus oggi\. Prima corsa domani alle (.+) · linea (.+)\.$/,
+      'No more buses today. First bus tomorrow at $1 · line $2.'],
+    [/^Nessun altro bus oggi\. Domani non ci sono corse\.$/, 'No more buses today. There are no buses tomorrow.'],
+    [/^Solo con pedana$/, 'Ramp only'],
+    [/^Bus (\S+) a (\d+) min$/, 'Bus $1 in $2 min'],
+    [/^Avviso: (\S+) alle (.+)$/, 'Alert: $1 at $2'],
+    [/^Unico collegamento: /, 'Only connection: '],
+    [/^Linee senza orari: /, 'Lines without times: '],
+
+    // Vista percorso: righe delle soluzioni, dettaglio e biglietto.
+    [/^Soluzione (\d+): /g, 'Option $1: '],
+    [/\bdalle (\d{2}:\d{2}) alle (\d{2}:\d{2})/g, 'from $1 to $2'],
+    [/\b(\d+) minuti\b/g, '$1 minutes'],
+    [/\b(\d+) minuto\b/g, '$1 minute'],
+    [/\bsenza cambi\b/g, 'no changes'],
+    [/\b(\d+) cambi\b/g, '$1 changes'],
+    [/\b1 cambio\b/g, '1 change'],
+    [/\bdiretto\b/g, 'direct'],
+    [/\ba piedi (\d+) min\b/g, '$1 min walk'],
+    [/\bin orario\b/g, 'on time'],
+    [/\bqualche ritardo\b/g, 'some delays'],
+    [/\britardi in corso\b/g, 'delays now'],
+    [/\britardo stimato\b/g, 'estimated delay'],
+    [/\bConsigliata\b/g, 'Recommended'],
+    [/\bconsigliata\b/g, 'recommended'],
+    [/\bArea urbana (\d+)\b/g, 'Urban area $1'],
+    [/^Area urbana (\d+)$/, 'Urban area $1'],
+    [/\bIn bici\b/g, 'By bike'],
+    [/\bIn bici, (\d+) minuti?,/g, function (tutto, n) { return 'By bike, ' + n + ' min,'; }],
+    [/\bA piedi, (\d+) minuti?,/g, function (tutto, n) { return 'Walk, ' + n + ' min,'; }],
+
+    [/\b(\d+) min di margine\b/g, '$1 min margin'],
+    [/\bpoco margine\b/g, 'tight margin'],
+    [/\btempi a piedi stimati\b/g, 'estimated walking times'],
+    [/\bpoi linea /g, 'then line '],
+    [/\bmax (\d+) cambi\b/g, 'max $1 changes'],
+    [/^1 corsa su (\d+)$/, '1 of $1 buses'],
+    [/^(\d+) corse su (\d+)$/, '$1 of $2 buses'],
+    [/^A piedi (\d+) min fino a destinazione$/, 'Walk $1 min to destination'],
+    [/^A piedi (\d+) min fino a (.+)$/, 'Walk $1 min to $2'],
+    [/^A piedi$/g, 'Walk'],
+    [/^Cambio$/, 'Change'],
+    [/^Cambio · (\d+) min$/, 'Change · $1 min'],
+    [/^Cambio · (\d+) min · a rischio: (.+)$/, 'Change · $1 min · at risk: $2'],
+    [/^Cambio · a rischio: (.+)$/, 'Change · at risk: $1'],
+    [/^ultima corsa$/, 'last bus'],
+    [/^linea affidabile /g, 'reliable line '],
+    [/^linea qualche ritardo /g, 'some delays on line '],
+    [/^linea ritardi frequenti /g, 'frequent delays on line '],
+    [/\bascensore o accesso guasto alla salita\b/g, 'broken lift or access at boarding'],
+    [/\bascensore o accesso guasto alla discesa\b/g, 'broken lift or access at alighting'],
+    [/^La pedana è del mezzo, non della fermata: «non dichiarata» non significa assente\.$/,
+      'The ramp belongs to the vehicle, not the stop: “not declared” does not mean missing.'],
+    [/^La prossima$/g, 'The next'],
+    [/^passa alle$/g, 'leaves at'],
+    [/^per ([A-ZÀ-Ù].+)$/g, 'to $1'],
+    [/^A piedi, (\d+) minuti?,/g, function (tutto, n) { return 'Walk, ' + n + ' min,'; }],
+    [/\bA piedi\b/g, 'Walk'],
+    [/^Stima: sto calcolando il percorso su strada\.$/, 'Estimate: calculating the road route.'],
+    [/^Percorso su strade percorribili in bici\.$/, 'Route on roads suitable for bikes.'],
+    [/^Ci arrivi a piedi: (\d+) m, circa (\d+) min\.$/, 'You can walk there: $1 m, about $2 min.'],
+    [/^In bici: (.+), circa (\d+) min\.$/, 'By bike: $1, about $2 min.'],
+    [/^Nessun viaggio a quest'ora\.$/, 'No trips at this time.'],
+    [/^Nessun viaggio arriva entro le (.+) con (\d+) minuti di margine\.$/,
+      'No trip arrives by $1 with $2 minutes of margin.'],
+    [/^Nessuna fermata con orari entro (\d+) min a piedi\. Prova ad aumentare i minuti a piedi\.$/,
+      'No stop with times within $1 min on foot. Try increasing the walking minutes.'],
+    [/^Dati non aggiornati\.$/, 'Data out of date.'],
+    [/^Partenza e arrivo distano (\d+) m: ci arrivi a piedi in circa (\d+) min\.$/,
+      'Start and destination are $1 m apart: you can walk there in about $2 min.'],
+    [/^Nessun viaggio arriva entro le (.+)\.$/, 'No trip arrives by $1.'],
+    [/^Nessun viaggio a quest'ora: di domenica e in tarda serata i bus sono pochi\.$/,
+      'No trips at this time: on Sunday and late in the evening there are few buses.'],
+    [/^Prova domani alle 08:00$/, 'Try tomorrow at 08:00'],
+    [/^Percorso non calcolato\. Controlla la connessione\.$/, 'Route not calculated. Check your connection.'],
+    [/^Percorso non disponibile per queste fermate\.$/, 'Route unavailable for these stops.'],
+    [/^Nessuna fermata con orari entro (\d+) min a piedi: scegli una fermata bus vicina o aumenta i minuti a piedi\.$/,
+      'No stop with times within $1 min on foot: choose a nearby bus stop or increase the walking minutes.'],
+    [/^Nessun risultato con questi filtri\.$/, 'No results with these filters.'],
+    [/^Nessuna fermata\.$/, 'No stops.'],
+    [/^Tutte le città$/, 'All cities'],
+    [/^Le mie linee \((\d+)\)$/, 'My lines ($1)'],
+
+    [/^Fermate: salita (.+) · discesa (.+)$/, function (tutto, da, a) {
+      return 'Stops: boarding ' + traduci(da) + ' · alighting ' + traduci(a);
+    }],
+    [/^Fermate: (.+)$/, function (tutto, q) { return 'Stops: ' + traduci(q); }],
+    [/^Fonte (.+)$/, function (tutto, q) { return 'Source ' + traduci(q); }],
+    [/^salita: (.+)$/, function (tutto, q) { return 'boarding: ' + q; }],
+    [/^discesa: (.+)$/, function (tutto, q) { return 'alighting: ' + q; }],
+    [/^linea (affidabile|qualche ritardo|ritardi frequenti) (\d+)%$/, function (tutto, stato, pct) {
+      if (stato === 'affidabile') return 'reliable line ' + pct + '%';
+      if (stato === 'qualche ritardo') return 'some delays on line ' + pct + '%';
+      return 'frequent delays on line ' + pct + '%';
+    }],
+    [/^([+−]\d+) min stimati$/, '$1 min estimated'],
+    [/^(\d+) min stimati$/, '$1 min estimated'],
+    [/^(\d+) min di ritardo$/, '$1 min late'],
+    [/^(\d+) min di anticipo$/, '$1 min early'],
+    [/^\+?(\d+) min di ritardo$/, '$1 min late'],
+    [/^\+?(\d+) min di anticipo$/, '$1 min early'],
+    [/^Da (.+) a (.+)$/, 'From $1 to $2'],
+    [/^Da (.+)$/, 'From $1'],
+    [/^a ([A-ZÀ-Ù].+)$/, 'to $1'],
+    [/^Modifica il percorso: (.+)$/, function (tutto, q) { return 'Edit route: ' + traduci(q); }],
+    [/^fino a destinazione$/, 'to destination'],
+    [/^fino a (.+)$/, 'to $1'],
+    [/^(\d+) fermata$/, '$1 stop'],
+    [/^(\d+) fermate$/, '$1 stops'],
+    [/^Controllo il bus$/, 'Checking bus'],
+    [/^Controllo il people mover$/, 'Checking people mover'],
+    [/^prossimo treno$/, 'next train'],
+    [/^tempo reale non raggiungibile$/, 'live data unreachable'],
+    [/^corsa cancellata$/, 'cancelled trip'],
+    [/^Cambio perso:$/, 'Missed connection:'],
+    [/^Cambio perso: con questo ritardo la corsa per (.+) non ti aspetta\.$/,
+      'Missed connection: with this delay the bus to $1 will not wait for you.'],
+    [/^con questo ritardo la corsa per (.+) non ti aspetta\.$/, 'with this delay the bus to $1 will not wait for you.'],
+    [/\bdi solito\b/g, 'usually'],
+    [/\b(\d+) min di ritardo\b/g, '$1 min late'],
+    [/\b(\d+) min di anticipo\b/g, '$1 min early'],
+    [/\bCambio perso:/g, 'Missed connection:'],
+    [/\birraggiungibile\b/g, 'unreachable'],
+    [/\bnessuna risposta\b/g, 'no response'],
+    [/\bcontenuto non valido\b/g, 'invalid content'],
+    [/\btipo di feed non riconosciuto\b/g, 'unknown feed type'],
+    [/\bradice JSON non valida\b/g, 'invalid JSON root'],
+    [/\bentity assente o non array\b/g, 'missing or non-array entity'],
+    [/\bfeed vuoto\b/g, 'empty feed'],
+    [/\bnessuna entità con forma GTFS-RT valida\b/g, 'no valid GTFS-RT entity'],
+    [/\bheader\/versione GTFS-RT assente\b/g, 'missing GTFS-RT header/version'],
+    [/\btimestamp di freschezza assente\b/g, 'missing freshness timestamp'],
+    [/\btimestamp nel futuro\b/g, 'timestamp in the future'],
+    [/\berrore\b/g, 'error'],
+    [/^(\d+) min di ritardo$/, '$1 min late'],
+    [/^(\d+) min di anticipo$/, '$1 min early'],
+    [/^· ore (.+)$/, '· at $1'],
+    [/^ore (.+)$/, 'at $1'],
+    [/^Treno (.+) delle (.+)$/, 'Train $1 at $2'],
+    [/^People mover (.+) alle (.+)$/, 'People mover $1 at $2'],
+    [/^Apri (.+) \(canale ufficiale\)$/, 'Open $1 (official channel)'],
+
+    // Generiche: aggettivi e parole ricorrenti nei pannelli.
+    [/^Linee (.+)$/, 'Lines $1'],
+    [/\blinea ([0-9A-Za-z]+)/g, 'line $1'],
+    [/\bProssima corsa: /g, 'Next bus: '],
+    [/\bNon disponibile\b/g, 'Unavailable'],
+    [/\bultima corsa\b/g, 'last bus'],
+    [/\bOrario previsto\b/g, 'Scheduled time'],
+    [/\bIn orario\b/g, 'On time'],
+    [/\bDettagli\b/g, 'Details']
   ];
 
   function traduci(testo) {
@@ -374,6 +1182,7 @@
     let risultato = chiave;
     let toccato = false;
     MODELLI.forEach((voce) => {
+      if (voce[1] == null) return;
       const modello = voce[0];
       modello.lastIndex = 0;
       if (!modello.test(risultato)) return;
@@ -381,24 +1190,80 @@
       risultato = risultato.replace(modello, voce[1]);
       toccato = true;
     });
-    return toccato ? risultato : testo;
+    if (!toccato) return testo;
+    const inizio = testo.indexOf(chiave);
+    return testo.slice(0, inizio) + risultato + testo.slice(inizio + chiave.length);
   }
 
   const ATTRIBUTI = ['placeholder', 'aria-label', 'title', 'alt'];
+  // Contenuti TPER (titoli, testi delle notizie e delle deviazioni): sono dati
+  // esterni in italiano e non vanno tradotti né spezzati a metà.
+  const CONTENUTI_TPER = '.avviso-titolo, .avviso-testo, .avviso-dettaglio > h3, .avviso-dettaglio > p:not([class])';
+  const attributiTradotti = new WeakMap();
 
-  function traduciElemento(elemento) {
-    if (elemento.nodeType === 3) {
-      const nuovo = traduci(elemento.nodeValue);
-      if (nuovo !== elemento.nodeValue) elemento.nodeValue = nuovo;
-      return;
+  function dentroContenuto(nodo) {
+    const elemento = nodo && (nodo.nodeType === 1 ? nodo : nodo.parentElement);
+    return !!(elemento && typeof elemento.closest === 'function' && elemento.closest(CONTENUTI_TPER));
+  }
+
+  // Parole che, da sole, vogliono dire un'altra cosa a seconda di dove stanno.
+  const CONTESTI = [
+    { selettore: '.push-silenzio-campo > span:first-child', testi: { 'Da': 'From', 'A': 'To' } },
+    { selettore: '.qm-tabs [data-qm-modo="partenza"]', testi: { 'Partenza': 'Departure' } },
+    { selettore: '.qm-tabs [data-qm-modo="arrivo"]', testi: { 'Arrivo': 'Arrival' } }
+  ];
+
+  function testoSpecifico(chiave, elemento) {
+    if (!elemento || elemento.nodeType !== 1 || typeof elemento.matches !== 'function') return null;
+    for (let i = 0; i < CONTESTI.length; i += 1) {
+      const voce = CONTESTI[i];
+      if (!elemento.matches(voce.selettore)) continue;
+      if (Object.prototype.hasOwnProperty.call(voce.testi, chiave)) return voce.testi[chiave];
     }
-    if (elemento.nodeType !== 1) return;
+    return null;
+  }
+
+  function traduciAttributi(elemento) {
+    const salvati = attributiTradotti.get(elemento) || {};
     ATTRIBUTI.forEach((nome) => {
       const valore = elemento.getAttribute(nome);
       if (!valore) return;
+      if (salvati[nome] === valore) return;
       const nuovo = traduci(valore);
-      if (nuovo !== valore) elemento.setAttribute(nome, nuovo);
+      if (nuovo !== valore) {
+        salvati[nome] = nuovo;
+        attributiTradotti.set(elemento, salvati);
+        elemento.setAttribute(nome, nuovo);
+      }
     });
+  }
+
+  function traduciElemento(elemento) {
+    if (elemento.nodeType === 3) {
+      // Se abbiamo già scritto noi questo valore, non ritradurlo: «Dati» →
+      // «Data» non deve diventare «Date» al giro dopo.
+      if (elemento.__testoTradotto !== undefined && elemento.__testoTradotto === elemento.nodeValue) return;
+      const padre = elemento.parentElement;
+      const chiave = elemento.nodeValue.trim();
+      const speciale = padre ? testoSpecifico(chiave, padre) : null;
+      if (speciale !== null) {
+        if (speciale !== chiave) {
+          const inizio = elemento.nodeValue.indexOf(chiave);
+          elemento.nodeValue = elemento.nodeValue.slice(0, inizio) + speciale +
+            elemento.nodeValue.slice(inizio + chiave.length);
+          elemento.__testoTradotto = elemento.nodeValue;
+        }
+        return;
+      }
+      const nuovo = traduci(elemento.nodeValue);
+      if (nuovo !== elemento.nodeValue) {
+        elemento.nodeValue = nuovo;
+        elemento.__testoTradotto = nuovo;
+      }
+      return;
+    }
+    if (elemento.nodeType !== 1) return;
+    traduciAttributi(elemento);
     const figli = elemento.childNodes;
     for (let i = 0; i < figli.length; i += 1) traduciAlbero(figli[i]);
   }
@@ -407,6 +1272,7 @@
     if (!nodo) return;
     // L'etichetta della lingua non si traduce: è il nome della lingua stessa.
     if (nodo.nodeType === 1 && nodo.id === 'menu-lingua-riga') return;
+    if (dentroContenuto(nodo)) return;
     traduciElemento(nodo);
   }
 
@@ -417,13 +1283,22 @@
     osservatore = new MutationObserver((voci) => {
       voci.forEach((voce) => {
         if (voce.type === 'characterData') {
-          traduciElemento(voce.target);
+          if (!dentroContenuto(voce.target)) traduciElemento(voce.target);
+          return;
+        }
+        if (voce.type === 'attributes') {
+          if (voce.target && voce.target.nodeType === 1 && voce.target.id !== 'menu-lingua-riga') {
+            traduciAttributi(voce.target);
+          }
           return;
         }
         voce.addedNodes.forEach((nodo) => traduciAlbero(nodo));
       });
     });
-    osservatore.observe(document.body, { childList: true, subtree: true, characterData: true });
+    osservatore.observe(document.body, {
+      childList: true, subtree: true, characterData: true,
+      attributes: true, attributeFilter: ATTRIBUTI
+    });
   }
 
   function lingua() {

@@ -579,8 +579,212 @@
     return compatto;
   }
 
+  /**
+   * Dispone i marker dei bus quando sono vicini: senza, sulla mappa le
+   * etichette si accavallano. I marker che si sovrappongono finiscono in una
+   * colonna compatta; ogni etichetta sceglie un lato libero e, se lo spazio
+   * non basta, passa alla forma senza direzione. Puro, senza DOM: riceve le
+   * posizioni in pixel e le misure delle etichette, restituisce gli scostamenti.
+   */
+  function disponiBus(punti, opzioni) {
+    const o = opzioni || {};
+    const lato = Number(o.dimensione) > 0 ? Number(o.dimensione) : 30;
+    const spazio = Number.isFinite(Number(o.spazio)) ? Number(o.spazio) : 4;
+    const bordo = Number.isFinite(Number(o.bordo)) ? Number(o.bordo) : 4;
+    const limiteL = Number(o.larghezza) > 0 ? Number(o.larghezza) : 0;
+    const limiteA = Number(o.altezza) > 0 ? Number(o.altezza) : 0;
+    const elenco = (punti || []).map((p, i) => ({
+      i: i,
+      x: Number(p.x) || 0,
+      y: Number(p.y) || 0,
+      w: Math.max(1, Number(p.larghezza) || 1),
+      h: Math.max(1, Number(p.altezza) || 1),
+      wc: Math.max(1, Number(p.larghezzaCompatta) || Number(p.larghezza) || 1),
+      hc: Math.max(1, Number(p.altezzaCompatta) || Number(p.altezza) || 1)
+    }));
+    if (!elenco.length) return [];
+
+    // Raggruppa i marker che si sovrappongono: stessa colonna o quasi.
+    const gruppi = [];
+    const soglia = lato + 8;
+    elenco.forEach((p) => {
+      const vicini = [];
+      gruppi.forEach((gruppo, g) => {
+        if (gruppo.some((j) =>
+          Math.abs(elenco[j].x - p.x) < soglia && Math.abs(elenco[j].y - p.y) < soglia)) {
+          vicini.push(g);
+        }
+      });
+      if (!vicini.length) {
+        gruppi.push([p.i]);
+        return;
+      }
+      const primo = vicini[0];
+      gruppi[primo].push(p.i);
+      for (let k = vicini.length - 1; k >= 1; k -= 1) {
+        const altro = vicini[k];
+        gruppi[primo] = gruppi[primo].concat(gruppi[altro]);
+        gruppi.splice(altro, 1);
+      }
+    });
+
+    const esito = elenco.map(() => ({ dx: 0, dy: 0, lato: 'sopra', compatta: false }));
+    const preferito = new Array(elenco.length).fill('sopra');
+
+    function calcolaGruppo(indici) {
+      if (indici.length === 1) return;
+      const membri = indici.map((i) => elenco[i]).sort((a, b) =>
+        (a.y - b.y) || (a.x - b.x) || (a.i - b.i));
+      const n = membri.length;
+      const colonne = n > 8 ? 2 : 1;
+      const righe = Math.ceil(n / colonne);
+      const passo = Math.max(lato + 8, Math.max.apply(null, membri.map((p) => p.h)) + 8);
+      const passoCol = lato + 8;
+      let centroX = 0;
+      let centroY = 0;
+      membri.forEach((p) => { centroX += p.x; centroY += p.y; });
+      centroX /= n;
+      centroY /= n;
+      const maxW = Math.max.apply(null, membri.map((p) => p.w));
+      let latoColonna = 'destra';
+      if (colonne === 1 && limiteL) {
+        const spazioDestra = limiteL - bordo - (centroX + lato / 2 + spazio);
+        const spazioSinistra = (centroX - lato / 2 - spazio) - bordo;
+        if (spazioSinistra >= maxW && spazioSinistra > spazioDestra) latoColonna = 'sinistra';
+        else if (spazioDestra >= maxW) latoColonna = 'destra';
+        else if (spazioSinistra > spazioDestra) latoColonna = 'sinistra';
+      }
+      membri.forEach((p, k) => {
+        const colonna = colonne === 1 ? 0 : (k % 2);
+        const riga = colonne === 1 ? k : Math.floor(k / 2);
+        const scostamentoX = colonne === 1 ? 0 : (colonna === 0 ? -passoCol / 2 : passoCol / 2);
+        esito[p.i].dx = centroX + scostamentoX - p.x;
+        esito[p.i].dy = centroY + (riga - (righe - 1) / 2) * passo - p.y;
+        if (colonne === 1) preferito[p.i] = latoColonna;
+        else preferito[p.i] = colonna === 0 ? 'sinistra' : 'destra';
+      });
+    }
+
+    function calcolaGruppi() {
+      esito.forEach((e) => { e.dx = 0; e.dy = 0; });
+      preferito.fill('sopra');
+      gruppi.forEach(calcolaGruppo);
+    }
+
+    calcolaGruppi();
+    // Lo spostamento di un gruppo può portarlo addosso a un marker vicino:
+    // in quel caso i due gruppi si uniscono e si rifà la disposizione.
+    for (let giro = 0; giro < elenco.length; giro += 1) {
+      let unito = false;
+      for (let a = 0; a < gruppi.length && !unito; a += 1) {
+        for (let b = a + 1; b < gruppi.length && !unito; b += 1) {
+          for (let ia = 0; !unito && ia < gruppi[a].length; ia += 1) {
+            for (let ib = 0; !unito && ib < gruppi[b].length; ib += 1) {
+              const i = gruppi[a][ia];
+              const j = gruppi[b][ib];
+              const xi = elenco[i].x + esito[i].dx;
+              const yi = elenco[i].y + esito[i].dy;
+              const xj = elenco[j].x + esito[j].dx;
+              const yj = elenco[j].y + esito[j].dy;
+              if (Math.abs(xi - xj) < soglia && Math.abs(yi - yj) < soglia) {
+                gruppi[a] = gruppi[a].concat(gruppi[b]);
+                gruppi.splice(b, 1);
+                unito = true;
+              }
+            }
+          }
+        }
+      }
+      if (!unito) break;
+      calcolaGruppi();
+    }
+
+    const markerRect = elenco.map((p) => {
+      const x = p.x + esito[p.i].dx;
+      const y = p.y + esito[p.i].dy;
+      return { x1: x - lato / 2, y1: y - lato / 2, x2: x + lato / 2, y2: y + lato / 2 };
+    });
+    const posate = [];
+
+    function rettangolo(mx, my, w, h, latoTag) {
+      let cx = mx;
+      let cy = my;
+      if (latoTag === 'sopra') cy = my - lato / 2 - spazio - h / 2;
+      else if (latoTag === 'sotto') cy = my + lato / 2 + spazio + h / 2;
+      else if (latoTag === 'destra') cx = mx + lato / 2 + spazio + w / 2;
+      else cx = mx - lato / 2 - spazio - w / 2;
+      return { x1: cx - w / 2, y1: cy - h / 2, x2: cx + w / 2, y2: cy + h / 2 };
+    }
+
+    function sovrapposizione(a, b) {
+      const xx = Math.min(a.x2, b.x2) - Math.max(a.x1, b.x1);
+      const yy = Math.min(a.y2, b.y2) - Math.max(a.y1, b.y1);
+      return xx > 0.01 && yy > 0.01 ? xx * yy : 0;
+    }
+
+    function fuori(r) {
+      if (!limiteL && !limiteA) return 0;
+      const dx = limiteL ? Math.max(0, bordo - r.x1) + Math.max(0, r.x2 - (limiteL - bordo)) : 0;
+      const dy = limiteA ? Math.max(0, bordo - r.y1) + Math.max(0, r.y2 - (limiteA - bordo)) : 0;
+      return dx + dy;
+    }
+
+    function conflitto(r, escludi) {
+      let area = 0;
+      for (let k = 0; k < markerRect.length; k += 1) {
+        if (k === escludi) continue;
+        area += sovrapposizione(r, markerRect[k]);
+      }
+      for (let k = 0; k < posate.length; k += 1) area += sovrapposizione(r, posate[k]);
+      return area;
+    }
+
+    elenco.forEach((p) => {
+      const mx = p.x + esito[p.i].dx;
+      const my = p.y + esito[p.i].dy;
+      const pref = preferito[p.i];
+      const lati = pref === 'sopra' ? ['sopra', 'sotto', 'destra', 'sinistra']
+        : pref === 'sotto' ? ['sotto', 'sopra', 'destra', 'sinistra']
+        : pref === 'destra' ? ['destra', 'sinistra', 'sopra', 'sotto']
+        : ['sinistra', 'destra', 'sopra', 'sotto'];
+      let scelto = null;
+      for (let c = 0; c < 2 && !scelto; c += 1) {
+        const w = c === 0 ? p.w : p.wc;
+        const h = c === 0 ? p.h : p.hc;
+        if (c === 1 && w >= p.w && h >= p.h) continue;
+        for (let k = 0; k < lati.length; k += 1) {
+          const r = rettangolo(mx, my, w, h, lati[k]);
+          if (fuori(r) === 0 && conflitto(r, p.i) === 0) {
+            scelto = { lato: lati[k], compatta: c === 1, rect: r };
+            break;
+          }
+        }
+      }
+      if (!scelto) {
+        let minore = null;
+        [false, true].forEach((compatta) => {
+          const w = compatta ? p.wc : p.w;
+          const h = compatta ? p.hc : p.h;
+          lati.forEach((nomeLato) => {
+            const r = rettangolo(mx, my, w, h, nomeLato);
+            const danno = fuori(r) * 4 + conflitto(r, p.i);
+            if (!minore || danno < minore.danno) {
+              minore = { lato: nomeLato, compatta: compatta, rect: r, danno: danno };
+            }
+          });
+        });
+        scelto = minore;
+      }
+      esito[p.i].lato = scelto.lato;
+      esito[p.i].compatta = !!scelto.compatta;
+      posate.push(scelto.rect);
+    });
+    return esito;
+  }
+
   const API = {
     TIMEOUT: TIMEOUT,
+    disponiBus: disponiBus,
     direzioneCompatta: direzioneCompatta,
     esportaDati: esportaDati,
     applicaDati: applicaDati,

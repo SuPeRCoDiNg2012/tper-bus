@@ -2,7 +2,11 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
 const Icone = require('../icone');
+
+const radice = path.join(__dirname, '..');
 
 test('tutte le icone UI sono Lucide inline e non Material', () => {
   const richieste = [
@@ -13,6 +17,10 @@ test('tutte le icone UI sono Lucide inline e non Material', () => {
     'share-2', 'refresh-cw', 'info', 'chevron-down', 'chevron-left', 'chevron-right',
     'triangle-alert', 'clock', 'plus', 'pencil', 'person-standing', 'house', 'briefcase',
     'bell', 'bell-off', 'flag', 'mic', 'arrow-up', 'arrow-down', 'map', 'trash-2',
+    'menu', 'search', 'arrow-left', 'minus', 'compass', 'settings', 'layers', 'monitor',
+    'circle-alert', 'vibrate', 'type', 'moon', 'contrast', 'book-type', 'list', 'box',
+    'grid-3x3', 'route', 'route-off', 'activity', 'newspaper', 'shield-check', 'download',
+    'upload', 'rotate-cw', 'arrow-down-to-line', 'sliders-horizontal', 'languages', 'check', 'star',
     'sun', 'cloud-sun', 'cloud', 'cloud-fog', 'cloud-rain', 'cloud-snow', 'cloud-lightning'
   ];
   assert.deepEqual(richieste.sort(), Icone.nomi.slice().sort());
@@ -55,4 +63,21 @@ test('il pin della mappa usa la variante piena Lucide', () => {
   assert.match(html, /stroke="#fff"/);
   assert.match(html, /stroke-width="1.3"/);
   assert.match(html, /fill="#fff"/);
+});
+
+test('index.html non contiene SVG a mano: li rende tutti icone.js', () => {
+  const html = fs.readFileSync(path.join(radice, 'index.html'), 'utf8');
+  assert.doesNotMatch(html, /<svg/i);
+  const segnaposto = [...html.matchAll(/data-icona="([^"]+)"/g)].map((m) => m[1]);
+  assert.equal(segnaposto.length, 80);
+  segnaposto.forEach((nome) => {
+    assert.ok(Icone.nomi.includes(nome), 'icona sconosciuta in index.html: ' + nome);
+  });
+});
+
+test('app.js non disegna icone SVG a mano', () => {
+  const app = fs.readFileSync(path.join(radice, 'app.js'), 'utf8');
+  assert.doesNotMatch(app, /<svg/i);
+  assert.match(app, /Icone\.svg\('check', 22/);
+  assert.match(app, /Icone\.svg\('star', 18/);
 });

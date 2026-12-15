@@ -658,7 +658,7 @@
   // Puntini dei bus sulla mappa mentre si guarda una fermata: posizione
   // stimata dall'orario o dal tempo reale, mai un GPS che non abbiamo.
   const busMappa = {
-    marker: [], token: 0, fermata: null, ultimi: [], inquadrata: null, ts: 0,
+    marker: [], elementi: [], token: 0, fermata: null, ultimi: [], inquadrata: null, ts: 0,
     // Mezzi di tutta la rete: strato separato dai bus di una fermata.
     tuttiAttivo: false, tuttiMarker: [], tuttiVeicoli: [], tuttiTimer: null,
     tuttiCaricando: false, tuttiUltimoDisegno: 0
@@ -2500,6 +2500,8 @@
     mappa.on('zoom', aggiornaScala);
     mappa.on('move', aggiornaScala);
     mappa.on('rotate', aggiornaBussola);
+    mappa.on('moveend', disponiMarkerBus);
+    mappa.on('resize', disponiMarkerBus);
     mappa.on('style.load', () => {
       schiarisciMappaScura();
       aggiungiLivelliPercorso();
@@ -4021,7 +4023,7 @@
   const NAV_INCLINAZIONE = 34;        // gradi di inclinazione durante la corsa
 
   // Icona dell'arrivo: una spunta, non un mezzo.
-  const ICONA_FINE = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>';
+  const ICONA_FINE = Icone.svg('check', 22, '', { strokeWidth: 2.6 });
 
   // Lo schermo deve restare acceso: senza wake lock il telefono si spegne e il
   // GPS smette di aggiornare proprio mentre si cammina.
@@ -6947,7 +6949,7 @@
       // senza una riga di link in fondo all'elenco.
       const aggiungiHTML = preferitiModifica && elenco.length < PREFERITI_MAX
         ? '<button type="button" class="menu-pref-aggiungi" data-azione="pref-aggiungi">' +
-          '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>' +
+          Icone.svg('plus', 20) +
           '<span>Aggiungi preferito</span></button>'
         : '';
       riquadro.innerHTML = righe + aggiungiHTML;
@@ -8049,7 +8051,7 @@
       return;
     }
     let testo = testoUI(stat.file + ' file della mappa sul telefono' + peso + '.',
-      stat.file + ' map files on your phone' + peso + '.');
+      stat.file + (stat.file === 1 ? ' map file on your phone' : ' map files on your phone') + peso + '.');
     if (quando) {
       const data = new Date(quando);
       testo += testoUI(' Aggiornata il ' + due(data.getDate()) + '/' + due(data.getMonth() + 1) + '/' + data.getFullYear() + '.',
@@ -8500,7 +8502,7 @@
       pannello.setAttribute('aria-modal', 'true');
       pannello.innerHTML = '<div class="impostazioni-testa"><h2></h2>' +
         '<button class="icona" type="button" aria-label="Chiudi">' +
-        '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>' +
+        Icone.svg('x', 18) +
         '</button></div><div class="impostazioni-corpo"></div>';
       document.body.appendChild(pannello);
       pannello.querySelector('button').addEventListener('click', () => {
@@ -8877,9 +8879,9 @@
       : '<span class="avviso-titolo">' + esc(voce.titolo) + '</span>';
     return '<li class="avviso-card' + (scaduta ? ' avviso-scaduta' : '') + '">' +
       '<div class="avviso-testa">' +
-      '<svg class="avviso-ico" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0Z"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>' +
+      Icone.svg('triangle-alert', 22, 'avviso-ico') +
       titolo +
-      (href ? '<svg class="avviso-freccia" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>' : '') +
+      (href ? Icone.svg('chevron-right', 18, 'avviso-freccia') : '') +
       '</div>' +
       (voce.sommario ? '<p class="avviso-testo">' + esc(voce.sommario) + '</p>' : '') +
       linee +
@@ -8887,10 +8889,10 @@
       '<span class="avviso-meta">' + (meta || '') + '</span>' +
       '<span class="avviso-azioni">' +
       '<button type="button" class="avviso-azione" data-ascolta="' + esc(chiave) + '" aria-label="Ascolta questa voce">' +
-      '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 4.7a.7.7 0 0 0-1.2-.5L6.5 7.5H3a1 1 0 0 0-1 1v7a1 1 0 0 0 1 1h3.5l3.3 3.3a.7.7 0 0 0 1.2-.5z"/><path d="M16 9a5 5 0 0 1 0 6"/><path d="M19.4 18.4a9 9 0 0 0 0-12.8"/></svg></button>' +
+      Icone.svg('volume-2', 18) + '</button>' +
       '<button type="button" class="avviso-azione avviso-tieni" data-tieni="' + esc(chiave) + '" aria-pressed="' + (tenuta ? 'true' : 'false') +
       '" aria-label="' + (tenuta ? 'Togli dai tenuti' : 'Tieni questa') + '">' +
-      '<svg width="18" height="18" viewBox="0 0 24 24" fill="' + (tenuta ? 'currentColor' : 'none') + '" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l2.8 5.7 6.2.9-4.5 4.4 1.1 6.2-5.6-2.9-5.6 2.9 1.1-6.2L3 9.6l6.2-.9z"/></svg></button>' +
+      Icone.svg('star', 18, '', { fill: tenuta ? 'currentColor' : 'none' }) + '</button>' +
       (scaduta ? '<span class="avviso-tipo avviso-tipo-scaduta">Scaduta</span>' :
         (linee ? '<span class="avviso-tipo">Bus</span>' : '')) +
       '</span>' +
@@ -9380,7 +9382,10 @@
       const cerca = campo.value.trim().toLowerCase();
       let visibili = 0;
       elenco.querySelectorAll('details').forEach((voce, indice) => {
-        const testo = (DOMANDE_FREQUENTI[indice] || []).join(' ').toLowerCase();
+        // Cerca nel testo mostrato (già nella lingua scelta) e anche nella
+        // domanda originale: una ricerca in inglese trova le voci tradotte.
+        const testo = ((voce.textContent || '') + ' ' +
+          (DOMANDE_FREQUENTI[indice] || []).join(' ')).toLowerCase();
         const mostra = !cerca || testo.indexOf(cerca) !== -1;
         voce.hidden = !mostra;
         if (mostra) visibili += 1;
@@ -9402,7 +9407,7 @@
         const valore = window.localStorage.getItem(k) || '';
         return '<li><span class="spazio">' + esc(k) + '</span><span class="esito">' + valore.length + ' byte</span></li>';
       }).join('')
-      : '<li><span class="spazio">Niente salvato</span></li>';
+      : '<li><span class="spazio">' + (testoUI('Niente salvato', 'Nothing saved')) + '</span></li>';
     const pannello = apriPannello('pannello-dati', 'I tuoi dati',
       '<p class="menu-nota-notifiche">Queste sono tutte le chiavi che l\'app scrive nel tuo telefono: preferiti, viaggi, storico ritardi, impostazioni. Nessuna di queste è inviata a un server di terze parti, e l\'app non ha analytics né tracking.</p>' +
       '<ul class="stato-servizio">' + righe + '</ul>' +
@@ -9415,7 +9420,8 @@
     const cancella = pannello.querySelector('#dati-cancella');
     if (esporta) esporta.addEventListener('click', scaricaBackup);
     if (cancella) cancella.addEventListener('click', () => {
-      if (!window.confirm('Cancellare tutti i dati salvati su questo telefono? Preferiti, viaggi e impostazioni non tornano.')) return;
+      if (!window.confirm(testoUI('Cancellare tutti i dati salvati su questo telefono? Preferiti, viaggi e impostazioni non tornano.',
+        'Delete all data saved on this phone? Favourites, trips and settings cannot be recovered.'))) return;
       chiavi.forEach((k) => window.localStorage.removeItem(k));
       window.location.reload();
     });
@@ -9425,7 +9431,8 @@
   function chiamaSos() {
     // Senza permesso di posizione non inventiamo una fermata: chiediamo la via
     // e basta, che è quello che serve davvero all'operatore.
-    if (!window.confirm("Chiamare il 112 (emergenze)? Se puoi, leggi all'operatore la via in cui ti trovi.")) return;
+    if (!window.confirm(testoUI("Chiamare il 112 (emergenze)? Se puoi, leggi all'operatore la via in cui ti trovi.",
+      'Call 112 (emergency)? If you can, tell the operator the street you are in.'))) return;
     window.location.href = 'tel:112';
   }
 
@@ -9468,7 +9475,8 @@
       mostraToast('File non valido');
       return;
     }
-    if (!window.confirm('Importare il backup? I dati attuali con lo stesso nome vengono sostituiti.')) return;
+    if (!window.confirm(testoUI('Importare il backup? I dati attuali con lo stesso nome vengono sostituiti.',
+      'Import the backup? Current data with the same name will be replaced.'))) return;
     const esito = Utilita.applicaDati(window.localStorage, pacchetto);
     if (esito.errore === 'spazio') {
       mostraToast('Spazio esaurito: il backup non è stato applicato, i dati attuali sono intatti');
@@ -10283,7 +10291,7 @@
         '<button type="button" class="quando-btn" id="btn-quando" aria-haspopup="dialog">' +
         ICONA_OROLOGIO + '<span>' + esc(quandoEtichetta()) + '</span>' + ICONA_GIU + '</button>' +
         '<button type="button" class="icona" data-azione="filtri-viaggio" aria-label="Opzioni di viaggio">' +
-        '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h10M18 18h2"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="16" cy="18" r="2"/></svg></button>' +
+        Icone.svg('sliders-horizontal', 18) + '</button>' +
         '<button type="button" class="icona" data-azione="inverti" aria-label="Inverti e pianifica il ritorno">' + ICONA_SCAMBIA + '</button>' +
         '</div>' +
         (quandoAperto ? pannelloQuandoHTML() : '') +
@@ -10522,13 +10530,34 @@
     // L'orario di arrivo è il dato che si guarda per primo dopo la durata.
     const arrivo = e.arrivo + (e.camminoFinale || 0);
     const uscita = Math.max(0, e.partenza - (e.camminoIniziale || 0));
-    // Nel riepilogo resta solo il numero dei cambi: piedi, storico e
-    // copertura live sono dettagli della soluzione scelta.
-    const meta = e.cambi ? (e.cambi === 1 ? '1 cambio' : e.cambi + ' cambi') : '';
+    // Il riepilogo dice cambi, cammino e soprattutto se il verdetto live è
+    // completo o la stima viene dallo storico: senza, il resto della scheda
+    // sembrerebbe promettere «in orario» anche quando il feed non ha risposto.
+    const tappa = e.tappe && e.tappe[0];
+    const dettagli = [];
+    if (!tappa) dettagli.push('A piedi');
+    if (e.cambi) dettagli.push(e.cambi === 1 ? '1 cambio' : e.cambi + ' cambi');
+    const piedi = Math.round(((e.camminoIniziale || 0) + (e.camminoFinale || 0)) / 60);
+    if (piedi >= 1) dettagli.push('a piedi ' + piedi + ' min');
+    const copertura = e.coperturaLive;
+    if (e.affidabilita != null) {
+      dettagli.push(e.affidabilita >= 0.75
+        ? 'in orario'
+        : e.affidabilita >= 0.5 ? 'qualche ritardo' : 'ritardi in corso');
+    } else if (copertura && copertura.note > 0 && !copertura.completa) {
+      // Un verdetto su una parte delle corse non è un verdetto: si dice
+      // quante ne conosciamo, senza aggiungere «in orario» o «ritardi».
+      const coperte = copertura.note === 1
+        ? '1 corsa su ' + copertura.corse
+        : copertura.note + ' corse su ' + copertura.corse;
+      dettagli.push(coperte + ' con dati in tempo reale');
+    }
+    if (e.stimaStorico) dettagli.push('ritardo stimato');
+    const meta = dettagli.join(' · ');
     // Abbonamento: una spunta accanto al prezzo, non un altro chip in alto.
     const spunta = prezzo === 'Incluso'
       ? '<span class="spunta-abb" role="img" aria-label="Coperto dall\'abbonamento urbano">' +
-        '<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m20 6-11 11-5-5"/></svg></span>'
+        Icone.svg('check', 11, '', { strokeWidth: 3.4 }) + '</span>'
       : '';
     const sintesiFissa = (e.cambi === 0 ? 'diretto' : e.cambi === 1 ? '1 cambio' : e.cambi + ' cambi') +
       ' · arrivo ' + hhmm(arrivo);
@@ -15043,6 +15072,57 @@
   function rimuoviMarkerBus() {
     busMappa.marker.forEach((m) => { try { m.remove(); } catch (errore) { /* già via */ } });
     busMappa.marker = [];
+    busMappa.elementi = [];
+  }
+
+  function misuraEtichettaBus(tag) {
+    const eraCompatta = tag.classList.contains('compatta');
+    tag.classList.remove('compatta');
+    const piena = tag.getBoundingClientRect();
+    tag.classList.add('compatta');
+    const ridotta = tag.getBoundingClientRect();
+    tag.classList.toggle('compatta', eraCompatta);
+    const testo = tag.textContent || '';
+    const stimaW = Math.min(160, Math.max(36, testo.length * 6.2 + 12));
+    const stimaH = tag.querySelector('.bus-mappa-dest') ? 33 : 21;
+    return {
+      larghezza: piena.width || stimaW,
+      altezza: piena.height || stimaH,
+      larghezzaCompatta: ridotta.width || Math.min(stimaW, 90),
+      altezzaCompatta: ridotta.height || 21
+    };
+  }
+
+  // Marker vicini alla fermata: li distribuisce e sposta le etichette sui lati
+  // liberi, così non si accavallano quando si aggiorna la mappa o cambia lo zoom.
+  function disponiMarkerBus() {
+    if (!mappa || typeof mappa.project !== 'function' || !busMappa.elementi.length) return;
+    if (typeof Utilita === 'undefined' || typeof Utilita.disponiBus !== 'function') return;
+    const punti = busMappa.elementi.map((voce) => {
+      const proiettato = mappa.project([voce.punto.lon, voce.punto.lat]);
+      const misura = misuraEtichettaBus(voce.tag);
+      return {
+        x: proiettato.x,
+        y: proiettato.y,
+        larghezza: misura.larghezza,
+        altezza: misura.altezza,
+        larghezzaCompatta: misura.larghezzaCompatta,
+        altezzaCompatta: misura.altezzaCompatta
+      };
+    });
+    const contenitore = mappa.getContainer ? mappa.getContainer() : null;
+    const esito = Utilita.disponiBus(punti, {
+      larghezza: (contenitore && contenitore.clientWidth) || window.innerWidth,
+      altezza: (contenitore && contenitore.clientHeight) || window.innerHeight
+    });
+    busMappa.elementi.forEach((voce, indice) => {
+      const posizione = esito[indice] || { dx: 0, dy: 0, lato: 'sopra', compatta: false };
+      if (voce.marker && typeof voce.marker.setOffset === 'function') {
+        voce.marker.setOffset([posizione.dx, posizione.dy]);
+      }
+      voce.tag.setAttribute('data-lato', posizione.lato);
+      voce.tag.classList.toggle('compatta', !!posizione.compatta);
+    });
   }
 
   function pulisciBusMappa() {
@@ -15367,9 +15447,7 @@
       }
       const punto = document.createElement('span');
       punto.className = 'bus-mappa-punto';
-      punto.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">' +
-        '<path fill="currentColor" d="M5 4.5A2.5 2.5 0 0 1 7.5 2h9A2.5 2.5 0 0 1 19 4.5V16a1 1 0 0 1-1 1h-1v1.5a1.5 1.5 0 0 1-3 0V17H10v1.5a1.5 1.5 0 0 1-3 0V17H6a1 1 0 0 1-1-1V4.5Zm2 .5v5h10V5H7Zm1.25 9.25a1.25 1.25 0 1 0 0-2.5 1.25 1.25 0 0 0 0 2.5Zm7.5 0a1.25 1.25 0 1 0 0-2.5 1.25 1.25 0 0 0 0 2.5Z"/>' +
-        '</svg>';
+      punto.innerHTML = Icone.svg('bus-front', 18);
       const apri = (evento) => {
         evento.preventDefault();
         evento.stopPropagation();
@@ -15380,9 +15458,12 @@
         if (evento.key === 'Enter' || evento.key === ' ') apri(evento);
       });
       elemento.append(tag, punto);
-      busMappa.marker.push(new maplibregl.Marker({ element: elemento, anchor: 'center' })
-        .setLngLat([voce.punto.lon, voce.punto.lat]).addTo(mappa));
+      const marker = new maplibregl.Marker({ element: elemento, anchor: 'center' })
+        .setLngLat([voce.punto.lon, voce.punto.lat]).addTo(mappa);
+      busMappa.marker.push(marker);
+      busMappa.elementi.push({ marker: marker, tag: tag, punto: voce.punto });
     });
+    disponiMarkerBus();
     // La mappa deve contenere la fermata e i bus che si vedono nell'elenco:
     // centrarla a zoom 15 lasciava fuori schermo proprio i bus a 10-15 minuti.
     // Il margine in basso tiene i marker sopra il pannello, non sotto. La firma

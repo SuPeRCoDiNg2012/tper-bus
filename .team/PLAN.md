@@ -16,3 +16,8 @@
 - T-14: se HelloBus non risponde, mostrare l'ultimo dato valido salvato con l'ora del dato. (fatto)
 - T-15: fermate vicine senza GPS da ultima posizione nota o centro mappa, con nota chiara e tasto «Attiva il GPS». (fatto)
 - T-16: ritocchi grafici: ritorno «Tutte le soluzioni» nel percorso espanso, legenda orari compatta, chip filtro più grandi. (fatto)
+- T-17: eseguire i test e2e aggiornati, correggere i fallimenti e allineare i test alle schermate attuali. (fatto)
+- T-18: usare icone Lucide in tutta l'interfaccia, con set unico in icone.js e nessun SVG a mano in index.html/app.js. (fatto)
+- T-19: sistemare i marker dei bus quando si sovrappongono vicino alla fermata: marker in colonna, etichette sui lati liberi e forma compatta solo se serve. (fatto)
+- T-20: tradurre in inglese Impostazioni e pannelli (fermata, linea, percorso, FAQ, dati, notizie/deviazioni, stato servizio) con test e2e. (fatto)
+- T-21: unificare gli angoli arrotondati di app, pagine legali e admin con una scala unica di raggi. (fatto)

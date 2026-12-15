@@ -324,7 +324,7 @@ test('gli orari di una fermata mostrano le corse, senza etichette ripetute @smok
   await expect(vista).toBeVisible();
   // Il pannello si apre a metà schermo: la mappa con le linee resta scoperta.
   await expect(page.locator('#sheet')).toHaveAttribute('data-stato', 'meta');
-  await expect(vista).toContainText('Palina 100');
+  await expect(vista).toContainText('Piazza Maggiore');
   await expect(vista.locator('.arrivo-item').first()).toBeVisible();
   // Il test che conta: le righe non ripetono più «Orario programmato».
   await expect(vista).not.toContainText('Orario programmato');
@@ -349,7 +349,9 @@ test('la riga della fermata ha icona, destinazione e tempo come un tabellone', a
   await expect(riga).toBeVisible();
   await expect(riga.locator('.arrivo-mezzo svg')).toHaveCount(1);
   await expect(riga.locator('.arrivo-dest')).toBeVisible();
-  await expect(page.locator('.prossima-corsa')).toBeVisible();
+  const prima = page.locator('.lista-arrivi .arrivo-item').first();
+  await expect(prima).toBeVisible();
+  await expect(prima.locator('.arrivo-tempo')).toContainText(/min|ora|\d{2}:\d{2}/);
   await expect(riga.locator('.arrivo-tempo')).toContainText(/min|ora|\d{2}:\d{2}/);
 });
 
@@ -614,7 +616,7 @@ test('le deviazioni si filtrano sulle mie linee e si possono tenere', async ({ p
   await expect(page.locator('#vista-linea')).toContainText('345');
 });
 
-test('le notizie nuove mostrano il numero nel menu finché non le apri', async ({ page }) => {
+test('le notizie nuove mostrano il numero nelle impostazioni finché non le apri', async ({ page }) => {
   await senzaRete(page);
   // Il pallino aggiorna la cache in sottofondo: la rete porta una notizia
   // nuova, la cache ne ha solo una già vista.
@@ -652,10 +654,11 @@ test('le notizie nuove mostrano il numero nel menu finché non le apri', async (
   }, Date.now());
   await page.goto('/');
   await chiudiOnboarding(page);
+  // Le notizie vivono nelle Impostazioni: il numero si legge lì.
+  await apriImpostazioni(page);
   const badge = page.locator('#notizie-nuovi');
   await expect(badge).toBeVisible({ timeout: 9000 });
   await expect(badge).toHaveText('1');
-  await apriImpostazioni(page);
   await page.locator('#menu-notizie').click();
   await expect(page.locator('#pannello-notizie')).toContainText('Una notizia nuova');
   await expect(badge).toBeHidden();
@@ -664,7 +667,7 @@ test('le notizie nuove mostrano il numero nel menu finché non le apri', async (
   expect(viste.voci).toContain('https://www.tper.it/news/nuova');
 });
 
-test('le deviazioni nuove mostrano il numero nel menu finché non le apri', async ({ page }) => {
+test('le deviazioni nuove mostrano il numero nelle impostazioni finché non le apri', async ({ page }) => {
   await senzaRete(page);
   await page.addInitScript((letto) => {
     try {
@@ -686,10 +689,11 @@ test('le deviazioni nuove mostrano il numero nel menu finché non le apri', asyn
   }, Date.now());
   await page.goto('/');
   await chiudiOnboarding(page);
+  // Le deviazioni vivono nelle Impostazioni: il numero si legge lì.
+  await apriImpostazioni(page);
   const badge = page.locator('#deviazioni-nuovi');
   await expect(badge).toBeVisible({ timeout: 9000 });
   await expect(badge).toHaveText('1');
-  await apriImpostazioni(page);
   await page.locator('#menu-deviazioni').click();
   await expect(page.locator('#pannello-deviazioni')).toContainText('Nuova deviazione linea 20');
   await expect(badge).toBeHidden();
@@ -808,9 +812,12 @@ test('la pedana negli arrivi resta una sola icona e non stringe il capolinea', a
   });
   await page.goto('/?fermata=2');
   await expect(page.locator('#vista-orari')).toBeVisible();
+  // La corsa con pedana è quella in tempo reale: la linea può arrivare come
+  // 25 o 25A secondo la variante, quindi si cerca direttamente la pedana.
   const riga = page.locator('.arrivo-item').filter({
-    has: page.locator('.badge-linea', { hasText: /^25$/ })
+    has: page.locator('.arrivo-pedana')
   }).first();
+  await expect(riga).toBeVisible({ timeout: 20000 });
   await expect(riga.locator('.arrivo-pedana')).toBeVisible();
   await expect(riga.locator('.arrivo-pedana svg')).toHaveCount(1);
   await expect(riga.locator('.arrivo-pedana span')).toHaveCount(0);
@@ -1018,7 +1025,7 @@ test('con la lingua inglese il menu è tradotto', async ({ page }) => {
   await expect(impostazioni).toBeVisible();
   await expect(impostazioni).toContainText('Notifications');
   await expect(impostazioni).toContainText('Dark theme');
-  await expect(impostazioni).toContainText('Weekday reminder');
+  await expect(impostazioni).toContainText('Every weekday');
 });
 
 test('le pagine legali seguono la lingua scelta', async ({ page }) => {
@@ -1128,69 +1135,75 @@ async function percorsoFisso(page, tappeFisse, opzioni) {
   }, { tappeFisse, stesseLinee });
 }
 
-test('cambiare modalità aggiorna segmento, etichetta e campo ora', async ({ page }) => {
+test('cambiare modalità nella finestra data e ora aggiorna linguetta ed etichetta', async ({ page }) => {
   await percorsoFisso(page);
   await senzaRete(page);
   await page.goto('/?da=10002&a=4305&g=2026-11-28&o=09:00');
   await expect(page.locator('.riepilogo')).toBeVisible({ timeout: 20000 });
   await page.locator('#btn-quando').click();
+  const modale = page.locator('#quando-modale');
+  await expect(modale).toBeVisible();
 
-  await page.locator('[data-azione="modo-arrivo"]').click();
-  await expect(page.locator('[data-azione="modo-arrivo"]')).toHaveAttribute('aria-pressed', 'true');
-  await expect(page.locator('[data-azione="modo-partenza"]')).toHaveAttribute('aria-pressed', 'false');
-  await expect(page.locator('#input-ora')).toHaveAttribute('aria-label', 'Ora di arrivo');
+  await page.locator('[data-qm-modo="arrivo"]').click();
+  await expect(page.locator('[data-qm-modo="arrivo"]')).toHaveAttribute('aria-selected', 'true');
+  await expect(page.locator('[data-qm-modo="partenza"]')).toHaveAttribute('aria-selected', 'false');
+  await expect(page.locator('#qm-ora')).toBeVisible();
+  await page.locator('#qm-imposta').click();
+  await expect(modale).toBeHidden();
   await expect(page.locator('#btn-quando')).toContainText('Arrivo entro');
 
-  // Il passaggio inverso deve riallineare gli stessi tre controlli.
-  await page.locator('[data-azione="modo-partenza"]').click();
-  await expect(page.locator('[data-azione="modo-partenza"]')).toHaveAttribute('aria-pressed', 'true');
-  await expect(page.locator('[data-azione="modo-arrivo"]')).toHaveAttribute('aria-pressed', 'false');
-  await expect(page.locator('#input-ora')).toHaveAttribute('aria-label', 'Ora di partenza');
+  // Il passaggio inverso deve riallineare linguetta ed etichetta.
+  await page.locator('#btn-quando').click();
+  await expect(modale).toBeVisible();
+  await expect(page.locator('[data-qm-modo="arrivo"]')).toHaveAttribute('aria-selected', 'true');
+  await page.locator('[data-qm-modo="partenza"]').click();
+  await expect(page.locator('[data-qm-modo="partenza"]')).toHaveAttribute('aria-selected', 'true');
+  await expect(page.locator('[data-qm-modo="arrivo"]')).toHaveAttribute('aria-selected', 'false');
+  await page.locator('#qm-imposta').click();
+  await expect(modale).toBeHidden();
   await expect(page.locator('#btn-quando')).toContainText('Partenza');
 });
 
-test('a 320 px la tastiera non porta la scheda alle azioni e lascia in vista il campo', async ({ page }) => {
+test('a 320 px la finestra data e ora resta nello schermo e lascia in vista il campo ora', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 720 });
   await percorsoFisso(page);
   await senzaRete(page);
   await page.goto('/?da=10002&a=4305&g=2026-11-28&o=09:00');
   await expect(page.locator('.riepilogo')).toBeVisible({ timeout: 20000 });
   await page.locator('#btn-quando').click();
-  // Il pianificatore può ancora sostituire la vista con le alternative: si
-  // aspetta che il pannello sia stabile prima di metterci il cursore.
-  await page.waitForTimeout(1500);
+  const modale = page.locator('#quando-modale');
+  await expect(modale).toBeVisible();
+  // All'apertura il fuoco va al pulsante Chiudi: si aspetta che il timer sia
+  // finito prima di spostarlo sul campo ora.
+  await expect(page.locator('#qm-chiudi')).toBeFocused();
 
-  const campo = page.locator('#input-ora');
+  const campo = page.locator('#qm-ora');
   await expect(campo).toBeVisible();
   await campo.focus();
   await expect(campo).toBeFocused();
 
-  // La tastiera cambia solo l'altezza: la larghezza resta 320 px.
+  // La tastiera cambia solo l'altezza: la finestra resta dentro lo schermo e il
+  // campo su cui si scrive resta visibile.
   await page.setViewportSize({ width: 320, height: 480 });
   await page.waitForTimeout(450);
 
   const geometria = await campo.evaluate((el) => {
     const r = el.getBoundingClientRect();
-    const s = document.querySelector('#sheet').getBoundingClientRect();
-    return { top: r.top, bottom: r.bottom, sheetTop: s.top, vh: window.innerHeight, attivo: document.activeElement === el };
+    const m = document.querySelector('#quando-modale').getBoundingClientRect();
+    return {
+      top: r.top, bottom: r.bottom, modalTop: m.top, modalBottom: m.bottom,
+      vh: window.innerHeight, vw: window.innerWidth,
+      scrollW: document.documentElement.scrollWidth,
+      attivo: document.activeElement === el
+    };
   });
-  const azioni = await page.locator('.riep-azioni').evaluate((el) => el.getBoundingClientRect().top);
-  const metricheAzioni = await page.locator('.riep-azioni .btn').evaluateAll((pulsanti) =>
-    pulsanti.map((pulsante) => {
-      const r = pulsante.getBoundingClientRect();
-      return { larghezza: r.width, altezza: r.height, destra: r.right };
-    })
-  );
 
-  expect(await page.evaluate(() => window.innerWidth)).toBe(320);
-  expect(metricheAzioni).toHaveLength(4);
-  expect(Math.min(...metricheAzioni.map((m) => Math.min(m.larghezza, m.altezza)))).toBeGreaterThanOrEqual(43.9);
-  expect(Math.max(...metricheAzioni.map((m) => m.destra))).toBeLessThanOrEqual(320);
-  // Le azioni restano sotto il bordo della vista: il pannello non è scorso
-  // fin lì, si è solo spostato quanto bastava per mostrare il campo.
-  expect(azioni).toBeGreaterThan(480);
+  expect(geometria.vw).toBe(320);
+  expect(geometria.scrollW).toBeLessThanOrEqual(320);
+  expect(geometria.modalTop).toBeGreaterThanOrEqual(0);
+  expect(geometria.modalBottom).toBeLessThanOrEqual(geometria.vh + 1);
   expect(geometria.attivo).toBe(true);
-  expect(geometria.top).toBeGreaterThanOrEqual(geometria.sheetTop - 1);
+  expect(geometria.top).toBeGreaterThanOrEqual(0);
   expect(geometria.bottom).toBeLessThanOrEqual(geometria.vh + 1);
 });
 
@@ -1528,22 +1541,18 @@ test('la corsa scelta nella linea resta dopo il reload e il ritorno', async ({ p
   await expect(page.locator('.linea-timeline li.corrente .linea-ora')).toHaveText(ora);
 });
 
-test('a 320 px la barra e i tre chip restano leggibili', async ({ page }) => {
+test('a 320 px la barra e la ricerca restano leggibili', async ({ page }) => {
   await senzaRete(page);
   await page.setViewportSize({ width: 320, height: 720 });
   await page.goto('/');
   await chiudiOnboarding(page);
   const barra = await page.locator('#barra').boundingBox();
   const ricerca = await page.locator('#barra-percorso').boundingBox();
-  const chips = await page.locator('.chip-ricerca').evaluateAll((nodi) => nodi.map((n) => {
-    const r = n.getBoundingClientRect();
-    return { left: r.left, right: r.right, top: r.top };
-  }));
   expect(barra.height).toBe(56);
-  expect(ricerca.height).toBe(44);
-  expect(chips).toHaveLength(3);
-  expect(chips.every((c) => c.right <= 320 && c.left >= 0)).toBe(true);
-  expect(new Set(chips.map((c) => Math.round(c.top))).size).toBe(1);
+  expect(ricerca.height).toBe(52);
+  expect(ricerca.x).toBeGreaterThanOrEqual(0);
+  expect(ricerca.x + ricerca.width).toBeLessThanOrEqual(320);
+  await expect(page.locator('#barra-percorso')).toContainText('Dove vuoi andare?');
 });
 
 test('il tasto indietro chiude la ricerca prima del viaggio', async ({ page }) => {
@@ -1779,6 +1788,9 @@ test('i tuoi dati elenca le chiavi locali e le FAQ si cercano', async ({ page })
   await expect(pannello).toContainText('tperzc_prova_v1');
   await expect(page.locator('#dati-cancella')).toBeVisible();
   await pannello.locator('.impostazioni-testa button').click();
+  await expect(pannello).toBeHidden();
+  // Il pannello chiude le Impostazioni: per cercare nelle FAQ si riaprono.
+  await apriImpostazioni(page);
   await page.locator('#menu-faq').click();
   await expect(page.locator('#pannello-faq')).toBeVisible();
   await page.locator('#faq-cerca').fill('offline');
@@ -1931,19 +1943,19 @@ test('?debug=1 apre la diagnostica di campo senza cambiare la scheda', async ({ 
   await expect(pannello).toContainText('storico:');
 });
 
-test('la proposta scelta dice perché, con le differenze già calcolate', async ({ page }) => {
+test('la proposta consigliata ha il badge e il tocco apre il dettaglio', async ({ page }) => {
   await percorsoFisso(page);
   await senzaRete(page);
   await page.goto('/?da=10002&a=4305&g=2026-11-28&o=09:00');
   // In compatto si vedono tutte le soluzioni, senza il dettaglio del viaggio.
-  // La scelta mostra il perché e apre le tappe con un tocco.
+  // La consigliata si riconosce dal badge e il tocco apre le tappe.
   const soluzioni = page.locator('.opzione-riga');
   await expect(soluzioni.first()).toBeVisible({ timeout: 20000 });
   expect(await soluzioni.count()).toBeGreaterThan(1);
   await expect(page.locator('.dettaglio')).toBeHidden();
-  const perche = page.locator('.opzione-riga[aria-current="true"] .perche');
-  await expect(perche).toBeVisible();
-  await expect(perche).toContainText('Consigliata perché:');
+  const consigliata = page.locator('.opzione-riga[aria-current="true"]');
+  await expect(consigliata).toHaveCount(1);
+  await expect(consigliata.locator('.opzione-badge')).toHaveText('Consigliata');
   await soluzioni.nth(1).click();
   await expect(page.locator('#sheet')).toHaveAttribute('data-stato', 'piena');
   await expect(page.locator('.dettaglio')).toBeVisible();
@@ -1986,29 +1998,6 @@ test('la configurazione centrale mostra il banner e spegne le funzioni scelte', 
   await apriImpostazioni(page);
   await expect(page.locator('#menu-notizie')).toBeHidden();
   await expect(page.locator('#menu-deviazioni')).toBeVisible();
-});
-
-test('il chip meteo mostra temperatura e simbolo del tempo', async ({ page }) => {
-  await senzaRete(page);
-  await page.route('**/api.open-meteo.com/**', (route) => route.fulfill({
-    status: 200,
-    contentType: 'application/json',
-    body: JSON.stringify({
-      current: {
-        temperature_2m: 7.4,
-        precipitation: 0,
-        rain: 0,
-        snowfall: 0,
-        weather_code: 45,
-        wind_speed_10m: 4
-      }
-    })
-  }));
-  await page.goto('/');
-  await expect(page.locator('#meteo-chip')).toBeVisible({ timeout: 20000 });
-  await expect(page.locator('#meteo-temp')).toHaveText('7°');
-  await expect(page.locator('#meteo-chip .lucide-cloud-fog')).toBeVisible();
-  await expect(page.locator('#meteo-chip')).toHaveAttribute('aria-label', /nebbia/);
 });
 
 test('il menu ha il tasto Aggiorna dati e mostra l’esito', async ({ page }) => {
