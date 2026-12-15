@@ -134,8 +134,13 @@
     'Cancella il testo': 'Clear text',
     'Chiudi la ricerca': 'Close search',
     'Recenti': 'Recent',
+    'Ultime tratte': 'Recent journeys',
     'Fermate vicine': 'Nearby stops',
     'Usa la posizione per trovarle': 'Use your location to find them',
+    'Attiva il GPS': 'Turn on GPS',
+    "Posizione non attiva: mostro le fermate vicine al centro della mappa.": 'Location is off: showing nearby stops around the map center.',
+    "Posizione non aggiornata: uso l'ultima posizione nota.": 'Location is out of date: using your last known location.',
+    "Posizione non disponibile: restano le fermate vicine.": 'Location unavailable: nearby stops are still shown.',
     'Fermate': 'Stops',
     'Nessun risultato.': 'No results.',
     'Nessun risultato': 'No results',
@@ -352,7 +357,8 @@
     [/^Bus (\S+) alle (.+)$/, 'Bus $1 at $2'],
     [/(\d+) min a piedi/, '$1 min on foot'],
     [/(\d+) min · valido a ogni cambio/, '$1 min · validate at every change'],
-    [/^Altre soluzioni \((\d+)\)$/, 'Other options ($1)']
+    [/^Altre soluzioni \((\d+)\)$/, 'Other options ($1)'],
+    [/^Linee (.+)$/, 'Lines $1']
   ];
 
   function traduci(testo) {

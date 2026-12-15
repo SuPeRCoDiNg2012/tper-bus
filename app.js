@@ -93,6 +93,9 @@
   const K_STORICO = 'tperzc_storico_ritardi_v3';
   const K_FISSE = 'tperzc_fermate_fisse_v1';
   const K_VIAGGI = 'tperzc_viaggi_salvati_v1';
+  // Ultime tratte aperte: si salvano da sole per riaprirle con un tocco dalla
+  // home, senza doverle salvare a mano. Restano nel telefono.
+  const K_TRATTE_RECENTI = 'tperzc_tratte_recenti_v1';
   const K_ERRORI = 'tperzc_errori_v1';
   const K_TEMA = 'tperzc_tema_v1';
   const K_APERTE = 'tperzc_fermate_aperte_v1';
@@ -6505,6 +6508,68 @@
       : '';
   }
 
+  // Ultime tratte A→B: si ricordano da sole quando un percorso è pronto.
+  // Niente coordinate GPS (come per i viaggi salvati): una tratta con
+  // partenza dalla posizione attuale non entra nelle recenti.
+  function tratteRecenti() {
+    const elenco = leggiJSON(K_TRATTE_RECENTI);
+    return Array.isArray(elenco) ? elenco.filter((voce) => voce && voce.destinazione) : [];
+  }
+
+  function etichettaTrattaRecente(voce) {
+    return etichettaViaggio(voce);
+  }
+
+  function chiaveTrattaRecente(voce) {
+    const da = voce.partenza ? (voce.partenza.id || voce.partenza.nome || '') : '';
+    const a = voce.destinazione ? (voce.destinazione.id || voce.destinazione.nome || '') : '';
+    return da + '|' + a;
+  }
+
+  function aggiungiTrattaRecente() {
+    if (!sel.partenza || !sel.destinazione) return;
+    const partenza = luogoSalvato(sel.partenza);
+    const destinazione = luogoSalvato(sel.destinazione);
+    if (!partenza || !destinazione) return;
+    const voce = { partenza: partenza, destinazione: destinazione, linee: lineeDelPercorso() };
+    const elenco = tratteRecenti();
+    // Stesso A→B: si aggiorna e torna in cima, senza duplicati né riscritture
+    // inutili a ogni aggiornamento live dello stesso percorso.
+    if (elenco.length && chiaveTrattaRecente(elenco[0]) === chiaveTrattaRecente(voce) &&
+        JSON.stringify(elenco[0].linee || []) === JSON.stringify(voce.linee)) return;
+    const filtrato = elenco.filter((salvata) => chiaveTrattaRecente(salvata) !== chiaveTrattaRecente(voce));
+    filtrato.unshift(voce);
+    scrivi(K_TRATTE_RECENTI, JSON.stringify(filtrato.slice(0, 5)));
+  }
+
+  function apriTrattaRecente(indice) {
+    const voce = tratteRecenti()[Number(indice)];
+    if (!voce) return;
+    const partenza = luogoRipristinato(voce.partenza);
+    const destinazione = luogoRipristinato(voce.destinazione);
+    if (!destinazione) return;
+    sel.partenza = partenza;
+    sel.destinazione = destinazione;
+    impostaInput('partenza');
+    impostaInput('destinazione');
+    aggiornaMarker();
+    salvaTratta();
+    // Una tratta recente si riapre da adesso: l'ora di ieri non serve per
+    // ripetere il viaggio oggi.
+    routing.modo = 'partenza';
+    routing.giorno = oggiISO();
+    routing.orario = oraAdesso();
+    routing.adesso = true;
+    routing.chiave = null;
+    salvaQuando();
+    mostraVista('percorso');
+    impostaSheet('meta');
+    renderPercorso();
+    inquadra();
+    if (sel.partenza) calcolaPercorso();
+    else setTimeout(partenzaDallaPosizione, 200);
+  }
+
   function apriViaggioSalvato(id, opzioniViaggio) {
     const voce = viaggiSalvati().filter((salvato) => salvato.id === id)[0];
     if (!voce) return;
@@ -10111,15 +10176,39 @@
       '<div class="home-partenze-lista">' + righe.join('') + '</div></section>';
   }
 
-  // Home: la ricerca sta nella barra in alto, nel pannello restano solo due
-  // elenchi corti, le fermate recenti e quelle vicine, per non lasciarlo vuoto.
+  // Punto per le fermate vicine in home: la posizione GPS se c'è, altrimenti
+  // l'ultima posizione nota, altrimenti il centro della mappa (o Bologna).
+  function puntoFermateVicine() {
+    if (posizioneUtente) {
+      return {
+        lat: posizioneUtente.lat,
+        lon: posizioneUtente.lon,
+        origine: posizioneUtente.ts && Date.now() - posizioneUtente.ts > 2 * 60000
+          ? 'ultima' : 'gps'
+      };
+    }
+    if (mappa && typeof mappa.getCenter === 'function') {
+      const centro = mappa.getCenter();
+      if (centro && isFinite(centro.lat) && isFinite(centro.lng)) {
+        return { lat: centro.lat, lon: centro.lng, origine: 'mappa' };
+      }
+    }
+    return { lat: 44.4949, lon: 11.3426, origine: 'mappa' };
+  }
+
+  // Home: la ricerca sta nella barra in alto, nel pannello restano elenchi
+  // corti: ultime tratte, fermate recenti e fermate vicine per non lasciarlo
+  // vuoto. Senza GPS le vicine usano il centro della mappa e lo dicono.
   function renderContestoRicercaHTML() {
-    const listaRecenti = senzaOmonimi(recenti()).slice(0, 3);
+    const listaTratte = tratteRecenti().slice(0, 2);
+    const conTratte = listaTratte.length > 0;
+    const massimoFermate = conTratte ? 2 : 3;
+    const listaRecenti = senzaOmonimi(recenti()).slice(0, massimoFermate);
     const giaMostrate = new Set(listaRecenti.map((f) => f.id));
-    const listaVicine = posizioneUtente
-      ? senzaOmonimi(fermateVicine(posizioneUtente.lat, posizioneUtente.lon, 8))
-        .filter((f) => !giaMostrate.has(f.id)).slice(0, 3)
-      : [];
+    const puntoVicine = puntoFermateVicine();
+    const gpsAttivo = puntoVicine.origine === 'gps';
+    const listaVicine = senzaOmonimi(fermateVicine(puntoVicine.lat, puntoVicine.lon, 8))
+      .filter((f) => !giaMostrate.has(f.id)).slice(0, massimoFermate);
     const riga = (f, motivo) => {
       const nome = nomeFermataBreve(f.nome, f.tipo);
       const meta = [metaFermata(f), motivo].filter(Boolean).join(' · ');
@@ -10130,20 +10219,47 @@
         (meta ? '<span class="voce-meta">' + esc(meta) + '</span>' : '') + '</span>' +
         ICONA_SCEGLI + '</button>';
     };
+    const trattoRiga = (voce, indice) => {
+      const etichetta = etichettaTrattaRecente(voce);
+      const linee = voce.linee && voce.linee.length ? 'Linee ' + voce.linee.join(' · ') : '';
+      return '<button type="button" class="voce home-tratta" data-azione="home-tratta" data-tratta="' + indice + '"' +
+        ' aria-label="Riapri il percorso ' + esc(etichetta) + '">' +
+        '<span class="voce-ico">' + Icone.svg('navigation', 18) + '</span>' +
+        '<span class="voce-testo"><span class="voce-nome">' + esc(etichetta) + '</span>' +
+        (linee ? '<span class="voce-meta">' + esc(linee) + '</span>' : '') + '</span>' +
+        ICONA_SCEGLI + '</button>';
+    };
+    const tratteHTML = conTratte
+      ? '<section class="home-sezione" aria-labelledby="home-tratte-titolo">' +
+        '<h2 id="home-tratte-titolo">Ultime tratte</h2>' +
+        '<div class="home-lista">' + listaTratte.map(trattoRiga).join('') + '</div></section>'
+      : '';
     const recentiHTML = listaRecenti.length
       ? '<section class="home-sezione" aria-labelledby="home-recenti-titolo">' +
         '<h2 id="home-recenti-titolo">Recenti</h2>' +
         '<div class="home-lista">' + listaRecenti.map((f) => riga(f)).join('') + '</div></section>'
       : '';
-    const vicineHTML = '<section class="home-sezione" aria-labelledby="home-vicine-titolo">' +
-      '<h2 id="home-vicine-titolo">Fermate vicine</h2>' +
-      (listaVicine.length
-        ? '<div class="home-lista">' + listaVicine.map((f) =>
-            riga(f, 'a ' + metriTesto(distanzaMetri(posizioneUtente, f)))).join('') + '</div>'
-        : '<button type="button" class="home-vicine-azione" data-azione="vicinanze">' +
-          ICONA_MIRINO + '<span>Usa la posizione per trovarle</span></button>') +
-      '</section>';
-    return '<div class="contesto-ricerca">' + recentiHTML + vicineHTML + '</div>';
+    const vicineVannoMostrate = listaVicine.length > 0 || !posizioneUtente;
+    const notaVicine = puntoVicine.origine === 'mappa'
+      ? '<p class="home-vicine-nota">Posizione non attiva: mostro le fermate vicine al centro della mappa.</p>'
+      : (puntoVicine.origine === 'ultima'
+        ? '<p class="home-vicine-nota">Posizione non aggiornata: uso l\'ultima posizione nota.</p>'
+        : '');
+    const pulsanteGps = gpsAttivo ? '' :
+      '<button type="button" class="home-vicine-azione" data-azione="vicinanze">' +
+      ICONA_MIRINO + '<span>Attiva il GPS</span></button>';
+    const vicineHTML = vicineVannoMostrate
+      ? '<section class="home-sezione" aria-labelledby="home-vicine-titolo">' +
+        '<h2 id="home-vicine-titolo">Fermate vicine</h2>' +
+        notaVicine +
+        (listaVicine.length
+          ? '<div class="home-lista">' + listaVicine.map((f) =>
+              riga(f, 'a ' + metriTesto(distanzaMetri(puntoVicine, f)))).join('') + '</div>'
+          : '') +
+        pulsanteGps +
+        '</section>'
+      : '';
+    return '<div class="contesto-ricerca">' + tratteHTML + recentiHTML + vicineHTML + '</div>';
   }
 
   // Unica sorgente del pannello: ricerca in home, riepilogo quando c'è un
@@ -12649,6 +12765,9 @@
       aggiornaZonaIndicatore();
         return;
     }
+    if (routing.stato === 'ok' || routing.stato === 'piedi' || routing.stato === 'bici') {
+      aggiungiTrattaRecente();
+    }
     preparaProposteTratte();
     const r = tariffaCorrente();
     box.innerHTML = htmlRiepilogo(r) + htmlStatoPercorso();
@@ -14048,6 +14167,26 @@
     return null;
   }
 
+  // L'ultimo dato HelloBus salvato per la palina: si usa solo per oggi,
+  // perché l'elenco contiene orari senza data e quelli di ieri non valgono.
+  function ultimoLiveSalvato(palina) {
+    if (!palina) return null;
+    const cache = leggiJSON('tperzc_live_' + palina.id);
+    if (!cache || !cache.ts || !Array.isArray(cache.items) || !cache.items.length) return null;
+    if (isoDi(new Date(cache.ts)) !== oggiISO()) return null;
+    return cache;
+  }
+
+  // Se HelloBus non risponde, il pannello non resta vuoto: recupera l'ultimo
+  // elenco salvato (con l'ora del dato) se non c'è già in memoria.
+  function ripristinaUltimoLive(palina) {
+    if (live.ts && live.items && live.items.length) return;
+    const cache = ultimoLiveSalvato(palina);
+    if (!cache) return;
+    live.items = cache.items;
+    live.ts = cache.ts;
+  }
+
   async function caricaLive(forza) {
     const fermata = fermataLive();
     // Gli orari servono a sapere quali linee passano davvero: senza, una
@@ -14116,6 +14255,7 @@
       live.caricamento = false;
       live.stato = 'errore';
       live.errore = 'Il servizio HelloBus non ha risposto in tempo.';
+      ripristinaUltimoLive(palina);
       if (StatoServizi && registroServizi) {
         StatoServizi.registra(registroServizi, 'hellobus', {
           ok: false,
@@ -14154,7 +14294,7 @@
     if (risposteOk === 0) {
       live.stato = 'errore';
       live.errore = 'Non riesco a raggiungere il servizio HelloBus di TPER.';
-      if (!live.items.length) live.items = [];
+      ripristinaUltimoLive(palina);
       if (StatoServizi && registroServizi) {
         StatoServizi.registra(registroServizi, 'hellobus', {
           ok: false,
@@ -14861,7 +15001,7 @@
         }
         // Un solo elenco: prima le corse reali, poi quelle programmate.
         if (live.stato === 'errore' && live.ts && live.items.length) {
-          pannelloOrari += '<div class="box box-offline" role="status">Senza rete: mostro l\'ultimo dato salvato alle ' +
+          pannelloOrari += '<div class="box box-offline" role="status">HelloBus non risponde: mostro l\'ultimo dato salvato alle ' +
             esc(hhmmDaSecondi(secondiDelGiorno(new Date(live.ts)))) + '.</div>';
         }
         pannelloOrari += arriviHTML() || '<div class="box">Nessun passaggio.</div>';
@@ -16805,7 +16945,7 @@
       renderPercorso();
       if (vicine.length) mostraToast(vicine.length + ' fermate vicine');
     }, () => {
-      mostraToast('Posizione non disponibile.');
+      mostraToast('Posizione non disponibile: restano le fermate vicine.');
     }, { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 });
   }
 
@@ -17753,6 +17893,10 @@
         if (azione === 'home-partenza' || azione === 'home-fermata') {
           const fermata = fermataPerId(pulsante.getAttribute('data-fermata'));
           if (fermata) apriOrari(fermata);
+          return;
+        }
+        if (azione === 'home-tratta') {
+          apriTrattaRecente(pulsante.getAttribute('data-tratta'));
           return;
         }
         if (azione === 'vicinanze') {

@@ -12,3 +12,8 @@
 - Minificazione ok. Cache v480. Test 501/501.
 - Controllo visivo di menù (normale e modifica) e Impostazioni ok.
 - La mappa nella preview mostrava «Mappa non disponibile»: tasselli non caricati, non verificati.
+- Home senza GPS: viste 3 fermate recenti, nota «Posizione non attiva: mostro le fermate vicine al centro della mappa.», 3 fermate vicine del centro con distanza e tasto «Attiva il GPS»; il pannello ci sta nella preview 390×844.
+- Home con tratta calcolata (Piazza Maggiore → Galeazza): compare «Ultime tratte» con «Piazza Maggiore → Galeazza · Linee 19»; un tocco riapre il percorso di oggi con «Adesso · 07:25»; recenti e vicine ridotte a 2 righe per stare nel pannello.
+- Home con GPS simulato (Stazione Centrale): compaiono 2 fermate vicine «a 30 m» e «a 60 m», senza nota né tasto GPS; con GPS negato resta la lista del centro con nota e tasto.
+- Orari live: simulato HelloBus irraggiungibile su Galeazza con cache di 15 minuti fa; il pannello mostra «HelloBus non risponde: mostro l'ultimo dato salvato alle 07:11.», la corsa 19 live e «Ultimo dato: 15 min fa». Con cache fresca in memoria viene usato il dato in memoria.
+- Minificazione ok, cache v481, test 501/501 (inclusi lingua, interfaccia, minificato). E2E aggiornati ma non eseguiti.

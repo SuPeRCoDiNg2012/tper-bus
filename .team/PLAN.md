@@ -12,3 +12,6 @@
 - T-10: nel riepilogo si vede solo il percorso più veloce; le altre soluzioni (bus, a piedi, in bici) si aprono con «Altre soluzioni (N)». (superato da T-12)
 - T-11: in home torna il pannello con le fermate recenti e le fermate vicine. (fatto)
 - T-12: in compatto si vedono tutte le soluzioni; toccandone una si espande il solo viaggio scelto con l'itinerario e le azioni in fondo. (fatto)
+- T-13: in home le ultime tratte A→B si salvano da sole e si riaprono con un tocco. (fatto)
+- T-14: se HelloBus non risponde, mostrare l'ultimo dato valido salvato con l'ora del dato. (fatto)
+- T-15: fermate vicine senza GPS da ultima posizione nota o centro mappa, con nota chiara e tasto «Attiva il GPS». (fatto)

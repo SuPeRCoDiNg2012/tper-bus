@@ -1,8 +1,10 @@
 # STATUS
 
 ## Fatto
-- Home con pannello: fermate recenti e fermate vicine; la ricerca resta nella barra in alto.
-- Cache v480; test 501/501.
+- Home con pannello: ultime tratte A→B (si salvano da sole e si riaprono con un tocco), fermate recenti e fermate vicine; la ricerca resta nella barra in alto.
+- Fermate vicine senza GPS: ultima posizione nota o centro della mappa, con nota chiara e tasto «Attiva il GPS»; distanze dichiarate.
+- Orari live: se HelloBus non risponde, torna l'ultimo dato salvato della giornata con l'ora del dato e «In tempo reale · X min fa».
+- Cache v481; test 501/501.
 - Via meteo, zona, bus e inquadratura dalla mappa.
 - Ricerca a schermo intero con partenza, destinazione e recenti.
 - Menù ripulito: via profilo, doppio tasto Impostazioni, sezioni Mappa e Servizio.
@@ -16,3 +18,4 @@
 ## Aperto
 - Ricontrollare la mappa con i tasselli disponibili.
 - Le modifiche sono non committate (incluso il lavoro precedente).
+- E2E aggiornati per home senza GPS (non eseguiti in questo giro).

@@ -1298,7 +1298,11 @@ test('la home contestuale mostra i recenti e le fermate vicine, senza prezzi', a
   const recente = sheet.locator('[data-azione="home-fermata"]').first();
   await expect(recente).toBeVisible();
   await expect(sheet.getByRole('heading', { name: 'Fermate vicine' })).toBeVisible();
-  await expect(sheet.getByRole('button', { name: 'Usa la posizione per trovarle' })).toBeVisible();
+  await expect(sheet.getByRole('button', { name: 'Attiva il GPS' })).toBeVisible();
+  // Senza GPS le fermate vicine non spariscono: si usa il centro della mappa
+  // e la sezione lo dichiara.
+  await expect(sheet.locator('.home-vicine-nota')).toContainText('centro della mappa');
+  await expect(sheet.locator('section[aria-labelledby="home-vicine-titolo"] [data-azione="home-fermata"]')).toHaveCount(3);
   await recente.click();
   await expect(page.locator('#vista-orari')).toBeVisible({ timeout: 20000 });
   await expect(page.locator('.riep-titolo')).toHaveCount(0);
