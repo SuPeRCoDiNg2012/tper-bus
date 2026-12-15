@@ -1285,16 +1285,22 @@ test('il riepilogo non duplica la ricerca: la modifica passa dalla barra', async
   await expect(page.locator('#cerca-input')).toHaveValue(/Idice/);
 });
 
-test('la home contestuale propone Casa, Lavoro, Un altro posto e nessun prezzo', async ({ page }) => {
+test('la home contestuale mostra i recenti e le fermate vicine, senza prezzi', async ({ page }) => {
   await senzaRete(page);
+  await page.addInitScript(() => localStorage.setItem('tperzc_recenti_v2', JSON.stringify(['10002'])));
   await page.goto('/');
   await chiudiOnboarding(page);
   const sheet = page.locator('#sheet');
   await expect(sheet).toHaveAttribute('data-contesto', 'ricerca');
+  await expect(sheet).toBeVisible();
   await expect(page.locator('#barra-percorso')).toContainText('Dove vuoi andare?');
-  await expect(page.getByRole('button', { name: 'Casa' })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Lavoro' })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Un altro posto' })).toBeVisible();
+  await expect(sheet.getByRole('heading', { name: 'Recenti' })).toBeVisible();
+  const recente = sheet.locator('[data-azione="home-fermata"]').first();
+  await expect(recente).toBeVisible();
+  await expect(sheet.getByRole('heading', { name: 'Fermate vicine' })).toBeVisible();
+  await expect(sheet.getByRole('button', { name: 'Usa la posizione per trovarle' })).toBeVisible();
+  await recente.click();
+  await expect(page.locator('#vista-orari')).toBeVisible({ timeout: 20000 });
   await expect(page.locator('.riep-titolo')).toHaveCount(0);
   await expect(page.locator('.mini')).toBeHidden();
 });
@@ -1925,13 +1931,12 @@ test('la proposta scelta dice perché, con le differenze già calcolate', async 
   await percorsoFisso(page);
   await senzaRete(page);
   await page.goto('/?da=10002&a=4305&g=2026-11-28&o=09:00');
-  // In cima c'è solo la soluzione più veloce: le altre si aprono con un tocco.
+  // In compatto si vedono tutte le soluzioni, senza il dettaglio del viaggio.
   // La scelta mostra il perché e apre le tappe con un tocco.
   const soluzioni = page.locator('.opzione-riga');
   await expect(soluzioni.first()).toBeVisible({ timeout: 20000 });
-  await expect(soluzioni).toHaveCount(1);
-  await page.locator('[data-azione="tutte-soluzioni"]').click();
   expect(await soluzioni.count()).toBeGreaterThan(1);
+  await expect(page.locator('.dettaglio')).toBeHidden();
   const perche = page.locator('.opzione-riga[aria-current="true"] .perche');
   await expect(perche).toBeVisible();
   await expect(perche).toContainText('Consigliata perché:');

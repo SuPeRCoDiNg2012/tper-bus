@@ -6,4 +6,5 @@
 - [assunta] In Impostazioni le voci simili sono raggruppate: Notifiche e promemoria, Viaggio, Aspetto, Mappa (con Mappa offline), Servizio, I tuoi dati, App.
 - [assunta] Il footer del menù ha solo il link legale e la data dei dati; l’avviso «app non ufficiale» resta in Informazioni e fonti dati.
 - [assunta] Un percorso nuovo apre il pannello in cima (scroll 0): data/ora e titolo restano visibili; gli aggiornamenti live non spostano la scheda.
-- [assunta] Il riepilogo mostra solo la soluzione più veloce; le altre soluzioni, comprese quelle a piedi e in bici, restano dietro il pulsante «Altre soluzioni (N)» che si apre e si chiude con un tocco. Scegliendo un’alternativa, il dettaglio mostra solo quella scelta.
+- [assunta] In compatto si vedono tutte le soluzioni (bus, a piedi, in bici) senza il dettaglio del viaggio. Toccando una soluzione si apre il dettaglio espanso con l’itinerario, solo quella scelta e le azioni fisse in fondo (Avvia, Salva, Condividi). Tornando indietro si rivede l’elenco completo.
+- [assunta] In home il pannello resta visibile con due soli elenchi: fermate recenti e fermate vicine. Senza posizione, «Fermate vicine» chiede di usarla; toccando una fermata si aprono i suoi orari.

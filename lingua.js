@@ -135,6 +135,7 @@
     'Chiudi la ricerca': 'Close search',
     'Recenti': 'Recent',
     'Fermate vicine': 'Nearby stops',
+    'Usa la posizione per trovarle': 'Use your location to find them',
     'Fermate': 'Stops',
     'Nessun risultato.': 'No results.',
     'Nessun risultato': 'No results',

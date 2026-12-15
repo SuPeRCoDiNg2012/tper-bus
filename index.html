@@ -168,10 +168,6 @@
      superficie bianca, non 10px grigio su una mappa colorata. */
   .maplibregl-ctrl-attrib{font-size:11px !important;line-height:1.25;padding:2px 6px !important;background:rgba(255,255,255,.82) !important;border:0;border-radius:6px;color:var(--testo-2);max-width:230px;}
 
-  /* Home essenziale: mappa e ricerca. Il pannello compare solo con un viaggio
-     o una fermata scelti. */
-  body.home-pulita{--h-sheet:0px !important;}
-  body.home-pulita #sheet{display:none;}
   .maplibregl-ctrl-attrib-inner{white-space:normal !important;color:var(--testo-2) !important;}
   /* Il testo resta sempre visibile: il pulsante "i" lo copriva e lo
      attribuzione deve stare sotto gli occhi, non dietro un tocco. */
@@ -562,8 +558,15 @@
   .sheet[data-stato="piena"] .riep-orari,
   .sheet[data-stato="piena"] .riep-linee,
   .sheet[data-stato="piena"] .riep-meta,
-  .sheet[data-stato="piena"] .riep-modifica,
-  .sheet[data-stato="piena"] .riep-azioni{display:none;}
+  .sheet[data-stato="piena"] .riep-modifica{display:none;}
+  /* In espanso resta solo la soluzione scelta: l'itinerario prende il posto
+     del confronto tra le alternative. */
+  .sheet[data-stato="piena"] .opzione-riga[aria-current="false"]{display:none;}
+  /* Le azioni del viaggio restano in fondo anche mentre si legge
+     l'itinerario, come in una scheda di navigazione. */
+  .sheet[data-stato="piena"] .riep-azioni{display:flex;position:fixed;left:50%;bottom:0;transform:translateX(-50%);width:100%;max-width:560px;z-index:7;margin:0;padding:10px var(--sp-5) calc(10px + env(safe-area-inset-bottom,0px));background:var(--sup);border-top:1px solid var(--bordo);}
+  .sheet[data-stato="piena"] .riep-azioni [data-azione="dettagli"]{display:none;}
+  .sheet[data-stato="piena"] .sheet-corpo{padding-bottom:calc(96px + env(safe-area-inset-bottom,0px)) !important;}
   .viaggio{display:flex;flex-direction:column;}
   /* La linea verticale unisce le tappe come in un itinerario: i badge delle
      corse e le icone a piedi restano sopra il tratto, senza aggiungere righe. */
@@ -1395,6 +1398,9 @@
 
   /* ---------- Contesto di ricerca: la casa non è un modulo vuoto ---------- */
   .contesto-ricerca{padding:2px 0 var(--sp-3);}
+  .home-sezione + .home-sezione{margin-top:var(--sp-4);}
+  .home-vicine-azione{display:flex;align-items:center;gap:8px;width:100%;min-height:44px;padding:10px 12px;border:1px solid var(--bordo);border-radius:12px;background:var(--sup-2);color:var(--testo);font:inherit;font-size:13px;font-weight:600;text-align:left;cursor:pointer;}
+  .home-vicine-azione svg{flex:0 0 auto;color:var(--rosso-testo);}
   .home-partenze{margin:0 0 var(--sp-3);}
   .home-partenze-lista{display:flex;flex-direction:column;gap:var(--sp-1);}
   .home-partenza{display:flex;align-items:center;gap:10px;min-height:44px;padding:10px 12px;border:1px solid var(--bordo);border-radius:12px;background:var(--sup-2);color:inherit;font:inherit;text-align:left;cursor:pointer;}

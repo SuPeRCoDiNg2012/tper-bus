@@ -10111,10 +10111,39 @@
       '<div class="home-partenze-lista">' + righe.join('') + '</div></section>';
   }
 
-  // Home: nessun contenuto nel pannello. Si cerca dalla barra in alto e il
-  // pannello compare solo quando c'è un viaggio o una fermata da leggere.
+  // Home: la ricerca sta nella barra in alto, nel pannello restano solo due
+  // elenchi corti, le fermate recenti e quelle vicine, per non lasciarlo vuoto.
   function renderContestoRicercaHTML() {
-    return '';
+    const listaRecenti = senzaOmonimi(recenti()).slice(0, 3);
+    const giaMostrate = new Set(listaRecenti.map((f) => f.id));
+    const listaVicine = posizioneUtente
+      ? senzaOmonimi(fermateVicine(posizioneUtente.lat, posizioneUtente.lon, 8))
+        .filter((f) => !giaMostrate.has(f.id)).slice(0, 3)
+      : [];
+    const riga = (f, motivo) => {
+      const nome = nomeFermataBreve(f.nome, f.tipo);
+      const meta = [metaFermata(f), motivo].filter(Boolean).join(' · ');
+      return '<button type="button" class="voce" data-azione="home-fermata" data-fermata="' + esc(f.id) + '"' +
+        ' aria-label="Apri gli orari di ' + esc(nome) + '">' +
+        '<span class="voce-ico ' + classeTipo(f.tipo) + '">' + iconaTipo(f.tipo) + '</span>' +
+        '<span class="voce-testo"><span class="voce-nome">' + esc(nome) + '</span>' +
+        (meta ? '<span class="voce-meta">' + esc(meta) + '</span>' : '') + '</span>' +
+        ICONA_SCEGLI + '</button>';
+    };
+    const recentiHTML = listaRecenti.length
+      ? '<section class="home-sezione" aria-labelledby="home-recenti-titolo">' +
+        '<h2 id="home-recenti-titolo">Recenti</h2>' +
+        '<div class="home-lista">' + listaRecenti.map((f) => riga(f)).join('') + '</div></section>'
+      : '';
+    const vicineHTML = '<section class="home-sezione" aria-labelledby="home-vicine-titolo">' +
+      '<h2 id="home-vicine-titolo">Fermate vicine</h2>' +
+      (listaVicine.length
+        ? '<div class="home-lista">' + listaVicine.map((f) =>
+            riga(f, 'a ' + metriTesto(distanzaMetri(posizioneUtente, f)))).join('') + '</div>'
+        : '<button type="button" class="home-vicine-azione" data-azione="vicinanze">' +
+          ICONA_MIRINO + '<span>Usa la posizione per trovarle</span></button>') +
+      '</section>';
+    return '<div class="contesto-ricerca">' + recentiHTML + vicineHTML + '</div>';
   }
 
   // Unica sorgente del pannello: ricerca in home, riepilogo quando c'è un
@@ -10515,15 +10544,9 @@
     const opzioni = routing.opzioni || [];
     if (opzioni.length < 2 && !routing.opzionePiedi && !routing.opzioneBici) return '';
     const scelto = routing.aperto >= 0 ? routing.aperto : 0;
-    // In cima resta solo la soluzione più veloce: le altre (bus, a piedi, in
-    // bici) arrivano con un tocco, per non riempire lo schermo.
-    const extra = (routing.opzionePiedi ? 1 : 0) + (routing.opzioneBici ? 1 : 0);
-    const altre = Math.max(0, opzioni.length - 1) + extra;
-    const mostraExtra = routing.mostraTutte || !opzioni.length;
-    const visibili = routing.mostraTutte || !opzioni.length
-      ? opzioni
-      : opzioni.filter((e, indice) => indice === scelto);
-    const righe = visibili.map((e) => {
+    // In compatto si vedono tutte le soluzioni, ognuna sulla sua riga. Il
+    // dettaglio del viaggio compare solo toccando una soluzione.
+    const righe = opzioni.map((e) => {
       const indice = opzioni.indexOf(e);
       const scelta = indice === scelto;
       // La prima soluzione è quella scelta dal motore. Il badge non deve
@@ -10595,15 +10618,8 @@
         partenzaHTML + altreHTML + noteHTML + affidabilitaHTML +
         '</span></button>';
     }).join('');
-    const altreSoluzioni = opzioni.length && altre > 0
-      ? '<button type="button" class="opzione-altre link-mini" data-azione="tutte-soluzioni"' +
-        ' aria-expanded="' + (routing.mostraTutte ? 'true' : 'false') + '">' +
-        (routing.mostraTutte ? 'Nascondi altre soluzioni' : 'Altre soluzioni (' + altre + ')') + '</button>'
-      : '';
     return '<div class="opzioni" role="group" aria-label="Soluzioni di viaggio">' +
-      righe +
-      (mostraExtra ? htmlPiediAlternativa() + htmlBiciAlternativa() : '') +
-      altreSoluzioni + '</div>';
+      righe + htmlPiediAlternativa() + htmlBiciAlternativa() + '</div>';
   }
 
   // Alternativa a piedi fino a 2 km: una riga nella lista che c'è già, non una
@@ -11019,36 +11035,6 @@
     return elenco.sort((a, b) => a.secondi - b.secondi).slice(0, limite || 3);
   }
 
-  function listaViciniHTML() {
-    let elenco;
-    if (sel.partenza && sel.partenza.lat != null) {
-      elenco = senzaDoppioni(fermateVicine(sel.partenza.lat, sel.partenza.lon, 10, sel.partenza.id)
-        .filter((f) => f.nome !== sel.partenza.nome)).slice(0, 6);
-    } else {
-      elenco = posizioneUtente
-        ? senzaDoppioni(fermateVicine(posizioneUtente.lat, posizioneUtente.lon, 8)).slice(0, 6)
-        : fermatePrincipali();
-    }
-    const fisse = fermateFisse();
-    let testa = '';
-    if (fisse.length) {
-      testa = fisse.map((f) => {
-        const prossima = prossimeAllaFermata(f.id, 1)[0];
-        return '<button type="button" class="voce" data-apri-fissa="' + esc(f.id) + '">' +
-          '<span class="voce-ico">' + ICONA_BUS + '</span>' +
-          '<span class="voce-testo"><span class="voce-nome">' + esc(nomeFermataBreve(f.nome, f.tipo)) + '</span>' +
-          '<span class="voce-motivo">' + (prossima
-            ? 'Linea ' + esc(prossima.linea) + ' · ' + esc(hhmm(prossima.secondi))
-            : 'Tocca per gli orari') + '</span></span>' + ICONA_PIU + '</button>';
-      }).join('');
-    }
-    if (!elenco.length) return testa;
-    const titolo = sel.partenza && sel.partenza.lat != null ? 'Vicine a ' + nomeLuogo(sel.partenza) : 'Fermate vicine';
-    const nomi = nomiCompatti(elenco);
-    return testa + '<div class="gruppo">' + esc(titolo) + '</div>' +
-      elenco.map((f) => voceHTML(f, 'destinazione', '', false, nomi.get(f.id))).join('');
-  }
-
   function collegaRisultato() {
     const check = $('check-abbonamento');
     if (check) {
@@ -11156,11 +11142,6 @@
     document.title = (sel.partenza && sel.destinazione)
       ? nomeLuogo(sel.partenza) + ' → ' + nomeLuogo(sel.destinazione) + ' · Muovi Bologna'
       : 'Muovi Bologna';
-    // Home: solo mappa e ricerca. Il pannello serve quando c'è un viaggio o
-    // una fermata da leggere, non per riempire lo schermo di scorciatoie.
-    const homePulita = !haPercorso && vistaAttiva === 'percorso' &&
-      !miniFermata && !navigazione.attiva && statoSheet !== 'piena';
-    document.body.classList.toggle('home-pulita', homePulita);
     const piede = $('drawer-aggiornato');
     if (piede) {
       const [anno, mese, giorno] = String(aggiornato || '').split('-');
@@ -11378,7 +11359,7 @@
 
   const routing = {
     stato: 'idle', esito: null, errore: null, chiave: null, richiesta: 0, piedi: null,
-    bici: null, opzioneBici: null, biciRichiesta: 0, mostraTutte: false,
+    bici: null, opzioneBici: null, biciRichiesta: 0,
     opzioni: [], aperto: -1, scadenza: null,
     // Recupero su cambio perso: proposta pronta, mai applicata da sola.
     recupero: null, recuperoCaricamento: false, recuperoChiave: null,
@@ -11753,7 +11734,6 @@
         routing.bici = null;
         routing.opzioneBici = null;
         routing.biciRichiesta += 1;
-        routing.mostraTutte = false;
         routing.suggerimento = null;
         routing.avvisoRitardo = '';
         routing.aperto = -1;
@@ -12657,7 +12637,8 @@
       }
       ultimeFeatures = [];
       inquadratoPerFermate = null;
-      box.innerHTML = listaViciniHTML();
+      // In home il pannello resta solo con i recenti e le fermate vicine.
+      box.innerHTML = '';
       if (pannelloCorpo && scrollPannello) setTimeout(() => {
         if (generazioneScroll !== generazioneScrollPannello) return;
         if (pannelloCorpo.isConnected) pannelloCorpo.scrollTop = scrollPannello;
@@ -12729,7 +12710,6 @@
     routing.bici = null;
     routing.opzioneBici = null;
     routing.biciRichiesta += 1;
-    routing.mostraTutte = false;
     routing.recupero = null;
     routing.recuperoCaricamento = false;
     routing.recuperoChiave = null;
@@ -17674,7 +17654,6 @@
         if (routing.opzioni && routing.opzioni[indice]) {
           routing.aperto = indice;
           routing.esito = routing.opzioni[indice];
-          routing.mostraTutte = false;
           disegnaTracciato();
           renderPercorso();
           // Toccare una soluzione significa volerne vedere le tappe.
@@ -17771,7 +17750,7 @@
           else apriCercaPreferito(slot);
           return;
         }
-        if (azione === 'home-partenza') {
+        if (azione === 'home-partenza' || azione === 'home-fermata') {
           const fermata = fermataPerId(pulsante.getAttribute('data-fermata'));
           if (fermata) apriOrari(fermata);
           return;
@@ -17946,11 +17925,6 @@
           routing.stato = 'ok';
           routing.piedi = null;
           routing.bici = null;
-          routing.mostraTutte = false;
-          disegnaPercorso();
-        }
-        if (azione === 'tutte-soluzioni') {
-          routing.mostraTutte = !routing.mostraTutte;
           disegnaPercorso();
         }
         return;
