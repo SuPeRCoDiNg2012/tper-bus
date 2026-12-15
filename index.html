@@ -343,6 +343,10 @@
   .sheet.trascinando .grab{cursor:grabbing;}
   .sheet-corpo{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:var(--sp-2) var(--sp-5) calc(var(--sp-6) + env(safe-area-inset-bottom,0px));overscroll-behavior:contain;touch-action:pan-y;scrollbar-width:none;}
   .sheet-corpo::-webkit-scrollbar{display:none;}
+  /* In home la scheda è fissa a un quarto dello schermo: niente maniglia,
+     niente trascinamento, solo l'elenco scorrevole. */
+  .sheet[data-contesto="ricerca"] .grab{display:none;}
+  .sheet[data-contesto="ricerca"] .sheet-corpo{padding-top:var(--sp-4);}
   .vista{display:flex;flex-direction:column;gap:var(--sp-4);}
 
   /* Barra delle viste: Percorso, Orari e Linea restano sempre nello stesso
@@ -493,6 +497,17 @@
   .nota-percorso{margin:0;font-size:13px;font-weight:500;color:var(--testo-2);}
   .badge-piano{display:inline-block;margin-left:8px;padding:2px 6px;border-radius:var(--r-s);background:var(--campo);color:var(--testo-2);font-size:11px;font-weight:600;vertical-align:middle;letter-spacing:0;}
   .badge-piano.rischio{background:transparent;color:var(--rosso-testo);border:1px solid var(--rosso-testo);}
+  /* Avvisi e deviazioni nel percorso: badge sulla tratta, motivo e alternativa. */
+  .percorso-avvisi{display:flex;flex-direction:column;gap:6px;margin:8px 0 2px;}
+  .percorso-avviso,.tratta-avviso{display:flex;flex-wrap:wrap;align-items:center;gap:5px 8px;padding:7px 9px;border:1px solid var(--bordo);border-left:3px solid var(--testo-2);border-radius:var(--r-m);background:var(--sup-2);font-size:12px;line-height:1.35;}
+  .tratta-avviso{margin-top:4px;}
+  .percorso-avviso.grave,.tratta-avviso.grave,.percorso-avviso.deviazione,.tratta-avviso.deviazione{border-left-color:var(--rosso);}
+  .percorso-avviso-badge,.tratta-avviso-badge{display:inline-flex;align-items:center;padding:1px 6px;border-radius:var(--r-pill);background:var(--testo);color:var(--sup);font-size:10px;font-weight:700;letter-spacing:.02em;white-space:nowrap;}
+  .percorso-avviso.grave .percorso-avviso-badge,.tratta-avviso.grave .tratta-avviso-badge,.percorso-avviso.deviazione .percorso-avviso-badge,.tratta-avviso.deviazione .tratta-avviso-badge{background:var(--rosso);color:#fff;}
+  .percorso-avviso-testo,.tratta-avviso-testo{flex:1 1 150px;min-width:0;color:var(--testo);}
+  .percorso-avviso-testo b,.tratta-avviso-testo b{font-weight:650;}
+  .percorso-avviso-link,.tratta-avviso-link{font-size:11px;font-weight:600;color:var(--rosso-testo);text-decoration:underline;white-space:nowrap;}
+  .percorso-avviso-alt,.tratta-avviso-alt{flex:1 1 100%;display:flex;align-items:center;gap:4px;min-height:36px;padding:4px 8px;border:1px solid var(--bordo-2);border-radius:var(--r-s);background:var(--sup);color:var(--rosso-testo);font:inherit;font-size:12px;font-weight:650;text-align:left;cursor:pointer;}
   .riepilogo{animation:micro-entra .15s var(--ease);}
   @media (prefers-reduced-motion: reduce){.riepilogo{animation:none;}}
   @keyframes micro-entra{from{transform:translateY(3px);}to{transform:none;}}
@@ -1413,6 +1428,37 @@
 
   /* ---------- Contesto di ricerca: la casa non è un modulo vuoto ---------- */
   .contesto-ricerca{padding:2px 0 var(--sp-3);}
+  /* Home a un quarto: linguette compatte e «Vedi tutte» restano a portata
+     di pollice senza trasformare la scheda in un pannello trascinabile. */
+  .home-tabs{display:flex;align-items:center;gap:8px;margin:0 0 8px;}
+  .home-tab{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 14px;border:1px solid var(--bordo);border-radius:var(--r-pill);background:var(--sup-2);color:var(--testo-2);font:inherit;font-size:13px;font-weight:650;cursor:pointer;}
+  .home-tab[aria-selected="true"]{background:var(--rosso);border-color:var(--rosso);color:#fff;}
+  .home-vedi{display:inline-flex;align-items:center;gap:2px;min-height:44px;margin-left:auto;padding:0 2px 0 8px;border:0;background:none;color:var(--rosso-testo);font:inherit;font-size:13px;font-weight:650;cursor:pointer;}
+  .home-vedi svg{flex:0 0 auto;}
+  .home-pannello{display:flex;flex-direction:column;gap:6px;}
+  .home-lista{display:flex;flex-direction:column;}
+  .home-riga{min-height:48px;padding:6px 0;}
+  .home-riga + .home-riga{border-top:1px solid var(--bordo);}
+  .home-sotto-titolo{margin:10px 0 4px;font-size:12px;font-weight:700;letter-spacing:.03em;text-transform:uppercase;color:var(--testo-2);}
+  .home-vuoto{margin:4px 0 8px;font-size:13px;line-height:1.4;color:var(--testo-2);}
+  /* Stato offline / dati vecchi uniforme: età, avviso e «Riprova». */
+  .stato-dati{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:0 0 8px;font-size:11px;line-height:1.3;color:var(--testo-2);}
+  .stato-dati-ico{display:inline-flex;flex:0 0 auto;color:var(--testo-2);}
+  .stato-dati.attenzione .stato-dati-ico,.stato-dati.attenzione .stato-dati-testo{color:var(--rosso-testo);font-weight:600;}
+  .stato-dati-testo{flex:1 1 150px;min-width:0;}
+  .stato-dati-riprova{display:inline-flex;align-items:center;justify-content:center;min-height:32px;padding:0 10px;border:1px solid var(--bordo-2);border-radius:var(--r-pill);background:var(--sup);color:var(--rosso-testo);font:inherit;font-size:11px;font-weight:650;cursor:pointer;white-space:nowrap;}
+  .stato-dati-riprova[disabled]{opacity:.55;cursor:default;}
+  .stato-dati-home{margin:0 0 6px;}
+  .fonte-riga.stato-dati-live{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;}
+  .fonte-riga.stato-dati-live .fonte-legenda{flex:1 1 100%;}
+  .fonte-riga.stato-dati-live .fonte-meta{flex:1 1 auto;}
+  .fonte-riga.stato-dati-live.attenzione .fonte-eta{color:var(--rosso-testo);font-weight:600;}
+  .box-riprova{margin:0 0 var(--sp-2);}
+  .riep-stato-dati{margin:6px 0 2px;}
+  .linea-stato-dati{margin:4px 0 8px;}
+  .sheet[data-contesto="viaggio"][data-stato="peek"] .riep-stato-dati{display:none;}
+  .notizie-riprova{margin-left:2px;}
+  .sheet[data-contesto="ricerca"][data-stato="piena"] .sheet-corpo{padding-bottom:calc(24px + env(safe-area-inset-bottom,0px)) !important;}
   .home-sezione + .home-sezione{margin-top:var(--sp-4);}
   .home-vicine-azione{display:flex;align-items:center;gap:8px;width:100%;min-height:44px;padding:10px 12px;border:1px solid var(--bordo);border-radius:var(--r-m);background:var(--sup-2);color:var(--testo);font:inherit;font-size:13px;font-weight:600;text-align:left;cursor:pointer;}
   .home-vicine-azione svg{flex:0 0 auto;color:var(--rosso-testo);}
@@ -2016,7 +2062,7 @@
 <!-- Impostazioni: quello che non serve a chi apre l'app per sapere quando
      passa il bus. Un solo tasto nel menu porta qui, invece di quindici voci
      tutte insieme nella stessa lista. -->
-<section class="impostazioni" id="impostazioni" hidden aria-label="Impostazioni">
+<section class="impostazioni" id="impostazioni" hidden role="dialog" aria-modal="true" aria-label="Impostazioni">
   <div class="impostazioni-testa">
     <button class="icona" id="impostazioni-indietro" aria-label="Torna al menu">
       <span data-icona="arrow-left" data-dim="20"></span>

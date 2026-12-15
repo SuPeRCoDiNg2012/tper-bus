@@ -3,8 +3,8 @@
 // Le richieste verso altri domini (mappa, relay degli orari live) non vengono intercettate:
 // gli orari in tempo reale non devono mai arrivare dalla cache.
 
-const CACHE_STATICA = 'muovi-bologna-static-v490';
-const CACHE_DATI = 'muovi-bologna-data-v490';
+const CACHE_STATICA = 'muovi-bologna-static-v492';
+const CACHE_DATI = 'muovi-bologna-data-v492';
 // Mappa: cache non versionata, così la zona salvata sopravvive agli aggiornamenti
 // dell'app. Non entra in pulisciCacheVecchie (che guarda solo i nomi -vN).
 const CACHE_MAPPA = 'muovi-bologna-mappa';
@@ -59,7 +59,8 @@ const ASSET_STATICI = [
   './icons/apple-touch-icon.png'
 ];
 
-const ASSET_INDICE = ['./data/indirizzi.json'];
+// L'indice indirizzi (1,5 MB) non è più nel precache dell'installazione: si
+// scarica alla prima apertura della ricerca ed entra nella cache dati a runtime.
 
 const ASSET_DATI = [
   './data/fermate.json',
@@ -123,12 +124,6 @@ self.addEventListener('install', (event) => {
         const falliti = esiti.filter((esito) => esito.status === 'rejected');
         if (falliti.length) console.warn('[sw] asset non in cache:', falliti.length);
       })
-    ).then(() =>
-      // L'indice indirizzi è piccolo rispetto agli orari ma serve alla ricerca
-      // offline: si scarica già all'installazione, non al primo tasto.
-      caches.open(CACHE_DATI).then((cache) => Promise.allSettled(ASSET_INDICE.map((url) =>
-        cache.add(new Request(url, { cache: 'reload' }))
-      )))
     ).then(pulisciCacheVecchie)
   );
   // La nuova versione resta in attesa finché l'utente non tocca "Aggiorna":

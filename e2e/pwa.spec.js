@@ -26,6 +26,19 @@ test('la PWA installata riapre l’app senza rete', async ({ page, context }) =>
     const nomi = await caches.keys();
     return nomi.some((nome) => nome.indexOf('muovi-bologna-static-v') === 0);
   });
+  // L'indice indirizzi pesa 1,5 MB e serve solo alla ricerca: non deve entrare
+  // nel precache dell'installazione (si scarica al primo tocco sulla barra).
+  const indirizziPrecaricati = await page.evaluate(async () => {
+    const nomi = (await caches.keys()).filter((nome) => nome.indexOf('muovi-bologna-data-v') === 0);
+    for (const nome of nomi) {
+      const cache = await caches.open(nome);
+      for (const richiesta of await cache.keys()) {
+        if (new URL(richiesta.url).pathname === '/data/indirizzi.json') return true;
+      }
+    }
+    return false;
+  });
+  expect(indirizziPrecaricati).toBe(false);
   // Al primo avvio il worker può non controllare ancora questa pagina: un
   // ricaricamento online lo rende controller, poi si prova davvero offline.
   if (!await page.evaluate(() => !!navigator.serviceWorker.controller)) {

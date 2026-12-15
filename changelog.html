@@ -16,16 +16,47 @@
   .commit:hover { color: var(--rosso); text-decoration: underline; }
   section { margin-top: 22px; }
   h2 { margin-bottom: 2px; }
+  .en { display: none; }
+  html[data-lang="en"] .it { display: none; }
+  html[data-lang="en"] .en { display: block; }
+  .lang-switch { margin-left: auto; font-size: .85rem; }
+  .lang-switch a { margin-left: .5rem; }
 </style>
+<script>
+(function(){
+  var K='tperzc_lingua_v1';
+  function lingua(){ try { var v=localStorage.getItem(K); if(v==='en'||v==='it') return v; } catch(e){} return /^en\b/i.test(navigator.language||'')?'en':'it'; }
+  var L=lingua();
+  document.documentElement.setAttribute('data-lang', L);
+  document.documentElement.lang = L==='en'?'en':'it';
+  document.addEventListener('click', function(e){
+    var a=e.target.closest('[data-lang-switch]');
+    if(!a) return;
+    e.preventDefault();
+    try { localStorage.setItem(K, a.getAttribute('data-lang-switch')); } catch(err){}
+    location.reload();
+  });
+})();
+</script>
 </head>
 <body>
+<div class="it">
 <header>
   <a href="./">&larr; Torna all'app</a>
   <h1>Changelog</h1>
+  <span class="lang-switch"><a href="#" data-lang-switch="en">English</a></span>
 </header>
+</div>
+<div class="en">
+<header>
+  <a href="./">&larr; Back to the app</a>
+  <h1>Changelog</h1>
+  <span class="lang-switch"><a href="#" data-lang-switch="it">Italiano</a></span>
+</header>
+</div>
 <main>
-  <p class="nota">Tutte le modifiche dall'inizio: 212 commit dal 22 novembre 2026 al 10 dicembre 2026, uno per voce. La sigla accanto apre il commit su GitHub. È la storia del codice, non un riassunto scritto dopo: le voci sono i messaggi dei commit.</p>
-  <p class="nota">This log is in Italian, the language of the commit history it comes from.</p>
+  <p class="nota it">Tutte le modifiche dall'inizio: 212 commit dal 22 novembre 2026 al 10 dicembre 2026, uno per voce. La sigla accanto apre il commit su GitHub. È la storia del codice, non un riassunto scritto dopo: le voci sono i messaggi dei commit.</p>
+  <p class="nota en">All changes from the start: 212 commits from 22 November 2026 to 10 December 2026, one per item. The short code next to each item opens the commit on GitHub. This is the history of the code, not a summary written later: the items are the commit messages, in Italian or English as they were written.</p>
   <section>
     <h2>10 dicembre 2026</h2>
     <ul class="voci">
@@ -323,12 +354,19 @@
     <li>Primo commit: TPER Zone Calc, una PWA per zone, prezzi e percorso bus a Bologna <a class="commit" href="https://github.com/SuPeRCoDiNg2012/tper-bus/commit/6a9e32f" target="_blank" rel="noopener">6a9e32f</a></li>
     </ul>
   </section>
-  <footer>
+  <footer class="it">
     <a href="./">App</a>
     <a href="privacy.html">Privacy</a>
     <a href="termini.html">Termini</a>
     <a href="cookie.html">Cookie</a>
     <a href="note-legali.html">Note legali</a>
+  </footer>
+  <footer class="en">
+    <a href="./">App</a>
+    <a href="privacy.html">Privacy</a>
+    <a href="termini.html">Terms</a>
+    <a href="cookie.html">Cookie</a>
+    <a href="note-legali.html">Legal notes</a>
   </footer>
 </main>
 </body>

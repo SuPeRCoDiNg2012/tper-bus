@@ -380,6 +380,9 @@
   let statoSheet = 'meta';
   let contestoSheet = 'ricerca';
   let vistaAttiva = 'percorso';
+  // Home a un quarto: due linguette compatte e un'espansione esplicita.
+  let homeLinguetta = null;
+  let homeTutte = false;
   // L'overlay di ricerca è un livello vero: il tasto indietro lo chiude prima
   // di toccare il viaggio o uscire dall'app.
   let overlayStoria = false;
@@ -1531,6 +1534,7 @@
     // stato: se arriva dopo il primo disegno, la vista aperta si aggiorna.
     if (vistaAttiva === 'linea') renderLinea();
     else if (vistaAttiva === 'orari') renderLive();
+    else if (vistaAttiva === 'percorso' && routing.stato === 'ok') aggiornaSegnalazioniPercorso();
   }
 
   /* ------------------------------------------------------------------ *
@@ -2126,6 +2130,13 @@
       if (dati && Array.isArray(dati.servizi)) {
         serviziSpeciali = dati.servizi;
         scrivi(K_SERVIZI, JSON.stringify({ servizi: dati.servizi }));
+        // La ricerca può essere già aperta mentre i servizi arrivano: senza
+        // questo aggiornamento la linea stagionale restava fuori dai risultati
+        // fino alla prima modifica del testo.
+        if (suggerimenti.query && $('cerca') && !$('cerca').hidden) {
+          suggerimenti.linee = lineeSuggerite(suggerimenti.query);
+          disegnaSuggerimenti();
+        }
       }
       return serviziSpeciali;
     })().finally(() => { promessaServiziSpeciali = null; });
@@ -5212,6 +5223,10 @@
     if (navBanner) navBanner.hidden = !(offline && navigazione.attiva);
     const pill = $('pill-offline');
     if (pill) pill.hidden = !offline;
+    if (ultimoStatoOffline !== offline) {
+      ultimoStatoOffline = offline;
+      if (typeof aggiornaStatiDatiVisibili === 'function') aggiornaStatiDatiVisibili();
+    }
   }
 
   async function controllaReroute() {
@@ -8384,6 +8399,7 @@
     }
     if (no) no.onclick = () => { box.hidden = true; };
     box.hidden = false;
+    if (ok) setTimeout(() => { if (!box.hidden) ok.focus(); }, 30);
     // Anche «Non ora» è una risposta: non si ripropone più.
     scrivi(K_PUSH_PROPOSTO, '1');
   }
@@ -8488,6 +8504,41 @@
   // Un pannello solo, costruito la prima volta e riusato: stesso scheletro
   // delle impostazioni, così tastiera, screen reader e chiusura si comportano
   // come il resto dell'app senza altri stili da tenere allineati.
+  // Focus trap per i dialoghi modali: il Tab non esce nella pagina sotto.
+  function dialogoModaleAperto() {
+    const schermo = $('onboarding');
+    if (schermo && !schermo.hidden) return schermo;
+    const pannelli = Array.from(document.querySelectorAll('.impostazioni'))
+      .filter((el) => !el.hidden && el.offsetParent !== null);
+    if (pannelli.length) return pannelli[pannelli.length - 1];
+    const drawer = $('drawer');
+    if (drawer && drawer.classList.contains('aperto')) return drawer;
+    const proposta = $('proposta-push');
+    if (proposta && !proposta.hidden) return proposta;
+    return null;
+  }
+
+  function intrappolaFocus(evento, contenitore) {
+    const elementi = Array.prototype.filter.call(
+      contenitore.querySelectorAll('a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'),
+      (el) => !el.hidden && el.getClientRects().length > 0
+    );
+    if (!elementi.length) return;
+    const primo = elementi[0];
+    const ultimo = elementi[elementi.length - 1];
+    const attivo = document.activeElement;
+    if (!contenitore.contains(attivo)) {
+      evento.preventDefault();
+      (evento.shiftKey ? ultimo : primo).focus();
+    } else if (evento.shiftKey && attivo === primo) {
+      evento.preventDefault();
+      ultimo.focus();
+    } else if (!evento.shiftKey && attivo === ultimo) {
+      evento.preventDefault();
+      primo.focus();
+    }
+  }
+
   function apriPannello(id, titolo, contenuto) {
     // Le voci che aprono un pannello stanno nel menu o nelle impostazioni:
     // chiudi quello che c'è sotto, o il pannello resta coperto.
@@ -8915,6 +8966,7 @@
     const stato = { mie: statoMieLinee() && lineeMie().length > 0, citta: '', cerca: '' };
     let dati = null;
     let nota = '';
+    let letta = 0;
     let perChiave = {};
     const riepilogo = document.createElement('p');
     riepilogo.className = 'avvisi-riepilogo';
@@ -8949,7 +9001,12 @@
     const disegna = () => {
       const voci = cfg.voci(dati);
       const quando = dati ? cfg.quando(dati) : '';
-      statoEl.textContent = [quando, nota].filter(Boolean).join(' · ');
+      const etaLettura = letta ? etaDato(letta) : '';
+      statoEl.innerHTML = (quando ? '<span class="avvisi-quando">' + esc(quando) + '</span>' : '') +
+        (nota ? ' <span class="avvisi-nota">' + esc(nota) + '</span>' : '') +
+        (etaLettura ? ' <span class="avvisi-lettura">letto ' + esc(etaLettura) + '</span>' : '') +
+        ' <button type="button" class="notizie-riprova" data-riprova-pannello' +
+        ' aria-label="Riprova ad aggiornare">Riprova</button>';
       const mie = lineeMie();
       const oggi = oggiISO();
       const attive = [];
@@ -9028,10 +9085,13 @@
       cfg.carica((nuovi, testoNota) => {
         dati = nuovi;
         nota = testoNota || '';
+        const salvato = cfg.leggiCache ? cfg.leggiCache() : null;
+        letta = salvato && salvato.letto ? Number(salvato.letto) || 0 : 0;
         disegna();
         segnaVistiOra();
       }, () => {
         if (dati) {
+          nota = 'non aggiornato ora';
           disegna();
           return;
         }
@@ -9043,6 +9103,9 @@
       });
     };
 
+    statoEl.addEventListener('click', (evento) => {
+      if (evento.target.closest('[data-riprova-pannello]')) carica();
+    });
     disegnaFiltri();
     filtri.addEventListener('input', (evento) => {
       if (!evento.target.classList.contains('avvisi-cerca')) return;
@@ -9181,6 +9244,32 @@
     const salvato = leggiJSON(K_DEVIAZIONI);
     if (!salvato || !salvato.dati || !Array.isArray(salvato.dati.deviazioni)) return null;
     return salvato;
+  }
+
+  // Le deviazioni servono anche al percorso scelto, non solo al pannello:
+  // si aggiornano in sottofondo quando c'è un viaggio, con la stessa cache
+  // del pannello e senza ripetere la richiesta a ogni calcolo.
+  let deviazioniCaricate = 0;
+  let deviazioniInCorso = false;
+  function caricaDeviazioniSottofondo(forza) {
+    if (typeof Deviazioni === 'undefined' || deviazioniInCorso) return;
+    if (!forza && deviazioniCaricate && Date.now() - deviazioniCaricate < 10 * 60 * 1000) return;
+    if (typeof reteConsentita === 'function' && !reteConsentita()) return;
+    deviazioniInCorso = true;
+    fetchConTimeout(Deviazioni.API, 8000, { tentativi: 1, cache: 'no-store' })
+      .then((risposta) => {
+        if (!risposta.ok) throw new Error('HTTP ' + risposta.status);
+        return risposta.json();
+      })
+      .then((dati) => {
+        const pulito = Deviazioni.normalizza(dati);
+        if (!pulito || !Array.isArray(pulito.deviazioni)) return;
+        scrivi(K_DEVIAZIONI, JSON.stringify({ letto: Date.now(), dati: pulito }));
+        deviazioniCaricate = Date.now();
+        aggiornaSegnalazioniPercorso();
+      })
+      .catch(() => { /* si tiene la cache, se c'è */ })
+      .finally(() => { deviazioniInCorso = false; });
   }
 
   function apriDeviazioni() {
@@ -9749,7 +9838,12 @@
     if (chiudi) chiudi.hidden = !onboarding.riaperto;
     schermo.hidden = false;
     aggiornaOnboarding();
-    if (onboarding.riaperto && chiudi) chiudi.focus();
+    if (onboarding.riaperto && chiudi) {
+      chiudi.focus();
+    } else {
+      const primo = schermo.querySelector('.ob-scelta');
+      if (primo) setTimeout(() => { if (!schermo.hidden) primo.focus(); }, 30);
+    }
   }
 
   function passiOnboarding() {
@@ -10114,7 +10208,10 @@
     if (!$('cerca').hidden) { chiudiOverlay(); return; }
     if ($('drawer').classList.contains('aperto')) { chiudiMenu(); return; }
     if (miniFermata) { chiudiMini(); return; }
-    if (statoSheet === 'piena') { impostaSheet('meta'); return; }
+    if (statoSheet === 'piena') {
+      if (contestoSheet === 'ricerca' && homeTutte) { chiudiHomeTutte(); return; }
+      impostaSheet('meta'); return;
+    }
     if (statoSheet === 'meta' && (sel.partenza || sel.destinazione)) { impostaSheet('peek'); return; }
     if (sel.destinazione) { azzeraNavigazione(); return; }
   }
@@ -10204,23 +10301,23 @@
     return { lat: 44.4949, lon: 11.3426, origine: 'mappa' };
   }
 
-  // Home: la ricerca sta nella barra in alto, nel pannello restano elenchi
-  // corti: ultime tratte, fermate recenti e fermate vicine per non lasciarlo
-  // vuoto. Senza GPS le vicine usano il centro della mappa e lo dicono.
+  // Home: a un quarto di schermo restano visibili due linguette (Recenti e
+  // Vicine) e poche righe; «Vedi tutte» apre l'elenco completo senza rendere
+  // la scheda trascinabile. Senza GPS le vicine usano il centro della mappa.
   function renderContestoRicercaHTML() {
-    const listaTratte = tratteRecenti().slice(0, 2);
+    const tutte = !!homeTutte;
+    const listaTratte = tratteRecenti().slice(0, tutte ? 6 : 1);
     const conTratte = listaTratte.length > 0;
-    const massimoFermate = conTratte ? 2 : 3;
-    const listaRecenti = senzaOmonimi(recenti()).slice(0, massimoFermate);
+    const listaRecenti = senzaOmonimi(recenti()).slice(0, tutte ? 20 : 2);
     const giaMostrate = new Set(listaRecenti.map((f) => f.id));
     const puntoVicine = puntoFermateVicine();
     const gpsAttivo = puntoVicine.origine === 'gps';
-    const listaVicine = senzaOmonimi(fermateVicine(puntoVicine.lat, puntoVicine.lon, 8))
-      .filter((f) => !giaMostrate.has(f.id)).slice(0, massimoFermate);
+    const listaVicine = senzaOmonimi(fermateVicine(puntoVicine.lat, puntoVicine.lon, 12))
+      .filter((f) => !giaMostrate.has(f.id)).slice(0, tutte ? 12 : 3);
     const riga = (f, motivo) => {
       const nome = nomeFermataBreve(f.nome, f.tipo);
       const meta = [metaFermata(f), motivo].filter(Boolean).join(' · ');
-      return '<button type="button" class="voce" data-azione="home-fermata" data-fermata="' + esc(f.id) + '"' +
+      return '<button type="button" class="voce home-riga" data-azione="home-fermata" data-fermata="' + esc(f.id) + '"' +
         ' aria-label="Apri gli orari di ' + esc(nome) + '">' +
         '<span class="voce-ico ' + classeTipo(f.tipo) + '">' + iconaTipo(f.tipo) + '</span>' +
         '<span class="voce-testo"><span class="voce-nome">' + esc(nome) + '</span>' +
@@ -10230,23 +10327,19 @@
     const trattoRiga = (voce, indice) => {
       const etichetta = etichettaTrattaRecente(voce);
       const linee = voce.linee && voce.linee.length ? 'Linee ' + voce.linee.join(' · ') : '';
-      return '<button type="button" class="voce home-tratta" data-azione="home-tratta" data-tratta="' + indice + '"' +
+      return '<button type="button" class="voce home-tratta home-riga" data-azione="home-tratta" data-tratta="' + indice + '"' +
         ' aria-label="Riapri il percorso ' + esc(etichetta) + '">' +
         '<span class="voce-ico">' + Icone.svg('navigation', 18) + '</span>' +
         '<span class="voce-testo"><span class="voce-nome">' + esc(etichetta) + '</span>' +
         (linee ? '<span class="voce-meta">' + esc(linee) + '</span>' : '') + '</span>' +
         ICONA_SCEGLI + '</button>';
     };
-    const tratteHTML = conTratte
-      ? '<section class="home-sezione" aria-labelledby="home-tratte-titolo">' +
-        '<h2 id="home-tratte-titolo">Ultime tratte</h2>' +
-        '<div class="home-lista">' + listaTratte.map(trattoRiga).join('') + '</div></section>'
-      : '';
-    const recentiHTML = listaRecenti.length
-      ? '<section class="home-sezione" aria-labelledby="home-recenti-titolo">' +
-        '<h2 id="home-recenti-titolo">Recenti</h2>' +
-        '<div class="home-lista">' + listaRecenti.map((f) => riga(f)).join('') + '</div></section>'
-      : '';
+    const haRecenti = conTratte || listaRecenti.length > 0;
+    const recentiHTML = haRecenti
+      ? (tutte && conTratte ? '<h3 class="home-sotto-titolo">Ultime tratte</h3>' : '') +
+        (conTratte ? '<div class="home-lista">' + listaTratte.map(trattoRiga).join('') + '</div>' : '') +
+        (listeRecenti(tutte, listaRecenti, riga))
+      : '<p class="home-vuoto">Nessuna fermata recente. Cerca una fermata o un indirizzo.</p>';
     const vicineVannoMostrate = listaVicine.length > 0 || !posizioneUtente;
     const notaVicine = puntoVicine.origine === 'mappa'
       ? '<p class="home-vicine-nota">Posizione non attiva: mostro le fermate vicine al centro della mappa.</p>'
@@ -10257,17 +10350,44 @@
       '<button type="button" class="home-vicine-azione" data-azione="vicinanze">' +
       ICONA_MIRINO + '<span>Attiva il GPS</span></button>';
     const vicineHTML = vicineVannoMostrate
-      ? '<section class="home-sezione" aria-labelledby="home-vicine-titolo">' +
-        '<h2 id="home-vicine-titolo">Fermate vicine</h2>' +
+      ? (tutte ? '<h3 class="home-sotto-titolo">Fermate vicine</h3>' : '') +
         notaVicine +
         (listaVicine.length
-          ? '<div class="home-lista">' + listaVicine.map((f) =>
+          ? '<div class="home-lista home-lista-vicine">' + listaVicine.map((f) =>
               riga(f, 'a ' + metriTesto(distanzaMetri(puntoVicine, f)))).join('') + '</div>'
           : '') +
-        pulsanteGps +
-        '</section>'
-      : '';
-    return '<div class="contesto-ricerca">' + tratteHTML + recentiHTML + vicineHTML + '</div>';
+        pulsanteGps
+      : '<p class="home-vuoto">Nessuna fermata vicina disponibile.</p>';
+    const linguetta = homeLinguetta || (haRecenti ? 'recenti' : 'vicine');
+    const recentiAttiva = linguetta === 'recenti';
+    return '<div class="contesto-ricerca">' +
+      '<div class="home-testa">' +
+      '<div class="home-tabs" role="tablist" aria-label="Fermate e viaggi">' +
+      '<button type="button" role="tab" class="home-tab" id="home-tab-recenti"' +
+      ' data-azione="home-tab" data-tab="recenti" aria-controls="home-pannello"' +
+      ' tabindex="' + (recentiAttiva ? '0' : '-1') + '"' +
+      ' aria-selected="' + (recentiAttiva ? 'true' : 'false') + '">Recenti</button>' +
+      '<button type="button" role="tab" class="home-tab" id="home-tab-vicine"' +
+      ' data-azione="home-tab" data-tab="vicine" aria-controls="home-pannello"' +
+      ' tabindex="' + (recentiAttiva ? '-1' : '0') + '"' +
+      ' aria-selected="' + (recentiAttiva ? 'false' : 'true') + '">Vicine</button>' +
+      '<button type="button" class="home-vedi" data-azione="' + (tutte ? 'home-riduci' : 'home-vedi-tutte') + '"' +
+      ' aria-label="' + (tutte ? 'Riduci la scheda' : 'Vedi tutte le fermate e i viaggi') + '">' +
+      (tutte ? 'Riduci' : 'Vedi tutte') + iconaSicura(tutte ? 'chevron-down' : 'chevron-right', 15) + '</button>' +
+      '</div>' +
+      statoDatiHTML({ classe: 'stato-dati-home' }) +
+      '<div class="home-pannello" id="home-pannello" role="tabpanel"' +
+      ' aria-labelledby="home-tab-' + (recentiAttiva ? 'recenti' : 'vicine') + '">' +
+      (recentiAttiva ? recentiHTML : vicineHTML) +
+      '</div></div></div>';
+  }
+
+  // Le fermate recenti nella stessa lista delle tratte: in compatto bastano
+  // due righe, in espanso si vedono tutte quelle salvate sul telefono.
+  function listeRecenti(tutte, listaRecenti, riga) {
+    if (!listaRecenti.length) return '';
+    return (tutte ? '<h3 class="home-sotto-titolo">Fermate recenti</h3>' : '') +
+      '<div class="home-lista">' + listaRecenti.map((f) => riga(f)).join('') + '</div>';
   }
 
   // Unica sorgente del pannello: ricerca in home, riepilogo quando c'è un
@@ -10572,6 +10692,8 @@
       '<div class="riep-linee">' + lineeBadge(e) + '</div>' +
       zonePercorsoHTML(e, r) +
       (meta ? '<div class="riep-meta">' + esc(meta) + '</div>' : '') +
+      '<div class="riep-stato-dati">' + statoDatiHTML() + '</div>' +
+      htmlAvvisiPercorso(e) +
       htmlAlternative() +
       htmlAccessibilitaPercorso(e) +
       bigliettoHTML(r) +
@@ -11200,7 +11322,10 @@
   // Ogni pannello dichiara cosa sta mostrando: il CSS e la barra leggono lo
   // stesso attributo, così non ci sono due idee di "contesto" da tenere allineate.
   function impostaContesto(nome) {
+    const precedente = contestoSheet;
     contestoSheet = nome || 'ricerca';
+    // Tornando alla home da un'altra vista la scheda riparte a un quarto.
+    if (contestoSheet === 'ricerca' && precedente !== 'ricerca') homeTutte = false;
     const pannello = $('sheet');
     if (pannello) {
       pannello.setAttribute('data-contesto', contestoSheet);
@@ -11214,6 +11339,7 @@
       pannello.setAttribute('aria-label', etichette[contestoSheet] || 'Percorso e orari');
     }
     aggiornaBarra();
+    adattaAltezzaSheet();
   }
 
   function aggiornaBarra() {
@@ -11295,11 +11421,14 @@
       const [anno, mese, giorno] = String(aggiornato || '').split('-');
       const passati = giorniDa(aggiornato);
       const vecchi = passati != null && passati > GIORNI_DATI_VECCHI;
-      // Il «non ufficiale» resta nelle informazioni: qui c'è solo la data
-      // dei dati e un avviso esplicito quando sono vecchi.
-      piede.textContent = (anno ? 'Dati al ' + giorno + '/' + mese + '/' + anno : 'Dati locali') +
+      const offline = typeof navigator.onLine === 'boolean' && !navigator.onLine;
+      const eta = passati != null ? (passati > 0 ? ' · ' + passati + ' g fa' : ' · oggi') : '';
+      // Il «non ufficiale» resta nelle informazioni: qui ci sono la data,
+      // l'età del dato, lo stato offline e un avviso quando sono vecchi.
+      piede.textContent = (offline ? 'Offline · ' : '') +
+        (anno ? 'Dati al ' + giorno + '/' + mese + '/' + anno + eta : 'Dati locali') +
         (vecchi ? ' · dati non aggiornati' : '');
-      piede.classList.toggle('dati-vecchi', !!vecchi);
+      piede.classList.toggle('dati-vecchi', !!vecchi || offline);
     }
     aggiornaVisibilitaFermate();
   }
@@ -12363,6 +12492,222 @@
     return '<span class="badge-piano rischio">Cambio stretto</span>';
   }
 
+  // Avvisi e deviazioni direttamente sul percorso scelto: ogni tratta riceve
+  // il proprio avviso (o la deviazione della sua linea), il riepilogo li mostra
+  // una volta sola e propone l'alternativa se ne esiste una senza quella linea.
+  function annotaSegnalazioniPercorso(esiti) {
+    const elenco = (Array.isArray(esiti) ? esiti : []).filter(Boolean);
+    if (!elenco.length) return;
+    const datiAvvisi = avvisiStato && avvisiStato.dati;
+    const salvate = deviazioniSalvate();
+    const deviazioni = salvate && salvate.dati && Array.isArray(salvate.dati.deviazioni)
+      ? salvate.dati.deviazioni : [];
+    const oggi = oggiISO();
+    const baseLinea = (linea) =>
+      typeof VistaPercorso !== 'undefined' && VistaPercorso.chiaveLinea
+        ? VistaPercorso.chiaveLinea(linea)
+        : String(linea || '').trim().toUpperCase();
+    const stessa = (a, b) => {
+      const x = baseLinea(a);
+      const y = baseLinea(b);
+      return !!x && x === y;
+    };
+    const motivo = (avviso) => {
+      const pieno = String((avviso && avviso.testo) || '').replace(/\s+/g, ' ').trim();
+      const titolo = String((avviso && avviso.titolo) || '').trim();
+      const frase = pieno && pieno !== titolo ? pieno : titolo;
+      return frase.length > 160 ? frase.slice(0, 159).trim() + '…' : frase;
+    };
+    elenco.forEach((esito) => {
+      const tappe = esito && Array.isArray(esito.tappe) ? esito.tappe : [];
+      // Gli avvisi globali valgono per tutto il viaggio: si mostrano nel
+      // riepilogo, non ripetuti su ogni singola tratta.
+      esito.avvisiGlobali = [];
+      if (datiAvvisi && typeof Avvisi !== 'undefined' && typeof Avvisi.attivi === 'function') {
+        try {
+          esito.avvisiGlobali = Avvisi.attivi(datiAvvisi)
+            .filter((a) => typeof Avvisi.globale === 'function' && Avvisi.globale(a))
+            .filter((a) => a.gravita === 'alta' || a.tipo === 'sciopero')
+            .slice(0, 3)
+            .map((a) => ({
+              id: a.id, titolo: a.titolo, testo: motivo(a), linea: '',
+              link: typeof Avvisi.link === 'function' ? Avvisi.link(a) : '',
+              gravita: a.gravita, tipo: a.tipo
+            }));
+        } catch (errore) { esito.avvisiGlobali = []; }
+      }
+      tappe.forEach((tappa) => {
+        if (!tappa || !tappa.linea) return;
+        delete tappa.avvisi;
+        delete tappa.deviazione;
+        delete tappa.alternativa;
+        const trovate = [];
+        const daId = tappa.da && typeof tappa.da === 'object' ? tappa.da.id : tappa.da;
+        const aId = tappa.a && typeof tappa.a === 'object' ? tappa.a.id : tappa.a;
+        if (datiAvvisi && typeof Avvisi !== 'undefined') {
+          try {
+            const perLinea = typeof Avvisi.perLinee === 'function' ? Avvisi.perLinee(datiAvvisi, [tappa.linea]) : [];
+            const perFermate = typeof Avvisi.perFermate === 'function'
+              ? Avvisi.perFermate(datiAvvisi, [daId, aId].filter(Boolean)) : [];
+            perLinea.forEach((a) => {
+              if (!a || (typeof Avvisi.globale === 'function' && Avvisi.globale(a))) return;
+              if (trovate.some((voce) => voce.id === a.id)) return;
+              trovate.push({
+                id: a.id, titolo: a.titolo, testo: motivo(a), linea: tappa.linea,
+                link: typeof Avvisi.link === 'function' ? Avvisi.link(a) : '',
+                gravita: a.gravita, tipo: a.tipo
+              });
+            });
+            perFermate.forEach((a) => {
+              if (!a || (typeof Avvisi.globale === 'function' && Avvisi.globale(a))) return;
+              if (trovate.some((voce) => voce.id === a.id)) return;
+              const lineeAvviso = Array.isArray(a.linee) ? a.linee : [];
+              const lineaTrovata = lineeAvviso.find((linea) => stessa(linea, tappa.linea));
+              trovate.push({
+                id: a.id, titolo: a.titolo, testo: motivo(a),
+                linea: lineaTrovata || (lineeAvviso.length ? lineeAvviso[0] : tappa.linea),
+                link: typeof Avvisi.link === 'function' ? Avvisi.link(a) : '',
+                gravita: a.gravita, tipo: a.tipo
+              });
+            });
+          } catch (errore) { /* un avviso malformato non blocca il percorso */ }
+        }
+        if (trovate.length) tappa.avvisi = trovate.slice(0, 2);
+        if (typeof LineeTesto !== 'undefined' && typeof LineeTesto.linee === 'function') {
+          const dev = deviazioni.filter((voce) => {
+            if (!voce || !voce.titolo) return false;
+            if (voce.scadenza && voce.scadenza < oggi) return false;
+            const nomi = LineeTesto.linee((voce.titolo || '') + ' ' + (voce.sommario || ''));
+            return nomi.some((nome) => stessa(nome, tappa.linea));
+          });
+          if (dev.length) {
+            const voce = dev[0];
+            tappa.deviazione = {
+              titolo: voce.titolo, sommario: voce.sommario || '', link: voce.link || '',
+              fonte: voce.fonte || '', scadenza: voce.scadenza || ''
+            };
+          }
+        }
+        if (tappa.avvisi || tappa.deviazione) {
+          const alt = elenco.find((altro) => altro && altro !== esito &&
+            Array.isArray(altro.tappe) &&
+            !altro.tappe.some((t) => t && stessa(t.linea, tappa.linea)));
+          const indice = alt ? (routing.opzioni || []).indexOf(alt) : -1;
+          if (indice >= 0) {
+            const uscita = Math.max(0, alt.partenza - (alt.camminoIniziale || 0));
+            const arrivo = alt.arrivo + (alt.camminoFinale || 0);
+            tappa.alternativa = {
+              indice: indice, linea: tappa.linea,
+              uscita: hhmm(uscita), arrivo: hhmm(arrivo),
+              durata: Utilita.durata(totaleMinuti(alt))
+            };
+          }
+        }
+      });
+    });
+  }
+
+  function aggiornaSegnalazioniPercorso() {
+    if (!routing.opzioni || !routing.opzioni.length) return;
+    annotaSegnalazioniPercorso(routing.opzioni);
+    if (vistaAttiva === 'percorso' && sel.partenza && sel.destinazione &&
+        routing.stato === 'ok' && $('vista-risultato')) {
+      disegnaPercorso();
+    }
+  }
+
+  // Le segnalazioni da mostrare nel riepilogo, senza ripetere la stessa voce
+  // per ogni tratta della stessa linea.
+  function segnalazioniEsito(esito) {
+    const avvisi = [];
+    const deviazioni = [];
+    const vistiAvvisi = new Set();
+    const visteDeviazioni = new Set();
+    (esito && Array.isArray(esito.avvisiGlobali) ? esito.avvisiGlobali : []).forEach((a) => {
+      const chiave = a.id || a.titolo;
+      if (!chiave || vistiAvvisi.has(chiave)) return;
+      vistiAvvisi.add(chiave);
+      avvisi.push(a);
+    });
+    (esito && Array.isArray(esito.tappe) ? esito.tappe : []).forEach((tappa) => {
+      (tappa && Array.isArray(tappa.avvisi) ? tappa.avvisi : []).forEach((a) => {
+        const chiave = a.id || a.titolo;
+        if (!chiave || vistiAvvisi.has(chiave)) return;
+        vistiAvvisi.add(chiave);
+        avvisi.push(Object.assign({ linea: '' }, a));
+      });
+      if (tappa && tappa.deviazione) {
+        const chiave = (tappa.linea || '') + '|' + tappa.deviazione.titolo;
+        if (visteDeviazioni.has(chiave)) return;
+        visteDeviazioni.add(chiave);
+        deviazioni.push(Object.assign({ linea: tappa.linea }, tappa.deviazione));
+      }
+    });
+    return { avvisi: avvisi, deviazioni: deviazioni };
+  }
+
+  function alternativaPerLinea(esito, linea) {
+    const opzioni = routing.opzioni || [];
+    const baseLinea = (valore) =>
+      typeof VistaPercorso !== 'undefined' && VistaPercorso.chiaveLinea
+        ? VistaPercorso.chiaveLinea(valore)
+        : String(valore || '').trim().toUpperCase();
+    const chiave = baseLinea(linea);
+    const indice = opzioni.findIndex((alt) => alt && alt !== esito &&
+      Array.isArray(alt.tappe) &&
+      !alt.tappe.some((t) => t && baseLinea(t.linea) === chiave));
+    if (indice < 0) return '';
+    const alt = opzioni[indice];
+    const uscita = Math.max(0, alt.partenza - (alt.camminoIniziale || 0));
+    const arrivo = alt.arrivo + (alt.camminoFinale || 0);
+    return '<button type="button" class="percorso-avviso-alt" data-opzione="' + indice + '">' +
+      'Alternativa senza linea ' + esc(linea) + ': ' + hhmm(uscita) + ' → ' + hhmm(arrivo) +
+      ' · ' + Utilita.durata(totaleMinuti(alt)) + '</button>';
+  }
+
+  function htmlAvvisiPercorso(esito) {
+    const segnalazioni = segnalazioniEsito(esito);
+    if (!segnalazioni.avvisi.length && !segnalazioni.deviazioni.length) return '';
+    const righe = [];
+    const chiaveLinea = (valore) =>
+      typeof VistaPercorso !== 'undefined' && VistaPercorso.chiaveLinea
+        ? VistaPercorso.chiaveLinea(valore)
+        : String(valore || '').trim().toUpperCase();
+    const lineePercorso = (esito && Array.isArray(esito.tappe) ? esito.tappe : [])
+      .map((tappa) => chiaveLinea(tappa && tappa.linea)).filter(Boolean);
+    // L'alternativa ha senso solo se la linea segnalata è davvero nel percorso.
+    const alternativaPer = (linea) => {
+      if (!linea) return '';
+      return lineePercorso.indexOf(chiaveLinea(linea)) >= 0 ? alternativaPerLinea(esito, linea) : '';
+    };
+    segnalazioni.avvisi.forEach((a) => {
+      const grave = a.gravita === 'alta' || a.tipo === 'sciopero';
+      const link = /^https?:\/\//i.test(String(a.link || '')) ? a.link : '';
+      righe.push('<div class="percorso-avviso' + (grave ? ' grave' : '') + '" role="status">' +
+        '<span class="percorso-avviso-badge">' + (grave ? 'Avviso grave' : 'Avviso') +
+        (a.linea ? ' · ' + esc(a.linea) : '') + '</span>' +
+        '<span class="percorso-avviso-testo"><b>' + esc(a.titolo || 'Avviso TPER') + '</b>' +
+        (a.testo && a.testo !== a.titolo ? ' · ' + esc(a.testo) : '') + '</span>' +
+        (link ? '<a class="percorso-avviso-link" href="' + esc(link) + '" target="_blank" rel="noopener noreferrer">Dettagli</a>' : '') +
+        alternativaPer(a.linea) +
+        '</div>');
+    });
+    segnalazioni.deviazioni.forEach((d) => {
+      const link = /^https?:\/\//i.test(String(d.link || '')) ? d.link : '';
+      const scadenza = String(d.scadenza || '').split('-');
+      const fino = scadenza.length === 3 ? ' · fino al ' + scadenza[2] + '/' + scadenza[1] : '';
+      righe.push('<div class="percorso-avviso deviazione" role="status">' +
+        '<span class="percorso-avviso-badge">Deviazione' + (d.linea ? ' · ' + esc(d.linea) : '') + '</span>' +
+        '<span class="percorso-avviso-testo"><b>' + esc(d.titolo || 'Linea deviata') + '</b>' +
+        (d.sommario && d.sommario !== d.titolo ? ' · ' + esc(d.sommario) : '') + esc(fino) + '</span>' +
+        (link ? '<a class="percorso-avviso-link" href="' + esc(link) + '" target="_blank" rel="noopener noreferrer">Dettagli</a>' : '') +
+        alternativaPer(d.linea) +
+        '</div>');
+    });
+    return '<div class="percorso-avvisi" aria-label="Avvisi e deviazioni del percorso">' +
+      righe.join('') + '</div>';
+  }
+
   // Meteo attuale sulla zona di partenza: pesa solo i tratti a piedi dentro il
   // calcolo. Non blocca mai la ricerca e non produce nessun testo in scheda.
   // I codici WMO di Open-Meteo: il simbolo è la parte che si legge anche
@@ -12922,6 +13267,8 @@
           ? TPERRouting.graduatoria(risultato.esiti, { criterio: criterioPercorso() })
           : risultato.esiti;
         routing.esito = routing.opzioni[0] || null;
+        annotaSegnalazioniPercorso(routing.opzioni);
+        caricaDeviazioniSottofondo();
         salvaGuardia();
         segnaUltimaCorsa(routing.esito);
         routing.aperto = routing.esito ? Math.max(0, routing.opzioni.indexOf(routing.esito)) : -1;
@@ -14537,6 +14884,99 @@
     return Math.floor(ore / 24) + ' g fa';
   }
 
+  // Un unico stato dei dati per home, percorso, linea e fermata: età del dato,
+  // offline e «Riprova» restano riconoscibili ovunque senza inventare date.
+  function statoDatiHTML(opzioni) {
+    const o = opzioni || {};
+    const offline = typeof navigator.onLine === 'boolean' && !navigator.onLine;
+    const passati = giorniDa(aggiornato);
+    const vecchi = passati != null && passati > GIORNI_DATI_VECCHI;
+    const parti = [];
+    if (offline) parti.push('Offline');
+    if (aggiornato) {
+      const eta = passati != null && passati > 0 ? passati + ' g fa' : '';
+      parti.push('Dati al ' + dataEstesa(aggiornato) + (eta ? ' · ' + eta : ''));
+    } else {
+      parti.push('Dati locali');
+    }
+    if (vecchi) parti.push('dati non aggiornati');
+    if (o.liveTs) {
+      const etaLive = etaDato(o.liveTs);
+      parti.push('Ultimo dato: ' + (etaLive || 'nessuno'));
+    }
+    if (o.extra) parti.push(o.extra);
+    const attenzione = offline || vecchi || !!o.attenzione;
+    const riprova = o.riprova === false ? '' :
+      '<button type="button" class="stato-dati-riprova" data-azione="riprova-dati"' +
+      (o.riprovaLive ? ' data-riprova="live"' : '') +
+      ' aria-label="Riprova ad aggiornare i dati">Riprova</button>';
+    return '<div class="stato-dati' + (attenzione ? ' attenzione' : '') +
+      (o.classe ? ' ' + o.classe : '') + '" role="status">' +
+      '<span class="stato-dati-ico" aria-hidden="true">' +
+      Icone.svg(attenzione ? 'triangle-alert' : 'clock', 13) + '</span>' +
+      '<span class="stato-dati-testo">' + esc(parti.join(' · ')) + '</span>' +
+      riprova + '</div>';
+  }
+
+  // «Riprova» delle schermate che dipendono dalla rete: rifà le richieste e
+  // ridisegna lo stato corrente. Se la rete manca, lo dice senza fingere.
+  async function riprovaDati(pulsante, tipo) {
+    if (pulsante && pulsante.disabled) return;
+    if (pulsante) {
+      pulsante.disabled = true;
+      pulsante.setAttribute('aria-busy', 'true');
+    }
+    const attese = [];
+    if (typeof aggiornaDatiGiornalieri === 'function') attese.push(aggiornaDatiGiornalieri(true, false));
+    if (typeof caricaAvvisi === 'function') attese.push(caricaAvvisi(true));
+    if ((tipo === 'live' || vistaAttiva === 'orari') && typeof caricaLive === 'function' &&
+        typeof fermataLive === 'function' && fermataLive()) {
+      attese.push(caricaLive(true));
+    }
+    if (typeof caricaDeviazioniSottofondo === 'function') caricaDeviazioniSottofondo(true);
+    try {
+      await Promise.allSettled(attese);
+    } finally {
+      if (pulsante && pulsante.isConnected) {
+        pulsante.disabled = false;
+        pulsante.removeAttribute('aria-busy');
+      }
+    }
+    aggiornaBarra();
+    if (vistaAttiva === 'percorso') {
+      if (sel.partenza && sel.destinazione && routing.stato === 'ok') {
+        routing.chiave = null;
+        calcolaPercorso();
+      } else {
+        renderPercorso();
+      }
+    } else if (vistaAttiva === 'orari') {
+      renderLive();
+    } else if (vistaAttiva === 'linea') {
+      renderLinea();
+    }
+    const offline = typeof navigator.onLine === 'boolean' && !navigator.onLine;
+    mostraToast(offline ? 'Ancora offline: riprovo appena torna la rete' : 'Ho riprovato ad aggiornare i dati');
+  }
+
+  // Quando la rete cambia, lo stato dei dati visibile si aggiorna subito
+  // (home, riepilogo percorso, linea e fermata) senza aspettare un tocco.
+  let ultimoStatoOffline = null;
+  function aggiornaStatiDatiVisibili() {
+    const home = document.querySelector('.contesto-ricerca .stato-dati-home');
+    if (home) home.outerHTML = statoDatiHTML({ classe: 'stato-dati-home' });
+    const riep = document.querySelector('.riep-stato-dati');
+    if (riep) riep.innerHTML = statoDatiHTML();
+    const linea = document.querySelector('.linea-stato-dati');
+    if (linea) linea.innerHTML = statoDatiHTML({ attenzione: avvisiStato && avvisiStato.stato === 'errore' });
+    const vistaOrari = $('vista-orari');
+    if (vistaAttiva === 'orari' && vistaOrari && !vistaOrari.hidden) renderLive();
+    else {
+      const vistaLinea = $('vista-linea');
+      if (vistaAttiva === 'linea' && vistaLinea && !vistaLinea.hidden) renderLinea();
+    }
+  }
+
   function arriviHTML() {
     const fermata = fermataLive();
     let uniti = arriviUniti(fermata);
@@ -15007,12 +15447,20 @@
     } else {
       // Orari e linee stanno nella stessa scheda: niente tab, si scorre.
       const etaUltimo = etaDato(live.ts);
+      const offlineOra = typeof navigator.onLine === 'boolean' && !navigator.onLine;
+      const passatiDati = giorniDa(aggiornato);
+      const datiVecchi = passatiDati != null && passatiDati > GIORNI_DATI_VECCHI;
+      const statoNota = (offlineOra ? ' · Offline' : '') + (datiVecchi ? ' · dati non aggiornati' : '');
       // Legenda in due righe corte: il dettaglio tecnico resta nel titolo,
       // così il primo bus non scende sotto il bordo dello schermo.
-      const fonteHTML = '<p class="fonte-riga" role="note" title="Se BusOne non riconosce la variante, resta la linea base.">' +
+      const fonteHTML = '<p class="fonte-riga stato-dati-live' +
+        (offlineOra || datiVecchi || live.stato === 'errore' ? ' attenzione' : '') +
+        '" role="note" title="Se BusOne non riconosce la variante, resta la linea base.">' +
         '<span class="fonte-legenda"><b>In tempo reale</b>: posizione del bus · <b>Previsto</b>: orario di tabella</span>' +
         '<span class="fonte-meta"><span class="fonte-eta">Ultimo dato: ' + esc(etaUltimo || 'nessuno') + '.</span>' +
-        (aggiornato ? ' Dati del ' + esc(dataEstesa(aggiornato)) + '.' : '') + '</span></p>';
+        (aggiornato ? ' Dati del ' + esc(dataEstesa(aggiornato)) + '.' : '') + esc(statoNota) + '</span>' +
+        '<button type="button" class="stato-dati-riprova" data-azione="riprova-dati" data-riprova="live"' +
+        ' aria-label="Riprova ad aggiornare gli arrivi">Riprova</button></p>';
       let pannelloOrari;
       if (live.stato === 'senza-linee' || live.stato === 'non-gestita') {
         pannelloOrari = '<div class="box">Solo orari programmati.</div>' + fonteHTML + arriviHTML();
@@ -15032,9 +15480,13 @@
             : 'Avviso: ' + esc(live.avvisa.linea) + ' alle ' + esc(live.avvisa.ora)) + '</div>';
         }
         // Un solo elenco: prima le corse reali, poi quelle programmate.
-        if (live.stato === 'errore' && live.ts && live.items.length) {
-          pannelloOrari += '<div class="box box-offline" role="status">HelloBus non risponde: mostro l\'ultimo dato salvato alle ' +
-            esc(hhmmDaSecondi(secondiDelGiorno(new Date(live.ts)))) + '.</div>';
+        if (live.stato === 'errore') {
+          pannelloOrari += live.ts && live.items.length
+            ? '<div class="box box-offline" role="status">HelloBus non risponde: mostro l\'ultimo dato salvato alle ' +
+              esc(hhmmDaSecondi(secondiDelGiorno(new Date(live.ts)))) + '.</div>' +
+              '<button type="button" class="stato-dati-riprova box-riprova" data-azione="riprova-dati" data-riprova="live">Riprova</button>'
+            : '<div class="box box-offline" role="status">HelloBus non risponde: mostro solo gli orari programmati.</div>' +
+              '<button type="button" class="stato-dati-riprova box-riprova" data-azione="riprova-dati" data-riprova="live">Riprova</button>';
         }
         pannelloOrari += arriviHTML() || '<div class="box">Nessun passaggio.</div>';
       }
@@ -15909,6 +16361,9 @@
   function renderLinea() {
     const box = $('vista-linea');
     if (!box) return;
+    // Senza data salvata (link diretto ?linea=30) il giorno va normalizzato
+    // prima di leggere i servizi attivi, altrimenti la linea sembra senza corse.
+    assicuraQuando();
     const speciale = servizioSpecialePerNome(lineaVista.nome);
     if (speciale) {
       box.innerHTML = servizioSpecialeHTML(speciale);
@@ -16061,6 +16516,9 @@
     } else {
       html += '<div class="box">Nessuna fermata.</div>';
     }
+    // Lo stato dei dati vale anche per la linea: età, offline e Riprova.
+    html = html.replace('</div></div>', '</div></div><div class="linea-stato-dati">' +
+      statoDatiHTML({ attenzione: avvisiStato && avvisiStato.stato === 'errore' }) + '</div>');
     box.innerHTML = html;
     if (peopleMover) aggiornaTempoRealeMex();
     aggiornaBannerAvvisi();
@@ -16294,7 +16752,10 @@
     // indietro. Dalla vista dettaglio si torna al riepilogo, dal riepilogo si
     // torna alla home con un tocco solo; il peek resta una posizione del
     // pannello, non una tappa obbligata.
-    if (statoSheet === 'piena') { impostaSheet('meta'); return; }
+    if (statoSheet === 'piena') {
+      if (contestoSheet === 'ricerca' && homeTutte) { chiudiHomeTutte(); return; }
+      impostaSheet('meta'); return;
+    }
     if (sel.destinazione) {
       if (profondita > 0) { history.back(); return; }
       azzeraNavigazione();
@@ -16333,36 +16794,24 @@
   function traslazionePer(stato) {
     const sheet = $('sheet');
     const altezza = sheet.offsetHeight || 600;
+    // La scheda della home è fissa a un quarto dello schermo: non si sposta.
+    if (contestoSheet === 'ricerca') return 0;
     if (stato === 'piena') return 0;
     // PEEK: si misura quanto occupano davvero i campi, la riga di data/ora e
     // il pulsante di ricerca, così nessuno dei tre resta tagliato dal bordo.
     const vista = $('vista-percorso');
-    // Solo i primi tre blocchi contano: la lista delle fermate vicine e il
-    // risultato del percorso stanno sotto e non devono allungare il PEEK.
-    // Il contenuto si misura dal bordo del pannello, non dall'inizio della
-    // vista: tra i due ci sono maniglia e padding, e il PEEK tagliava la
-    // scheda proprio di quella misura.
     let contenuto = PEEK_VISIBILE - 28;
-    if (vista && !vista.hidden) {
+    if (contestoSheet === 'viaggio' && vista && !vista.hidden) {
       // In viaggio il PEEK finisce dopo tempo/prezzo e linee: il resto della
       // scheda (orari, alternative, azioni) arriva trascinando.
-      const ultimo = contestoSheet === 'viaggio'
-        ? (vista.querySelector('.riep-linee') || vista.querySelector('.riep-titolo'))
-        : (vista.querySelector('[data-azione="cerca"]') ||
-          vista.querySelector('.contesto-ricerca') || $('btn-quando'));
+      const ultimo = vista.querySelector('.riep-linee') || vista.querySelector('.riep-titolo');
       if (ultimo) contenuto = Math.max(0, ultimo.getBoundingClientRect().bottom - sheet.getBoundingClientRect().top);
     }
-    let peekVisibile = Math.max(120, Math.min(altezza - 96, contenuto + 28));
-    // In home la scheda resta a un quarto dello schermo: la mappa ha più
-    // spazio e l'elenco di tratte e fermate si scorre dentro il pannello.
-    if (contestoSheet === 'ricerca') {
-      peekVisibile = Math.min(peekVisibile, Math.max(120, Math.round(window.innerHeight * 0.25)));
-    }
+    const peekVisibile = Math.max(120, Math.min(altezza - 96, contenuto + 28));
     const peek = Math.max(0, altezza - peekVisibile);
     if (stato === 'peek') return Math.round(peek);
-    // HALF: il 45% dello schermo (un quarto in home), sempre sopra il punto ridotto.
-    const quotaMeta = contestoSheet === 'ricerca' ? 0.25 : 0.45;
-    const meta = Math.max(0, Math.round(altezza - Math.min(window.innerHeight * quotaMeta, altezza - 96)));
+    // HALF: il 45% dello schermo, sempre sopra il punto ridotto.
+    const meta = Math.max(0, Math.round(altezza - Math.min(window.innerHeight * 0.45, altezza - 96)));
     return Math.round(Math.min(meta, peek));
   }
 
@@ -16434,11 +16883,16 @@
     barra.classList.toggle('visibile', titolo.getBoundingClientRect().bottom < bordo);
   }
 
-  // FULL = 90% dello schermo: sopra il pannello resta sempre un pezzo di mappa.
+  // In home la scheda è fissa a un quarto dello schermo, tranne quando si
+  // sceglie «Vedi tutte»; negli altri contesti arriva quasi in fondo,
+  // lasciando sempre un pezzo di mappa.
   function adattaAltezzaSheet() {
     const sheet = $('sheet');
     if (!sheet) return;
-    const altezza = Math.max(280, Math.min(760, Math.round(window.innerHeight * 0.85)));
+    const ricercaCompatta = contestoSheet === 'ricerca' && !homeTutte;
+    const altezza = ricercaCompatta
+      ? Math.max(120, Math.round(window.innerHeight * 0.25))
+      : Math.max(280, Math.min(760, Math.round(window.innerHeight * 0.85)));
     if (Math.abs((sheet.offsetHeight || 0) - altezza) <= 1) return;
     sheet.style.height = altezza + 'px';
     // Cambiando altezza cambiano anche i punti di aggancio: senza questo il
@@ -16462,6 +16916,13 @@
     // solo quando il pannello si muove davvero (prima anche un semplice resize
     // o un richiamo identico spostavano la mappa).
     if (cambiato && routing.stato === 'ok') setTimeout(() => inquadraPercorso(400), 340);
+  }
+
+  // «Vedi tutte» apre la home a tutto pannello; questo la riporta al quarto.
+  function chiudiHomeTutte() {
+    homeTutte = false;
+    impostaSheet('meta');
+    if (vistaAttiva === 'percorso' && contestoSheet === 'ricerca') renderPercorso();
   }
 
   function cicloSheet() {
@@ -16856,6 +17317,8 @@
     drawer.setAttribute('aria-hidden', 'false');
     $('drawer-velo').hidden = false;
     impostaAriaMenu(true);
+    const primo = drawer.querySelector('#menu-posizione');
+    if (primo) setTimeout(() => { if (drawer.classList.contains('aperto')) primo.focus(); }, 30);
   }
 
   function chiudiMenu() {
@@ -17544,9 +18007,23 @@
       }
     });
     document.addEventListener('keydown', (evento) => {
+      if (evento.key === 'Tab') {
+        const dialogo = dialogoModaleAperto();
+        if (dialogo) intrappolaFocus(evento, dialogo);
+        return;
+      }
       if (evento.key !== 'Escape') return;
       if (!$('quando-modale').hidden) { chiudiSelettoreQuando(); return; }
       if (!$('admin').hidden) { chiudiAdmin(); return; }
+      if ($('onboarding') && !$('onboarding').hidden) {
+        if (onboarding.riaperto) chiudiConfigurazioneRiaperta();
+        return;
+      }
+      if ($('proposta-push') && !$('proposta-push').hidden) {
+        const no = $('proposta-push-no');
+        if (no) no.click();
+        return;
+      }
       if (!$('impostazioni').hidden) { chiudiImpostazioni(); apriMenu(); return; }
       if ($('drawer').classList.contains('aperto')) { chiudiMenu(); return; }
       if (!$('cerca').hidden) { chiudiOverlay(); return; }
@@ -17828,6 +18305,23 @@
       disegnaLineaMappa();
       aggiornaUrl('replace');
     });
+    $('sheet-corpo').addEventListener('keydown', (evento) => {
+      const tab = evento.target.closest('[data-azione="home-tab"]');
+      if (!tab) return;
+      if (evento.key !== 'ArrowLeft' && evento.key !== 'ArrowRight' &&
+          evento.key !== 'Home' && evento.key !== 'End') return;
+      evento.preventDefault();
+      const attuale = tab.getAttribute('data-tab');
+      const altro = evento.key === 'Home' ? 'recenti'
+        : evento.key === 'End' ? 'vicine'
+        : attuale === 'recenti' ? 'vicine' : 'recenti';
+      if (altro !== attuale) {
+        homeLinguetta = altro;
+        renderPercorso();
+      }
+      const nuovo = document.getElementById('home-tab-' + altro);
+      if (nuovo) nuovo.focus();
+    });
     $('sheet-corpo').addEventListener('click', (evento) => {
       if (sopprimiClick) { evento.preventDefault(); evento.stopPropagation(); sopprimiClick = false; return; }
       const togliViaggio = evento.target.closest('[data-rimuovi-viaggio]');
@@ -17983,6 +18477,29 @@
           const scelto = preferitiValidi().find((voce) => voce.slot === slot);
           if (scelto) selezionaFermata('destinazione', scelto.luogo);
           else apriCercaPreferito(slot);
+          return;
+        }
+        if (azione === 'home-tab') {
+          const tab = pulsante.getAttribute('data-tab');
+          if (tab !== 'recenti' && tab !== 'vicine') return;
+          homeLinguetta = tab;
+          renderPercorso();
+          const nuovo = document.getElementById('home-tab-' + tab);
+          if (nuovo) nuovo.focus();
+          return;
+        }
+        if (azione === 'home-vedi-tutte') {
+          homeTutte = true;
+          impostaSheet('piena');
+          renderPercorso();
+          const riduci = document.querySelector('[data-azione="home-riduci"]');
+          if (riduci) riduci.focus();
+          return;
+        }
+        if (azione === 'home-riduci') {
+          chiudiHomeTutte();
+          const vedi = document.querySelector('[data-azione="home-vedi-tutte"]');
+          if (vedi) vedi.focus();
           return;
         }
         if (azione === 'home-partenza' || azione === 'home-fermata') {
@@ -18161,6 +18678,10 @@
           aggiornaQuando(isoDi(domani), '08:00');
         }
         if (azione === 'aggiorna') caricaLive(true);
+        if (azione === 'riprova-dati') {
+          void riprovaDati(pulsante, pulsante.getAttribute('data-riprova'));
+          return;
+        }
         if (azione === 'torna-bus') {
           routing.stato = 'ok';
           routing.piedi = null;
@@ -18245,7 +18766,10 @@
         if (zone && zone.length) { mostraZonaToccata(zone[0], evento.lngLat); return; }
         spegniZonaScelta();
         chiudiMini();
-        if (statoSheet === 'piena' && !navigazione.attiva) impostaSheet('meta');
+        if (statoSheet === 'piena' && !navigazione.attiva) {
+          if (contestoSheet === 'ricerca' && homeTutte) chiudiHomeTutte();
+          else impostaSheet('meta');
+        }
       });
       mappa.on('mouseenter', 'fermate-punti', () => { mappa.getCanvas().style.cursor = 'pointer'; });
       mappa.on('mouseleave', 'fermate-punti', () => { mappa.getCanvas().style.cursor = ''; });
@@ -18348,6 +18872,17 @@
     if (pillola) {
       pillola.textContent = 'Offline';
       pillola.hidden = navigator.onLine !== false;
+      // La pillola è anche il «Riprova» globale: resta «Offline» come testo,
+      // ma si può toccare (o attivare da tastiera) per ritentare la rete.
+      pillola.setAttribute('role', 'button');
+      pillola.tabIndex = 0;
+      pillola.title = 'Riprova ad aggiornare i dati';
+      pillola.addEventListener('click', () => { void riprovaDati(pillola); });
+      pillola.addEventListener('keydown', (evento) => {
+        if (evento.key !== 'Enter' && evento.key !== ' ') return;
+        evento.preventDefault();
+        void riprovaDati(pillola);
+      });
       window.addEventListener('offline', () => {
         pillola.textContent = 'Offline';
         pillola.hidden = false;

@@ -16,8 +16,11 @@ function oraTra(minuti) {
 async function inInglese(page) {
   await page.addInitScript(() => {
     try {
-      localStorage.setItem('tperzc_lingua_v1', 'en');
+      if (!localStorage.getItem('tperzc_lingua_v1')) localStorage.setItem('tperzc_lingua_v1', 'en');
       localStorage.setItem('tperzc_onboarding_visto_v1', '1');
+      // La versione dati resta ferma: il controllo in sottofondo non deve
+      // ricalcolare le viste con un dataset diverso durante il test.
+      localStorage.setItem('tperzc_versione_dati_v1', 'prova-stabile');
     } catch (errore) { /* nulla */ }
   });
 }
@@ -36,6 +39,11 @@ async function senzaRete(page, opzioni) {
     }
     return route.abort();
   });
+  await page.route('**/data/versione.json*', (route) => route.fulfill({
+    status: 200,
+    contentType: 'application/json',
+    body: JSON.stringify({ schema: 1, versione: 'prova-stabile', conteggi: null })
+  }));
 }
 
 async function chiudiOnboarding(page) {
@@ -374,4 +382,133 @@ test('con la lingua inglese percorso e dettaglio sono tradotti @smoke', async ({
   for (const italiano of ['Orario previsto', 'Cambio ·', 'Pedana non dichiarata']) {
     await expect(dettaglio).not.toContainText(italiano);
   }
+});
+
+test('con la lingua inglese onboarding, home, stato dati e toast sono tradotti', async ({ page }) => {
+  await senzaRete(page);
+  await page.addInitScript(() => {
+    try {
+      if (!sessionStorage.getItem('prova-onboarding-aperto')) {
+        localStorage.removeItem('tperzc_onboarding_visto_v1');
+        sessionStorage.setItem('prova-onboarding-aperto', '1');
+      }
+    } catch (errore) { /* nulla */ }
+  });
+  await page.goto('/');
+  const onboarding = page.locator('#onboarding');
+  await expect(onboarding).toBeVisible();
+  await expect(onboarding).toContainText('Initial setup');
+  await expect(onboarding).toContainText('How do you want to start?');
+  await expect(onboarding).toContainText('Start now');
+  await expect(onboarding).toContainText('Essential profile: you can turn everything on later.');
+  await expect(onboarding).toContainText('Recommended');
+  await expect(onboarding.locator('[data-ob-profilo="diretto"]')).toContainText('Start now');
+  await expect(onboarding.locator('[data-ob-profilo="personalizza"]')).toContainText('Customise');
+  await expect(onboarding).toHaveAttribute('aria-modal', 'true');
+  await expect.poll(() => page.evaluate(() =>
+    document.getElementById('onboarding').contains(document.activeElement))).toBe(true);
+  await page.keyboard.press('Shift+Tab');
+  expect(await page.evaluate(() =>
+    document.getElementById('onboarding').contains(document.activeElement))).toBe(true);
+
+  await onboarding.getByRole('button', { name: /Customise/ }).click();
+  await expect(onboarding).toContainText('What do you need?');
+  await expect(onboarding).toContainText('Sight');
+  await expect(onboarding).toContainText('Optional voice');
+  await expect(onboarding).toContainText('Accessibility');
+  await expect(onboarding).toContainText('Focus');
+  await onboarding.locator('[data-ob-bisogno="vista"]').check();
+  await onboarding.getByRole('button', { name: 'Next' }).click();
+  await expect(onboarding).toContainText('See better');
+  await expect(onboarding).toContainText('Text size');
+  await expect(onboarding).toContainText('High contrast');
+  await expect(onboarding).toContainText('Readable fonts');
+  await expect(onboarding).toContainText('Dark theme');
+  await onboarding.getByRole('button', { name: 'Next' }).click();
+  await expect(onboarding).toContainText('All set');
+  await expect(onboarding).toContainText('Profile');
+  await expect(onboarding).toContainText('Choices');
+  await onboarding.getByRole('button', { name: 'Start' }).click();
+  await expect(onboarding).toBeHidden();
+  await expect(page.locator('#riga-stato')).toContainText('Setup saved');
+
+  // Home: linguette, «Vedi tutte» e stato dei dati.
+  const sheet = page.locator('#sheet');
+  const tabRecenti = sheet.getByRole('tab', { name: 'Recent' });
+  const tabVicine = sheet.getByRole('tab', { name: 'Nearby' });
+  await expect(tabRecenti).toBeVisible();
+  await expect(tabVicine).toBeVisible();
+  await expect(sheet.getByRole('button', { name: /See all/ })).toBeVisible();
+  await expect(sheet.locator('.home-tabs')).toHaveAttribute('aria-label', 'Stops and trips');
+  const attiva = sheet.locator('.home-tab[aria-selected="true"]');
+  const idIniziale = await attiva.getAttribute('id');
+  await attiva.focus();
+  await page.keyboard.press('ArrowRight');
+  const attivaDopo = sheet.locator('.home-tab[aria-selected="true"]');
+  await expect(attivaDopo).toBeFocused();
+  expect(await attivaDopo.getAttribute('id')).not.toBe(idIniziale);
+  await expect(sheet.locator('#home-pannello')).toHaveAttribute(
+    'aria-labelledby', await attivaDopo.getAttribute('id'));
+
+  const statoHome = sheet.locator('.stato-dati-home');
+  await expect(statoHome).toContainText('Data as of');
+  await expect(statoHome).toContainText('data out of date');
+  await expect(statoHome.getByRole('button', { name: /Try again/ })).toBeVisible();
+  await page.context().setOffline(true);
+  await page.evaluate(() => window.dispatchEvent(new Event('offline')));
+  await expect(statoHome).toContainText('Offline');
+  await expect(statoHome.getByRole('button', { name: /Try again/ })).toBeVisible();
+  await statoHome.getByRole('button', { name: /Try again/ }).click();
+  await expect(page.locator('#riga-stato')).toContainText('Still offline');
+  await page.context().setOffline(false);
+  await page.evaluate(() => window.dispatchEvent(new Event('online')));
+
+  // Fermata senza rete: età, stato e Riprova tradotti.
+  await page.goto('/?fermata=100');
+  const orari = page.locator('#vista-orari');
+  await expect(orari).toBeVisible({ timeout: 20000 });
+  const fonte = orari.locator('.fonte-riga.stato-dati-live');
+  await expect(fonte).toContainText('Last update:');
+  await expect(fonte).toContainText('Data from');
+  await expect(fonte).toContainText('data out of date');
+  const riprova = fonte.getByRole('button', { name: /Try again/ });
+  await expect(riprova).toBeVisible();
+  await riprova.click();
+  await expect(page.locator('#riga-stato')).toContainText(/Tried updating data again|Still offline/);
+});
+
+test('con la lingua inglese la proposta push e il changelog sono tradotti', async ({ page }) => {
+  await senzaRete(page);
+  await page.addInitScript(() => {
+    try {
+      localStorage.setItem('tperzc_fermate_aperte_v1', JSON.stringify({ '100': 5 }));
+      localStorage.removeItem('tperzc_push_proposto_v1');
+    } catch (errore) { /* nulla */ }
+  });
+  await page.goto('/?fermata=100');
+  const proposta = page.locator('#proposta-push');
+  await expect(proposta).toBeVisible({ timeout: 15000 });
+  await expect(proposta).toContainText('Shall I tell you when the bus is about to come, even with the app closed?');
+  await expect(proposta.getByRole('button', { name: 'Turn on' })).toBeVisible();
+  await expect(proposta.getByRole('button', { name: 'Not now' })).toBeVisible();
+  await expect.poll(() => page.evaluate(() =>
+    document.getElementById('proposta-push').contains(document.activeElement))).toBe(true);
+  await page.keyboard.press('Escape');
+  await expect(proposta).toBeHidden();
+
+  // Changelog bilingue come le pagine legali.
+  await page.goto('/changelog.html');
+  await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+  await expect(page.locator('div.en h1')).toHaveText('Changelog');
+  await expect(page.locator('div.en')).toBeVisible();
+  await expect(page.locator('div.it')).toBeHidden();
+  await expect(page.locator('p.nota.en')).toContainText('All changes from the start');
+  await expect(page.locator('footer.en')).toContainText('Terms');
+  await expect(page.locator('footer.it')).toBeHidden();
+  await page.locator('[data-lang-switch="it"]').click();
+  await expect(page.locator('html')).toHaveAttribute('lang', 'it');
+  await expect(page.locator('div.it h1')).toHaveText('Changelog');
+  await expect(page.locator('div.en')).toBeHidden();
+  await expect(page.locator('p.nota.it')).toContainText('Tutte le modifiche dall\'inizio');
+  await expect(page.locator('footer.it')).toContainText('Termini');
 });

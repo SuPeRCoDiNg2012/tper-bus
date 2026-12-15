@@ -432,6 +432,45 @@
       Math.round(Math.abs(live) / 60) + ' min</span>';
   }
 
+  // Avvisi e deviazioni della singola tratta, con il motivo e l'alternativa
+  // quando il chiamante l'ha già calcolata. Il badge sta sulla corsa, così
+  // chi guarda l'itinerario capisce subito quale linea è coinvolta.
+  function segnalazioniTrattaHTML(tappa) {
+    if (!tappa) return '';
+    let html = '';
+    const avvisi = Array.isArray(tappa.avvisi) ? tappa.avvisi : [];
+    avvisi.forEach((avviso) => {
+      const grave = avviso.gravita === 'alta' || avviso.tipo === 'sciopero';
+      const link = /^https?:\/\//i.test(String(avviso.link || '')) ? avviso.link : '';
+      html += '<div class="tratta-avviso' + (grave ? ' grave' : '') + '" role="status">' +
+        '<span class="tratta-avviso-badge">' + (grave ? 'Avviso grave' : 'Avviso') + '</span>' +
+        '<span class="tratta-avviso-testo"><b>' + esc(avviso.titolo || 'Avviso TPER') + '</b>' +
+        (avviso.testo && avviso.testo !== avviso.titolo ? ' · ' + esc(avviso.testo) : '') + '</span>' +
+        (link ? '<a class="tratta-avviso-link" href="' + esc(link) + '" target="_blank" rel="noopener noreferrer">Dettagli</a>' : '') +
+        '</div>';
+    });
+    const dev = tappa.deviazione;
+    if (dev) {
+      const link = /^https?:\/\//i.test(String(dev.link || '')) ? dev.link : '';
+      const parti = String(dev.scadenza || '').split('-');
+      const fino = parti.length === 3 ? ' · fino al ' + parti[2] + '/' + parti[1] : '';
+      html += '<div class="tratta-avviso deviazione" role="status">' +
+        '<span class="tratta-avviso-badge">Deviazione</span>' +
+        '<span class="tratta-avviso-testo"><b>' + esc(dev.titolo || 'Linea deviata') + '</b>' +
+        (dev.sommario && dev.sommario !== dev.titolo ? ' · ' + esc(dev.sommario) : '') +
+        esc(fino) + '</span>' +
+        (link ? '<a class="tratta-avviso-link" href="' + esc(link) + '" target="_blank" rel="noopener noreferrer">Dettagli</a>' : '') +
+        '</div>';
+    }
+    const alt = tappa.alternativa;
+    if (alt && alt.indice != null) {
+      html += '<button type="button" class="tratta-avviso-alt" data-opzione="' + esc(alt.indice) + '">' +
+        'Alternativa senza linea ' + esc(alt.linea || tappa.linea) + ': ' + esc(alt.uscita) +
+        ' → ' + esc(alt.arrivo) + (alt.durata ? ' · ' + esc(alt.durata) : '') + '</button>';
+    }
+    return html;
+  }
+
   // Riempie la proposta di ogni tratta cancellata. La ricerca degli orari
   // resta al chiamante: la vista non conosce il giorno scelto dall'app.
   function preparaProposteTratte(tappe, prossimaDi) {
@@ -577,6 +616,7 @@
         (extra ? '<div class="corsa-info-extra">' + extra + '</div>' : '') +
         '</div>' +
         propostaTrattaHTML(tappa) +
+        segnalazioniTrattaHTML(tappa) +
         accessibilitaTrattaHTML(tappa) +
         '<div class="corsa-riga"><span class="corsa-ora">' + hhmm(tappa.arrivo) + '</span><span class="corsa-fermata">' + esc(etichetta(tappa.a)) + '</span></div>' +
         '</div></div>';

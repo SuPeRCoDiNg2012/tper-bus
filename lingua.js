@@ -803,7 +803,191 @@
     'timestamp di freschezza assente': 'missing freshness timestamp',
     'timestamp nel futuro': 'timestamp in the future',
     'errore': 'error',
-    'Torna al menu': 'Back to menu'
+    'Torna al menu': 'Back to menu',
+
+    // --- Onboarding, push e home ---
+    'Profilo essenziale: potrai attivare tutto dopo.': 'Essential profile: you can turn everything on later.',
+    'Consigliato': 'Recommended',
+    '«Inizia subito» equivale a configurare più tardi.': '“Start now” means setting it up later.',
+    'Banner e vibrazione per discesa, cambio, ritardo e cancellazione.':
+      'Banner and vibration for getting off, changes, delays and cancellations.',
+    'Banner e vibrazione per discesa, cambio, ritardo e cancellazione. Puoi provarli dalle Impostazioni.':
+      'Banner and vibration for getting off, changes, delays and cancellations. You can try them from Settings.',
+    'Se non senti, attiva «Avvisi visivi e vibrazione» nelle Impostazioni: banner e vibrazione accompagnano discesa, cambio, ritardo e cancellazione.':
+      'If you cannot hear, turn on “Visual alerts and vibration” in Settings: banner and vibration go with getting off, changes, delays and cancellations.',
+    'Avvisi visivi e vibrazione attivi': 'Visual alerts and vibration on',
+    'Avvisi visivi e vibrazione spenti': 'Visual alerts and vibration off',
+    'Avvisi visivi attivi. Notifiche bloccate: resta il banner.':
+      'Visual alerts on. Notifications blocked: the banner still works.',
+    'Vicine': 'Nearby',
+    'Vedi tutte': 'See all',
+    'Riduci': 'Shrink',
+    'Fermate e viaggi': 'Stops and trips',
+    'Vedi tutte le fermate e i viaggi': 'See all stops and trips',
+    'Riduci la scheda': 'Shrink the panel',
+    'Come si fa': 'How to',
+    'Ho riprovato ad aggiornare i dati': 'Tried updating data again',
+    'Ancora offline: riprovo appena torna la rete':
+      'Still offline: I will try again as soon as the network returns',
+    'Dati aggiornati': 'Data updated',
+    'non aggiornato ora': 'not updated now',
+    'Riprova ad aggiornare i dati': 'Try again to update data',
+    'Riprova ad aggiornare gli arrivi': 'Try again to update arrivals',
+    'Riprova ad aggiornare': 'Try again to update',
+    'HelloBus non risponde: mostro solo gli orari programmati.':
+      'HelloBus is not responding: showing timetable times only.',
+    '— il percorso salvato resta, ma ritardi e alternative non si aggiornano. Riprovo appena torna la rete.':
+      '— the saved route remains, but delays and alternatives do not update. I will try again when the network returns.',
+
+    // --- Avvisi e deviazioni nel percorso ---
+    'Avvisi e deviazioni del percorso': 'Route alerts and diversions',
+    'Avviso grave': 'Severe alert',
+    'Avviso': 'Alert',
+    'Deviazione': 'Diversion',
+    'Avviso TPER': 'TPER alert',
+    'Linea deviata': 'Diverted line',
+    'Alternativa senza linea ': 'Option without line ',
+
+    // --- Push, errori e toast ---
+    'Aggiornamento non riuscito': 'Update failed',
+    'Iscrizione non riuscita, riprova dal menu': 'Subscription failed, try again from the menu',
+    'Iscrizione non riuscita, riprova': 'Subscription failed, try again',
+    'Fatto: i promemoria arrivano anche ad app chiusa':
+      'Done: reminders arrive even with the app closed',
+    'Funzione non configurata': 'Feature not configured',
+    'Questo browser non supporta il push': 'This browser does not support push',
+    "Avviso solo nell'app: notifiche bloccate dalle impostazioni del sito":
+      'Alert in the app only: notifications blocked in site settings',
+    "Avviso solo nell'app: notifiche non attivate":
+      'Alert in the app only: notifications not enabled',
+    "Avviso solo nell'app: questo browser non supporta le notifiche":
+      'Alert in the app only: this browser does not support notifications',
+    'Notifiche ad app chiusa disattivate': 'Notifications with the app closed turned off',
+    'Notifiche attive anche ad app chiusa': 'Notifications on, even with the app closed',
+    'Notifiche bloccate: il promemoria resta salvato ma non arriva':
+      'Notifications blocked: the reminder is saved but will not arrive',
+    'Avvisi di ritardo attivi': 'Delay alerts on',
+    'Avvisi di ritardo spenti': 'Delay alerts off',
+    'Silenzio dei push spento': 'Push quiet hours off',
+    'Scegli due orari validi per il silenzio dei push':
+      'Choose two valid times for push quiet hours',
+    'Non ho sentito niente: riprova': 'I did not hear anything: try again',
+    'Notifica di prova inviata: controlla il telefono': 'Test notification sent: check your phone',
+    'Il Worker delle notifiche non è configurato': 'The notification Worker is not configured',
+    'Il Worker ha già inviato una prova da poco: riprova tra un minuto':
+      'The Worker sent a test recently: try again in a minute',
+    'Worker irraggiungibile: la prova non è partita': 'Worker unreachable: the test did not start',
+    'Attiva prima le notifiche ad app chiusa': 'Turn on notifications with the app closed first',
+    'Sottoscrizione assente: spegni e riaccendi il push':
+      'No subscription: turn push off and on again',
+    'Sottoscrizione scaduta: spegni e riaccendi il push':
+      'Subscription expired: turn push off and on again',
+    'Notifiche non attivate': 'Notifications not enabled',
+    'Questo browser non supporta le notifiche': 'This browser does not support notifications',
+    'Backup pronto: ': 'Backup ready: ',
+    'Bus in tempo reale': 'Live buses',
+    'Bus nascosti': 'Buses hidden',
+    'Copia non riuscita': 'Copy failed',
+    'Link copiato: percorso, data e ora': 'Link copied: route, date and time',
+    'Log copiato negli appunti': 'Log copied to clipboard',
+    'Condivisione non disponibile': 'Sharing unavailable',
+    'Condivisione non riuscita': 'Sharing failed',
+    'Geolocalizzazione non supportata da questo browser':
+      'Geolocation is not supported by this browser',
+    'Posizione negata: consenti l’accesso per navigare':
+      'Location denied: allow access to navigate',
+    'Posizione bloccata.': 'Location blocked.',
+    'Posizione non disponibile.': 'Location unavailable.',
+    'Cerco la tua posizione…': 'Looking for your location…',
+    'Cerco la prossima corsa…': 'Looking for the next bus…',
+    'Cerco la prossima corsa': 'Find the next bus',
+    'Numero di linea non valido': 'Invalid line number',
+    'Microfono non consentito': 'Microphone not allowed',
+    'Ricerca a voce non disponibile': 'Voice search unavailable',
+    'Questo browser non supporta la voce': 'This browser does not support voice',
+    'Questo telefono non ha la voce': 'This phone has no voice',
+    'Voce della navigazione attiva': 'Navigation voice on',
+    'Voce della navigazione spenta': 'Navigation voice off',
+    'Navigazione terminata': 'Navigation ended',
+    'Nuovo percorso attivo': 'New route active',
+    'Percorso invariato': 'Route unchanged',
+    'Percorso non più disponibile: ricalcola il viaggio':
+      'Route no longer available: recalculate the trip',
+    'Nessun percorso da seguire: ricalcola il viaggio':
+      'No route to follow: recalculate the trip',
+    'Il ritorno ha bisogno di una partenza salvata': 'The return needs a saved departure',
+    'Il viaggio deve partire e arrivare a una fermata':
+      'The trip must start and end at a stop',
+    'Scegli partenza e destinazione per avviare la navigazione':
+      'Choose start and destination to start navigation',
+    'Scegli partenza e destinazione prima di salvare':
+      'Choose start and destination before saving',
+    'Scegli di nuovo partenza e destinazione': 'Choose start and destination again',
+    'Salva un viaggio con partenza e destinazione, poi riprova':
+      'Save a trip with start and destination, then try again',
+    'Calcola prima il viaggio che fai ogni mattina':
+      'First calculate the trip you make every morning',
+    'Calcola prima un percorso da condividere': 'First calculate a route to share',
+    'La posizione attuale cambia: scegli una fermata o un indirizzo':
+      'Your current location changes: choose a stop or an address',
+    'Partenza: la tua posizione': 'Start: your location',
+    'Imposta Casa o sposta la mappa.': 'Set Home or move the map.',
+    'Muovi la mappa e riprova': 'Move the map and try again',
+    'Questa destinazione non si può salvare': 'This destination cannot be saved',
+    'Viaggio salvato': 'Trip saved',
+    'Viaggio rimosso': 'Trip removed',
+    'Viaggio feriale salvato: il briefing usa questa tratta':
+      'Weekday trip saved: the briefing uses this route',
+    'Ritorno pianificato alle ': 'Return planned at ',
+    'Prima corsa utile: ': 'First available bus: ',
+    'Avviso 2 minuti prima.': 'Alert 2 minutes before.',
+    'Avviso rimosso': 'Alert removed',
+    'Avvisi spenti per ': 'Alerts off for ',
+    'Avvisi visivi in pausa per ': 'Visual alerts paused for ',
+    'Bus nascosti': 'Buses hidden',
+    'Dati già aggiornati': 'Data already up to date',
+    'Orari e fermate aggiornati': 'Times and stops updated',
+    'I nuovi dati non sono validi: tengo quelli attuali':
+      'The new data is not valid: keeping the current data',
+    'Linee non disponibili': 'Lines unavailable',
+    'Linee non disponibili offline': 'Lines unavailable offline',
+    'Offline: uso l’ultimo elenco fermate salvato':
+      'Offline: using the last saved stop list',
+    'Nessuna corsa nelle prossime 24 ore.': 'No departures in the next 24 hours.',
+    'Nessuna fermata con orari.': 'No stop with times.',
+    'Nessun bus in transito adesso': 'No bus in transit right now',
+    'Posizioni dei bus non disponibili': 'Bus positions unavailable',
+    'Zone non disponibili con questi dati': 'Zones unavailable with this data',
+    'Mappa non disponibile.': 'Map unavailable.',
+    'Mappa non raggiungibile.': 'Map unreachable.',
+    'Mappa non salvabile.': 'Map cannot be saved.',
+    'Schermo acceso.': 'Screen kept on.',
+    'Schermo libero.': 'Screen free.',
+    'Schermo non disponibile.': 'Screen unavailable.',
+    'Relay predefinito ripristinato': 'Default relay restored',
+    'Segnalazione non inviata: riprova quando sei online':
+      'Report not sent: try again when you are online',
+    'Segnalazioni live non disponibili: manca il collegamento al servizio':
+      'Live reports unavailable: the service connection is missing',
+    'Spazio esaurito: il backup non è stato applicato, i dati attuali sono intatti':
+      'Storage full: the backup was not applied, current data is intact',
+    'Spazio esaurito: salvati ': 'Storage full: saved ',
+    'File ': 'File ',
+    'Tocca un’area o un numero per la zona': 'Tap an area or a number for the zone',
+    'Salvo ': 'Saving ',
+    'Aspetta ': 'Wait ',
+    'Linea ': 'Line ',
+    'Cerco un percorso senza la linea ': 'Looking for a route without line ',
+    'Condividi (□↑) → Aggiungi alla Home, poi apri l’app da lì':
+      'Share (□↑) → Add to Home Screen, then open the app from there',
+    'Su iPhone aggiungi prima l’app alla Home: Condividi → Aggiungi alla Home':
+      'On iPhone add the app to the Home screen first: Share → Add to Home Screen',
+    'Usa il menu del browser → "Aggiungi a schermata home"':
+      'Use the browser menu → "Add to Home screen"',
+    'Destinazione condivisa: ': 'Destination shared: ',
+    'Ripristinate ': 'Restored ',
+    'Backup pronto: ': 'Backup ready: ',
+    'Copia non riuscita': 'Copy failed'
   };
 
   const MESI_BREVI = {
@@ -909,6 +1093,7 @@
       return 'Last update: ' + valore + '.';
     }],
     [/^Dati del (.+)\.$/, function (tutto, data) { return 'Data from ' + data + '.'; }],
+    [/\bDati del /g, 'Data from '],
     [/^(\d+) min fa$/, '$1 min ago'],
     [/^(\d+) h fa$/, '$1 h ago'],
     [/^(\d+) g fa$/, '$1 d ago'],
@@ -962,6 +1147,15 @@
     [/ · aggiornato /g, ' · updated '],
     [/^Dati al (.+) · dati non aggiornati$/, 'Data as of $1 · data out of date'],
     [/^Dati al (.+)$/, 'Data as of $1'],
+    [/\bDati al /g, 'Data as of '],
+    [/ · oggi\b/g, ' · today'],
+    [/\bdati non aggiornati\b/g, 'data out of date'],
+    [/^letto (.+)$/, function (tutto, q) { return 'read ' + traduci(q); }],
+    [/\bAvviso grave · /g, 'Severe alert · '],
+    [/\bDeviazione · /g, 'Diversion · '],
+    [/\bAvviso · /g, 'Alert · '],
+    [/^Alternativa senza linea (.+): (.+)$/, 'Option without line $1: $2'],
+    [/\bfino al (\d{1,2})\/(\d{1,2})\b/g, 'until $1/$2'],
     [/^Apri la linea (.+)$/, 'Open line $1'],
     [/^Zone tariffarie del percorso: (.+)$/, 'Route fare zones: $1'],
     [/· stima/g, '· estimate'],
@@ -1023,6 +1217,19 @@
     [/^Solo con pedana$/, 'Ramp only'],
     [/^Bus (\S+) a (\d+) min$/, 'Bus $1 in $2 min'],
     [/^Avviso: (\S+) alle (.+)$/, 'Alert: $1 at $2'],
+    [/^Avvisi spenti per (.+)$/, 'Alerts off for $1'],
+    [/^Avvisi visivi in pausa per (\d+) minuti$/, 'Visual alerts paused for $1 minutes'],
+    [/^Backup pronto: (\d+) voci$/, 'Backup ready: $1 items'],
+    [/^Cerco un percorso senza la linea (.+)$/, 'Looking for a route without line $1'],
+    [/^Destinazione condivisa: (.+)$/, 'Destination shared: $1'],
+    [/^Linea (.+) di nuovo proposta$/, 'Line $1 proposed again'],
+    [/^Linea (.+) esclusa dai percorsi$/, 'Line $1 excluded from routes'],
+    [/^Ripristinate (\d+) voci: ricarico$/, 'Restored $1 items: reloading'],
+    [/^Prima corsa utile: (.+)$/, 'First available bus: $1'],
+    [/^Ritorno pianificato alle (.+)$/, 'Return planned at $1'],
+    [/^Salvo (.+)…$/, 'Saving $1…'],
+    [/^Aspetta (\d+) secondi prima di un'altra prova$/, 'Wait $1 seconds before another test'],
+    [/^Spazio esaurito: salvati (\d+) file\. Libera spazio e riprova\.$/, 'Storage full: $1 files saved. Free some space and try again.'],
     [/^Unico collegamento: /, 'Only connection: '],
     [/^Linee senza orari: /, 'Lines without times: '],
 

@@ -1307,15 +1307,34 @@ test('la home contestuale mostra i recenti e le fermate vicine, senza prezzi', a
   await expect(sheet).toHaveAttribute('data-contesto', 'ricerca');
   await expect(sheet).toBeVisible();
   await expect(page.locator('#barra-percorso')).toContainText('Dove vuoi andare?');
-  await expect(sheet.getByRole('heading', { name: 'Recenti' })).toBeVisible();
-  const recente = sheet.locator('[data-azione="home-fermata"]').first();
+  // La scheda resta a un quarto: due linguette e «Vedi tutte» in cima.
+  const tabRecenti = sheet.getByRole('tab', { name: 'Recenti' });
+  const tabVicine = sheet.getByRole('tab', { name: 'Vicine' });
+  await expect(tabRecenti).toHaveAttribute('aria-selected', 'true');
+  await expect(tabVicine).toBeVisible();
+  await expect(sheet.getByRole('button', { name: /Vedi tutte/ })).toBeVisible();
+  const recente = sheet.locator('#home-pannello [data-azione="home-fermata"]').first();
   await expect(recente).toBeVisible();
-  await expect(sheet.getByRole('heading', { name: 'Fermate vicine' })).toBeVisible();
+  // Cambio linguetta: le vicine si aprono con un tocco.
+  await tabVicine.click();
+  await expect(tabVicine).toHaveAttribute('aria-selected', 'true');
   await expect(sheet.getByRole('button', { name: 'Attiva il GPS' })).toBeVisible();
   // Senza GPS le fermate vicine non spariscono: si usa il centro della mappa
   // e la sezione lo dichiara.
   await expect(sheet.locator('.home-vicine-nota')).toContainText('centro della mappa');
-  await expect(sheet.locator('section[aria-labelledby="home-vicine-titolo"] [data-azione="home-fermata"]')).toHaveCount(3);
+  await expect(sheet.locator('#home-pannello [data-azione="home-fermata"]')).toHaveCount(3);
+  // «Vedi tutte» espande la scheda e «Riduci» la riporta al quarto.
+  const altezzaQuarto = await sheet.evaluate((el) => el.getBoundingClientRect().height);
+  await sheet.getByRole('button', { name: /Vedi tutte/ }).click();
+  await expect(sheet).toHaveAttribute('data-stato', 'piena');
+  await expect(sheet.getByRole('button', { name: /Riduci/ })).toBeVisible();
+  const altezzaPiena = await sheet.evaluate((el) => el.getBoundingClientRect().height);
+  expect(altezzaPiena).toBeGreaterThan(altezzaQuarto * 1.5);
+  await sheet.getByRole('button', { name: /Riduci/ }).click();
+  await expect(sheet).toHaveAttribute('data-stato', 'meta');
+  const altezzaRidotta = await sheet.evaluate((el) => el.getBoundingClientRect().height);
+  expect(Math.abs(altezzaRidotta - altezzaQuarto)).toBeLessThanOrEqual(2);
+  await tabRecenti.click();
   await recente.click();
   await expect(page.locator('#vista-orari')).toBeVisible({ timeout: 20000 });
   await expect(page.locator('.riep-titolo')).toHaveCount(0);
@@ -2019,4 +2038,111 @@ test('la linea MEX legge il tempo reale dal sito Marconi Express', async ({ page
   const live = page.locator('#mex-live');
   await expect(live).toContainText('dalla Stazione FS tra 1 min', { timeout: 20000 });
   await expect(live).toContainText("dall'Aeroporto tra 2 min");
+});
+
+test('avvisi e deviazioni compaiono nel percorso scelto con motivo e alternativa', async ({ page }) => {
+  await percorsoFisso(page);
+  await senzaRete(page);
+  // La versione dati resta ferma: il controllo in sottofondo non deve
+  // ricalcolare il percorso con le linee successive della fixture.
+  await page.addInitScript(() => {
+    try { localStorage.setItem('tperzc_versione_dati_v1', 'prova-stabile'); } catch (errore) { /* storage pieno */ }
+  });
+  await page.route('**/data/versione.json*', (route) => route.fulfill({
+    status: 200,
+    contentType: 'application/json',
+    body: JSON.stringify({ schema: 1, versione: 'prova-stabile', conteggi: null })
+  }));
+  await page.route('**/data/avvisi.json*', (route) => route.fulfill({
+    status: 200,
+    contentType: 'application/json',
+    body: JSON.stringify({
+      schema: 1,
+      avvisi: [{
+        id: 'prova-25',
+        titolo: 'Linea 25 sospesa per guasto',
+        testo: 'Tratto sospeso, usare la linea 27.',
+        url: 'https://example.test/avviso-25',
+        fonte: 'Test',
+        validFrom: '2026-10-01',
+        validTo: '2026-12-31',
+        gravita: 'alta',
+        verificato: true,
+        linee: ['25'],
+        fermate: ['10002']
+      }]
+    })
+  }));
+  await page.route('**/api/feed/**', (route) => route.fulfill({
+    status: 200,
+    contentType: 'application/json',
+    body: JSON.stringify({
+      items: [{
+        title: 'Deviazione linea 27 zona Casaralta',
+        link: 'https://t.me/TperInfoViabilita/777',
+        isoDate: '2026-10-27T10:00:00+00:00',
+        contentSnippet: 'Linea 27 deviata per lavori serali.',
+        sourceTitle: 'Telegram'
+      }]
+    })
+  }));
+  await page.goto('/?da=10002&a=4305&g=2026-11-28&o=09:00');
+  await expect(page.locator('.riepilogo')).toBeVisible({ timeout: 20000 });
+  const riepilogo = page.locator('.percorso-avvisi');
+  await expect(riepilogo).toContainText('Avviso grave · 25', { timeout: 15000 });
+  await expect(riepilogo).toContainText('Linea 25 sospesa per guasto');
+  await expect(riepilogo).toContainText('Tratto sospeso, usare la linea 27.');
+  await expect(riepilogo).toContainText('Deviazione · 27');
+  await expect(riepilogo).toContainText('Deviazione linea 27 zona Casaralta');
+  await expect(riepilogo).toContainText('Linea 27 deviata per lavori serali.');
+  const alternative = riepilogo.locator('.percorso-avviso-alt');
+  await expect(alternative.first()).toBeVisible();
+  await expect(alternative.first()).toContainText('Alternativa senza linea');
+
+  // Il dettaglio del viaggio ripete il badge sulla tratta coinvolta.
+  const consigliata = page.locator('.opzione-riga[aria-current="true"]');
+  await consigliata.click();
+  await expect(page.locator('.dettaglio')).toBeVisible();
+  const avvisoTratta = page.locator('.dettaglio .tratta-avviso.grave');
+  await expect(avvisoTratta).toContainText('Avviso grave');
+  await expect(avvisoTratta).toContainText('Linea 25 sospesa per guasto');
+  await expect(page.locator('.dettaglio .tratta-avviso.deviazione')).toContainText('Deviazione');
+  await expect(page.locator('.dettaglio .tratta-avviso.deviazione')).toContainText('Deviazione linea 27 zona Casaralta');
+  await expect(page.locator('.dettaglio .tratta-avviso-alt').first()).toBeVisible();
+});
+
+test('lo stato dei dati mostra età e Riprova in home, percorso e fermata', async ({ page }) => {
+  await senzaRete(page);
+  await page.goto('/');
+  await chiudiOnboarding(page);
+  const statoHome = page.locator('.contesto-ricerca .stato-dati-home');
+  await expect(statoHome).toContainText('Dati al');
+  await expect(statoHome).toContainText('dati non aggiornati');
+  const riprovaHome = statoHome.getByRole('button', { name: 'Riprova' });
+  await expect(riprovaHome).toBeVisible();
+  await riprovaHome.click();
+  await expect(page.locator('#riga-stato')).toContainText(/riprovato|offline/i);
+
+  // La pillola offline resta «Offline» ma è anche un tasto Riprova.
+  await page.context().setOffline(true);
+  await page.evaluate(() => window.dispatchEvent(new Event('offline')));
+  const pillola = page.locator('#pill-offline');
+  await expect(pillola).toHaveText('Offline');
+  await expect(pillola).toHaveAttribute('role', 'button');
+  await expect(statoHome).toContainText('Offline');
+  await expect(statoHome).toContainText('dati non aggiornati');
+  await pillola.click();
+  await expect(page.locator('#riga-stato')).toContainText(/offline/i);
+  await page.context().setOffline(false);
+  await page.evaluate(() => window.dispatchEvent(new Event('online')));
+  await expect(statoHome).not.toContainText('Offline');
+
+  // Fermata: età dell'ultimo dato e Riprova accanto ai passaggi.
+  await page.goto('/?fermata=10002');
+  await expect(page.locator('#vista-orari')).toBeVisible({ timeout: 20000 });
+  const fonte = page.locator('.fonte-riga.stato-dati-live');
+  await expect(fonte).toContainText('Ultimo dato:');
+  await expect(fonte).toContainText('Dati del');
+  await expect(fonte).toContainText('dati non aggiornati');
+  await expect(fonte.getByRole('button', { name: 'Riprova' })).toBeVisible();
 });
