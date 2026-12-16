@@ -3,8 +3,8 @@
 // Le richieste verso altri domini (mappa, relay degli orari live) non vengono intercettate:
 // gli orari in tempo reale non devono mai arrivare dalla cache.
 
-const CACHE_STATICA = 'muovi-bologna-static-v501';
-const CACHE_DATI = 'muovi-bologna-data-v501';
+const CACHE_STATICA = 'muovi-bologna-static-v502';
+const CACHE_DATI = 'muovi-bologna-data-v502';
 // Mappa: cache non versionata, così la zona salvata sopravvive agli aggiornamenti
 // dell'app. Non entra in pulisciCacheVecchie (che guarda solo i nomi -vN).
 const CACHE_MAPPA = 'muovi-bologna-mappa';
@@ -53,6 +53,8 @@ const ASSET_STATICI = [
   './ui/legale.css',
   './ui/changelog.js',
   './ui/changelog.css',
+  './ui/pannelli.js',
+  './ui/pannelli.css',
   './icons/icon-192.svg',
   './icons/icon-512.svg',
   './icons/marchio.svg',
@@ -331,6 +333,7 @@ self.addEventListener('fetch', (event) => {
     url.pathname.endsWith('/cookie.html') || url.pathname.endsWith('/note-legali.html') ||
     url.pathname.endsWith('/ui/legale.js') || url.pathname.endsWith('/ui/legale.css') ||
     url.pathname.endsWith('/ui/changelog.js') || url.pathname.endsWith('/ui/changelog.css') ||
+    url.pathname.endsWith('/ui/pannelli.js') || url.pathname.endsWith('/ui/pannelli.css') ||
     url.pathname.endsWith('/changelog.html');
   if (isApp) {
     event.respondWith(

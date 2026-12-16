@@ -8588,11 +8588,22 @@
     }
     pannello.setAttribute('aria-label', titolo);
     pannello.querySelector('h2').textContent = titolo;
-    pannello.querySelector('.impostazioni-corpo').innerHTML = contenuto;
+    if (contenuto !== undefined) pannello.querySelector('.impostazioni-corpo').innerHTML = contenuto;
     pannello.hidden = false;
     const chiudi = pannello.querySelector('button');
     if (chiudi) chiudi.focus();
     return pannello;
+  }
+
+  // I pannelli migrati a React usano lo stesso scheletro, ma il contenuto lo
+  // disegna il bundle ui/pannelli.js dentro .impostazioni-corpo.
+  function apriPannelloReattivo(id, titolo) {
+    const pannello = apriPannello(id, titolo);
+    const corpo = pannello.querySelector('.impostazioni-corpo');
+    if (window.Pannelli && window.Pannelli.smonta) window.Pannelli.smonta(corpo);
+    corpo.replaceChildren();
+    corpo.dataset.reattivo = '1';
+    return corpo;
   }
 
   // Un servizio è "online" solo se risponde con un HTTP valido **e** con il
@@ -8705,9 +8716,8 @@
     const hellobus = RELAY_WORKER + encodeURIComponent(
       'https://hellobuswsweb.tper.it/web-services/hellobus.asmx/QueryHellobus?fermata=100&linea=29&oraHHMM=' + hh + mm
     );
-    const pannello = apriPannello('pannello-stato-servizio', 'Stato del servizio',
-      '<p class="menu-nota-notifiche">Controllo in corso…</p>');
-    const corpo = pannello.querySelector('.impostazioni-corpo');
+    const corpo = apriPannelloReattivo('pannello-stato-servizio', 'Stato del servizio');
+    if (window.Pannelli) window.Pannelli.statoServizio(corpo, { caricamento: true });
     const voci = [
       { id: 'hellobus', nome: 'Orari in tempo reale (HelloBus)', url: hellobus, controllo: (t) => /TperHellobus:/i.test(t) },
       { id: 'tper', nome: 'Aggiornamenti TPER (BusOne)', url: 'https://proxy.busone.app/tper/gtfs-rt/trip-updates.json', feed: 'tper' },
@@ -8740,12 +8750,9 @@
           dettagli.push('nuovo tentativo tra ' + Math.ceil((corrente.prossimo - Date.now()) / 1000) + ' s');
         }
         if (esito.nota) dettagli.push(esito.nota);
-        return '<li><span class="spazio">' + esc(esito.nome) +
-          (dettagli.length ? '<small>' + esc(dettagli.join(' · ')) + '</small>' : '') + '</span>' +
-          '<span class="esito ' + classe + '">' + simbolo + esc(etichetta) + '</span></li>';
-      }).join('');
-      corpo.innerHTML = '<ul class="stato-servizio">' + righe + '</ul>' +
-        '<p class="menu-nota-notifiche">Se un servizio è offline restano orari programmati, percorsi e dati già salvati. Riprova più tardi: l\'app non inventa dati per riempire il vuoto.</p>';
+        return { id: esito.id, nome: esito.nome, classe, simbolo, etichetta, dettagli };
+      });
+      if (window.Pannelli) window.Pannelli.statoServizio(corpo, { voci: righe });
     });
   }
 
@@ -9446,47 +9453,9 @@
     aggiornaBadgeAvvisi().catch(() => {});
   }
 
-  const DOMANDE_FREQUENTI = [
-    ['L\'app è ufficiale TPER?', 'No: è un progetto indipendente che usa i dati aperti di TPER. Per comunicazioni ufficiali vale tper.it.'],
-    ['Come segnalo un problema?', 'Apri una segnalazione su GitHub (voce Contatti nel menu del browser) indicando linea, fermata e ora: senza account non possiamo risalire a te, quindi serve che la scriva tu.'],
-    ['Perché a volte il tempo reale non risponde?', 'Le previsioni dei bus arrivano da HelloBus, che non espone CORS: passiamo da un relay. Le posizioni GPS dei bus e i ritardi dei treni arrivano dai feed GTFS-RT pubblicati da BusOne. Se un servizio è giù restano gli orari programmati, senza ritardi o posizioni inventati.'],
-    ['I miei dati sono al sicuro?', 'Sì: preferiti, viaggi e impostazioni restano nel telefono. Non c\'è tracking, non c\'è analytics, non c\'è pubblicità.'],
-    ['Perché manca la linea che cerco?', 'Gli orari coprono il bacino bolognese. Le fermate di altri bacini (Ferrara, Ravenna) possono non avere orari programmati: lì si vede solo il tempo reale, quando disponibile.'],
-    ['Posso usarla offline?', 'Sì per fermate, orari e preferiti già scaricati. La mappa ha bisogno della rete, salvo le tessere già viste.'],
-    ['Come la installo?', 'Android: menu del browser → Installa app. iPhone: Condividi → Aggiungi alla schermata Home.'],
-    ['Come attivo le notifiche?', 'Menu → Notifiche. Su iPhone servono iOS 16.4 o successivo e l\'app aggiunta alla Home.'],
-    ['Come cambio lingua o dimensione del testo?', 'Menu → Impostazioni → Aspetto: lingua, dimensione, alto contrasto, caratteri leggibili.'],
-    ['Perché non ci sono scooter o taxi?', 'L\'app è nata per il trasporto pubblico di Bologna: aggiungere altri modi significherebbe dati che non possiamo verificare.']
-  ];
-
   function apriFaq() {
-    const voci = DOMANDE_FREQUENTI.map(([domanda, risposta]) =>
-      '<details><summary>' + esc(domanda) + '</summary><p class="menu-nota-notifiche">' + esc(risposta) + '</p></details>'
-    ).join('');
-    const pannello = apriPannello('pannello-faq', 'Domande frequenti',
-      '<input type="search" id="faq-cerca" placeholder="Cerca nelle domande" aria-label="Cerca nelle domande frequenti">' +
-      '<div id="faq-elenco">' + voci + '</div>' +
-      '<p class="menu-nota-notifiche" id="faq-vuoto" hidden>Nessun risultato.</p>');
-    const campo = pannello.querySelector('#faq-cerca');
-    const elenco = pannello.querySelector('#faq-elenco');
-    const vuoto = pannello.querySelector('#faq-vuoto');
-    if (!campo || !elenco) return;
-    // Filtro sul testo già in pagina: niente indici, niente richieste.
-    campo.addEventListener('input', () => {
-      const cerca = campo.value.trim().toLowerCase();
-      let visibili = 0;
-      elenco.querySelectorAll('details').forEach((voce, indice) => {
-        // Cerca nel testo mostrato (già nella lingua scelta) e anche nella
-        // domanda originale: una ricerca in inglese trova le voci tradotte.
-        const testo = ((voce.textContent || '') + ' ' +
-          (DOMANDE_FREQUENTI[indice] || []).join(' ')).toLowerCase();
-        const mostra = !cerca || testo.indexOf(cerca) !== -1;
-        voce.hidden = !mostra;
-        if (mostra) visibili += 1;
-      });
-      if (vuoto) vuoto.hidden = visibili > 0;
-    });
-    campo.focus();
+    const corpo = apriPannelloReattivo('pannello-faq', 'Domande frequenti');
+    if (window.Pannelli) window.Pannelli.faq(corpo);
   }
 
   /* ------------------------------------------------------------------ *
@@ -9496,28 +9465,20 @@
   // che leggiamo è esattamente quello che c'è in localStorage.
   function apriDatiPersonali() {
     const chiavi = Object.keys(window.localStorage).filter((k) => k.indexOf('tperzc_') === 0).sort();
-    const righe = chiavi.length
-      ? chiavi.map((k) => {
-        const valore = window.localStorage.getItem(k) || '';
-        return '<li><span class="spazio">' + esc(k) + '</span><span class="esito">' + valore.length + ' byte</span></li>';
-      }).join('')
-      : '<li><span class="spazio">' + (testoUI('Niente salvato', 'Nothing saved')) + '</span></li>';
-    const pannello = apriPannello('pannello-dati', 'I tuoi dati',
-      '<p class="menu-nota-notifiche">Queste sono tutte le chiavi che l\'app scrive nel tuo telefono: preferiti, viaggi, storico ritardi, impostazioni. Nessuna di queste è inviata a un server di terze parti, e l\'app non ha analytics né tracking.</p>' +
-      '<ul class="stato-servizio">' + righe + '</ul>' +
-      '<div class="dati-azioni">' +
-        '<button type="button" id="dati-esporta">Esporta (JSON)</button>' +
-        '<button type="button" class="pericolo" id="dati-cancella">Cancella tutto</button>' +
-      '</div>' +
-      '<p class="menu-nota-notifiche">La cancellazione toglie preferiti, viaggi e impostazioni da questo telefono: non si può annullare. Esporta prima, se ti servono.</p>');
-    const esporta = pannello.querySelector('#dati-esporta');
-    const cancella = pannello.querySelector('#dati-cancella');
-    if (esporta) esporta.addEventListener('click', scaricaBackup);
-    if (cancella) cancella.addEventListener('click', () => {
-      if (!window.confirm(testoUI('Cancellare tutti i dati salvati su questo telefono? Preferiti, viaggi e impostazioni non tornano.',
-        'Delete all data saved on this phone? Favourites, trips and settings cannot be recovered.'))) return;
-      chiavi.forEach((k) => window.localStorage.removeItem(k));
-      window.location.reload();
+    const corpo = apriPannelloReattivo('pannello-dati', 'I tuoi dati');
+    if (!window.Pannelli) return;
+    window.Pannelli.dati(corpo, {
+      chiavi: chiavi.map((k) => ({
+        nome: k,
+        byte: (window.localStorage.getItem(k) || '').length
+      })),
+      onEsporta: () => scaricaBackup(),
+      onCancella: () => {
+        if (!window.confirm(testoUI('Cancellare tutti i dati salvati su questo telefono? Preferiti, viaggi e impostazioni non tornano.',
+          'Delete all data saved on this phone? Favourites, trips and settings cannot be recovered.'))) return;
+        chiavi.forEach((k) => window.localStorage.removeItem(k));
+        window.location.reload();
+      }
     });
   }
 

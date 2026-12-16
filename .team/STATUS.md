@@ -64,5 +64,11 @@
   - Verifica: build ok; `npm test` 518/518; e2e changelog inglese 2/2 (desktop+telefono) e PWA 4/4.
   - Aperto: `legale.css` non è più caricato da nessuna pagina (resta su disco per `app playstore/scripts/sincronizza-web.js`).
 
+- Migrazione pannelli informativi a React + Vite + Tailwind v4 (16/12/2026, cache v502):
+  - Sorgenti in `src/pannelli/` (`main.jsx` con `window.Pannelli`, `StatoServizio.jsx`, `Faq.jsx`, `Dati.jsx`, `testo.js`) e `src/pannelli.css`; `vite.pannelli.config.mjs` come quarto passo di `npm run build:ui` produce `ui/pannelli.js` (353,3 kB / 92,6 kB gzip) e `ui/pannelli.css` (50,5 kB / 7,7 kB gzip).
+  - `app.js` non costruisce più HTML per Stato del servizio, FAQ e I tuoi dati: `apriPannelloReattivo` monta i componenti React dentro lo scheletro `.impostazioni` di `apriPannello`; FAQ e messaggi bilingui passano da `Lingua.traduci` solo in inglese. Rimossa `DOMANDE_FREQUENTI` da `app.js` (ora in `Faq.jsx`).
+  - `index.html`: link a `ui/pannelli.css` prima dello stile inline, script modulo `ui/pannelli.js`, rimosse le regole CSS legacy di `.stato-servizio`, `.dati-azioni` e dell'input di ricerca FAQ; `sw.js` precarica e mette in network-first `ui/pannelli.js` e `ui/pannelli.css`.
+  - Verifica: `npm run build:ui` ok; `npm test` 518/518; e2e mirati app 4/4 (desktop+telefono), inglese FAQ/dati/stato 2/2, accessibilità 6/6, PWA 4/4; controllo Chromium 390×844 chiaro/scuro/inglese sui tre pannelli senza overflow né errori JavaScript. `npm run minifica` (app.min.js 370.083 byte).
+
 ## Aperto
 - (nessuno)
