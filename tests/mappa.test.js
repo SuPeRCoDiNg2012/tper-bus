@@ -127,19 +127,19 @@ test('se l’etichetta piena non ci sta passa alla forma compatta', () => {
 });
 
 test('l’app usa il disposizione dei marker e i lati dell’etichetta', () => {
-  const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
+  const css = fs.readFileSync(path.join(__dirname, '..', 'src', 'app', 'app.css'), 'utf8');
   const app = fs.readFileSync(path.join(__dirname, '..', 'app.js'), 'utf8');
   assert.match(app, /Utilita\.disponiBus\(/);
   assert.match(app, /marker\.setOffset\(/);
-  assert.match(html, /\.bus-mappa-tag\[data-lato="destra"\]/);
-  assert.match(html, /\.bus-mappa-tag\[data-lato="sinistra"\]/);
-  assert.match(html, /\.bus-mappa-tag\[data-lato="sotto"\]/);
-  assert.match(html, /\.bus-mappa-tag\.compatta \.bus-mappa-dest\{display:none;\}/);
+  assert.match(css, /\.bus-mappa-tag\[data-lato="destra"\]/);
+  assert.match(css, /\.bus-mappa-tag\[data-lato="sinistra"\]/);
+  assert.match(css, /\.bus-mappa-tag\[data-lato="sotto"\]/);
+  assert.match(css, /\.bus-mappa-tag\.compatta \.bus-mappa-dest\{display:none;\}/);
 });
 
 test('i marker dei bus restano ancorati alla mappa durante lo zoom', () => {
-  const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
-  const regola = html.match(/\.bus-mappa\{([^}]*)\}/);
+  const css = fs.readFileSync(path.join(__dirname, '..', 'src', 'app', 'app.css'), 'utf8');
+  const regola = css.match(/\.bus-mappa\{([^}]*)\}/);
   assert.ok(regola, 'manca la regola .bus-mappa');
   assert.match(regola[1], /position:absolute/,
     'un marker position:relative scivola rispetto alla mappa quando cambia lo zoom');
@@ -149,9 +149,10 @@ test('i marker dei bus restano ancorati alla mappa durante lo zoom', () => {
 });
 
 test('i marker con GPS BusOne si distinguono da quelli stimati, senza sigla', () => {
+  const css = fs.readFileSync(path.join(__dirname, '..', 'src', 'app', 'app.css'), 'utf8');
   const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
-  assert.match(html, /\.bus-mappa\.gps \.bus-mappa-punto\{/);
+  assert.match(css, /\.bus-mappa\.gps \.bus-mappa-punto\{/);
   // Sul bus restano linea, minuti e direzione: la sigla GPS era testo in più.
-  assert.doesNotMatch(html, /\.bus-mappa-gps\{/);
+  assert.doesNotMatch(css, /\.bus-mappa-gps\{/);
   assert.match(html, /<script src="\.\/busone\.js" defer><\/script>/);
 });

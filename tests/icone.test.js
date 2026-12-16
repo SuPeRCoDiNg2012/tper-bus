@@ -65,8 +65,8 @@ test('il pin della mappa usa la variante piena Lucide', () => {
   assert.match(html, /fill="#fff"/);
 });
 
-test('index.html non contiene SVG a mano: li rende tutti icone.js', () => {
-  const html = fs.readFileSync(path.join(radice, 'index.html'), 'utf8');
+test('l’involucro dell’app non contiene SVG a mano: li rende tutti icone.js', () => {
+  const html = fs.readFileSync(path.join(radice, 'src', 'app', 'shell.html'), 'utf8');
   assert.doesNotMatch(html, /<svg/i);
   const segnaposto = [...html.matchAll(/data-icona="([^"]+)"/g)].map((m) => m[1]);
   assert.equal(segnaposto.length, 80);

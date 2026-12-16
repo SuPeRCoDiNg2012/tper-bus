@@ -79,3 +79,12 @@
   - `tests/icone.test.js`: la stella degli avvisi tenuti è ora verificata in `src/pannelli/ElencoAvvisi.jsx` (lucide-react) invece che in `app.js`.
   - `npm run build:ui` ok; `npm test` 518/518; e2e mirati: notizie/deviazioni/tenuti/badge 10/10 (desktop+telefono), inglese 2/2, interruzioni 2/2, smoke temporaneo Avvisi di servizio e Stato dell'app 2/2; `node --check app.js` ok; `npm run bump` v502 → v504.
   - Restano legacy involucro di `index.html` (markup statico, CSS inline) e logica/moduli di `app.js`; nessun pannello informativo costruisce più HTML in `app.js`. Suite e2e completa non rieseguita; modifiche non committate.
+
+- Migrazione involucro app a React + Vite (16/12/2026, cache v505):
+  - Nuovo blocco `src/app/`: `shell.html` (markup statico dell'app, 618 righe, tutti gli 80 segnaposto icona), `app.css` (CSS storico spostato dall'inline, 2034 righe), `main.jsx` che monta il markup con React in modo sincrono (`flushSync`) prima dei moduli defer.
+  - `vite.app.config.mjs` produce `ui/app.js` (251,3 kB / 75,3 kB gzip, IIFE classico) e `ui/app.css` (145,7 kB / 25,1 kB gzip), ultimo passo di `npm run build:ui`; nuovo script `npm run build:app`.
+  - `index.html` è ora una shell di ~50 righe: link a `ui/app.css`, `#radice-app`, `ui/app.js`, poi i moduli esistenti tra cui `app.min.js`.
+  - `sw.js`: precarica e serve in network-first `ui/app.js` e `ui/app.css`; cache v504 → v505.
+  - Test aggiornati: `icone.test.js` legge `src/app/shell.html`; `interfaccia.test.js` unisce `index.html` e `shell.html`; `mappa.test.js` legge le regole da `src/app/app.css` e gli script da `index.html`.
+  - Verifica: `npm run build:ui` ok; `npm test` 518/518; e2e mirati app 6/6 (desktop+telefono), PWA 4/4; controllo visivo Chromium 390×844 della home, layout invariato. Suite e2e completa non rieseguita; modifiche non committate.
+  - Resta in JS classico la logica di `app.js` e dei moduli di calcolo (nessuna pagina HTML legacy rimasta).

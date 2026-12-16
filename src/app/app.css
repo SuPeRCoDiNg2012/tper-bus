@@ -1,0 +1,2034 @@
+  /* ---------- Design tokens (shadcn/ui · new-york) ---------- */
+  /* Token di shadcn/ui: superfici, testo, bordi, primario (rosso del marchio),
+     anello di focus e raggio. Gli alias storici dell'app puntano qui, così
+     tutte le regole esistenti prendono la nuova tavolozza. */
+  :root{
+    --background:#FFFFFF;
+    --foreground:#09090B;       /* zinc-950, 19:1 su bianco */
+    --card:#FFFFFF;
+    --card-foreground:#09090B;
+    --popover:#FFFFFF;
+    --popover-foreground:#09090B;
+    --primary:#C1121F;          /* rosso del marchio, 5.9:1 con testo bianco */
+    --primary-foreground:#FFFFFF;
+    --secondary:#F4F4F5;        /* zinc-100 */
+    --secondary-foreground:#18181B;
+    --muted:#F4F4F5;
+    --muted-foreground:#71717A; /* zinc-500, 4.6:1 su bianco */
+    --accent:#F4F4F5;
+    --accent-foreground:#18181B;
+    --destructive:#DC2626;
+    --destructive-foreground:#FFFFFF;
+    --border:#E4E4E7;           /* zinc-200 */
+    --input:#E4E4E7;
+    --ring:#C1121F;
+    --radius:10px;              /* 0.625rem, come shadcn/ui */
+    --radius-sm:6px;
+    --radius-md:8px;
+    --radius-lg:10px;
+    --radius-xl:14px;
+    /* Alias storici, mappati sui token shadcn/ui. */
+    --rosso:var(--primary);
+    --testo:var(--foreground);
+    --testo-2:var(--muted-foreground);
+    --sup:var(--card);
+    --sup-2:var(--muted);
+    --campo:var(--muted);
+    --vetro:rgba(255,255,255,.94);
+    --rosso-testo:#C1121F;
+    --ok-testo:#1B5E20;
+    --attenzione-testo:#8A4B00;
+    --blu:#1A73E8;
+    --blu-alone:rgba(26,115,232,.16);
+    --avviso-info-sfondo:#EFF6FF;
+    --avviso-info-bordo:#BFDBFE;
+    --avviso-info-testo:#1E3A8A;
+    --avviso-info-ico:#2563EB;
+    --avviso-attenzione-sfondo:#FFFBEB;
+    --avviso-attenzione-bordo:#FDE68A;
+    --avviso-attenzione-testo:#78350F;
+    --avviso-attenzione-ico:#B45309;
+    --avviso-errore-sfondo:#FEF2F2;
+    --avviso-errore-bordo:#FECACA;
+    --avviso-errore-testo:#7F1D1D;
+    --avviso-errore-ico:#DC2626;
+    --bordo:var(--border);
+    --bordo-2:var(--input);
+    /* Scala tipografica unica: 11 / 13 / 16 / 20 / 28. */
+    --t-11:11px;
+    --t-13:13px;
+    --t-16:16px;
+    --t-20:20px;
+    --t-28:28px;
+    /* Spaziatura: numeri di Fibonacci. Ogni passo cresce di circa 1,618. */
+    --sp-1:3px;
+    --sp-2:5px;
+    --sp-3:8px;
+    --sp-4:13px;
+    --sp-5:21px;
+    --sp-6:34px;
+    /* Ombre shadcn/ui: shadow-sm per i comandi, shadow-lg per i pannelli. */
+    --ombra-1:0 1px 3px 0 rgba(0,0,0,.10), 0 1px 2px -1px rgba(0,0,0,.10);
+    --ombra-2:0 10px 15px -3px rgba(0,0,0,.10), 0 4px 6px -4px rgba(0,0,0,.10);
+    /* Scala dei raggi shadcn/ui: 6 / 8 / 10 / 14, più pillola e cerchio. */
+    --r-s:var(--radius-sm);
+    --r-m:var(--radius-md);
+    --r-l:var(--radius-lg);
+    --r-xl:var(--radius-xl);
+    --r-pill:999px;
+    --r-cerchio:50%;
+    --r-sheet:var(--radius-xl);
+    --r-card:var(--radius-xl);
+    --barra:56px;
+    --ease:cubic-bezier(.4,0,.2,1);
+    --font:'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif;
+    --mono:ui-monospace,SFMono-Regular,Menlo,monospace;
+    color-scheme:light;
+  }
+  /* Tema scuro: gli stessi token shadcn/ui in versione scura (zinc).
+     Il rosso del marchio resta sui riempimenti; per testo e anello serve
+     una variante chiara, altrimenti il contrasto scende sotto 4.5:1. */
+  :root[data-tema="scuro"]{
+    --background:#09090B;
+    --foreground:#FAFAFA;
+    --card:#18181B;
+    --card-foreground:#FAFAFA;
+    --popover:#18181B;
+    --popover-foreground:#FAFAFA;
+    --primary:#C1121F;
+    --primary-foreground:#FFFFFF;
+    --secondary:#27272A;
+    --secondary-foreground:#FAFAFA;
+    --muted:#27272A;
+    --muted-foreground:#A1A1AA;
+    --accent:#27272A;
+    --accent-foreground:#FAFAFA;
+    --destructive:#F87171;
+    --destructive-foreground:#09090B;
+    --border:#27272A;
+    --input:#3F3F46;
+    --ring:#FF7A80;
+    --vetro:rgba(9,9,11,.94);
+    --rosso-testo:#FF7A80;
+    --ok-testo:#7BD88F;
+    --attenzione-testo:#F0B45A;
+    --blu:#5AA7FF;
+    --blu-alone:rgba(90,167,255,.22);
+    --avviso-info-sfondo:#10233D;
+    --avviso-info-bordo:#24466F;
+    --avviso-info-testo:#CFE0F7;
+    --avviso-info-ico:#8FC2FF;
+    --avviso-attenzione-sfondo:#2A210F;
+    --avviso-attenzione-bordo:#5A4A1A;
+    --avviso-attenzione-testo:#F5D9A0;
+    --avviso-attenzione-ico:#F0B45A;
+    --avviso-errore-sfondo:#2A1113;
+    --avviso-errore-bordo:#5A2025;
+    --avviso-errore-testo:#FFC9CD;
+    --avviso-errore-ico:#FF7A80;
+    --ombra-1:0 1px 3px 0 rgba(0,0,0,.5), 0 1px 2px -1px rgba(0,0,0,.5);
+    --ombra-2:0 10px 15px -3px rgba(0,0,0,.55), 0 4px 6px -4px rgba(0,0,0,.55);
+    color-scheme:dark;
+  }
+  /* Stessa tavolozza scura quando il sistema è scuro e l'utente non ha ancora
+     scelto: senza questo si vedrebbe un lampo bianco prima che il JavaScript
+     legga la preferenza salvata. */
+  @media (prefers-color-scheme: dark){
+    :root:not([data-tema="chiaro"]){
+      --background:#09090B;
+      --foreground:#FAFAFA;
+      --card:#18181B;
+      --card-foreground:#FAFAFA;
+      --popover:#18181B;
+      --popover-foreground:#FAFAFA;
+      --primary:#C1121F;
+      --primary-foreground:#FFFFFF;
+      --secondary:#27272A;
+      --secondary-foreground:#FAFAFA;
+      --muted:#27272A;
+      --muted-foreground:#A1A1AA;
+      --accent:#27272A;
+      --accent-foreground:#FAFAFA;
+      --destructive:#F87171;
+      --destructive-foreground:#09090B;
+      --border:#27272A;
+      --input:#3F3F46;
+      --ring:#FF7A80;
+      --vetro:rgba(9,9,11,.94);
+      --rosso-testo:#FF7A80;
+      --ok-testo:#7BD88F;
+      --attenzione-testo:#F0B45A;
+      --blu:#5AA7FF;
+      --blu-alone:rgba(90,167,255,.22);
+      --avviso-info-sfondo:#10233D;
+      --avviso-info-bordo:#24466F;
+      --avviso-info-testo:#CFE0F7;
+      --avviso-info-ico:#8FC2FF;
+      --avviso-attenzione-sfondo:#2A210F;
+      --avviso-attenzione-bordo:#5A4A1A;
+      --avviso-attenzione-testo:#F5D9A0;
+      --avviso-attenzione-ico:#F0B45A;
+      --avviso-errore-sfondo:#2A1113;
+      --avviso-errore-bordo:#5A2025;
+      --avviso-errore-testo:#FFC9CD;
+      --avviso-errore-ico:#FF7A80;
+      --ombra-1:0 1px 3px 0 rgba(0,0,0,.5), 0 1px 2px -1px rgba(0,0,0,.5);
+      --ombra-2:0 10px 15px -3px rgba(0,0,0,.55), 0 4px 6px -4px rgba(0,0,0,.55);
+      color-scheme:dark;
+    }
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
+  html,body{height:100%;margin:0;overflow:hidden;background:var(--sup);color:var(--testo);font-family:var(--font);-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility;}
+  body{font-size:13px;line-height:1.5;}
+  button,input,select,textarea{font-family:inherit;}
+  /* Ogni comando risponde con una transizione breve, non con uno scatto: la
+     curva è la stessa del resto dell'app (--ease, lenta all'inizio e alla fine). */
+  button,select,input,textarea{transition:background-color .2s var(--ease),color .2s var(--ease),border-color .2s var(--ease),box-shadow .2s var(--ease),transform .18s var(--ease);}
+  h1,h2,h3{text-wrap:balance;}
+  ::selection{background:var(--rosso);color:#fff;}
+  svg{display:block;}
+  [hidden]{display:none !important;}
+  :focus-visible{outline:2px solid var(--rosso-testo);outline-offset:2px;}
+
+  /* ---------- Mappa ---------- */
+  #mappa{position:fixed;inset:0;background:var(--campo);z-index:0;}
+  #mappa.senza-mappa{display:flex;align-items:center;justify-content:center;background:var(--campo);}
+  #mappa.senza-mappa p{font-size:13px;color:var(--testo-2);background:var(--sup);border:1px solid var(--bordo);padding:12px 16px;border-radius:var(--r-card);max-width:280px;text-align:center;}
+  /* Attribuzione e comandi stanno appoggiati al bordo del pannello: seguono
+     --h-sheet, che si aggiorna nello stesso frame del pannello. */
+  .maplibregl-ctrl-bottom-left{bottom:calc(var(--h-sheet,168px) + 6px);z-index:900;transition:bottom .34s var(--ease),opacity .16s var(--ease);}
+  body.pannello-animato .maplibregl-ctrl-bottom-left{transition:bottom .34s var(--ease),opacity .16s var(--ease);}
+  body:not(.pannello-animato) .maplibregl-ctrl-bottom-left{transition:opacity .16s var(--ease);}
+  body.pannello-alto .maplibregl-ctrl-bottom-left{opacity:0;pointer-events:none;}
+  body.in-navigazione .maplibregl-ctrl-bottom-left{opacity:0;pointer-events:none;}
+  /* L'attribuzione è obbligatoria e deve restare leggibile: 12px su una
+     superficie bianca, non 10px grigio su una mappa colorata. */
+  .maplibregl-ctrl-attrib{font-size:11px !important;line-height:1.25;padding:2px 6px !important;background:rgba(255,255,255,.82) !important;border:0;border-radius:var(--r-s);color:var(--testo-2);max-width:230px;}
+
+  .maplibregl-ctrl-attrib-inner{white-space:normal !important;color:var(--testo-2) !important;}
+  /* Il testo resta sempre visibile: il pulsante "i" lo copriva e lo
+     attribuzione deve stare sotto gli occhi, non dietro un tocco. */
+  .maplibregl-ctrl-attrib-button{display:none !important;}
+  .maplibregl-ctrl-attrib.maplibregl-compact .maplibregl-ctrl-attrib-inner{display:block !important;}
+  .maplibregl-ctrl-attrib a{color:var(--testo-2) !important;text-decoration:none;}
+  .pin-mappa{cursor:pointer;}
+  .pin-mappa.scelta{cursor:default;pointer-events:none;}
+  .pin-mappa svg{filter:drop-shadow(0 1px 2px rgba(0,0,0,.25));transition:transform .15s var(--ease);}
+  .pin-mappa:active svg{transform:scale(.95);}
+
+  /* ---------- Top bar ---------- */
+  /* Niente banda bianca: i comandi galleggiano sopra la mappa. */
+  .barra{position:fixed;top:0;left:0;right:0;height:calc(var(--barra) + env(safe-area-inset-top,0px));padding:env(safe-area-inset-top,0px) 10px 0;display:flex;align-items:center;gap:8px;z-index:1000;pointer-events:none;}
+  .barra > *{pointer-events:auto;}
+  /* Un tasto solo a sinistra: in home è l'avatar che apre il menu, con un
+     percorso o una fermata è la freccia. Solo allora il menu compare anche
+     a destra, così non resta senza comando. */
+  #btn-menu-destra{display:none;}
+  .barra.torna #btn-menu-destra{display:flex;}
+  /* Con il percorso aperto la barra dice ancora dove si sta andando, anche
+     quando il pannello è abbassato; il tocco lo riapre. */
+  .barra-percorso{flex:0 1 auto;min-width:0;max-width:min(260px,42vw);height:36px;padding:0 12px;border:0;border-radius:var(--r-pill);background:var(--vetro);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);box-shadow:var(--ombra-1);display:flex;align-items:center;gap:5px;font:650 13px/1 system-ui,sans-serif;color:var(--testo);white-space:nowrap;overflow:hidden;cursor:pointer;}
+  .barra-percorso span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+  .barra-percorso:active{background:var(--campo);}
+  .icona{width:44px;height:44px;border:0;background:transparent;border-radius:var(--r-l);display:flex;align-items:center;justify-content:center;cursor:pointer;color:var(--testo);}
+  .barra .icona{background:var(--vetro);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);box-shadow:var(--ombra-1);}
+  .icona:active{background:var(--campo);}
+
+  /* ---------- Movimento (gesti di animate-ui.com) ---------- */
+  /*animate-ui anima le icone Lucide con Motion: qui gli stessi gesti sono
+     keyframes CSS, così restano zero dipendenze e zero bundler. Il trigger è
+     l'hover o la pressione del comando che contiene l'icona; il JS aggiunge
+     `.ingresso` quando una schermata va composta a cascata. */
+  .lucide,.icona > svg,.mappa-btn > svg,.ico-indietro path{transition:transform .3s var(--ease),opacity .18s var(--ease);}
+  @media (hover:hover) and (pointer:fine){
+    button:hover > svg,button:hover > .lucide,summary:hover .lucide{transform:translateY(-1px) scale(1.06);}
+    button:hover > .ico-indietro{transform:translateX(-2px);}
+    button:hover .lucide-arrow-up-down{transform:rotate(180deg) scale(1.04);}
+    button:hover .lucide-chevron-down{transform:translateY(2px);}
+    button:hover .lucide-chevron-right,button:hover .lucide-arrow-right{transform:translateX(3px);}
+    button:hover .lucide-plus{transform:rotate(90deg);}
+    button:hover .lucide-x{transform:rotate(90deg);}
+    button:hover .lucide-pencil{animation:ic-balla .5s var(--ease);}
+    button:hover .lucide-bell,button:hover .lucide-bell-off{animation:ic-suona .8s var(--ease);}
+    button:hover .lucide-refresh-cw:not(.gira){animation:ic-ruota .7s var(--ease);}
+    button:hover .lucide-bus-front,button:hover .lucide-train-front{animation:ic-balla .55s var(--ease);}
+    button:hover .lucide-map-pin,button:hover .lucide-map-pin-pieno{animation:ic-salta .55s var(--ease);}
+    button:hover .lucide-triangle-alert{animation:ic-balla .5s var(--ease);}
+    button:hover .lucide-clock{animation:ic-batti .55s var(--ease);}
+    button:hover .lucide-crosshair,button:hover .lucide-locate-fixed{animation:ic-batti .65s var(--ease);}
+    button:hover .lucide-navigation{animation:ic-scatta .5s var(--ease);}
+    button:hover .lucide-house,button:hover .lucide-briefcase,button:hover .lucide-credit-card{animation:ic-entra .4s var(--ease);}
+    /* pattern «path»: il tratto si ridisegna da capo. */
+    button:hover .lucide-info path,button:hover .lucide-triangle-alert path{stroke-dasharray:1;animation:ic-disegna .8s var(--ease);}
+    .voce:hover .lucide-plus{transform:rotate(90deg);}
+    .voce:hover .lucide-chevron-right,.arrivo-item:hover .lucide-chevron-right{transform:translateX(3px);}
+    .avviso:hover .lucide-triangle-alert,.box:hover .lucide-info{animation:ic-balla .5s var(--ease);}
+    #btn-geo:hover > svg{animation:ic-batti .7s var(--ease);}
+  }
+  button:active > svg,button:active > .lucide{transform:scale(.88);}
+  /* Pressione dei comandi: stessa molla delle icone, non un ease. */
+  .btn,.voce,.arrivo-item,.opzione,.b-conviene{transition:transform .18s var(--ease),background-color .18s var(--ease),border-color .18s var(--ease),box-shadow .18s var(--ease);}
+  .btn:active,.voce:active,.opzione:active{transform:scale(.98);}
+
+  @keyframes ic-suona{0%{transform:rotate(0);}14%{transform:rotate(13deg);}32%{transform:rotate(-10deg);}50%{transform:rotate(7deg);}70%{transform:rotate(-4deg);}86%{transform:rotate(2deg);}100%{transform:rotate(0);}}
+  @keyframes ic-ruota{from{transform:rotate(0);}to{transform:rotate(360deg);}}
+  @keyframes ic-balla{0%,100%{transform:rotate(0);}25%{transform:rotate(-7deg) translateY(-1px);}60%{transform:rotate(6deg);}}
+  @keyframes ic-salta{0%{transform:translateY(0);}35%{transform:translateY(-3.5px);}65%{transform:translateY(1px);}100%{transform:translateY(0);}}
+  @keyframes ic-scatta{0%{transform:translate(0,0) rotate(0);}45%{transform:translate(2px,-2px) rotate(-6deg);}100%{transform:translate(0,0) rotate(0);}}
+  @keyframes ic-batti{0%,100%{transform:scale(1);}42%{transform:scale(1.18);}}
+  @keyframes ic-disegna{from{stroke-dashoffset:1;}to{stroke-dashoffset:0;}}
+  @keyframes ic-entra{from{opacity:0;transform:scale(.8);}to{opacity:1;transform:scale(1);}}
+  @keyframes icona-punto{0%,100%{transform:scale(1);}45%{transform:scale(1.18);}}
+
+  /* Comparsa delle schermate e delle liste: una riga alla volta, 40 ms di
+     scarto. Solo quando il JS mette `.ingresso`: il polling live non la ripete. */
+  @keyframes riga-entra{from{opacity:0;transform:translateY(7px);}to{opacity:1;transform:none;}}
+  .ingresso > *{animation:riga-entra .4s var(--ease) both;}
+  .ingresso > *:nth-child(2){animation-delay:.04s;}
+  .ingresso > *:nth-child(3){animation-delay:.08s;}
+  .ingresso > *:nth-child(4){animation-delay:.12s;}
+  .ingresso > *:nth-child(5){animation-delay:.16s;}
+  .ingresso > *:nth-child(6){animation-delay:.2s;}
+  .ingresso > *:nth-child(n+7){animation-delay:.24s;}
+
+  /* Le righe degli arrivi e i badge delle linee entrano uno alla volta. */
+  .ingresso .lista-arrivi > li:nth-child(-n+12){animation:riga-entra .34s var(--ease) both;}
+  .ingresso .lista-arrivi > li:nth-child(2){animation-delay:.035s;}
+  .ingresso .lista-arrivi > li:nth-child(3){animation-delay:.07s;}
+  .ingresso .lista-arrivi > li:nth-child(4){animation-delay:.105s;}
+  .ingresso .lista-arrivi > li:nth-child(5){animation-delay:.14s;}
+  .ingresso .lista-arrivi > li:nth-child(6){animation-delay:.175s;}
+  .ingresso .lista-arrivi > li:nth-child(7){animation-delay:.21s;}
+  .ingresso .lista-arrivi > li:nth-child(8){animation-delay:.245s;}
+  .ingresso .lista-arrivi > li:nth-child(n+9){animation-delay:.28s;}
+  .ingresso .riep-linee .linea{animation:badge-in .3s var(--ease) both;}
+  .ingresso .riep-linee .linea:nth-child(2){animation-delay:.04s;}
+  .ingresso .riep-linee .linea:nth-child(3){animation-delay:.08s;}
+  .ingresso .riep-linee .linea:nth-child(n+4){animation-delay:.12s;}
+  @keyframes badge-in{from{opacity:0;transform:scale(.82);}to{opacity:1;transform:scale(1);}}
+
+  @media (prefers-reduced-motion: reduce){
+    .lucide,.icona > svg,.mappa-btn > svg,.ico-indietro path{transition:none !important;animation:none !important;}
+    button:hover > svg,button:hover > .lucide,button:active > svg,button:active > .lucide{transform:none !important;}
+    .ingresso > *,.ingresso .lista-arrivi > li,.ingresso .riep-linee .linea{animation:none !important;}
+    .btn,.voce,.arrivo-item,.opzione{transition:none !important;}
+    button,select,input,textarea{transition:none !important;}
+  }
+  /* La barra è un contenitore trasparente: lo spazio vuoto non deve rubare
+     i tocchi alla mappa. */
+  .barra .spazio{flex:1;pointer-events:none;}
+  #btn-menu[aria-expanded="true"],#btn-menu-destra[aria-expanded="true"]{background:var(--campo);}
+  .pill-offline{font-size:11px;font-weight:600;color:var(--testo-2);background:var(--campo);border-radius:var(--r-pill);padding:4px 10px;}
+
+  /* Zona tariffaria al centro della mappa: una pillola sotto la barra, così
+     non serve colorare tutto lo schermo per sapere dove si è. */
+  /* Chip meteo e zona stanno nello stesso angolo, in fila: il meteo non deve
+     coprire la zona né finire sotto i comandi della mappa. */
+  .mappa-alto-sinistra{position:fixed;top:calc(var(--barra) + env(safe-area-inset-top,0px) + 8px);left:12px;z-index:900;display:flex;align-items:center;gap:8px;max-width:calc(100% - 96px);}
+  .zona-indicatore{position:fixed;top:calc(var(--barra) + env(safe-area-inset-top,0px) + 8px);left:12px;z-index:900;display:inline-flex;align-items:center;gap:8px;max-width:calc(100% - 24px);min-height:32px;padding:0 12px;border:0;border-radius:var(--r-pill);background:var(--vetro);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);box-shadow:var(--ombra-1);font:600 var(--t-11)/1 var(--font);color:var(--testo);cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .mappa-alto-sinistra .zona-indicatore{position:relative;top:auto;left:auto;z-index:auto;max-width:100%;flex:0 1 auto;}
+  .meteo-chip{display:inline-flex;align-items:center;gap:5px;flex:0 0 auto;min-height:32px;padding:0 10px;border-radius:var(--r-pill);background:var(--vetro);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);box-shadow:var(--ombra-1);font:700 13px/1 system-ui,sans-serif;color:var(--testo);}
+  .meteo-chip .meteo-icona{display:inline-flex;align-items:center;justify-content:center;line-height:0;color:var(--testo-2);}
+  .meteo-chip .meteo-temp{font-variant-numeric:tabular-nums;}
+  .zona-indicatore:active{background:var(--campo);}
+  .zona-indicatore .zona-nome{font-weight:700;}
+  .zona-indicatore .zona-prezzo{padding-left:8px;border-left:1px solid var(--bordo-2);font-weight:600;color:var(--testo-2);}
+  .zona-punto{width:8px;height:8px;border-radius:var(--r-cerchio);background:var(--rosso-testo);flex:0 0 auto;}
+  .zona-indicatore.extra .zona-punto{background:var(--testo-2);}
+
+  /* Pulsante mappa: inquadra il percorso */
+  .mappa-btn{position:fixed;right:12px;z-index:900;width:44px;height:44px;border:0;border-radius:var(--r-l);background:var(--sup);box-shadow:var(--ombra-1);display:flex;align-items:center;justify-content:center;color:var(--testo);cursor:pointer;bottom:calc(var(--h-sheet,168px) + 12px);}
+
+  /* ---------- Mini-card fermata ---------- */
+  .mini{position:fixed;left:12px;right:12px;bottom:calc(var(--h-sheet,168px) + 12px);max-width:520px;margin:0 auto;z-index:950;background:var(--sup);border-radius:var(--r-card);box-shadow:var(--ombra-1);padding:var(--sp-4) var(--sp-5);animation:mini-in .18s var(--ease);}
+  @keyframes mini-in{from{opacity:0;transform:scale(.96);}to{opacity:1;transform:scale(1);}}
+  .mini-nome{font-size:16px;font-weight:600;letter-spacing:-.2px;margin:0 0 2px;padding-right:36px;}
+  .mini-meta{font-size:13px;color:var(--testo-2);margin:0 0 12px;}
+  /* Tre etichette lunghe non stanno in una riga sola su un telefono stretto:
+     l'azione principale occupa la riga, le due secondarie si dividono la
+     successiva. */
+  .mini-azioni{display:flex;flex-wrap:wrap;gap:8px;}
+  .mini-azioni .btn{flex:1 1 0;min-width:0;padding:0 10px;}
+  .mini-azioni .btn-primario{flex:1 1 100%;}
+  .mini-chiudi{position:absolute;top:8px;right:8px;}
+
+  /* ---------- Pulsanti ---------- */
+  /* Un pulsante non si restringe mai sotto la sua etichetta: prima si
+     accavallavano parole e icone nelle righe strette (installazione, fermata). */
+  .btn{display:inline-flex;align-items:center;justify-content:center;gap:5px;flex:0 0 auto;min-height:44px;border-radius:var(--r-pill);border:1px solid transparent;padding:0 18px;font-size:13px;font-weight:600;letter-spacing:-.1px;white-space:nowrap;cursor:pointer;background:var(--campo);color:var(--testo);transition:background .15s;}
+  .btn > svg{flex:0 0 auto;}
+  .btn-primario{background:var(--rosso);color:#fff;}
+  .btn-primario:active{background:#9E0E19;}
+  .btn-tenue{background:var(--campo);color:var(--testo);}
+  .btn-tenue:active{background:var(--campo);}
+  .link{border:0;background:transparent;padding:0 4px;min-height:44px;font-size:13px;font-weight:600;color:var(--testo);cursor:pointer;text-decoration:underline;text-underline-offset:3px;}
+
+  /* ---------- Bottom sheet ---------- */
+  .sheet{position:fixed;left:0;right:0;bottom:0;height:90dvh;max-width:560px;margin:0 auto;background:var(--sup);border-radius:var(--r-sheet) var(--r-sheet) 0 0;box-shadow:var(--ombra-2);z-index:1100;display:flex;flex-direction:column;will-change:auto;transform:translateY(200px);}
+  .sheet.trascinando{will-change:transform;}
+  .grab{position:relative;padding:10px 0 2px;display:flex;justify-content:center;cursor:grab;flex:0 0 auto;touch-action:none;}
+  .grab::before{content:"";position:absolute;left:0;right:0;top:-14px;bottom:-14px;}
+  .grab span{width:40px;height:5px;border-radius:var(--r-s);background:var(--bordo-2);}
+  .sheet.trascinando{cursor:grabbing;}
+  .sheet.trascinando .grab{cursor:grabbing;}
+  .sheet-corpo{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:var(--sp-2) var(--sp-5) calc(var(--sp-6) + env(safe-area-inset-bottom,0px));overscroll-behavior:contain;touch-action:pan-y;scrollbar-width:none;}
+  .sheet-corpo::-webkit-scrollbar{display:none;}
+  /* In home la scheda è fissa a un quarto dello schermo: niente maniglia,
+     niente trascinamento, solo l'elenco scorrevole. */
+  .sheet[data-contesto="ricerca"] .grab{display:none;}
+  .sheet[data-contesto="ricerca"] .sheet-corpo{padding-top:var(--sp-4);}
+  .vista{display:flex;flex-direction:column;gap:var(--sp-4);}
+
+  /* Barra delle viste: Percorso, Orari e Linea restano sempre nello stesso
+     posto. Un tasto è attivo solo se la sua vista ha qualcosa da mostrare. */
+
+  /* Riepilogo fisso: resta in alto mentre si scorre il percorso. Compare solo
+     quando il titolo grande esce dal bordo, così non lo ripete. */
+  .riep-fisso{position:sticky;top:-8px;z-index:6;display:flex;align-items:center;gap:var(--sp-3);margin:0 calc(-1 * var(--sp-5)) var(--sp-1);padding:var(--sp-3) var(--sp-5);background:var(--sup);border-bottom:1px solid var(--bordo);opacity:0;transform:translateY(-4px);pointer-events:none;transition:opacity .18s var(--ease),transform .18s var(--ease);}
+  .riep-fisso.visibile{opacity:1;transform:none;}
+  .riep-fisso b{font-size:var(--t-16);font-weight:700;letter-spacing:-.2px;font-variant-numeric:tabular-nums;}
+  .riep-fisso span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:var(--t-13);color:var(--testo-2);}
+
+  /* Ultimi viaggi in home: una riga per tratta, con le linee usate. */
+  .viaggi-rapidi{display:flex;flex-direction:column;gap:var(--sp-1);margin:0 0 var(--sp-2);}
+  .viaggio-riga{position:relative;}
+  .viaggio-rapido{display:flex;flex-direction:column;align-items:stretch;gap:3px;width:100%;min-height:48px;padding:var(--sp-2) 44px var(--sp-2) var(--sp-3);border:1px solid var(--bordo);border-radius:var(--r-m);background:var(--sup);text-align:left;cursor:pointer;}
+  .viaggio-rimuovi{position:absolute;top:7px;right:6px;display:flex;align-items:center;justify-content:center;width:34px;height:34px;padding:0;border:0;border-radius:var(--r-cerchio);background:transparent;color:var(--testo-2);cursor:pointer;}
+  .viaggio-rimuovi:active{background:var(--campo);}
+  .viaggio-riga.con-ritorno .viaggio-rapido{padding-right:78px;}
+  .viaggio-ritorno{position:absolute;top:7px;right:40px;display:flex;align-items:center;justify-content:center;width:34px;height:34px;padding:0;border:0;border-radius:var(--r-cerchio);background:transparent;color:var(--rosso-testo);cursor:pointer;}
+  .viaggio-ritorno:active{background:var(--campo);}
+  .viaggi-tutti{margin:-4px 0 12px;padding:0;border:0;background:transparent;color:var(--rosso-testo);font:inherit;font-size:13px;font-weight:700;cursor:pointer;}
+  .viaggio-rapido .vr-tratta{font-size:var(--t-13);font-weight:600;line-height:1.25;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;}
+  .viaggio-rapido .vr-piede{display:flex;align-items:center;justify-content:space-between;gap:var(--sp-3);min-width:0;}
+  .viaggio-rapido .vr-meta{font-size:var(--t-13);color:var(--testo-2);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+  .viaggio-rapido .vr-linee{display:flex;gap:3px;flex:0 0 auto;}
+  .viaggio-rapido .vr-linea{display:inline-flex;align-items:center;justify-content:center;min-width:22px;height:22px;padding:0 5px;border-radius:var(--r-s);background:var(--campo);font-size:var(--t-11);font-weight:700;}
+
+  /* Legenda dei pin, dentro il gruppo dei comandi della mappa. */
+  .legenda-pin{display:flex;flex-direction:column;gap:var(--sp-3);padding:var(--sp-3) var(--sp-4);border-top:1px solid var(--bordo);background:var(--vetro);font-size:var(--t-11);color:var(--testo);}
+  .legenda-pin[hidden]{display:none;}
+  .legenda-pin span{display:flex;align-items:center;gap:8px;}
+  .legenda-pin i{width:12px;height:12px;border-radius:var(--r-cerchio);flex:0 0 auto;box-sizing:border-box;}
+  .legenda-pin i.bus{background:#fff;border:2px solid #1A1A1A;}
+  .legenda-pin i.treno{background:#1A1A1A;border:2px solid #fff;}
+  .legenda-pin i.scelta{background:#C1121F;border:2px solid #fff;box-shadow:0 0 0 1px #C1121F;}
+  .legenda-pin i.utente{background:var(--blu);border:2px solid #fff;}
+
+  /* ---------- Vista linea ---------- */
+  .linea-testa{display:flex;align-items:flex-start;justify-content:space-between;gap:13px;padding:2px 2px 0;}
+  .linea-nome{display:flex;align-items:center;gap:8px;margin:0;font-size:var(--t-20);line-height:1.15;letter-spacing:-.4px;font-weight:650;}
+  .linea-pos{margin:3px 0 0;font-size:13px;color:var(--testo-2);}
+  .linea-live{display:flex;align-items:center;gap:var(--sp-2);margin:0 2px;padding:var(--sp-3);border:1px solid var(--bordo);border-radius:var(--r-m);background:var(--campo);font-size:13px;line-height:1.4;}
+  .linea-direzione{display:flex;flex-direction:column;gap:3px;margin:2px 0 2px;}
+  .linea-direzione-eti{font-size:11px;font-weight:500;color:var(--testo-2);line-height:1.2;}
+  .linea-direzione select{width:100%;appearance:none;-webkit-appearance:none;border:1px solid var(--bordo);border-radius:var(--r-m);background:var(--sup);color:var(--testo);font:inherit;font-size:16px;font-weight:500;letter-spacing:-.1px;padding:12px 40px 12px 14px;min-height:48px;cursor:pointer;background-image:linear-gradient(45deg,transparent 50%,var(--testo-2) 50%),linear-gradient(135deg,var(--testo-2) 50%,transparent 50%);background-position:calc(100% - 18px) 54%,calc(100% - 13px) 54%;background-size:5px 5px,5px 5px;background-repeat:no-repeat;text-overflow:ellipsis;}
+  .linea-direzione select:focus-visible{outline:2px solid var(--rosso-testo);outline-offset:2px;}
+  .linea-direzione-sola{margin:0;font-size:13px;font-weight:500;color:var(--testo-2);}
+  .linea-fermate{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:2px;}
+  .linea-fermate li{position:relative;padding-left:24px;}
+  .linea-fermate li::before{content:"";position:absolute;left:5px;top:0;bottom:0;width:2px;background:var(--bordo);}
+  .linea-fermate li:first-child::before{top:50%;}
+  .linea-fermate li:last-child::before{bottom:50%;}
+  .linea-fermate li::after{content:"";position:absolute;left:1px;top:50%;width:8px;height:8px;margin-top:-4px;border-radius:var(--r-cerchio);background:var(--sup);border:2px solid var(--rosso-testo);box-sizing:border-box;}
+  .linea-fermate li.capolinea::after{background:var(--rosso);}
+  .linea-fermate li.corrente::after{background:var(--rosso);box-shadow:0 0 0 3px rgba(193,18,31,.16);}
+  .linea-fermate li.corrente .linea-stop{font-weight:700;color:var(--rosso-testo);}
+  .linea-fermata{display:flex;align-items:center;width:100%;min-height:44px;padding:6px 4px;border:0;background:none;text-align:left;cursor:pointer;border-radius:var(--r-m);}
+  .linea-fermata:active{background:var(--sup);}
+  .linea-testo{display:flex;flex-direction:column;gap:1px;min-width:0;}
+  .linea-stop{font-size:13px;font-weight:500;line-height:1.25;}
+  .linea-meta{font-size:11px;color:var(--testo-2);}
+  .log-azioni{display:flex;gap:13px;align-items:center;}
+  .ultima-corsa{color:var(--rosso-testo);font-weight:600;}
+  .riga-stato{margin:0;padding:0 16px calc(8px + env(safe-area-inset-bottom,0px));font-size:13px;color:var(--testo-2);flex:0 0 auto;}
+  .riga-stato:not([hidden]){padding-top:4px;}
+  /* Proposta del push: arriva quando una fermata torna utile davvero, sopra
+     il pannello, e si chiude con «Non ora» senza tornare. */
+  .proposta-push{position:fixed;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom,0px));z-index:1150;
+    background:var(--sup-1,var(--sup-2));border:1px solid var(--bordo);border-radius:var(--r-l);padding:12px 14px;
+    box-shadow:var(--ombra-1);}
+  .proposta-push p{margin:0 0 10px;font-size:13px;line-height:1.45;color:var(--testo);}
+  .proposta-push .proposta-azioni{display:flex;gap:8px;align-items:center;}
+  .proposta-push .proposta-ok{flex:1;border:0;border-radius:var(--r-m);background:#C1121F;color:#fff;font:inherit;
+    font-size:13px;font-weight:600;padding:10px 12px;cursor:pointer;}
+  .proposta-push .proposta-no{background:none;border:0;color:var(--testo-2);font:inherit;font-size:13px;
+    padding:10px 6px;cursor:pointer;text-decoration:underline;}
+
+  /* ---------- Ricerca (dentro il pannello) ---------- */
+  /* Partenza e destinazione sono un blocco unico, come in un'app di mappe:
+     due righe separate da una linea sottile, non due testi sciolti. */
+  .campi{display:flex;flex-direction:column;gap:0;border:1px solid var(--bordo);border-radius:var(--r-l);padding:2px 12px;background:var(--sup);}
+  .campo-riga{display:flex;align-items:center;gap:8px;min-height:48px;}
+  .campo-riga + .campo-riga{border-top:1px solid var(--bordo);}
+  .campo-quando{padding:0;}
+  .pallino{width:9px;height:9px;border-radius:var(--r-cerchio);flex:0 0 auto;}
+  .pallino-p{background:var(--rosso-testo);}
+  .pallino-d{background:var(--testo);}
+  .campo{flex:1;min-width:0;display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:1px;border:0;background:transparent;text-align:left;padding:6px 0;cursor:pointer;min-height:44px;}
+  .campo .eti{font-size:11px;font-weight:500;color:var(--testo-2);line-height:1.2;}
+  .campo .val{font-size:16px;font-weight:500;letter-spacing:-.1px;color:var(--testo);line-height:1.3;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+  .campo .val.vuoto{color:var(--testo-2);font-weight:400;}
+  .riga-quando{display:flex;align-items:center;gap:8px;}
+  .quando-btn{flex:1;min-height:44px;border:0;background:transparent;display:flex;align-items:center;gap:8px;font-size:13px;font-weight:600;color:var(--testo);cursor:pointer;padding:0;text-align:left;}
+  .quando-btn svg{color:var(--testo-2);}
+  .quando-pannello{display:flex;flex-direction:column;gap:8px;padding:4px 0 2px;}
+  .quando-campi{display:flex;gap:8px;}
+  .quando-campi input{flex:1;min-width:0;border:1px solid var(--bordo-2);background:var(--sup);border-radius:var(--r-m);padding:10px 12px;font:inherit;font-size:13px;color:var(--testo);}
+  .quando-campi input::-webkit-calendar-picker-indicator{opacity:.5;}
+  .segmento{display:flex;background:var(--campo);border-radius:var(--r-m);padding:3px;gap:3px;}
+  .segmento button{flex:1;min-height:44px;border:0;background:transparent;border-radius:var(--r-s);font-size:13px;font-weight:600;color:var(--testo-2);cursor:pointer;transition:background-color .2s var(--ease),color .2s var(--ease),box-shadow .2s var(--ease),transform .15s var(--ease);}
+  .segmento button:active{transform:scale(.97);}
+  .segmento button.attivo{background:var(--sup);color:var(--testo);box-shadow:var(--ombra-1);}
+  .camminata{display:flex;align-items:center;gap:8px;}
+  .camminata .eti{font-size:13px;font-weight:500;color:var(--testo-2);white-space:nowrap;}
+  .camminata input[type="range"]{flex:1;min-width:0;height:28px;accent-color:var(--rosso-testo);}
+  .camminata output{font-size:13px;font-weight:600;min-width:48px;text-align:right;font-variant-numeric:tabular-nums;}
+  .pref-riga{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:44px;font-size:13px;font-weight:500;color:var(--testo-2);}
+  .pref-riga select{border:1px solid var(--bordo-2);background:var(--sup);border-radius:var(--r-s);padding:7px 9px;font:inherit;font-size:13px;color:var(--testo);}
+  .pref-toggle{display:flex;align-items:center;gap:8px;min-height:44px;font-size:13px;font-weight:500;color:var(--testo);cursor:pointer;}
+  .pref-toggle input{width:17px;height:17px;accent-color:var(--rosso-testo);flex:0 0 auto;}
+
+  /* ---------- Riepilogo percorso (HALF) ---------- */
+  .riepilogo{display:flex;flex-direction:column;gap:2px;padding-top:0;}
+  .riep-titolo{font-size:26px;font-weight:700;letter-spacing:-.8px;line-height:1.12;font-variant-numeric:tabular-nums;display:flex;flex-wrap:wrap;align-items:baseline;column-gap:8px;row-gap:2px;}
+  /* Orari e linee sono il primo dato da confrontare, come nella scheda di
+     un pianificatore: restano attaccati alla durata, non in fondo. */
+  .riep-orari{font-size:16px;font-weight:600;letter-spacing:-.2px;line-height:1.25;font-variant-numeric:tabular-nums;}
+  .riep-linee{display:flex;flex-wrap:wrap;align-items:center;gap:3px;margin-top:2px;}
+  .riep-linee:empty{display:none;}
+  /* Zone attraversate: una riga sola, solo quando il confine c'è davvero. */
+  .zone-percorso{display:flex;flex-wrap:wrap;align-items:center;gap:5px;margin-top:4px;font-size:11px;line-height:1.3;color:var(--testo-2);}
+  .zona-pill{display:inline-flex;align-items:center;height:20px;padding:0 6px;border-radius:var(--r-s);color:#fff;font-size:11px;font-weight:700;letter-spacing:.01em;}
+  .zona-pill.urbana{background:#C1121F;}
+  .zona-pill.neutra{background:#C25B4A;}
+  .zona-pill.extra{background:#6B6B6B;}
+  .zone-confine{font-weight:700;}
+  .zone-biglietto{font-weight:600;color:var(--testo);}
+  .riep-meta{font-size:13px;font-weight:500;color:var(--testo-2);}
+  .riep-affidabilita{margin-top:1px;}
+  .riep-affidabilita .affidabilita{font-size:13px;font-weight:600;color:var(--testo-2);}
+  .riep-affidabilita .affidabilita.buona{color:var(--ok-testo);}
+  .riep-affidabilita .affidabilita.media{color:var(--attenzione-testo);}
+  .riep-affidabilita .affidabilita.scarsa{color:var(--rosso-testo);}
+  .riep-affidabilita .affidabilita.insufficiente{font-weight:500;font-style:italic;}
+  /* La tratta non è un campo: è la scorciatoia per riaprire i campi quando il
+     riepilogo ha già preso il posto della ricerca. Una riga sola, subito sotto
+     la durata, così non spinge in basso soluzioni e alternative. */
+  .riep-modifica{display:flex;align-items:center;gap:8px;width:100%;min-height:44px;margin:0;padding:0;border:0;background:transparent;text-align:left;cursor:pointer;color:var(--testo-2);}
+  .riep-modifica-tratta{flex:1;min-width:0;font-size:13px;font-weight:500;line-height:1.3;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+  .riep-modifica-azione{display:inline-flex;align-items:center;gap:3px;flex:0 0 auto;font-size:13px;font-weight:600;color:var(--rosso-testo);}
+  .riep-modifica:active .riep-modifica-azione{opacity:.7;}
+  .riep-azioni{display:flex;align-items:center;gap:var(--sp-3);margin-top:var(--sp-2);}
+  /* Le azioni stanno in fondo al contenuto. Il pannello scorre quanto basta a
+     mostrarle dopo il calcolo: così non coprono le soluzioni appena aggiunte. */
+  .riep-azioni .btn{flex:1;}
+  .riep-azioni .btn-tenue{flex:0 0 auto;padding:0 20px;min-height:44px;}
+  .nota-percorso{margin:0;font-size:13px;font-weight:500;color:var(--testo-2);}
+  .badge-piano{display:inline-block;margin-left:8px;padding:2px 6px;border-radius:var(--r-s);background:var(--campo);color:var(--testo-2);font-size:11px;font-weight:600;vertical-align:middle;letter-spacing:0;}
+  .badge-piano.rischio{background:transparent;color:var(--rosso-testo);border:1px solid var(--rosso-testo);}
+  /* Avvisi e deviazioni nel percorso: badge sulla tratta, motivo e alternativa. */
+  .percorso-avvisi{display:flex;flex-direction:column;gap:6px;margin:8px 0 2px;}
+  .percorso-avviso,.tratta-avviso{display:flex;flex-wrap:wrap;align-items:center;gap:5px 8px;padding:7px 9px;border:1px solid var(--bordo);border-left:3px solid var(--testo-2);border-radius:var(--r-m);background:var(--sup-2);font-size:12px;line-height:1.35;}
+  .tratta-avviso{margin-top:4px;}
+  .percorso-avviso.grave,.tratta-avviso.grave,.percorso-avviso.deviazione,.tratta-avviso.deviazione{border-left-color:var(--rosso);}
+  .percorso-avviso-badge,.tratta-avviso-badge{display:inline-flex;align-items:center;padding:1px 6px;border-radius:var(--r-pill);background:var(--testo);color:var(--sup);font-size:10px;font-weight:700;letter-spacing:.02em;white-space:nowrap;}
+  .percorso-avviso.grave .percorso-avviso-badge,.tratta-avviso.grave .tratta-avviso-badge,.percorso-avviso.deviazione .percorso-avviso-badge,.tratta-avviso.deviazione .tratta-avviso-badge{background:var(--rosso);color:#fff;}
+  .percorso-avviso-testo,.tratta-avviso-testo{flex:1 1 150px;min-width:0;color:var(--testo);}
+  .percorso-avviso-testo b,.tratta-avviso-testo b{font-weight:650;}
+  .percorso-avviso-link,.tratta-avviso-link{font-size:11px;font-weight:600;color:var(--rosso-testo);text-decoration:underline;white-space:nowrap;}
+  .percorso-avviso-alt,.tratta-avviso-alt{flex:1 1 100%;display:flex;align-items:center;gap:4px;min-height:36px;padding:4px 8px;border:1px solid var(--bordo-2);border-radius:var(--r-s);background:var(--sup);color:var(--rosso-testo);font:inherit;font-size:12px;font-weight:650;text-align:left;cursor:pointer;}
+  .riepilogo{animation:micro-entra .15s var(--ease);}
+  @media (prefers-reduced-motion: reduce){.riepilogo{animation:none;}}
+  @keyframes micro-entra{from{transform:translateY(3px);}to{transform:none;}}
+  .altre{display:flex;align-items:center;justify-content:space-between;min-height:44px;border:0;border-top:1px solid var(--bordo);background:transparent;font-size:13px;font-weight:600;color:var(--testo);cursor:pointer;padding:0;margin-top:4px;width:100%;}
+  .altre svg{color:var(--testo-2);transition:transform .18s;}
+  .altre[aria-expanded="true"] svg{transform:rotate(180deg);}
+
+  /* ---------- Opzioni alternative ---------- */
+  /* Soluzioni come righe di tabellone: durata grande a sinistra, percorso a
+     destra. Niente card: una riga dopo l'altra, separate da una linea. */
+  .opzioni{display:flex;flex-direction:column;}
+  .opzione-riga{display:grid;grid-template-columns:50px minmax(0,1fr);column-gap:12px;align-items:start;width:100%;border:0;border-top:1px solid var(--bordo);border-radius:0;background:transparent;padding:12px 6px;cursor:pointer;text-align:left;}
+  .opzione-riga[aria-current="true"]{background:var(--sup-2);}
+  /* La soluzione scelta non ripete i minuti: niente colonna vuota a sinistra. */
+  .opzione-riga.senza-minuti{grid-template-columns:minmax(0,1fr);}
+  .opzione-minuti{display:flex;flex-direction:column;line-height:1;font-variant-numeric:tabular-nums;}
+  .opzione-minuti b{font-size:28px;font-weight:700;letter-spacing:-1px;}
+  .opzione-minuti span{margin-top:2px;font-size:13px;font-weight:500;color:var(--testo-2);}
+  .opzione-corpo{display:flex;flex-direction:column;gap:5px;min-width:0;}
+  .opzione-orari{display:flex;align-items:center;flex-wrap:wrap;gap:7px;font-size:16px;font-weight:600;letter-spacing:-.2px;font-variant-numeric:tabular-nums;}
+  .opzione-orari svg{flex:0 0 auto;}
+  .opzione-percorso{display:flex;flex-wrap:wrap;align-items:center;gap:4px;}
+  .opzione-piedi{display:inline-flex;align-items:center;gap:2px;font-size:13px;font-weight:600;color:var(--testo-2);}
+  .opzione-freccia{display:inline-flex;align-items:center;color:var(--testo-2);}
+  .opzione-mezzo{display:inline-flex;align-items:center;gap:3px;color:var(--testo-2);}
+  .opzione-info{font-size:13px;line-height:1.35;color:var(--testo-2);overflow-wrap:anywhere;}
+  .opzione-info b{font-weight:600;color:var(--testo);}
+  .opzione-info.tenue{color:var(--testo-2);}
+  /* La fermata di partenza sta su una riga: il nome completo resta nel
+     titolo, così la riga non cresce con i nomi lunghi. */
+  .opzione-info.partenza{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .linea,.opzione-linea,.badge-linea,.corsa-badge{display:inline-flex;align-items:center;justify-content:center;border-radius:var(--r-s);font-weight:700;line-height:1;font-variant-numeric:tabular-nums;white-space:nowrap;background:var(--rosso);color:#fff;}
+  .linea{flex:0 0 auto;min-width:26px;height:22px;padding:0 6px;font-size:13px;}
+  .opzione-linea{flex:0 0 auto;min-width:28px;height:22px;padding:0 7px;font-size:13px;}
+  .opzione-linea.treno{background:var(--testo);color:var(--sup);}
+  /* Il testo identifica la linea; il tratteggio separa il ferro dal gomma
+     anche quando i colori si somigliano o si stampa in bianco e nero. */
+  .linea.mex{background-image:radial-gradient(circle at 4px 50%,rgba(255,255,255,.55) 1.4px,transparent 1.5px);background-size:7px 100%;}
+  .linea.treno{background:var(--testo);color:var(--sup);}
+  .opzione-riga[aria-current="true"] .orari{color:var(--rosso-testo);}
+  .opzione-badge{align-self:flex-start;padding:2px 7px;border-radius:var(--r-pill);background:var(--rosso-testo);color:#fff;font-size:11px;font-weight:700;letter-spacing:.02em;line-height:1.3;}
+  /* Note dentro la riga: margine quasi nullo sulla scadenza e tratti a piedi
+     non ancora verificati da Valhalla. Testo, non badge: la riga è già stretta. */
+  .opzione-riga .margine-poco{color:var(--rosso-testo);font-weight:600;}
+  .opzione-riga .piedi-stimati{color:var(--testo-2);font-weight:600;}
+  /* Perché la proposta scelta batte la prima alternativa: una riga sola,
+     solo differenze già calcolate. */
+  .opzione-riga .perche{display:flex;align-items:flex-start;gap:4px;font-size:13px;line-height:1.35;color:var(--testo-2);white-space:normal;}
+  .opzione-riga .perche svg{flex:0 0 auto;margin-top:1px;color:var(--ok-testo);}
+  /* Diagnostica di campo: compare solo con ?debug=1 e non prende tocchi. */
+  #debug-panel{position:fixed;left:8px;right:8px;bottom:8px;z-index:9999;margin:0;
+    padding:8px 10px;border-radius:var(--r-s);background:rgba(26,26,26,.92);color:#fff;
+    font:11px/1.45 ui-monospace,SFMono-Regular,Menlo,monospace;white-space:pre-wrap;
+    pointer-events:none;overflow:hidden;}
+
+  /* ---------- Dettaglio viaggio (FULL) ---------- */
+  .sez{font-size:13px;font-weight:600;color:var(--testo);margin:8px 0 0;}
+  .dettaglio{border-top:1px solid var(--bordo);padding-top:4px;}
+  /* Lo stato del pannello decide quanto se ne vede: il contenuto resta in
+     pagina e il CSS lo scopre a poco a poco, senza ridisegnare a ogni gesto. */
+  .sheet[data-stato="peek"] .riepilogo,
+  .sheet[data-stato="peek"] .altre,
+  .sheet[data-stato="peek"] .opzioni,
+  .sheet[data-stato="peek"] .dettaglio,
+  .sheet[data-stato="meta"] .dettaglio,
+  /* In «piena» spariscono titolo, meta e azioni: l'itinerario prende il posto
+     del riepilogo, ma il biglietto resta (serve anche mentre si legge il
+     viaggio). */
+  .sheet[data-stato="piena"] .riep-titolo,
+  .sheet[data-stato="piena"] .riep-orari,
+  .sheet[data-stato="piena"] .riep-linee,
+  .sheet[data-stato="piena"] .riep-meta,
+  .sheet[data-stato="piena"] .riep-modifica{display:none;}
+  /* In espanso resta solo la soluzione scelta: l'itinerario prende il posto
+     del confronto tra le alternative. */
+  .sheet[data-stato="piena"] .opzione-riga[aria-current="false"]{display:none;}
+  .torna-soluzioni{display:none;}
+  .sheet[data-stato="piena"] .torna-soluzioni{display:inline-flex;align-items:center;gap:3px;align-self:flex-start;min-height:44px;margin:0 0 6px -2px;padding:0 14px 0 8px;border:1px solid var(--bordo);border-radius:var(--r-pill);background:var(--sup);color:var(--testo);font:inherit;font-size:13px;font-weight:600;cursor:pointer;}
+  .sheet[data-stato="piena"] .torna-soluzioni svg{color:var(--testo-2);}
+  .sheet[data-stato="piena"] .torna-soluzioni:active{background:var(--campo);}
+  /* Le azioni del viaggio restano in fondo anche mentre si legge
+     l'itinerario, come in una scheda di navigazione. */
+  .sheet[data-stato="piena"] .riep-azioni{display:flex;position:fixed;left:50%;bottom:0;transform:translateX(-50%);width:100%;max-width:560px;z-index:7;margin:0;padding:10px var(--sp-5) calc(10px + env(safe-area-inset-bottom,0px));background:var(--sup);border-top:1px solid var(--bordo);}
+  .sheet[data-stato="piena"] .riep-azioni [data-azione="dettagli"]{display:none;}
+  .sheet[data-stato="piena"] .sheet-corpo{padding-bottom:calc(96px + env(safe-area-inset-bottom,0px)) !important;}
+  .viaggio{display:flex;flex-direction:column;}
+  /* La linea verticale unisce le tappe come in un itinerario: i badge delle
+     corse e le icone a piedi restano sopra il tratto, senza aggiungere righe. */
+  .viaggio{position:relative;}
+  .viaggio::before{content:"";position:absolute;left:16px;top:12px;bottom:12px;width:2px;border-radius:var(--r-s);background:var(--bordo-2);}
+  .corsa-badge,.piedi > svg{position:relative;z-index:1;background:var(--sup);}
+  .corsa{display:flex;gap:13px;padding:12px 0;}
+  .corsa + .corsa,.piedi + .corsa,.corsa + .piedi{border-top:1px solid var(--bordo);}
+  .corsa-badge{flex:0 0 auto;width:34px;height:34px;font-size:13px;}
+  .corsa-badge.treno{background:var(--testo);color:var(--sup);}
+  .corsa-corpo{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px;}
+  .corsa-riga{display:flex;align-items:baseline;gap:8px;}
+  .corsa-ora{font-size:13px;font-weight:600;font-variant-numeric:tabular-nums;min-width:40px;}
+  .corsa-fermata{font-size:13px;overflow-wrap:anywhere;}
+  .corsa-info{font-size:13px;color:var(--testo-2);padding-left:49px;}
+  .corsa-info-extra{margin-top:1px;line-height:1.4;}
+  /* Stato della singola corsa: verde se il dato live dice in orario, ambra
+     per il ritardo, rosso per una corsa che non c'è più. */
+  .tratta-stato{display:inline-block;padding:1px 6px;border:1px solid currentColor;border-radius:var(--r-pill);font-size:11px;font-weight:700;line-height:1.4;vertical-align:1px;}
+  .tratta-stato.ok{color:var(--ok-testo);}
+  .tratta-stato.ritardo,.tratta-stato.stimato{color:var(--attenzione-testo);}
+  .tratta-stato.cancellata{color:var(--rosso-testo);}
+  .tratta-stato.previsto{color:var(--testo-2);}
+  .corsa-proposta{padding-left:49px;font-size:13px;line-height:1.4;color:var(--testo-2);}
+  .corsa-proposta b{font-weight:600;color:var(--testo);}
+  .corsa-proposta .live-azione{display:block;margin-top:4px;}
+  /* Accessibilità delle due fermate della tratta: separata dalla pedana, che
+     resta l'accessibilità del mezzo. */
+  .corsa-access{display:flex;align-items:flex-start;gap:5px;margin:2px 0 0;padding-left:49px;font-size:11px;line-height:1.35;color:var(--testo-2);}
+  .corsa-access svg{flex:0 0 auto;margin-top:2px;}
+  .corsa-access.buona{color:var(--ok-testo);}
+  .corsa-access.media{color:var(--attenzione-testo);}
+  .corsa-access.scarsa{color:var(--rosso-testo);}
+  .corsa-access.sconosciuta{color:var(--testo-2);}
+  .piedi{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--testo-2);padding:10px 0;}
+  .piedi svg{color:var(--testo-2);flex:0 0 auto;display:block;}
+  .piedi b{font-weight:600;color:var(--testo);}
+  .corsa-info .stima{color:var(--testo-2);font-style:italic;}
+  .cambio{font-size:13px;font-weight:500;color:var(--testo-2);border-top:1px solid var(--bordo);padding:8px 0 2px 48px;}
+  .live-percorso{display:flex;align-items:flex-start;gap:8px;padding:10px 0;border-top:1px solid var(--bordo);font-size:13px;line-height:1.4;}
+  .live-percorso .live-testo{display:flex;flex-direction:column;gap:3px;min-width:0;}
+  .live-percorso .live-nota{font-size:13px;color:var(--testo-2);}
+  .live-azione{align-self:flex-start;min-height:32px;margin-top:3px;padding:0 10px;border:1px solid var(--rosso-testo);border-radius:var(--r-s);background:transparent;color:var(--rosso-testo);font:inherit;font-size:13px;font-weight:600;cursor:pointer;}
+  .live-percorso[hidden]{display:none;}
+  .tag-live{font-size:11px;font-weight:700;letter-spacing:.4px;padding:3px 6px;border-radius:var(--r-s);background:var(--campo);color:var(--testo-2);flex:0 0 auto;}
+  .tag-orario{font-size:11px;font-weight:700;letter-spacing:.4px;padding:3px 6px;border-radius:var(--r-s);background:var(--campo);color:var(--testo-2);flex:0 0 auto;}
+
+  /* ---------- Biglietto (card collassabile) ---------- */
+  .biglietto{border:1px solid var(--bordo);border-radius:var(--r-card);margin-top:10px;}
+  .biglietto summary{list-style:none;display:flex;align-items:center;justify-content:space-between;gap:var(--sp-4);padding:var(--sp-4) var(--sp-5);cursor:pointer;}
+  .biglietto summary::-webkit-details-marker{display:none;}
+  .b-prezzo{font-size:20px;font-weight:800;letter-spacing:-.6px;font-variant-numeric:tabular-nums;}
+  .b-nota{font-size:13px;color:var(--testo-2);text-align:right;}
+  .b-corpo{display:flex;flex-direction:column;gap:8px;padding:0 16px 16px;font-size:13px;color:var(--testo-2);}
+  .b-stato{font-size:13px;font-weight:600;color:var(--testo);}
+  .b-corpo .b-nota{text-align:left;}
+  .b-freccia{display:flex;color:var(--testo-2);transition:transform .18s;}
+  .biglietto[open] .b-freccia{transform:rotate(180deg);}
+  .b-corpo .riga{display:flex;align-items:center;justify-content:space-between;gap:13px;color:var(--testo);}
+  .b-corpo a{font-size:13px;color:var(--testo-2);text-decoration:underline;text-underline-offset:2px;}
+  /* Il biglietto giusto si compra dal canale ufficiale: un pulsante pieno,
+     non un link tra le note. */
+  .b-corpo a.b-compra{display:flex;justify-content:center;min-height:44px;padding:0 16px;border-radius:var(--r-pill);background:var(--rosso);color:#fff;font-size:13px;font-weight:600;text-decoration:none;}
+  /* Confronto biglietti/abbonamento dentro la card del prezzo. L'abbonamento
+     non è un dato aperto: il prezzo lo scrive chi lo paga. */
+  .conviene{border-top:1px solid var(--bordo);margin-top:4px;padding-top:2px;}
+  .conviene summary{list-style:none;min-height:44px;display:flex;align-items:center;font-size:13px;font-weight:600;color:var(--testo);cursor:pointer;}
+  .conviene summary::-webkit-details-marker{display:none;}
+  .conviene-corpo{display:flex;flex-direction:column;gap:8px;padding:2px 0 4px;}
+  .conviene-riga{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:13px;color:var(--testo);}
+  .conviene-riga input{width:96px;border:1px solid var(--bordo-2);background:var(--sup);color:var(--testo);border-radius:var(--r-s);padding:8px 10px;font:inherit;font-size:13px;text-align:right;}
+  .conviene-esito{margin:0;font-size:13px;line-height:1.45;color:var(--testo);}
+  /* Una voce di menu che è un collegamento si comporta come le altre. */
+  a.voce-menu{text-decoration:none;color:var(--testo);}
+  .interruttore{position:relative;width:44px;height:26px;flex:0 0 auto;}
+  .interruttore input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer;}
+  .interruttore .binario{position:absolute;inset:0;border-radius:var(--r-pill);background:var(--bordo-2);transition:background .18s;pointer-events:none;}
+  .interruttore .binario::after{content:"";position:absolute;width:20px;height:20px;left:3px;top:3px;border-radius:var(--r-cerchio);background:#fff;box-shadow:var(--ombra-1);transition:transform .18s;}
+  .interruttore input:checked + .binario{background:var(--rosso);}
+  .interruttore input:checked + .binario::after{transform:translateX(18px);}
+  .micro{font-size:11px;color:var(--testo-2);margin:10px 0 0;line-height:1.5;}
+  .avviso{font-size:13px;line-height:1.5;color:var(--testo-2);background:var(--sup-2);border-radius:var(--r-m);padding:10px 12px;}
+  .box{position:relative;border:1px solid var(--bordo);border-radius:var(--r-card);padding:var(--sp-4) var(--sp-5) var(--sp-4) var(--sp-6);font-size:13px;line-height:1.5;color:var(--testo-2);}
+  .box::before{content:"i";position:absolute;left:12px;top:13px;width:18px;height:18px;border-radius:var(--r-cerchio);background:var(--testo-2);color:var(--sup);font:800 11px/18px var(--font);text-align:center;}
+  .avviso-app{display:flex;align-items:flex-start;gap:8px;border:1px solid var(--bordo);border-radius:var(--r-card);padding:11px 12px;background:var(--sup);color:var(--testo);font-size:13px;line-height:1.4;}
+  .avviso-app > svg{flex:0 0 auto;margin-top:1px;color:var(--testo-2);}
+  .avviso-app-testo{display:flex;flex-direction:column;gap:5px;min-width:0;}
+  .avviso-app-testo b{font-weight:700;}
+  .errore-dettagli{font-size:13px;line-height:1.35;color:var(--testo-2);}
+  .errore-dettagli summary{display:flex;align-items:center;min-height:32px;font-weight:600;cursor:pointer;}
+  .errore-dettagli code{display:block;margin-top:4px;padding:6px 8px;border-radius:var(--r-s);background:var(--campo);color:var(--testo);font-family:var(--mono,monospace);font-size:13px;word-break:break-word;}
+  .avviso-app-azione{align-self:flex-start;min-height:32px;padding:0 10px;border:1px solid currentColor;border-radius:var(--r-s);background:transparent;color:inherit;font:inherit;font-size:13px;font-weight:600;cursor:pointer;}
+  .avviso-app-info{background:var(--avviso-info-sfondo);border-color:var(--avviso-info-bordo);color:var(--avviso-info-testo);}
+  .avviso-app-info > svg{color:var(--avviso-info-ico);}
+  .avviso-app-attenzione{background:var(--avviso-attenzione-sfondo);border-color:var(--avviso-attenzione-bordo);color:var(--avviso-attenzione-testo);}
+  .avviso-app-attenzione > svg{color:var(--avviso-attenzione-ico);}
+  .avviso-app-errore{background:var(--avviso-errore-sfondo);border-color:var(--avviso-errore-bordo);color:var(--avviso-errore-testo);}
+  .avviso-app-errore > svg{color:var(--avviso-errore-ico);}
+  .sopra-mappa{position:fixed;top:calc(var(--barra) + env(safe-area-inset-top,0px) + 10px);left:12px;right:12px;z-index:960;max-width:440px;margin:0 auto;box-shadow:var(--ombra-1);pointer-events:none;}
+  /* Una sola riga di stato sopra la mappa: testo breve e freccia. I problemi
+     di mappa e servizi si sommano qui invece di impilarsi in due riquadri.
+     Resta alta 36 px, così il pannello e il prossimo bus non scendono. */
+  .stato-riga{display:flex;align-items:center;gap:8px;box-sizing:border-box;height:36px;padding:0 10px;border:1px solid var(--avviso-attenzione-bordo);border-radius:var(--r-m);background:var(--avviso-attenzione-sfondo);color:var(--avviso-attenzione-testo);font:600 13px/1 var(--font);text-align:left;cursor:pointer;pointer-events:auto;box-shadow:var(--ombra-1);}
+  .stato-riga > svg{flex:0 0 auto;}
+  .stato-riga-testo{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .stato-riga-freccia{display:inline-flex;flex:0 0 auto;opacity:.7;}
+  .stato-dettagli{display:flex;flex-direction:column;align-items:flex-start;gap:10px;padding:0 16px;}
+  .stato-dettaglio{margin:0;font-size:13px;line-height:1.5;color:var(--testo-2);}
+  /* Attesa del percorso: stessa griglia delle righe vere (minuti a sinistra,
+     due righe di testo a destra), così il risultato non salta in altezza
+     quando arriva. */
+  .schema{display:flex;flex-direction:column;}
+  .skeleton-lista{display:flex;flex-direction:column;}
+  .skeleton-arrivo{display:grid;grid-template-columns:44px minmax(0,1fr) 40px;align-items:center;gap:8px;min-height:46px;padding:6px 0;}
+  .skeleton-arrivo + .skeleton-arrivo{border-top:1px solid var(--bordo);}
+  .skeleton-arrivo span{display:block;height:12px;border-radius:var(--r-s);background:var(--campo);animation:schema 1.3s var(--ease) infinite;}
+  .skeleton-arrivo .s-badge{width:44px;height:24px;border-radius:var(--r-s);}
+  .skeleton-arrivo .s-testo{display:flex;flex-direction:column;gap:5px;height:auto;background:none;animation:none;}
+  .skeleton-arrivo .s-riga{width:72%;}
+  .skeleton-arrivo .s-meta{width:48%;height:10px;}
+  .skeleton-arrivo .s-tempo{width:36px;justify-self:end;}
+  .schema-riga{display:grid;grid-template-columns:50px minmax(0,1fr);column-gap:12px;align-items:start;padding:12px 6px;border-top:1px solid var(--bordo);}
+  .schema-barra{display:block;border-radius:var(--r-s);background:var(--campo);animation:schema 1.3s var(--ease) infinite;}
+  .schema-minuti{width:30px;height:28px;}
+  .schema-corpo{display:flex;flex-direction:column;gap:6px;padding-top:2px;}
+  .schema-orari{width:62%;height:16px;border-radius:var(--r-s);}
+  .schema-meta{width:84%;height:13px;border-radius:var(--r-s);}
+  @keyframes schema{0%,100%{opacity:.6;}50%{opacity:1;}}
+
+  /* ---------- Elenco fermate ---------- */
+  .gruppo{font-size:11px;font-weight:600;color:var(--testo-2);margin:12px 0 2px;}
+  .voce{width:100%;display:flex;align-items:center;gap:13px;min-height:56px;padding:8px 0;border:0;background:transparent;cursor:pointer;text-align:left;}
+  .voce + .voce{border-top:1px solid var(--bordo);}
+  .voce-ico{width:34px;height:34px;border-radius:var(--r-s);background:var(--campo);color:var(--testo-2);display:flex;align-items:center;justify-content:center;flex:0 0 auto;}
+  .voce-testo{flex:1;min-width:0;}
+  .voce-nome{display:block;font-size:13px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .voce-indirizzo{display:block;font-size:13px;color:var(--testo-2);margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .voce-meta{display:block;font-size:13px;color:var(--testo-2);margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .voce-piu{color:var(--testo-2);flex:0 0 auto;}
+
+  /* ---------- Arrivi (vista orari) ---------- */
+  .orari-testa{display:flex;align-items:flex-start;justify-content:space-between;gap:13px;}
+  .orari-nome{font-size:16px;font-weight:600;letter-spacing:-.3px;margin:0;}
+  .orari-pos{font-size:13px;color:var(--testo-2);margin:2px 0 0;}
+  .btn-aggiorna{width:44px;height:44px;border:0;border-radius:var(--r-m);background:var(--campo);color:var(--testo);display:flex;align-items:center;justify-content:center;cursor:pointer;flex:0 0 auto;}
+  .btn-aggiorna.gira svg{animation:gira 1s linear infinite;}
+  @keyframes gira{to{transform:rotate(360deg);}}
+  .stato-live{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--testo-2);}
+  .punto{width:6px;height:6px;border-radius:var(--r-cerchio);background:var(--rosso-testo);flex:0 0 auto;}
+  .punto.off{background:var(--testo-2);}
+  /* Bus sulla mappa: un pallino con l'icona e, sopra, il numero della linea
+     in bianco sul colore ufficiale. Pieno per il tempo reale, tratteggiato per
+     la stima dall'orario; l'anello e la sigla GPS indicano la posizione reale
+     incrociata da BusOne. */
+  /* Il marker è figlio del contenitore MapLibre e deve restare ancorato con
+     transform: la posizione relativa lo faceva scivolare durante lo zoom. */
+  .bus-mappa{position:absolute;top:0;left:0;width:30px;height:30px;color:var(--bus-colore,#C1121F);cursor:pointer;}
+  .bus-mappa:focus-visible{outline:2px solid #fff;outline-offset:2px;border-radius:var(--r-cerchio);box-shadow:0 0 0 4px var(--bus-colore,#C1121F);}
+  .bus-mappa-punto{display:flex;align-items:center;justify-content:center;width:30px;height:30px;border-radius:var(--r-s);background:var(--bus-colore,#C1121F);color:var(--bus-testo,#fff);border:2px solid #fff;box-shadow:var(--ombra-1);}
+  .bus-mappa-punto svg{display:block;width:18px;height:18px;}
+  .bus-mappa-tag{position:absolute;left:50%;bottom:calc(100% + 4px);transform:translateX(-50%);min-width:22px;padding:4px 6px;border-radius:var(--r-s);background:var(--bus-colore,#C1121F);color:var(--bus-testo,#fff);font-size:11px;font-weight:800;line-height:1.15;text-align:center;white-space:nowrap;box-shadow:var(--ombra-1);}
+  .bus-mappa-tag[data-lato="sotto"]{bottom:auto;top:calc(100% + 4px);}
+  .bus-mappa-tag[data-lato="destra"]{left:calc(100% + 4px);bottom:auto;top:50%;transform:translateY(-50%);}
+  .bus-mappa-tag[data-lato="sinistra"]{left:auto;right:calc(100% + 4px);bottom:auto;top:50%;transform:translateY(-50%);}
+  .bus-mappa-tag.compatta .bus-mappa-dest{display:none;}
+  .bus-mappa-dest{display:block;font-size:11px;font-weight:600;opacity:.92;}
+  .bus-mappa.stimato .bus-mappa-punto{background:#fff;color:var(--bus-colore,#C1121F);border:2px dashed var(--bus-colore,#C1121F);box-shadow:var(--ombra-1);}
+  .bus-mappa.gps .bus-mappa-punto{box-shadow:0 0 0 3px #fff,0 0 0 5px var(--bus-colore,#C1121F),var(--ombra-1);}
+  .bus-mappa.vecchio{opacity:.48;}
+  .bus-punto-mappa{display:flex;align-items:center;justify-content:center;min-width:24px;height:22px;padding:0 5px;border:2px solid #fff;border-radius:var(--r-s);background:var(--bus-colore,#C1121F);color:var(--bus-testo,#fff);font-size:11px;font-weight:800;line-height:1;box-shadow:var(--ombra-1);cursor:pointer;}
+  .bus-punto-mappa:focus-visible{outline:2px solid #fff;outline-offset:2px;box-shadow:0 0 0 4px var(--bus-colore,#C1121F);}
+  /* A scala città le sigle si sovrappongono: restano punti colorati, il
+     numero della linea compare quando si ingrandisce. */
+  .bus-punto-mappa.solo-punto{min-width:14px;width:14px;height:14px;padding:0;border-width:1.5px;border-radius:var(--r-cerchio);font-size:0;}
+  .chip-pallino{width:8px;height:8px;border-radius:var(--r-cerchio);flex:0 0 auto;}
+  .chip-filtro{display:inline-flex;align-items:center;gap:5px;}
+  .chip-filtro.inattiva{opacity:.62;}
+  .chip-quando{font-size:11px;font-weight:600;opacity:.8;}
+  .linee-speciali{margin:2px 0 8px;font-size:11px;line-height:1.4;color:var(--testo-2);}
+  .mappa-avviso[hidden]{display:none;}
+  .lista-arrivi{list-style:none;margin:0;padding:0;}
+  .arrivo{display:grid;grid-template-columns:52px 44px minmax(0,1fr) auto;align-items:center;gap:var(--sp-3);width:100%;min-height:46px;padding:var(--sp-2) 0;}
+  .arrivo + .arrivo{border-top:1px solid var(--bordo);}
+  .badge-linea{min-width:40px;height:26px;padding:0 8px;font-size:13px;}
+  .arrivo-tempo{font-size:16px;font-weight:700;font-variant-numeric:tabular-nums;letter-spacing:-.2px;}
+  .arrivo-tempo .unita{font-size:11px;font-weight:500;color:var(--testo-2);margin-left:3px;}
+  /* Oltre i 50 minuti il tempo diventa l'orario esatto: meno grande, perché
+     non è più un conto alla rovescia. */
+  .arrivo-tempo .arrivo-alle{font-size:13px;font-weight:600;color:var(--testo-2);letter-spacing:0;}
+  .arrivo-meta{font-size:13px;color:var(--testo-2);margin-top:1px;}
+  /* Filtro per linea: una fila di chip che scorre in orizzontale. */
+  .chips-linea{display:flex;gap:var(--sp-2);overflow-x:auto;margin:var(--sp-3) 0 var(--sp-1);padding-bottom:2px;scrollbar-width:none;mask-image:linear-gradient(to right,#000 calc(100% - 28px),transparent);-webkit-mask-image:linear-gradient(to right,#000 calc(100% - 28px),transparent);}
+  .chips-linea::-webkit-scrollbar{display:none;}
+  .linea-tutti-orari{display:inline-flex;align-items:center;gap:6px;min-height:36px;margin:2px 0 var(--sp-2);padding:0 12px;border:1px solid var(--bordo);border-radius:var(--r-pill);background:var(--sup-2);color:var(--testo);font:inherit;font-size:12px;font-weight:650;cursor:pointer;}
+  .linea-tutti-orari svg:first-child{color:var(--rosso-testo);}
+  .linea-tutti-orari svg:last-child{color:var(--testo-2);}
+  .chip-filtro{flex:0 0 auto;min-height:40px;padding:0 14px;border:0;border-radius:var(--r-pill);background:var(--campo);color:var(--testo);font-size:13px;font-weight:600;white-space:nowrap;cursor:pointer;}
+  .chip-filtro.attivo{background:var(--rosso);border-color:var(--rosso-testo);color:#fff;}
+
+  /* ---------- Drawer menu ---------- */
+  .velo{position:fixed;inset:0;background:rgba(0,0,0,.25);z-index:1200;}
+  .drawer{position:fixed;top:0;bottom:0;left:0;width:280px;max-width:82vw;background:var(--sup);z-index:1210;box-shadow:var(--ombra-1);transform:translateX(-100%);transition:transform .28s var(--ease);display:flex;flex-direction:column;}
+  .drawer.aperto{transform:translateX(0);}
+  .drawer-testa{display:flex;align-items:center;justify-content:space-between;padding:calc(10px + env(safe-area-inset-top,0px)) 8px 8px 16px;}
+  .drawer-testa h2{font-size:16px;font-weight:700;letter-spacing:-.3px;margin:0;}
+  .drawer-corpo{flex:1;overflow-y:auto;padding:4px 0 calc(20px + env(safe-area-inset-bottom,0px));}
+  .voce-menu{width:100%;display:flex;align-items:center;gap:var(--sp-4);min-height:48px;padding:0 var(--sp-5);border:0;background:transparent;text-align:left;font-size:13px;font-weight:500;color:var(--testo);cursor:pointer;}
+  .voce-menu .spazio{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+  /* Con il testo grande l'etichetta va a capo invece di sparire: la nota
+     resta a destra e la riga cresce solo quando serve. */
+  html[data-testo="grande"] .voce-menu .spazio,
+  html[data-testo="molto-grande"] .voce-menu .spazio{white-space:normal;overflow:visible;text-overflow:clip;line-height:1.3;}
+  html[data-testo="grande"] .voce-menu .nota,
+  html[data-testo="molto-grande"] .voce-menu .nota{white-space:normal;overflow:visible;text-overflow:clip;line-height:1.3;max-width:48%;}
+  .voce-menu .nota{font-size:13px;color:var(--testo-2);font-weight:400;min-width:0;max-width:50%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+  .voce-menu:active{background:var(--sup-2);}
+  @media (hover:hover){.voce-menu:hover{background:var(--sup-2);}}
+  .voce-menu .freccia-destra{flex:0 0 auto;color:var(--testo-2);}
+  .menu-nota-notifiche{margin:0;padding:2px 16px 10px 48px;font-size:13px;line-height:1.45;color:var(--testo-2);}
+  .menu-sezione{font-size:10.5px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--testo-2);padding:var(--sp-5) var(--sp-5) var(--sp-2);}
+  .menu-sezione-riga{display:flex;align-items:center;justify-content:space-between;gap:8px;}
+  .menu-sezione-azione{min-height:32px;padding:0 8px;margin-right:-8px;border:0;background:transparent;font:inherit;font-size:12px;font-weight:600;letter-spacing:0;text-transform:none;color:var(--testo-2);cursor:pointer;}
+  .menu-sezione-azione:active{color:var(--testo);}
+  .menu-sottosezione{font-size:10.5px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--testo-2);padding:14px var(--sp-5) 2px;}
+  .menu-pieghevole summary{list-style:none;}
+  .menu-pieghevole summary::-webkit-details-marker{display:none;}
+  .menu-pieghevole summary .freccia{color:var(--testo-2);transition:transform .18s var(--ease);}
+  .menu-pieghevole[open] summary .freccia{transform:rotate(180deg);}
+  .menu-pieghevole:not([open]) > .voce-menu:not(summary){display:none;}
+  .menu-pieghevole .voce-menu:not(summary){padding-left:32px;}
+  .menu-pieghevole .voce-menu:not(summary) svg{width:18px;height:18px;}
+  .menu-recente{display:block;width:100%;border:0;background:transparent;text-align:left;padding:8px 16px;cursor:pointer;font-size:13px;}
+  .menu-recente small{display:block;font-size:13px;color:var(--testo-2);margin-top:2px;}
+  /* Preferiti: una riga per posto, con la X accanto alla voce da cambiare. */
+  .menu-pref-riga{display:flex;align-items:center;gap:2px;}
+  /* 16px a destra: «Imposta» non deve toccare il bordo del menu. */
+  .menu-pref{flex:1;min-width:0;display:flex;align-items:center;gap:13px;min-height:48px;border:0;background:transparent;padding:0 16px;text-align:left;font-size:13px;color:var(--testo);cursor:pointer;}
+  .menu-pref .spazio{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+  .menu-pref .nota{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:52%;}
+  .menu-pref .nota.vuoto{color:var(--testo-2);}
+  .menu-pref svg{color:var(--testo-2);flex:0 0 auto;}
+  .menu-pref-rimuovi,.menu-pref-modifica{width:44px;height:44px;flex:0 0 auto;border:0;background:transparent;color:var(--testo-2);display:flex;align-items:center;justify-content:center;cursor:pointer;}
+  .menu-pref-avviso{width:44px;height:44px;flex:0 0 auto;border:0;background:transparent;color:var(--testo-2);display:flex;align-items:center;justify-content:center;cursor:pointer;}
+  .menu-pref-avviso.acceso{color:var(--rosso-testo);}
+  .menu-pref-icona{width:40px;height:44px;flex:0 0 auto;border:0;background:transparent;color:var(--testo-2);display:flex;align-items:center;justify-content:center;cursor:pointer;}
+  .menu-pref-icona[disabled]{opacity:.3;cursor:default;}
+  .menu-pref-nome{font-size:13px;font-weight:500;padding-left:16px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+  .menu-pref-aggiungi{display:flex;align-items:center;gap:13px;width:100%;min-height:44px;padding:0 16px;border:0;background:transparent;font:inherit;font-size:13px;font-weight:500;color:var(--testo-2);text-align:left;cursor:pointer;}
+  .menu-pref-aggiungi svg{flex:0 0 auto;color:var(--testo-2);}
+  .feriale-riga{padding:0 16px 6px;display:flex;gap:8px;}
+  .feriale-riga input,.feriale-riga select{min-width:0;border:1px solid var(--bordo-2);border-radius:var(--r-s);padding:8px 10px;font:inherit;font-size:13px;background:var(--sup);color:var(--testo);}
+  .feriale-riga input{flex:0 0 auto;width:104px;}
+  .feriale-riga select{flex:1;}
+  .push-silenzio-campo{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--testo-2);}
+  #cerca-voce.in-ascolto{color:var(--rosso-testo);}
+  .pref-chips{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;}
+  .chip-pref{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 14px;border:0;border-radius:var(--r-pill);background:var(--campo);color:var(--testo);font-size:13px;font-weight:600;cursor:pointer;max-width:100%;}
+  .chip-pref svg{color:var(--rosso-testo);flex:0 0 auto;}
+  .chip-pref span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+  .pref-aggiungi{display:inline-flex;align-items:center;min-height:44px;border:0;background:transparent;padding:0;font-size:13px;font-weight:600;color:var(--testo-2);text-decoration:underline;text-underline-offset:3px;cursor:pointer;}
+  .drawer details,.impostazioni details{border-top:1px solid var(--bordo);margin-top:8px;}
+  .drawer details summary,.impostazioni details summary{list-style:none;min-height:48px;display:flex;align-items:center;gap:8px;padding:0 16px;font-size:13px;font-weight:500;cursor:pointer;}
+  .drawer details summary svg,.impostazioni details summary svg{flex:0 0 auto;color:var(--testo-2);}
+  .drawer details[open] summary svg,.impostazioni details[open] summary svg{transform:rotate(180deg);}
+  /* Impostazioni: una schermata sola, raggiunta dal menu con un tasto. */
+  .impostazioni{position:fixed;inset:0;background:var(--sup);z-index:1310;display:flex;flex-direction:column;}
+  .impostazioni[hidden]{display:none;}
+  .impostazioni-testa{display:flex;align-items:center;gap:8px;padding:calc(8px + env(safe-area-inset-top,0px)) 8px 8px;border-bottom:1px solid var(--bordo);}
+  .impostazioni-testa h2{flex:1;margin:0;font-size:16px;font-weight:650;letter-spacing:-.2px;}
+  .impostazioni-corpo{flex:1;overflow-y:auto;padding:var(--sp-1) 0 calc(var(--sp-6) + env(safe-area-inset-bottom,0px));}
+  .drawer-piede{padding:0 0 calc(10px + env(safe-area-inset-bottom,0px));border-top:1px solid var(--bordo);font-size:11px;color:var(--testo-2);}
+  .drawer-piede .voce-menu-piede{border-bottom:1px solid var(--bordo);}
+  .drawer-piede .piede-legale{display:flex;flex-direction:column;align-items:flex-start;gap:2px;margin:0;padding:10px 16px 0;font-size:11px;line-height:1.4;}
+  .drawer-piede .piede-legale a{color:var(--testo-2);text-decoration:none;font-weight:500;font-size:11px;}
+  .drawer-piede .piede-legale a:active{color:var(--testo);}
+  /* Dati non aggiornati: la data lo dice in rosso, senza gridare. */
+  #drawer-aggiornato.dati-vecchi{color:var(--rosso-testo);font-weight:600;}
+  .drawer details summary::-webkit-details-marker{display:none;}
+  /* Testo grande: si ingrandisce il contenuto, non il pannello. Lasciare
+     fuori `#sheet` tiene valida la misura dell'altezza e il gesto di trascina. */
+  html[data-testo="grande"] .sheet-corpo,
+  html[data-testo="grande"] .drawer-corpo,
+  html[data-testo="grande"] .impostazioni-corpo{zoom:1.3;}
+  html[data-testo="molto-grande"] .sheet-corpo,
+  html[data-testo="molto-grande"] .drawer-corpo,
+  html[data-testo="molto-grande"] .impostazioni-corpo{zoom:1.6;}
+  /* Con il testo grande il menu si allarga e le righe dei viaggi vanno a capo. */
+  html[data-testo="grande"] .drawer{width:92vw;max-width:92vw;}
+  html[data-testo="molto-grande"] .drawer{width:100vw;max-width:100vw;}
+  html[data-testo="grande"] .menu-pref,
+  html[data-testo="molto-grande"] .menu-pref{flex-direction:column;align-items:flex-start;justify-content:center;gap:1px;padding-top:6px;padding-bottom:6px;}
+  html[data-testo="grande"] .menu-pref .spazio,
+  html[data-testo="molto-grande"] .menu-pref .spazio,
+  html[data-testo="grande"] .menu-pref .nota,
+  html[data-testo="molto-grande"] .menu-pref .nota{white-space:normal;overflow:visible;text-overflow:clip;max-width:100%;line-height:1.3;}
+  html[data-testo="grande"] .arrivo-nota,
+  html[data-testo="molto-grande"] .arrivo-nota,
+  html[data-testo="grande"] .voce-meta,
+  html[data-testo="molto-grande"] .voce-meta,
+  html[data-testo="grande"] .vr-meta,
+  html[data-testo="molto-grande"] .vr-meta{white-space:normal;overflow:visible;text-overflow:clip;line-height:1.3;}
+  /* Font ad alta leggibilità: se Atkinson Hyperlegible o OpenDyslexic sono
+     installati si usano, altrimenti restano le caratteristiche che aiutano
+     comunque (lettere distanziate, interlinea ampia, fondo crema). */
+  html[data-font="leggibile"]{
+    --font:'Atkinson Hyperlegible','OpenDyslexic',Verdana,Tahoma,sans-serif;
+  }
+  html[data-font="leggibile"] body{background:#FFFEF0;}
+  html[data-font="leggibile"] .sheet,
+  html[data-font="leggibile"] .drawer,
+  html[data-font="leggibile"] .impostazioni,
+  html[data-font="leggibile"] .cerca{background:#FFFEF0;}
+  html[data-font="leggibile"] .sheet-corpo,
+  html[data-font="leggibile"] .drawer-corpo,
+  html[data-font="leggibile"] .menu-sezione,
+  html[data-font="leggibile"] .voce-menu{letter-spacing:.05em;line-height:1.65;}
+  /* Alto contrasto: bianco e nero, niente ombre, bordi al posto del rilievo. */
+  /* :root, non html: con "tema scuro + alto contrasto" le variabili scure
+     hanno la stessa specificità e devono perdere contro queste, che vengono
+     dopo. Con html vincevano loro e restavano schede scure su pannello
+     bianco, con testo chiaro illeggibile. */
+  :root[data-contrasto="alto"]{
+    --background:#FFF;--foreground:#000;--card:#FFF;--card-foreground:#000;
+    --popover:#FFF;--popover-foreground:#000;--primary:#A50E19;--primary-foreground:#FFF;
+    --secondary:#FFF;--secondary-foreground:#000;--muted:#FFF;--muted-foreground:#000;
+    --accent:#FFF;--accent-foreground:#000;--destructive:#A50E19;--destructive-foreground:#FFF;
+    --border:#000;--input:#000;--ring:#000;
+    --testo:#000;--testo-2:#000;--sup:#FFF;--sup-2:#FFF;--campo:#FFF;
+    --bordo:#000;--bordo-2:#000;--ombra-1:none;--ombra-2:none;--vetro:#FFF;
+    --rosso-testo:#A50E19;
+    --ok-testo:#000;--attenzione-testo:#000;
+  }
+  html[data-contrasto="alto"] .sheet,
+  html[data-contrasto="alto"] .drawer,
+  html[data-contrasto="alto"] .impostazioni,
+  html[data-contrasto="alto"] .cerca{background:#FFF;}
+  html[data-contrasto="alto"] .voce-menu,
+  html[data-contrasto="alto"] .arrivo-item,
+  html[data-contrasto="alto"] .proposta-push,
+  html[data-contrasto="alto"] .nav,
+  html[data-contrasto="alto"] input,
+  html[data-contrasto="alto"] select{border:2px solid #000 !important;box-shadow:none !important;}
+  html[data-contrasto="alto"] .search-box,
+  html[data-contrasto="alto"] .barra .icona,
+  html[data-contrasto="alto"] .cerca-campo{border:2px solid #000 !important;}
+  html[data-contrasto="alto"] .chip-ricerca{border-width:2px;}
+  html[data-contrasto="alto"] svg{stroke-width:2.5;}
+  /* Modalità semplice: sparisce tutto ciò che non è "dove sono / dove vado". */
+  html[data-semplice="1"] .semplice-nascondi{display:none !important;}
+  .menu-select{border:1px solid var(--bordo-2);background:var(--sup);color:var(--testo);border-radius:var(--r-s);padding:6px 8px;font:inherit;font-size:var(--t-13);max-width:60%;}
+  /* Dimensione testo: con il testo grande l'etichetta e la tendina non stanno
+     sulla stessa riga. La tendina va sotto, intera, e il nome resta leggibile. */
+  .voce-menu[for="menu-testo-livello"]{flex-wrap:wrap;row-gap:var(--sp-2);padding-top:var(--sp-2);padding-bottom:var(--sp-2);}
+  .voce-menu[for="menu-testo-livello"] .spazio{flex:1 1 auto;white-space:normal;overflow:visible;text-overflow:clip;line-height:1.3;}
+  .voce-menu[for="menu-testo-livello"] .menu-select{flex:1 0 100%;max-width:100%;margin-left:0;}
+  .testo-esempio{margin:2px 16px 10px 48px;font-size:var(--t-13);line-height:1.5;color:var(--testo-2);}
+  .notizie-elenco{list-style:none;margin:0;padding:0;}
+  .notizia-testo{margin:4px 0 0;font-size:13px;line-height:1.4;color:var(--testo-2);}
+  .notizie-riprova{border:0;background:none;color:var(--rosso);font:inherit;font-weight:600;text-decoration:underline;padding:0;cursor:pointer;}
+  /* Schede di notizie e deviazioni nello stile degli avvisi TPER. */
+  .avvisi-elenco{display:flex;flex-direction:column;gap:13px;}
+  .avvisi-elenco li.notizia{border-bottom:0;padding:8px 2px;}
+  .avviso-card{position:relative;padding:16px 16px 14px;border:1px solid var(--bordo);border-radius:var(--r-l);background:var(--sup);box-shadow:var(--ombra-1);overflow:hidden;}
+  .avviso-card::before{content:"";position:absolute;left:0;right:0;top:0;height:5px;background:#F2B01E;}
+  .avviso-testa{display:flex;align-items:flex-start;gap:8px;padding-top:2px;}
+  .avviso-ico{flex:0 0 auto;margin-top:1px;color:#A97700;}
+  .avviso-titolo{flex:1;min-width:0;color:var(--testo);font-size:16px;font-weight:600;line-height:1.3;text-decoration:none;}
+  a.avviso-titolo:hover{text-decoration:underline;}
+  .avviso-freccia{flex:0 0 auto;margin-top:2px;color:var(--testo-2);}
+  .avviso-testo{margin:8px 0 0;font-size:13px;line-height:1.45;color:var(--testo);}
+  .avviso-linee{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 0;}
+  .avviso-linea{display:inline-flex;align-items:center;justify-content:center;min-width:52px;min-height:46px;padding:0 10px;border-radius:var(--r-s);background:var(--rosso);color:#FFF;font-size:16px;font-weight:700;line-height:1;}
+  .avviso-piede{display:flex;align-items:center;justify-content:space-between;gap:13px;margin-top:12px;}
+  .avviso-meta{display:flex;flex-wrap:wrap;gap:5px;font-size:11px;color:var(--testo-2);}
+  .avviso-tipo{flex:0 0 auto;padding:4px 10px;border-radius:var(--r-s);background:var(--campo);color:var(--testo-2);font-size:13px;font-weight:600;}
+  html[data-tema="scuro"] .avviso-card::before{background:#C98A00;}
+  html[data-tema="scuro"] .avviso-ico{color:#F2C14E;}
+  html[data-contrasto="alto"] .avviso-card{border:2px solid #000;}
+  html[data-contrasto="alto"] .avviso-card::before{background:#000;}
+  html[data-contrasto="alto"] .avviso-ico{color:#000;}
+  html[data-contrasto="alto"] .avviso-tipo{border:2px solid #000;}
+  html[data-contrasto="alto"] .avviso-card.avviso-scaduta{opacity:1;}
+  html[data-contrasto="alto"] .avviso-linea{border:2px solid #000;}
+  /* Ricerca, filtri e azioni delle schede. */
+  .avvisi-filtri{margin:0 0 12px;}
+  .avvisi-cerca{width:100%;box-sizing:border-box;padding:10px 12px;border:1px solid var(--bordo-2);border-radius:var(--r-m);background:var(--campo);color:var(--testo);font:inherit;font-size:13px;}
+  .avvisi-scelte{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;}
+  .chip-avviso{min-height:36px;padding:0 12px;border:1px solid var(--bordo-2);border-radius:var(--r-pill);background:var(--sup);color:var(--testo);font:inherit;font-size:13px;font-weight:600;cursor:pointer;}
+  .chip-avviso[aria-pressed="true"]{background:var(--rosso);border-color:var(--rosso);color:#FFF;}
+  .avvisi-riepilogo{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;margin:0 0 12px;padding:10px 12px;border:1px solid var(--bordo-2);border-radius:var(--r-m);background:var(--sup);color:var(--testo);font-size:13px;line-height:1.4;}
+  .avvisi-riepilogo[hidden]{display:none;}
+  .avvisi-mostra-tutte{min-height:32px;padding:0 12px;border:1px solid var(--rosso);border-radius:var(--r-pill);background:var(--sup);color:var(--rosso-testo);font:inherit;font-size:13px;font-weight:600;cursor:pointer;}
+  .badge-nuovo{display:inline-flex;align-items:center;justify-content:center;min-width:22px;height:22px;padding:0 6px;border-radius:var(--r-pill);background:var(--rosso);color:#FFF;font-size:11px;font-weight:700;}
+  .badge-nuovo[hidden]{display:none;}
+  .avviso-linea{border:0;cursor:pointer;font-family:inherit;}
+  .avviso-azioni{display:flex;align-items:center;gap:5px;flex:0 0 auto;}
+  .avviso-azione{display:inline-flex;align-items:center;justify-content:center;width:36px;height:36px;border:1px solid var(--bordo);border-radius:var(--r-s);background:var(--sup);color:var(--testo-2);cursor:pointer;}
+  .avviso-azione:hover,.avviso-azione[aria-pressed="true"]{color:var(--rosso);border-color:var(--rosso);}
+  .avviso-card.avviso-scaduta{opacity:.72;}
+  .avviso-card.avviso-scaduta::before{background:#9A9A9A;}
+  .avviso-tipo-scaduta{background:var(--campo);color:var(--testo-2);text-transform:uppercase;letter-spacing:.04em;}
+  html[data-contrasto="alto"] .chip-avviso,html[data-contrasto="alto"] .avviso-azione,html[data-contrasto="alto"] .avvisi-mostra-tutte{border:2px solid #000;}
+  .avviso-app .micro{margin:0;}
+  .impostazioni-corpo details{border-bottom:1px solid var(--bordo);padding:10px 0;}
+  .impostazioni-corpo details summary{cursor:pointer;font-size:13px;font-weight:600;color:var(--testo);}
+  .impostazioni-corpo details p{margin:8px 0 0;}
+  /* Cambio che il ritardo ha reso incerto: arancione, non rosso — il percorso
+     esiste ancora, va solo guardato. */
+  .cambio.cambio-rischio{color:#8A5A00;background:#FFF7E0;border:1px solid #FFD966;border-radius:var(--r-s);padding:6px 8px;}
+  html[data-tema="scuro"] .cambio.cambio-rischio{color:#FFD966;background:#2A2415;border-color:#6B5A20;}
+  .drawer .info,.impostazioni .info{display:flex;flex-direction:column;gap:13px;padding:0 16px 16px;font-size:13px;line-height:1.6;color:var(--testo-2);}
+  .drawer .info h3,.impostazioni .info h3{font-size:13px;font-weight:600;color:var(--testo);margin:0 0 4px;}
+  .drawer .info p,.impostazioni .info p{margin:0;}
+  .drawer .info a,.drawer .info button,.impostazioni .info a,.impostazioni .info button{font-size:13px;color:var(--testo);text-decoration:underline;background:none;border:0;padding:0;cursor:pointer;text-align:left;}
+  .campo-relay{display:flex;gap:8px;}
+  .campo-relay input{flex:1;min-width:0;border:1px solid var(--bordo-2);border-radius:var(--r-s);padding:8px 10px;font:inherit;font-size:13px;}
+
+  /* ---------- Ricerca a tutto schermo ---------- */
+  .cerca{position:fixed;inset:0;background:var(--sup);z-index:1300;display:flex;flex-direction:column;}
+  .cerca-testa{display:flex;align-items:center;gap:5px;padding:calc(8px + env(safe-area-inset-top,0px)) 10px 10px;border-bottom:1px solid var(--bordo);}
+  .cerca-testa input{flex:1;min-width:0;border:0;outline:0;font:inherit;font-size:16px;font-weight:500;padding:11px 14px;background:var(--campo);border-radius:var(--r-m);}
+  .cerca-testa input::placeholder{color:var(--testo-2);}
+  .cerca-testa input:focus{background:var(--campo);}
+  .cerca-lista{flex:1;overflow-y:auto;padding:4px 16px calc(20px + env(safe-area-inset-bottom,0px));}
+  .cerca-area-riga{display:flex;justify-content:flex-start;padding:6px 16px 0;}
+  .cerca-area-btn{display:inline-flex;align-items:center;gap:5px;min-height:28px;padding:0 8px;border:1px solid transparent;border-radius:var(--r-pill);background:transparent;font-size:11px;font-weight:600;color:var(--testo-2);cursor:pointer;}
+  .cerca-area-btn svg{width:14px;height:14px;flex:0 0 auto;}
+  .cerca-area-btn.attiva{border-color:var(--bordo);color:var(--rosso-testo);background:var(--campo);}
+  .cerca-lista .gruppo-titolo,.gruppo-titolo{font-size:11px;font-weight:600;color:var(--testo-2);margin:var(--sp-4) 0 2px;}
+
+  /* ---------- Impostazioni tecniche (porta di servizio: «admin») ---------- */
+  .admin{position:fixed;inset:0;z-index:1350;background:rgba(26,26,26,.32);display:flex;align-items:flex-end;}
+  .admin[hidden]{display:none;}
+  .admin-foglio{width:100%;max-width:560px;margin:0 auto;max-height:82dvh;background:var(--sup);border-radius:var(--r-sheet) var(--r-sheet) 0 0;box-shadow:var(--ombra-2);display:flex;flex-direction:column;}
+  .admin-testa{display:flex;align-items:center;gap:8px;padding:14px 16px 10px;border-bottom:1px solid var(--bordo);}
+  .admin-testa h2{flex:1;margin:0;font-size:16px;font-weight:700;}
+  .admin-corpo{overflow-y:auto;padding:6px 0 calc(14px + env(safe-area-inset-bottom,0px));}
+  .admin details summary{list-style:none;min-height:48px;display:flex;align-items:center;gap:8px;padding:0 16px;font-size:13px;font-weight:500;cursor:pointer;}
+  .admin details summary::-webkit-details-marker{display:none;}
+  .admin details summary svg{flex:0 0 auto;color:var(--testo-2);}
+  .admin details[open] summary svg{transform:rotate(180deg);}
+
+  /* ---------- Navigazione ---------- */
+  .nav{position:fixed;left:12px;right:12px;top:calc(10px + env(safe-area-inset-top,0px));max-width:536px;margin:0 auto;z-index:1200;background:var(--sup);border-radius:var(--r-xl);box-shadow:var(--ombra-2);padding:13px 16px 16px;display:flex;align-items:center;gap:13px;overflow:hidden;}
+  .nav-ico{width:46px;height:46px;border-radius:var(--r-l);background:var(--rosso);color:#fff;display:flex;align-items:center;justify-content:center;flex:0 0 auto;}
+  .nav-ico.fine{background:var(--testo);}
+  .nav-testo{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px;}
+  .nav-testo b{font-size:16px;font-weight:700;letter-spacing:-.3px;line-height:1.22;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;}
+  .nav-testo span{font-size:13px;color:var(--testo-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .nav-destra{flex:0 0 auto;display:flex;flex-direction:column;align-items:flex-end;gap:2px;}
+  .nav-destra b{font-size:16px;font-weight:700;letter-spacing:-.3px;font-variant-numeric:tabular-nums;white-space:nowrap;}
+  .nav-destra span{font-size:11px;color:var(--testo-2);font-variant-numeric:tabular-nums;white-space:nowrap;}
+  .nav-progresso{position:absolute;left:0;right:0;bottom:0;height:4px;display:flex;gap:2px;padding:0 4px;}
+  .nav-progresso[hidden]{display:none;}
+  .nav-progresso i{flex:1;border-radius:var(--r-s);background:var(--bordo-2);transition:background .2s var(--ease);}
+  .nav-progresso i.fatto{background:var(--rosso);}
+  .nav-fondo{position:fixed;left:0;right:0;bottom:0;max-width:560px;margin:0 auto;z-index:1200;background:var(--sup);border-top:1px solid var(--bordo);border-radius:var(--r-sheet) var(--r-sheet) 0 0;padding:var(--sp-4) var(--sp-5) calc(var(--sp-4) + env(safe-area-inset-bottom,0px));display:flex;align-items:center;gap:var(--sp-3);}
+  .nav-riepilogo{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px;}
+  .nav-riepilogo b{font-size:20px;font-weight:700;letter-spacing:-.4px;font-variant-numeric:tabular-nums;}
+  .nav-riepilogo span{font-size:11px;color:var(--testo-2);}
+  .nav-fondo .btn{flex:0 0 auto;padding:0 18px;}
+  .nav-fondo .btn-icona{width:44px;padding:0;}
+  .nav-reroute{position:fixed;left:12px;right:12px;bottom:calc(100px + env(safe-area-inset-bottom,0px));max-width:536px;max-height:calc(100dvh - 210px);overflow-y:auto;margin:0 auto;z-index:1201;background:var(--sup);border:2px solid var(--testo);border-radius:var(--r-xl);box-shadow:var(--ombra-2);padding:var(--sp-4) var(--sp-5);display:flex;flex-direction:column;gap:var(--sp-3);}
+  .nav-reroute[hidden]{display:none;}
+  .nav-reroute-testa{display:flex;align-items:flex-start;gap:8px;}
+  .nav-reroute-ico{width:36px;height:36px;border-radius:var(--r-m);background:var(--rosso);color:#fff;display:flex;align-items:center;justify-content:center;flex:0 0 auto;}
+  .nav-reroute-testo{display:flex;flex-direction:column;gap:3px;min-width:0;overflow-wrap:anywhere;}
+  .nav-reroute-testo b{font-size:13px;line-height:1.25;}
+  .nav-reroute-testo span{font-size:13px;line-height:1.35;}
+  .nav-reroute-testo small{font-size:11px;color:var(--testo-2);}
+  .nav-reroute-azioni{display:flex;gap:8px;justify-content:flex-end;}
+  .nav-reroute-azioni .btn{min-height:44px;padding:0 16px;}
+  @media (min-width:720px){
+    .nav-reroute{max-width:560px;bottom:calc(82px + env(safe-area-inset-bottom,0px));}
+  }
+  @media (max-width:600px){
+    .nav-reroute{bottom:calc(100px + env(safe-area-inset-bottom,0px));}
+  }
+  .pin-utente{position:relative;width:24px;height:24px;pointer-events:none;}
+  .pin-utente-punto{position:absolute;inset:4px;border-radius:var(--r-cerchio);background:var(--blu);border:2.5px solid #fff;box-shadow:var(--ombra-1);}
+  .pin-utente-alone{position:absolute;inset:0;border-radius:var(--r-cerchio);background:var(--blu-alone);animation:alone 2.4s var(--ease) infinite;}
+  @keyframes alone{0%{transform:scale(.7);opacity:.9;}70%{transform:scale(2.2);opacity:0;}100%{opacity:0;}}
+  body.in-navigazione .barra,body.in-navigazione .mappa-btn,body.in-navigazione .sheet,body.in-navigazione .mini,body.in-navigazione .mappa-comandi{display:none !important;}
+
+  /* ================== Rifiniture interfaccia ================== */
+  /* Comandi sulla mappa in basso a destra: centra su di me e adatta il
+     percorso. Sulla barra superiore restano solo menu, indietro e offline. */
+  .mappa-comandi{position:fixed;right:12px;z-index:900;display:flex;flex-direction:column;background:var(--sup);border-radius:var(--r-l);box-shadow:var(--ombra-1);overflow:hidden;bottom:calc(var(--h-sheet,168px) + 12px);transition:opacity .16s var(--ease);}
+  body.pannello-animato .mappa-comandi{transition:bottom .34s var(--ease),opacity .16s var(--ease);}
+  body.pannello-alto .mappa-comandi{opacity:0;pointer-events:none;}
+  body.in-navigazione .mappa-comandi{opacity:0;pointer-events:none;}
+  .mappa-comandi .mappa-btn{position:static;bottom:auto;border-radius:0;box-shadow:none;background:transparent;}
+  .mappa-comandi .mappa-btn + .mappa-btn{border-top:1px solid var(--bordo);}
+  .mappa-comandi .mappa-btn.attivo{background:var(--campo);color:var(--rosso-testo);}
+  .mappa-strumenti{position:fixed;right:12px;top:calc(var(--barra) + env(safe-area-inset-top,0px) + 10px);z-index:900;display:flex;flex-direction:column;background:var(--vetro);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);border-radius:var(--r-l);box-shadow:var(--ombra-1);overflow:hidden;}
+  .mappa-strumenti .mappa-btn{position:static;width:44px;height:44px;background:transparent;border-radius:0;box-shadow:none;}
+  .mappa-strumenti .mappa-btn + .mappa-btn{border-top:1px solid var(--bordo);}
+  .mappa-strumenti .mappa-btn.attivo{background:var(--campo);color:var(--rosso-testo);}
+  /* 3D e legenda stanno nel menu: la mappa resta con pochi comandi. */
+  .voce-menu.attivo{color:var(--rosso-testo);}
+  .mappa-3d{display:flex;align-items:center;justify-content:center;}
+  .legenda-zone{position:fixed;top:calc(var(--barra) + env(safe-area-inset-top,0px) + 48px);left:12px;z-index:900;display:flex;align-items:center;gap:8px;padding:6px 10px;border-radius:var(--r-pill);background:var(--vetro);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);box-shadow:var(--ombra-1);font:600 11px/1 var(--font);color:var(--testo);pointer-events:none;}
+  .legenda-zone span{display:inline-flex;align-items:center;gap:3px;}
+  .legenda-zone i{width:8px;height:8px;border-radius:var(--r-cerchio);display:block;}
+  .legenda-zone .z-500{background:#C1121F;}
+  .legenda-zone .z-neutra{background:#C25B4A;}
+  .legenda-zone .z-extra{background:#6B6B6B;}
+  body.pannello-alto .legenda-zone{opacity:0;}
+  body.in-navigazione .legenda-zone{display:none !important;}
+  .mappa-scala{position:fixed;left:12px;bottom:calc(var(--h-sheet,168px) + 64px);z-index:900;display:flex;align-items:flex-end;gap:5px;color:var(--testo-2);font-size:11px;font-weight:600;line-height:1;opacity:0;text-shadow:0 1px 2px var(--sup),0 0 4px var(--sup);pointer-events:none;transition:opacity .25s var(--ease);}
+  .mappa-scala.visibile{opacity:.9;}
+  .mappa-scala i{display:block;height:4px;border-left:2px solid currentColor;border-right:2px solid currentColor;border-bottom:2px solid currentColor;}
+  .mappa-scala b{font-weight:700;white-space:nowrap;}
+  body.pannello-alto .mappa-scala{opacity:0;}
+  body.in-navigazione .mappa-strumenti,body.in-navigazione .mappa-scala{display:none !important;}
+
+  /* Alternative impilate: una sotto l'altra, nessuna card tagliata. */
+  .opzioni{flex-direction:column;gap:0;overflow:visible;padding:6px 0 4px;}
+  .opzione-riga{min-height:0;padding:12px 6px;}
+  .opzione-riga .affidabilita{display:block;font-size:11px;line-height:1.3;font-weight:600;color:var(--testo-2);white-space:normal;}
+  .opzione-riga .affidabilita.buona{color:var(--ok-testo);}
+  .opzione-riga .affidabilita.media{color:var(--attenzione-testo);}
+  .opzione-riga .affidabilita.scarsa{color:var(--rosso-testo);}
+  .opzione-riga .affidabilita.insufficiente{font-weight:500;font-style:italic;}
+  .opzione-altre{align-self:flex-start;margin:2px 6px 8px;}
+
+  /* Caricamento dei suggerimenti: righe grigie, non un testo che salta. */
+  .skeleton-riga{display:flex;align-items:center;gap:13px;min-height:56px;padding:8px 0;}
+  .skeleton-riga span{display:block;height:12px;border-radius:var(--r-s);background:var(--campo);animation:schema 1.3s var(--ease) infinite;}
+  .skeleton-riga span:first-child{width:34px;height:34px;border-radius:var(--r-s);flex:0 0 auto;}
+  .skeleton-riga span:nth-child(2){flex:1;}
+  .skeleton-riga span:nth-child(3){width:22px;flex:0 0 auto;}
+
+  /* Perché un suggerimento: una riga di micro-testo sotto il nome. */
+  .voce-motivo{display:block;font-size:13px;color:var(--testo-2);margin-top:2px;}
+  .voce-rimuovi{width:44px;height:44px;border:0;background:transparent;border-radius:var(--r-m);display:flex;align-items:center;justify-content:center;color:var(--testo-2);cursor:pointer;flex:0 0 auto;}
+  .gruppo-riga{display:flex;align-items:flex-end;justify-content:space-between;gap:8px;}
+  .gruppo-riga .gruppo-titolo{margin:var(--sp-4) 0 2px;}
+  .link-mini{border:0;background:transparent;font-size:13px;font-weight:600;color:var(--rosso-testo);padding:6px 0;min-height:44px;cursor:pointer;}
+
+  /* Nessun risultato: chip da toccare al posto di un testo fermo. */
+  .chip-suggerimento{display:inline-flex;align-items:center;min-height:44px;margin:0 6px 6px 0;padding:0 14px;border:1px solid var(--bordo);border-radius:var(--r-pill);background:var(--sup);font-size:13px;font-weight:600;white-space:nowrap;color:var(--testo);cursor:pointer;}
+  .chip-suggerimento:active{background:var(--campo);}
+
+  /* Arrivi: solo linea, quanto manca e direzione. Righe basse e vicine, come
+     un tabellone di fermata: niente pallini, timeline o etichette. */
+  .lista-arrivi{position:relative;}
+  .arrivo-item{list-style:none;display:flex;align-items:center;gap:2px;}
+  .arrivo-item + .arrivo-item{border-top:1px solid var(--bordo);}
+  .arrivo{display:grid;grid-template-columns:44px 52px minmax(0,1fr);align-items:center;gap:var(--sp-3);flex:1;min-width:0;min-height:46px;padding:var(--sp-2) 0;border:0;background:transparent;text-align:left;cursor:pointer;}
+  .arrivo.primario .arrivo-tempo{font-size:18px;font-weight:800;}
+  .arrivo.primario .arrivo-meta{font-weight:650;}
+  /* Con la pedana c'è una colonna in più per la sola icona: così il capolinea
+     resta nella stessa riga e non finisce schiacciato nella prima colonna. */
+  .arrivo.con-pedana{grid-template-columns:44px 52px auto minmax(0,1fr);}
+  .arrivo-tempo{font-size:16px;font-weight:700;font-variant-numeric:tabular-nums;letter-spacing:-.2px;}
+  .arrivo-tempo .unita{font-size:11px;font-weight:500;color:var(--testo-2);margin-left:2px;}
+  .arrivo .badge-linea{justify-self:start;min-width:44px;}
+  /* L'avviso a due minuti resta un'icona: nessun testo nella riga. */
+  .arrivo-avviso{width:44px;height:44px;flex:0 0 auto;border:0;background:transparent;color:var(--testo-2);display:flex;align-items:center;justify-content:center;cursor:pointer;}
+  .arrivo-avviso.attivo{color:var(--rosso-testo);}
+  .fine-servizio{margin:4px 0 0;padding:10px 12px;border:1px solid var(--bordo);border-radius:var(--r-m);background:var(--campo);font-size:13px;line-height:1.45;color:var(--testo-2);}
+  .fine-servizio b{color:var(--testo);font-weight:600;}
+  /* Pressione dell'arrivo: la stessa molla breve dei comandi. */
+  .arrivo{transition:transform .16s var(--ease),background-color .16s var(--ease);}
+  .arrivo:active{transform:scale(.995);background:var(--campo);}
+
+  /* Zona tariffaria toccata: una scheda di due righe sopra la mappa. */
+  .maplibregl-popup.zona-popup .maplibregl-popup-content{padding:10px 12px;border-radius:var(--r-m);box-shadow:var(--ombra-1);}
+  .zona-scheda{display:flex;flex-direction:column;gap:2px;font:500 13px/1.3 system-ui,sans-serif;color:#1A1A1A;}
+  .zona-scheda b{font-size:13px;font-weight:700;}
+  .zona-scheda span{font-size:13px;color:#6B6B6B;}
+  .arrivo .arrivo-meta{margin:0;font-size:13px;color:var(--testo);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .avviso-attivo{border:1px solid var(--rosso-testo);border-radius:var(--r-m);padding:8px 12px;font-size:13px;font-weight:600;color:var(--rosso-testo);}
+
+  /* Menu del punto scelto con una pressione lunga sulla mappa. */
+  .maplibregl-popup.punto-popup .maplibregl-popup-content{padding:0;border-radius:var(--r-card);overflow:hidden;box-shadow:var(--ombra-1);}
+  .punto-menu{display:flex;flex-direction:column;background:var(--sup);}
+  .punto-menu button{border:0;background:transparent;padding:12px 16px;font-size:13px;font-weight:600;text-align:left;cursor:pointer;white-space:nowrap;}
+  .punto-menu button + button{border-top:1px solid var(--bordo);}
+  .punto-menu button:active{background:var(--campo);}
+
+  /* Biglietto: spiegazione delle zone, aiuto sull'abbonamento e consigli. */
+  .b-riga{display:flex;align-items:center;gap:8px;justify-content:space-between;}
+  .b-riga .etichetta{display:flex;align-items:center;gap:5px;}
+  /* Il cerchio resta piccolo nel layout, ma l'area di tocco arriva a 44px. */
+  .btn-info::before{content:"";position:absolute;inset:-11px;}
+  .btn-info{position:relative;width:22px;height:22px;border-radius:var(--r-cerchio);border:1px solid var(--bordo-2);background:var(--sup);color:var(--testo-2);font-size:13px;font-weight:700;line-height:1;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;flex:0 0 auto;}
+  .b-spiega,.b-conviene{margin:0;font-size:13px;line-height:1.55;color:var(--testo-2);}
+  .b-conviene{color:var(--testo);}
+  .b-timer{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:8px 0 0;padding:8px 10px;border:1px solid var(--bordo);border-radius:var(--r-m);background:var(--campo);font-size:13px;line-height:1.35;}
+  .b-timer b{font-weight:700;}
+  .b-timer-resta{margin-left:auto;font-weight:700;color:var(--rosso-testo);font-variant-numeric:tabular-nums;}
+  .b-timer.scaduto{color:var(--testo-2);}
+  .b-convalida{margin-top:8px;}
+  .b-conviene b{font-weight:600;}
+  .spunta-abb{display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;border-radius:var(--r-cerchio);background:var(--rosso);color:#fff;vertical-align:middle;margin-left:8px;}
+
+  /* ---------- Avvio, mappa in attesa, onboarding ---------- */
+  .avvio{position:fixed;inset:0;z-index:2000;background:var(--sup);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;transition:opacity .28s var(--ease),transform .28s var(--ease);}
+  .avvio.fuori{opacity:0;transform:scale(1.02);pointer-events:none;}
+  .avvio img{width:64px;height:64px;border-radius:var(--r-l);animation:avvio-logo .6s var(--ease) both;}
+  .avvio-titolo{font-size:16px;font-weight:700;letter-spacing:-.3px;margin:6px 0 0;animation:avvio-su .5s var(--ease) both .12s;}
+  .avvio-stato{font-size:13px;color:var(--testo-2);margin:0;animation:avvio-su .5s var(--ease) both .2s;}
+  .avvio-barra{position:relative;width:132px;height:3px;margin-top:14px;border-radius:var(--r-pill);background:var(--bordo);overflow:hidden;animation:avvio-su .5s var(--ease) both .18s;}
+  .avvio-barra span{position:absolute;inset:0;border-radius:inherit;background:linear-gradient(90deg,transparent,var(--rosso-testo),transparent);animation:avvio-luce 1.1s var(--ease) infinite;}
+  @keyframes avvio-logo{from{opacity:0;transform:scale(.7) rotate(-8deg);}to{opacity:1;transform:none;}}
+  @keyframes avvio-su{from{opacity:0;transform:translateY(8px);}to{opacity:1;transform:none;}}
+  @keyframes avvio-luce{from{transform:translateX(-100%);}to{transform:translateX(100%);}}
+  /* Quando lo splash se ne va, la schermata si presenta: barra dall'alto e
+     pannello in dissolvenza. La classe la mette chiudiAvvio, una volta sola. */
+  @keyframes entra-alto{from{opacity:0;transform:translateY(-12px);}to{opacity:1;transform:none;}}
+  @keyframes entra-fade{from{opacity:0;}to{opacity:1;}}
+  body.app-entrata .barra{animation:entra-alto .45s var(--ease) both;}
+  body.app-entrata .sheet{animation:entra-fade .55s var(--ease) both .04s;}
+  body.app-entrata .mappa-btn,body.app-entrata .zona-indicatore{animation:entra-fade .55s var(--ease) both .1s;}
+
+  .mappa-attesa{position:fixed;inset:0;background:var(--campo);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;color:var(--testo-2);font-size:13px;transition:opacity .3s var(--ease);z-index:1;}
+  .mappa-attesa.fuori{opacity:0;pointer-events:none;}
+  .mappa-attesa img{width:48px;height:48px;opacity:.45;}
+
+  /* Avviso di viaggio non sonoro: resta finché non viene confermato. */
+  .avviso-visivo{position:fixed;inset:0;z-index:2000;background:#000;color:#fff;display:flex;align-items:center;justify-content:center;padding:24px;}
+  .avviso-visivo[hidden]{display:none;}
+  .avviso-visivo-box{width:100%;max-width:460px;background:#000;border:3px solid #fff;border-radius:var(--r-xl);padding:22px 20px;text-align:center;box-shadow:var(--ombra-1);}
+  .avviso-visivo-ico{width:56px;height:56px;margin:0 auto 12px;border-radius:var(--r-l);background:var(--rosso);color:#fff;display:flex;align-items:center;justify-content:center;}
+  .avviso-visivo-occhiello{display:block;margin-bottom:6px;font-size:11px;font-weight:800;letter-spacing:.12em;opacity:.8;}
+  .avviso-visivo-titolo{margin:0 0 8px;font-size:20px;line-height:1.15;font-weight:800;}
+  .avviso-visivo-testo{margin:0 0 10px;font-size:16px;line-height:1.45;}
+  .avviso-visivo-nota{margin:0 0 18px;font-size:13px;line-height:1.4;color:#d6d6d6;}
+  .avviso-visivo-ok{width:100%;min-height:52px;border:2px solid #fff;border-radius:var(--r-m);background:#fff;color:#000;font:inherit;font-size:16px;font-weight:800;cursor:pointer;}
+  .avviso-visivo-ok:active{transform:scale(.99);}
+
+  .onboarding{position:fixed;inset:0;z-index:1900;background:var(--sup);display:flex;flex-direction:column;padding:calc(24px + env(safe-area-inset-top,0px)) 20px calc(20px + env(safe-area-inset-bottom,0px));overflow:hidden;}
+  .onboarding[hidden]{display:none;}
+  .ob-chiudi{position:absolute;top:calc(16px + env(safe-area-inset-top,0px));right:16px;background:var(--campo);z-index:1;}
+  .ob-slide{flex:1;min-height:0;display:flex;flex-direction:column;justify-content:center;align-items:flex-start;gap:13px;max-width:420px;margin:0 auto;width:100%;overflow-y:auto;overscroll-behavior:contain;padding:24px 0 8px;scrollbar-width:none;}
+  .ob-slide::-webkit-scrollbar{display:none;}
+  .ob-slide.ob-lungo{justify-content:flex-start;}
+  .ob-slide[hidden]{display:none;}
+  .ob-ico{width:56px;height:56px;border-radius:var(--r-l);background:var(--campo);display:flex;align-items:center;justify-content:center;color:var(--testo);flex:0 0 auto;}
+  .ob-num{font-size:13px;font-weight:700;color:var(--rosso-testo);letter-spacing:.6px;}
+  .ob-titolo{font-size:28px;font-weight:800;letter-spacing:-.7px;line-height:1.15;margin:0;}
+  .ob-testo{font-size:13px;color:var(--testo-2);margin:0;line-height:1.5;}
+  .ob-nota{font-size:13px;line-height:1.5;color:var(--testo-2);margin:2px 0 0;}
+  .ob-marchio{position:absolute;top:calc(20px + env(safe-area-inset-top,0px));left:20px;display:flex;align-items:center;gap:8px;font-size:16px;font-weight:800;letter-spacing:-.3px;}
+  .ob-marchio img{width:22px;height:22px;border-radius:var(--r-s);}
+  .ob-scelte{display:flex;flex-direction:column;gap:8px;width:100%;margin-top:4px;}
+  .ob-scelta{display:flex;align-items:center;gap:var(--sp-4);width:100%;min-height:76px;padding:var(--sp-4) var(--sp-5);border:1px solid var(--bordo);border-radius:var(--r-l);background:var(--sup);text-align:left;cursor:pointer;}
+  .ob-scelta:active{background:var(--sup-2);}
+  .ob-scelta{position:relative;}
+  .ob-scelta-primaria{border-color:var(--rosso-testo);box-shadow:inset 0 0 0 1px var(--rosso-testo);}
+  .ob-consigliato{position:absolute;top:8px;right:12px;padding:2px 7px;border-radius:var(--r-pill);background:var(--rosso-testo);color:#fff;font-size:11px;font-weight:700;letter-spacing:.02em;}
+  .ob-scelta-testo{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px;}
+  .ob-scelta-testo strong{font-size:16px;font-weight:700;letter-spacing:-.2px;}
+  .ob-scelta-testo small{font-size:13px;line-height:1.45;color:var(--testo-2);}
+  .ob-scelta-freccia{color:var(--testo-2);flex:0 0 auto;}
+  .ob-bisogni{display:flex;flex-direction:column;gap:8px;width:100%;margin-top:2px;}
+  .ob-bisogno{display:flex;align-items:flex-start;gap:8px;width:100%;min-height:64px;padding:12px;border:1px solid var(--bordo);border-radius:var(--r-l);background:var(--sup);cursor:pointer;}
+  .ob-bisogno.scelto{border-color:var(--rosso-testo);background:var(--sup-2);box-shadow:inset 0 0 0 1px var(--rosso-testo);}
+  .ob-bisogno input{width:18px;height:18px;margin:3px 0 0;accent-color:var(--rosso-testo);flex:0 0 auto;}
+  .ob-bisogno-ico{width:34px;height:34px;border-radius:var(--r-s);background:var(--campo);color:var(--testo-2);display:flex;align-items:center;justify-content:center;flex:0 0 auto;}
+  .ob-bisogno-testo{display:flex;flex-direction:column;gap:2px;min-width:0;}
+  .ob-bisogno-testo strong{font-size:13px;font-weight:600;}
+  .ob-bisogno-testo small{font-size:13px;line-height:1.4;color:var(--testo-2);}
+  .ob-campi{display:flex;flex-direction:column;gap:8px;width:100%;margin-top:2px;}
+  .ob-riga{display:flex;align-items:center;justify-content:space-between;gap:13px;width:100%;min-height:52px;padding:10px 12px;border:1px solid var(--bordo);border-radius:var(--r-m);background:var(--sup);font-size:13px;font-weight:500;color:var(--testo);}
+  .ob-riga-testo{display:flex;flex-direction:column;gap:2px;min-width:0;}
+  .ob-riga-testo strong{font-size:13px;font-weight:600;}
+  .ob-riga-testo small{font-size:11px;line-height:1.4;color:var(--testo-2);}
+  .ob-riga select{border:1px solid var(--bordo-2);background:var(--sup);color:var(--testo);border-radius:var(--r-s);min-height:40px;padding:0 10px;font:inherit;font-size:13px;max-width:150px;}
+  .ob-riepilogo{display:flex;flex-direction:column;gap:8px;width:100%;margin-top:2px;}
+  .ob-riep-riga{display:flex;flex-direction:column;gap:3px;padding:10px 12px;border:1px solid var(--bordo);border-radius:var(--r-m);background:var(--sup);}
+  .ob-riep-riga b{font-size:13px;font-weight:700;color:var(--testo-2);}
+  .ob-riep-riga span{font-size:13px;line-height:1.45;color:var(--testo);}
+  .ob-riep-lista{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:3px;}
+  .ob-riep-lista li{display:flex;align-items:flex-start;gap:5px;font-size:13px;line-height:1.4;}
+  .ob-riep-lista li::before{content:"✓";color:var(--rosso-testo);font-weight:700;}
+  .onboarding-piede{display:flex;align-items:center;justify-content:flex-end;gap:8px;max-width:420px;margin:0 auto;width:100%;flex:0 0 auto;padding-top:10px;}
+  .onboarding-piede .btn{flex:0 0 auto;}
+  #ob-avanti{flex:1 1 auto;max-width:180px;}
+  #ob-indietro{flex:0 0 auto;}
+  .ob-progresso{flex:1;min-width:0;display:flex;align-items:center;justify-content:center;gap:8px;}
+  .ob-passi{font-size:11px;font-weight:600;color:var(--testo-2);white-space:nowrap;}
+  .ob-punti{display:flex;gap:5px;flex:0 0 auto;}
+  .ob-punto{width:6px;height:6px;border-radius:var(--r-cerchio);background:var(--bordo-2);}
+  .ob-punto.attivo{background:var(--rosso);}
+  @media (max-width:360px){.ob-passi{display:none;}.onboarding{padding-left:16px;padding-right:16px;}}
+
+  /* ---------- Inviti e stati vuoti ---------- */
+  .vuoto-block{display:flex;flex-direction:column;gap:8px;padding:4px 0;}
+  .vuoto-testo{font-size:13px;color:var(--testo-2);margin:0;}
+  .chip-vuoto{display:inline-flex;align-items:center;gap:5px;min-height:44px;padding:0 14px;border:1px solid var(--bordo);border-radius:var(--r-pill);background:var(--sup);font-size:13px;font-weight:600;white-space:nowrap;color:var(--testo);cursor:pointer;margin:0 6px 6px 0;}
+  .chip-vuoto:active{background:var(--campo);}
+  .log-errori{display:flex;flex-direction:column;gap:8px;padding:0 16px 12px;font-size:11px;color:var(--testo-2);}
+  .log-errori .voce-log{border-top:1px solid var(--bordo);padding-top:6px;white-space:pre-wrap;overflow-wrap:anywhere;}
+
+  /* Pallino del tempo reale: pulsa solo quando il dato è vero (non spento). */
+  .stato-live .punto:not(.off){animation:pulsa 2s var(--ease) infinite;}
+  .stato-live{align-items:center;}
+  .stato-live .link-mini{margin-left:auto;padding:0;}
+  @keyframes pulsa{0%{box-shadow:0 0 0 0 rgba(193,18,31,.40);}70%{box-shadow:0 0 0 7px rgba(193,18,31,0);}100%{box-shadow:0 0 0 0 rgba(193,18,31,0);}}
+
+  @media (prefers-reduced-motion: reduce){*{transition-duration:.001ms !important;animation:none !important;}}
+
+  /* ================== Stati e rifiniture ================== */
+  /* Un pulsante disattivato non deve sembrare un pulsante rosso sbiadito. */
+  .btn:disabled,.btn[aria-disabled="true"]{background:var(--campo) !important;color:var(--testo-2) !important;border-color:transparent !important;cursor:default;}
+  .btn-primario:disabled,.btn-primario[aria-disabled="true"]{background:var(--campo) !important;}
+  /* Su desktop: stati hover discreti, nessun effetto sui touch. */
+  @media (hover:hover){
+    .icona:hover{background:var(--campo);}
+    .btn:hover{background:var(--campo);}
+    .btn-primario:hover{background:#A50F1A;}
+    .btn-tenue:hover{background:var(--campo);}
+    .chip-vuoto:hover{border-color:var(--testo);}
+    .opzione-riga:hover{border-color:var(--bordo-2);}
+    .altre:hover{color:var(--rosso-testo);}
+    .mappa-btn:hover{background:var(--sup-2);}
+    .campo:hover .val{text-decoration:underline;text-underline-offset:3px;}
+    .link:hover{color:var(--rosso-testo);}
+  }
+  /* ---------- Avvisi di servizio ---------- */
+  .avvisi-banner{margin:0 0 10px;}
+  /* Messaggio globale pubblicato dalla pagina admin. Non è un avviso TPER:
+     sta sopra gli avvisi di servizio e non si può chiudere. */
+  .config-banner{display:flex;align-items:flex-start;gap:8px;margin:0 0 10px;padding:11px 12px;border:1px solid var(--bordo);border-left:4px solid var(--testo-2);border-radius:var(--r-card);background:var(--sup);color:var(--testo);font-size:13px;line-height:1.4;}
+  .config-banner-avviso{border-left-color:#B26A00;}
+  .config-banner-urgente{border-left-color:var(--rosso-testo);}
+  .config-banner > svg{flex:0 0 auto;margin-top:1px;color:var(--testo-2);}
+  .config-banner-avviso > svg{color:#B26A00;}
+  .config-banner-urgente > svg{color:var(--rosso-testo);}
+  .config-banner-testo{display:flex;flex-direction:column;gap:2px;flex:1;min-width:0;}
+  .config-banner-testo b{font-size:11px;text-transform:uppercase;letter-spacing:.04em;color:var(--testo-2);}
+  .config-banner-testo span{font-size:13px;font-weight:600;}
+  .config-banner-testo small{font-size:11px;color:var(--testo-2);}
+  .config-banner-link{flex:0 0 auto;font-size:13px;font-weight:600;color:var(--rosso-testo);text-decoration:underline;text-underline-offset:3px;min-height:32px;display:inline-flex;align-items:center;}
+  /* Funzioni spente dalla pagina admin: si nasconde il comando, non si
+     cancellano i dati. Tornano visibili alla prossima apertura. */
+  html[data-funzione-notizie="off"] [data-funzione="notizie"],
+  html[data-funzione-deviazioni="off"] [data-funzione="deviazioni"],
+  html[data-funzione-zone="off"] [data-funzione="zone"],
+  html[data-funzione-voce="off"] [data-funzione="voce"],
+  html[data-funzione-accessibilita="off"] [data-funzione="accessibilita"]{display:none !important;}
+  html[data-funzione-zone="off"] #zona-indicatore,
+  html[data-funzione-zone="off"] .zona-punto,
+  html[data-funzione-zone="off"] .zona-riga{display:none !important;}
+  html[data-funzione-meteo="off"] #meteo-chip{display:none !important;}
+  .avviso-banner{display:flex;align-items:flex-start;gap:8px;width:100%;text-align:left;border:1px solid var(--bordo);border-left:4px solid var(--testo-2);border-radius:var(--r-card);background:var(--sup);color:var(--testo);padding:11px 12px;cursor:pointer;box-shadow:none;}
+  .avviso-banner.grave{border-left-color:var(--rosso-testo);}
+  .avviso-banner > svg{flex:0 0 auto;margin-top:1px;color:var(--testo-2);}
+  .avviso-banner.grave > svg{color:var(--rosso-testo);}
+  .avviso-banner-testo{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1;}
+  .avviso-banner-testo b{font-size:13px;line-height:1.35;font-weight:600;}
+  .avviso-banner-testo small{font-size:11px;line-height:1.35;color:var(--testo-2);}
+  .avviso-banner-errore{border-left-color:var(--bordo-2);}
+  .avvisi-elenco{display:flex;flex-direction:column;gap:13px;}
+  .avviso-dettaglio{border:1px solid var(--bordo);border-left:4px solid var(--bordo-2);border-radius:var(--r-card);padding:12px 13px;background:var(--sup);}
+  .avviso-dettaglio.grave{border-left-color:var(--rosso-testo);}
+  .avviso-dettaglio-testa{display:flex;align-items:flex-start;justify-content:space-between;gap:8px;}
+  .avviso-dettaglio h3{margin:0;font-size:16px;line-height:1.3;letter-spacing:-.2px;}
+  .avviso-dettaglio p{margin:7px 0 0;font-size:13px;line-height:1.45;}
+  .avviso-verifica{flex:0 0 auto;font-size:11px;font-weight:700;letter-spacing:.02em;text-transform:uppercase;color:var(--testo-2);border:1px solid var(--bordo-2);border-radius:var(--r-pill);padding:3px 7px;}
+  .avviso-per-te{color:#fff;background:var(--rosso-testo);border-color:transparent;}
+  .avviso-linee,.avviso-meta,.avviso-nota{color:var(--testo-2);}
+  .avviso-meta{font-size:11px !important;}
+  .avviso-nota{font-size:11px !important;font-style:italic;}
+  .avviso-link{display:inline-flex;align-items:center;min-height:44px;margin-top:4px;font-size:13px;font-weight:600;color:var(--rosso-testo);text-decoration:underline;text-underline-offset:3px;}
+  .arrivo-pedana{display:inline-flex;align-items:center;gap:3px;flex:0 0 auto;font-size:11px;font-weight:600;color:var(--testo-2);}
+  .live-pedana{display:inline-flex;align-items:center;gap:3px;font-weight:600;}
+  .pedana-assente{color:var(--rosso-testo);font-weight:600;}
+  .pedana-ignota{color:var(--testo-2);font-style:italic;}
+  .nota-pedana{margin:6px 2px 0;font-size:11px;line-height:1.4;color:var(--testo-2);}
+
+  /* ---------- Accessibilità verificata ---------- */
+  .access-opzione{margin-top:10px;padding-top:10px;border-top:1px solid var(--bordo);}
+  .access-opzione-riga{display:flex;align-items:center;justify-content:space-between;gap:13px;min-height:44px;font-size:13px;font-weight:500;cursor:pointer;}
+  .access-step-free{display:flex;flex-direction:column;gap:2px;padding:8px 10px;margin-top:4px;border:1px dashed var(--bordo-2);border-radius:var(--r-m);}
+  .access-step-free label{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:500;color:var(--testo-2);}
+  .access-step-free input{cursor:not-allowed;}
+  .access-riepilogo{display:flex;align-items:flex-start;gap:8px;margin:8px 0 0;padding:8px 9px;border:1px solid var(--bordo);border-radius:var(--r-m);background:var(--campo);font-size:11px;line-height:1.4;}
+  .access-riepilogo svg{flex:0 0 auto;margin-top:1px;}
+  .linea-stato{display:flex;flex-direction:column;gap:5px;margin:0 2px;}
+  .linea-stato-riga{display:flex;align-items:center;gap:5px;min-height:28px;font-size:13px;line-height:1.35;color:var(--testo-2);text-align:left;}
+  .linea-stato-riga.ok{color:var(--ok-testo);}
+  .linea-stato-riga.unknown{color:var(--testo-2);}
+  .linea-stato-riga.avviso{width:100%;border:1px solid var(--bordo);border-left:3px solid var(--testo-2);border-radius:var(--r-m);background:var(--campo);padding:6px 8px;color:var(--testo);cursor:pointer;}
+  .linea-stato-riga.avviso.grave{border-left-color:var(--rosso-testo);}
+  .linea-stato-riga.avviso span{display:flex;flex-direction:column;gap:1px;min-width:0;flex:1;}
+  .linea-stato-riga.avviso b{font-size:13px;font-weight:600;}
+  .linea-stato-riga.avviso small{font-size:11px;color:var(--testo-2);}
+  .recupero-azioni{display:flex;gap:5px;flex-wrap:wrap;margin-top:2px;}
+  .live-azione.primaria{background:var(--rosso);color:#fff;border-color:var(--rosso);}
+  .riep-azioni .btn-icona{flex:0 0 44px;width:44px;padding:0;}
+  /* Su un telefono stretto le quattro azioni non stanno in una riga: senza
+     questo, Condividi usciva dalla scheda oltre il bordo destro. */
+  @media (max-width:360px){
+    .sheet[data-stato="meta"] .riep-azioni{gap:5px;}
+    .sheet[data-stato="meta"] .riep-azioni .btn{padding:0 10px;font-size:13px;}
+    .sheet[data-stato="meta"] .riep-azioni .btn-tenue{padding:0 12px;}
+  }
+  /* ==================== Redesign: top bar + contesti ==================== */
+  /* Una barra piena, non un velo sopra la mappa: il bianco separa la ricerca
+     dal resto e rende leggibile il campo anche sopra le zone colorate. */
+  .barra{height:calc(56px + env(safe-area-inset-top,0px));padding:env(safe-area-inset-top,0px) 12px 0;background:var(--sup);border-bottom:1px solid var(--bordo);box-shadow:none;gap:8px;pointer-events:auto;}
+  .barra .icona{background:var(--campo);box-shadow:none;border-radius:var(--r-cerchio);color:var(--testo);flex:0 0 44px;}
+  .barra .icona:active{background:var(--bordo);}
+  #btn-menu .ico-menu{display:block;}
+  #btn-menu-destra{display:none;}
+  .barra.torna #btn-menu-destra{display:flex;}
+  .search-box{position:relative;flex:1 1 auto;min-width:0;max-width:none;height:44px;padding:0 14px 0 42px;border:0;border-radius:var(--r-pill);background:var(--campo);box-shadow:none;display:flex;align-items:center;gap:0;text-align:left;font-family:inherit;color:var(--testo-2);overflow:hidden;letter-spacing:-.01em;}
+  .search-box:active{background:var(--bordo);}
+  .search-lente{position:absolute;left:14px;top:50%;transform:translateY(-50%);color:var(--testo-2);flex:0 0 auto;}
+  .search-testo{display:flex;flex-direction:column;justify-content:center;min-width:0;width:100%;}
+  #barra-percorso-testo,#barra-percorso-sotto{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+  #barra-percorso-testo{font-size:16px;font-weight:500;line-height:1.2;color:var(--testo-2);}
+  #barra-percorso-sotto{display:none;font-size:13px;line-height:1.2;color:var(--testo-2);}
+  .search-box.con-percorso{height:50px;border-radius:var(--r-pill);}
+  .search-box.con-percorso #barra-percorso-testo{font-size:13px;color:var(--testo);font-weight:600;}
+  .search-box.con-percorso #barra-percorso-sotto{display:block;}
+  .topbar-titolo{display:none;flex:1;min-width:0;font-size:16px;font-weight:600;letter-spacing:-.2px;color:var(--testo);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+  .barra[data-stato="dettaglio"] .search-box{display:none;}
+  .barra[data-stato="dettaglio"] .topbar-titolo{display:block;}
+  .barra[data-stato="dettaglio"] .topbar-geo{display:none;}
+  .barra[data-stato="dettaglio"] #btn-menu-destra{display:flex;}
+  .topbar-geo{background:var(--campo) !important;border-radius:var(--r-cerchio) !important;}
+  .pill-offline{background:var(--campo);color:var(--testo-2);}
+
+  /* ---------- Contesto di ricerca: la casa non è un modulo vuoto ---------- */
+  .contesto-ricerca{padding:2px 0 var(--sp-3);}
+  /* Home a un quarto: linguette compatte e «Vedi tutte» restano a portata
+     di pollice senza trasformare la scheda in un pannello trascinabile. */
+  .home-tabs{display:flex;align-items:center;gap:8px;margin:0 0 8px;}
+  .home-tab{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 14px;border:1px solid var(--bordo);border-radius:var(--r-pill);background:var(--sup-2);color:var(--testo-2);font:inherit;font-size:13px;font-weight:650;cursor:pointer;}
+  .home-tab[aria-selected="true"]{background:var(--rosso);border-color:var(--rosso);color:#fff;}
+  .home-vedi{display:inline-flex;align-items:center;gap:2px;min-height:44px;margin-left:auto;padding:0 2px 0 8px;border:0;background:none;color:var(--rosso-testo);font:inherit;font-size:13px;font-weight:650;cursor:pointer;}
+  .home-vedi svg{flex:0 0 auto;}
+  .home-pannello{display:flex;flex-direction:column;gap:6px;}
+  .home-lista{display:flex;flex-direction:column;}
+  .home-riga{min-height:48px;padding:6px 0;}
+  .home-riga + .home-riga{border-top:1px solid var(--bordo);}
+  .home-sotto-titolo{margin:10px 0 4px;font-size:12px;font-weight:700;letter-spacing:.03em;text-transform:uppercase;color:var(--testo-2);}
+  .home-vuoto{margin:4px 0 8px;font-size:13px;line-height:1.4;color:var(--testo-2);}
+  /* Stato offline / dati vecchi uniforme: età, avviso e «Riprova». */
+  .stato-dati{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:0 0 8px;font-size:11px;line-height:1.3;color:var(--testo-2);}
+  .stato-dati-ico{display:inline-flex;flex:0 0 auto;color:var(--testo-2);}
+  .stato-dati.attenzione .stato-dati-ico,.stato-dati.attenzione .stato-dati-testo{color:var(--rosso-testo);font-weight:600;}
+  .stato-dati-testo{flex:1 1 150px;min-width:0;}
+  .stato-dati-riprova{display:inline-flex;align-items:center;justify-content:center;min-height:32px;padding:0 10px;border:1px solid var(--bordo-2);border-radius:var(--r-pill);background:var(--sup);color:var(--rosso-testo);font:inherit;font-size:11px;font-weight:650;cursor:pointer;white-space:nowrap;}
+  .stato-dati-riprova[disabled]{opacity:.55;cursor:default;}
+  .stato-dati-home{margin:0 0 6px;}
+  .fonte-riga.stato-dati-live{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;}
+  .fonte-riga.stato-dati-live .fonte-legenda{flex:1 1 100%;}
+  .fonte-riga.stato-dati-live .fonte-meta{flex:1 1 auto;}
+  .fonte-riga.stato-dati-live.attenzione .fonte-eta{color:var(--rosso-testo);font-weight:600;}
+  .box-riprova{margin:0 0 var(--sp-2);}
+  .riep-stato-dati{margin:6px 0 2px;}
+  .linea-stato-dati{margin:4px 0 8px;}
+  .sheet[data-contesto="viaggio"][data-stato="peek"] .riep-stato-dati{display:none;}
+  .notizie-riprova{margin-left:2px;}
+  .sheet[data-contesto="ricerca"][data-stato="piena"] .sheet-corpo{padding-bottom:calc(24px + env(safe-area-inset-bottom,0px)) !important;}
+  .home-sezione + .home-sezione{margin-top:var(--sp-4);}
+  .home-vicine-azione{display:flex;align-items:center;gap:8px;width:100%;min-height:44px;padding:10px 12px;border:1px solid var(--bordo);border-radius:var(--r-m);background:var(--sup-2);color:var(--testo);font:inherit;font-size:13px;font-weight:600;text-align:left;cursor:pointer;}
+  .home-vicine-azione svg{flex:0 0 auto;color:var(--rosso-testo);}
+  .home-vicine-nota{margin:0 0 var(--sp-2);font-size:12px;line-height:1.35;color:var(--testo-2);}
+  .home-tratta .voce-ico{color:var(--rosso-testo);}
+  .home-tratta .voce-nome{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;white-space:normal;line-height:1.25;}
+  .home-partenze{margin:0 0 var(--sp-3);}
+  .home-partenze-lista{display:flex;flex-direction:column;gap:var(--sp-1);}
+  .home-partenza{display:flex;align-items:center;gap:10px;min-height:44px;padding:10px 12px;border:1px solid var(--bordo);border-radius:var(--r-m);background:var(--sup-2);color:inherit;font:inherit;text-align:left;cursor:pointer;}
+  .home-partenza-luogo{font-size:14px;font-weight:650;letter-spacing:-.01em;}
+  .home-partenza-corse{display:flex;gap:8px;margin-left:auto;font-size:13px;color:var(--testo-2);font-variant-numeric:tabular-nums;}
+  .home-partenza-corsa b{color:var(--testo);font-weight:700;}
+  .contesto-ricerca h2{font-size:16px;font-weight:650;letter-spacing:-.3px;margin:0 0 var(--sp-3);color:var(--testo);}
+  /* Il viaggio di ogni mattina: una card sola, in cima alla home. */
+  .rituale{position:relative;display:flex;flex-direction:column;gap:8px;margin:0 0 12px;padding:13px 14px;border:1px solid var(--bordo);border-radius:var(--r-card);background:linear-gradient(135deg,var(--sup-2),var(--sup));overflow:hidden;}
+  .rituale::after{content:"";position:absolute;right:-26px;top:-32px;width:104px;height:104px;border-radius:var(--r-cerchio);background:radial-gradient(circle,rgba(193,18,31,.12),transparent 68%);pointer-events:none;}
+  .rituale-occhiello{display:flex;align-items:center;gap:5px;font-size:11px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--testo-2);}
+  .rituale-occhiello svg{color:var(--rosso-testo);}
+  .rituale-tratta{font-size:16px;font-weight:650;letter-spacing:-.2px;line-height:1.25;}
+  .rituale-bus{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--testo-2);}
+  .rituale-bus b{font-size:13px;font-weight:700;color:var(--testo);}
+  .rituale-tempo{margin-left:auto;font-size:13px;font-weight:700;color:var(--rosso-testo);font-variant-numeric:tabular-nums;}
+  .rituale-azione{min-height:38px;margin-top:2px;align-self:flex-start;padding:0 14px;font-size:13px;}
+  .chip-ricerca-riga{display:flex;gap:var(--sp-3);}
+  .chip-ricerca{flex:1 1 0;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:var(--sp-2);min-height:64px;padding:var(--sp-3) var(--sp-2);border:1px solid var(--bordo);border-radius:var(--r-l);background:var(--sup-2);color:var(--testo);font:inherit;font-size:13px;font-weight:600;letter-spacing:-.01em;cursor:pointer;transition:background-color .15s var(--ease),border-color .15s var(--ease);}
+  .chip-ricerca svg{color:var(--rosso-testo);}
+  .chip-ricerca span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+  .chip-ricerca:active{background:var(--campo);border-color:var(--bordo-2);}
+
+  /* ---------- Ricerca a tutto schermo: due campi, non uno ---------- */
+  .cerca{background:var(--sup);}
+  .cerca-campi{position:relative;display:flex;flex-direction:column;gap:5px;padding:calc(10px + env(safe-area-inset-top,0px)) 62px 10px 12px;border-bottom:1px solid var(--bordo);}
+  .cerca-campo{display:flex;align-items:center;gap:8px;min-height:46px;padding:0 8px 0 12px;border-radius:var(--r-m);background:var(--campo);}
+  .cerca-campo input{flex:1;min-width:0;border:0;outline:0;background:transparent;font:inherit;font-size:16px;font-weight:500;color:var(--testo);padding:10px 0;}
+  .cerca-campo:first-child input{padding-right:44px;}
+  .cerca-campo input::placeholder{color:var(--testo-2);font-weight:400;}
+  .cerca-pallino{width:10px;height:10px;border-radius:var(--r-cerchio);flex:0 0 auto;}
+  .cerca-pallino.rosso{background:var(--rosso-testo);}
+  .cerca-pallino.nero{background:var(--testo);}
+  .cerca-scambia-riga{display:flex;justify-content:flex-end;height:0;position:relative;z-index:2;}
+  .cerca-scambia{position:relative;top:-16px;right:2px;width:36px;height:32px;border:1px solid var(--bordo);border-radius:var(--r-pill);background:var(--sup);box-shadow:var(--ombra-1);color:var(--testo);}
+  .cerca-scambia::before{content:"";position:absolute;inset:-6px;border-radius:inherit;}
+  .cerca-chiudi{position:absolute;right:10px;top:calc(14px + env(safe-area-inset-top,0px));color:var(--testo);}
+  .cerca-pulisci-campo,.cerca-campo #cerca-voce{width:36px;height:36px;flex:0 0 36px;border-radius:var(--r-cerchio);background:transparent;box-shadow:none;color:var(--testo-2);position:relative;}
+  .cerca-pulisci-campo::before,.cerca-campo #cerca-voce::before{content:"";position:absolute;inset:-4px;border-radius:inherit;}
+  .cerca-lista{padding-top:8px;}
+  .cerca-lista .gruppo-titolo{margin-top:12px;}
+
+  /* ---------- Mini-card = PEEK contestuale della fermata ---------- */
+  .mini{left:0;right:0;bottom:0;max-width:560px;min-height:190px;margin:0 auto;padding:16px 18px calc(12px + env(safe-area-inset-bottom,0px));border-radius:var(--r-xl) var(--r-xl) 0 0;box-shadow:var(--ombra-2);z-index:1150;}
+  .mini-nome{display:block;width:100%;margin:0 0 2px;padding:0 52px 0 0;border:0;background:none;color:var(--testo);font:inherit;font-size:16px;font-weight:650;line-height:1.25;letter-spacing:-.2px;text-align:left;cursor:pointer;}
+  .mini-meta{font-size:13px;color:var(--testo-2);margin:0 0 8px;}
+  .mini-arrivi{display:flex;gap:5px;flex-wrap:wrap;min-height:28px;margin-bottom:10px;}
+  .mini-arrivi-label{font-size:11px;font-weight:600;color:var(--testo-2);margin:0 0 4px;}
+  .mini-arrivo{display:inline-flex;align-items:center;gap:5px;min-height:32px;padding:0 10px;border:0;border-radius:var(--r-s);background:var(--campo);font:inherit;font-size:13px;color:var(--testo);white-space:nowrap;cursor:pointer;}
+  .mini-arrivo:active{background:var(--bordo);}
+  .mini-arrivo b{font-weight:700;}
+  .mini-arrivo .min{color:var(--testo-2);}
+  .mini-azioni{display:flex;gap:5px;}
+  .mini-azioni .btn{flex:1 1 0;min-width:0;min-height:44px;padding:0 8px;font-size:13px;}
+  .mini-azioni .btn-primario{flex:1.2 1 0;}
+  .mini-chiudi{position:absolute;top:2px;right:2px;width:44px;height:44px;color:var(--testo-2);}
+  body.contesto-fermata .sheet{display:none;}
+
+  /* ---------- Viaggio: ogni livello mostra solo ciò che serve ---------- */
+  .sheet[data-contesto="viaggio"][data-stato="peek"] .riepilogo{display:flex;padding-top:0;}
+  .sheet[data-contesto="viaggio"][data-stato="peek"] .viaggio-quando{display:none;}
+  .sheet[data-contesto="viaggio"][data-stato="peek"] .riep-titolo{font-size:28px;}
+  .sheet[data-contesto="viaggio"][data-stato="peek"] .riep-orari,
+  .sheet[data-contesto="viaggio"][data-stato="peek"] .riep-meta,
+  .sheet[data-contesto="viaggio"][data-stato="peek"] .riep-azioni,
+  .sheet[data-contesto="viaggio"][data-stato="peek"] .opzioni,
+  .sheet[data-contesto="viaggio"][data-stato="peek"] .biglietto,
+  .sheet[data-contesto="viaggio"][data-stato="peek"] .dettaglio,
+  .sheet[data-contesto="viaggio"][data-stato="meta"] .biglietto{display:none;}
+  .sheet[data-contesto="viaggio"][data-stato="meta"] .riep-azioni{margin-top:10px;}
+  .sheet[data-contesto="viaggio"] .riep-modifica{display:none;}
+  .sheet[data-contesto="viaggio"][data-stato="meta"] .riep-titolo{font-size:28px;}
+  .sheet[data-contesto="viaggio"][data-stato="piena"] .riep-titolo{display:flex;font-size:28px;margin-bottom:4px;}
+  .sheet[data-contesto="viaggio"][data-stato="meta"] .opzioni{display:flex;flex-direction:column;gap:8px;overflow:visible;margin-top:8px;padding-bottom:4px;}
+  .sheet[data-contesto="viaggio"][data-stato="meta"] .opzione-riga{min-height:0;}
+  .viaggio-quando{display:flex;align-items:center;gap:3px;margin-top:8px;border-top:1px solid var(--bordo);}
+  .viaggio-quando .quando-btn{width:auto;}
+  .linea-frequenza{font-size:13px;font-weight:600;color:var(--testo-2);margin:4px 0 0;}
+  .orari-testa-testo{min-width:0;}
+  .orari-comandi{display:flex;align-items:center;gap:3px;flex:0 0 auto;}
+  /* Due veri pulsanti, non icone con una scritta sotto: sfondo chiaro e
+     raggio come il tasto Aggiorna. Restano alti 44 px, così l'intestazione
+     non cresce e il prossimo bus non scende. */
+  .orari-comandi .orari-azione{width:auto;min-width:44px;height:44px;padding:0 6px;gap:2px;border-radius:var(--r-m);background:var(--campo);color:var(--testo);flex-direction:column;font-size:11px;font-weight:600;line-height:1;}
+  .orari-comandi .orari-azione:active{background:var(--bordo);}
+  .orari-azione-testo{white-space:nowrap;font-size:11px;font-weight:600;letter-spacing:-.1px;}
+  /* La pillola attiva scorre da un tab all'altro invece di comparire di colpo. */
+  .pannello-fermata{display:flex;flex-direction:column;gap:13px;}
+  .pannello-fermata[hidden]{display:none;}
+  .linee-fermata{display:flex;flex-direction:column;margin-top:2px;}
+  .linea-riga{display:flex;align-items:center;gap:8px;width:100%;min-height:58px;padding:8px 0;border:0;border-top:1px solid var(--bordo);background:transparent;text-align:left;font:inherit;color:var(--testo);cursor:pointer;transition:background-color .18s var(--ease);}
+  .linea-riga:active{background:var(--campo);}
+  .linea-badge{flex:0 0 auto;}
+  .linea-riga-testo{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px;}
+  .linea-riga-testo b{font-size:13px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+  .linea-riga-testo small{font-size:13px;color:var(--testo-2);}
+  .linea-riga > svg{color:var(--testo-2);flex:0 0 auto;}
+  .linea-azioni{display:flex;gap:8px;margin:12px 0 6px;}
+  .linea-azioni .btn{flex:1;min-width:0;padding:0 10px;font-size:13px;}
+  .linea-azioni .btn-tenue{flex:0 0 auto;}
+  .linea-titolo-riga{display:flex;align-items:center;gap:8px;min-width:0;}
+  .linea-titolo-badge{flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;min-width:34px;height:26px;padding:0 9px;border-radius:var(--r-s);background:var(--rosso);color:#fff;font-size:13px;font-weight:700;line-height:1;letter-spacing:-.1px;}
+  .linea-titolo-riga .linea-nome{min-width:0;}
+
+  /* ---------- Scheda fermata: righe da tabellone ---------- */
+  .sheet[data-contesto="fermata"] .orari-nome{font-size:20px;font-weight:650;letter-spacing:-.5px;}
+  .chip-filtro.con-colore{min-height:40px;padding:0 14px;background:var(--chip-colore,var(--rosso));color:var(--chip-testo,#fff);}
+  .chip-filtro.con-colore.attivo{background:var(--chip-colore,var(--rosso));color:var(--chip-testo,#fff);box-shadow:inset 0 0 0 2px #fff,0 0 0 2px var(--testo);}
+  /* La colonna della pedana esiste solo quando l'icona c'è: senza, l'orario
+     scivolava nella colonna da 16 px e usciva dalla riga. */
+  .arrivo{grid-template-columns:22px 42px minmax(0,1fr) auto;gap:var(--sp-3);min-height:64px;padding:var(--sp-3) 0;}
+  .arrivo.con-pedana{grid-template-columns:22px 42px minmax(0,1fr) 16px auto;}
+  .arrivo-mezzo{display:flex;align-items:center;justify-content:center;color:var(--testo);}
+  .arrivo-mezzo svg{width:19px;height:19px;}
+  .arrivo .badge-linea{min-width:40px;padding:5px 7px;font-size:13px;border-radius:var(--r-s);}
+  .arrivo-dest{display:flex;flex-direction:column;gap:1px;min-width:0;}
+  .arrivo .arrivo-meta{font-size:13px;font-weight:500;line-height:1.2;color:var(--testo);}
+  .arrivo-nota{display:block;font-size:13px;line-height:1.25;color:var(--testo-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .fonte-riga{display:flex;flex-direction:column;gap:1px;margin:0 0 var(--sp-2);font-size:12px;line-height:1.4;color:var(--testo-2);}
+  .fonte-riga b{font-weight:650;color:var(--testo);}
+  .fonte-meta{color:var(--testo-2);}
+  .fonte-eta{color:var(--testo);font-weight:600;font-variant-numeric:tabular-nums;}
+  .box-offline{margin:0 0 var(--sp-2);font-size:13px;color:var(--testo-2);}
+  .arrivo-tempo{display:flex;flex-direction:column;align-items:flex-end;justify-content:center;min-width:44px;font-size:20px;line-height:1;font-weight:600;letter-spacing:-.4px;}
+  .arrivo-tempo .unita{display:block;margin:3px 0 0;font-size:11px;font-weight:500;line-height:1.2;}
+  .arrivo-tempo .arrivo-alle{font-size:16px;font-weight:500;letter-spacing:-.2px;color:var(--testo);}
+  .arrivo-pedana{display:flex;align-items:center;justify-content:center;width:16px;color:var(--testo-2);}
+
+  /* ---------- Scheda linea aperta da una fermata ---------- */
+  .linea-contesto .linea-contesto-blocco{min-width:0;}
+  .linea-contesto .linea-titolo-riga{gap:8px;}
+  .linea-mezzo{display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;color:var(--testo);}
+  .linea-contesto .linea-nome{min-width:0;font-size:20px;font-weight:600;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .linea-contesto .linea-pos{margin:5px 0 0;font-size:13px;}
+  .linea-contesto .linea-titolo-badge{min-width:32px;height:27px;font-size:13px;}
+  .linea-orari{display:flex;align-items:stretch;margin:2px -2px 0;border-bottom:1px solid var(--bordo);overflow-x:auto;scrollbar-width:none;}
+  .linea-orari::-webkit-scrollbar{display:none;}
+  .linea-orario{flex:1 0 64px;min-height:48px;padding:0 6px;border:0;border-bottom:2px solid transparent;background:transparent;color:var(--testo-2);font:inherit;font-size:13px;font-weight:600;font-variant-numeric:tabular-nums;cursor:pointer;transition:color .18s var(--ease),border-color .18s var(--ease),transform .15s var(--ease);}
+  .linea-orario:active{transform:scale(.96);}
+  .linea-orario.attivo{color:var(--testo);border-bottom-color:var(--rosso);}
+  .linea-nav-orario{display:flex;align-items:stretch;gap:2px;margin:2px -2px 0;}
+  .linea-nav-orario .linea-orari{flex:1 1 auto;min-width:0;margin:0;}
+  .linea-freccia{flex:0 0 40px;min-width:40px;min-height:48px;border:0;border-radius:var(--r-m);background:transparent;color:var(--testo);display:inline-flex;align-items:center;justify-content:center;cursor:pointer;transition:background-color .18s var(--ease),transform .15s var(--ease),opacity .2s var(--ease);}
+  .linea-freccia:active{background:var(--campo);transform:scale(.9);}
+  .linea-freccia:disabled{opacity:.35;cursor:default;}
+  @media (prefers-reduced-motion: reduce){
+    .avvio img,.avvio-titolo,.avvio-stato,.avvio-barra,.avvio-barra span{animation:none !important;}
+    body.app-entrata .barra,body.app-entrata .sheet,body.app-entrata .mappa-btn,body.app-entrata .zona-indicatore{animation:none !important;}
+    .segmento button,.linea-orario,.linea-freccia,.linea-riga{transition:none !important;}
+    .segmento button:active,.linea-orario:active,.linea-freccia:active{transform:none !important;}
+  }
+  .linea-precedenti{display:flex;align-items:center;gap:8px;width:100%;min-height:44px;padding:6px 2px;border:0;background:transparent;color:var(--testo);font:inherit;font-size:13px;font-weight:600;text-align:left;cursor:pointer;}
+  .linea-precedenti svg{flex:0 0 auto;color:var(--testo-2);transition:transform .18s var(--ease);}
+  .linea-precedenti[aria-expanded="true"] svg{transform:rotate(180deg);}
+  .linea-timeline{margin-top:0;gap:0;}
+  .linea-timeline li{padding-left:30px;}
+  .linea-timeline li::before{left:8px;width:4px;background:var(--linea-colore,var(--bordo));opacity:.45;}
+  .linea-timeline li:first-child::before{top:0;}
+  .linea-timeline li::after{left:3px;width:14px;height:14px;margin-top:-7px;border:2px solid var(--linea-colore,var(--rosso-testo));background:var(--sup);box-shadow:0 0 0 2px var(--sup);}
+  .linea-timeline li.corrente::after{background:var(--sup);border-width:3px;box-shadow:0 0 0 2px var(--sup);}
+  .linea-timeline li.capolinea::after{background:var(--linea-colore,var(--rosso));}
+  .linea-timeline .linea-fermata{justify-content:space-between;align-items:center;gap:8px;min-height:58px;padding:8px 0;}
+  .linea-timeline .linea-testo{flex:1 1 auto;min-width:0;}
+  .linea-timeline .linea-stop{font-size:13px;font-weight:500;line-height:1.25;color:var(--testo);}
+  .linea-timeline li.corrente .linea-stop{font-size:16px;font-weight:650;color:var(--testo);}
+  .linea-timeline .linea-meta{font-size:11px;color:var(--testo-2);margin-top:1px;}
+  .linea-timeline .linea-ora{font-size:13px;font-weight:500;color:var(--testo);font-variant-numeric:tabular-nums;white-space:nowrap;}
+  .linea-timeline li.corrente .linea-ora{font-size:20px;font-weight:500;letter-spacing:-.4px;}
+  /* Santa Express: la linea di Natale che esiste solo dentro l'app. */
+  .linea-titolo-badge.santa-badge,.badge-linea.santa-badge{background:linear-gradient(135deg,#A5121F,#0B6B3A);color:#fff;font-size:11px;letter-spacing:.3px;white-space:nowrap;}
+  .santa-timeline{--linea-colore:#0B6B3A;}
+  .santa-nota{margin:4px 2px 0;padding:10px 12px;border:1px dashed rgba(11,107,58,.35);border-radius:var(--r-m);background:rgba(11,107,58,.08);font-size:13px;line-height:1.45;color:var(--testo-2);}
+  .santa-nota::before{content:"❄ ";color:#0B6B3A;font-weight:700;}
+  .santa-timeline li.santa-tutte{padding-top:8px;padding-bottom:8px;}
+  .santa-timeline li.santa-tutte::after{background:var(--sup);border-style:dashed;}
+  .santa-tutte .linea-stop{color:var(--testo-2);font-weight:500;}
+  /* Servizi speciali: il colore del servizio più la lettera nel badge, così
+     il tipo non si distingue solo dal colore. */
+  .servizio-badge{background:var(--servizio-colore,#0B6B3A);color:#fff;gap:3px;display:inline-flex;align-items:center;}
+  .servizio-lettera{display:inline-flex;align-items:center;justify-content:center;min-width:14px;height:14px;margin-left:4px;border:1px solid currentColor;border-radius:var(--r-s);font-size:9px;font-weight:700;line-height:1;}
+  .servizio-timeline{--linea-colore:var(--servizio-colore,#0B6B3A);}
+
+  /* ---------- Navigazione: barra alta e barra bassa fissa ---------- */
+  .nav{left:0;right:0;top:0;max-width:none;margin:0;height:calc(56px + env(safe-area-inset-top,0px));padding:env(safe-area-inset-top,0px) 10px 0 6px;border-radius:0;border-bottom:1px solid var(--bordo);box-shadow:none;background:var(--sup);color:var(--testo);gap:8px;}
+  .nav-ico{width:36px;height:36px;border-radius:var(--r-m);}
+  .nav-testo b{font-size:16px;font-weight:650;line-height:1.2;}
+  .nav-testo span{font-size:13px;}
+  .nav-destra b{font-size:13px;}
+  .nav-chiudi{display:flex;flex:0 0 44px;width:44px;height:44px;border:0;border-radius:var(--r-cerchio);background:transparent;color:var(--testo);align-items:center;justify-content:center;cursor:pointer;}
+  .nav-chiudi:active{background:var(--campo);}
+  .nav-progresso{height:3px;}
+  .nav-fondo{min-height:88px;padding:10px 12px calc(10px + env(safe-area-inset-bottom,0px));border-radius:0;gap:8px;}
+  .nav-riepilogo b{font-size:16px;}
+  .nav-fondo .btn{min-height:44px;padding:0 12px;}
+  .nav-fondo .btn-tenue{font-size:13px;min-width:0;}
+  .nav-fondo .btn-icona{display:none;}
+  .nav-fondo .btn[data-azione="ferma-navigazione"]{background:var(--rosso);color:#fff;border-color:var(--rosso);}
+
+  @media (max-width:360px){
+    .barra{padding-left:8px;padding-right:8px;gap:3px;}
+    .search-box{padding-left:38px;padding-right:10px;}
+    .search-lente{left:11px;}
+    .chip-ricerca-riga{gap:5px;}
+    .chip-ricerca{min-height:64px;font-size:11px;padding:6px 4px;}
+    .cerca-campi{padding-right:54px;}
+    .nav-testo b{font-size:13px;}
+    .nav-destra{display:none;}
+    .nav-fondo{gap:5px;}
+    .nav-fondo .btn{padding:0 9px;font-size:11px;}
+    .nav-riepilogo b{font-size:16px;}
+  }
+  /* Su schermo largo la barra non attraversa tutta la mappa: resta un gruppo
+     di comandi della stessa larghezza del pannello, centrato. */
+  @media (min-width:720px){
+    .barra{max-width:600px;margin:0 auto;background:transparent;border-bottom-color:transparent;}
+    .nav{max-width:600px;margin:0 auto;border-left:1px solid var(--bordo);border-right:1px solid var(--bordo);border-radius:0 0 var(--r-xl) var(--r-xl);}
+    .nav-fondo{max-width:600px;border-left:1px solid var(--bordo);border-right:1px solid var(--bordo);border-radius:var(--r-sheet) var(--r-sheet) 0 0;}
+  }
+
+  /* Migliorie del viaggio: feedback, invito, bus live, interruzioni, ripresa. */
+  .feedback-avviso{position:fixed;z-index:1800;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom));max-width:560px;margin:0 auto;background:var(--sup);border:1px solid var(--bordo);border-radius:var(--r-l);padding:12px 14px;box-shadow:var(--ombra-1);}
+  .feedback-avviso[hidden]{display:none;}
+  .feedback-avviso p{margin:0 0 10px;font-size:13px;font-weight:700;color:var(--testo);}
+  .feedback-avviso-azioni{display:flex;align-items:center;gap:8px;flex-wrap:wrap;}
+  .feedback-avviso-azioni .btn{min-height:40px;padding:0 12px;font-size:13px;}
+  .feedback-avviso-azioni .icona{margin-left:auto;}
+  .invito-avvisi{position:fixed;z-index:1750;left:12px;right:12px;bottom:calc(184px + env(safe-area-inset-bottom));max-width:560px;margin:0 auto;background:var(--sup);border:1px solid var(--bordo);border-radius:var(--r-l);padding:var(--sp-4);box-shadow:var(--ombra-1);}
+  .invito-avvisi[hidden]{display:none;}
+  .invito-avvisi-testo{display:flex;flex-direction:column;gap:3px;margin-bottom:12px;}
+  .invito-avvisi-testo b{font-size:13px;}
+  .invito-avvisi-testo span{font-size:13px;line-height:1.4;color:var(--testo-2);}
+  .invito-avvisi-azioni{display:flex;align-items:center;gap:8px;flex-wrap:wrap;}
+  .invito-avvisi-azioni .btn{min-height:40px;padding:0 12px;font-size:13px;}
+  .invito-avvisi-azioni .icona{margin-left:auto;}
+  .nav.con-bus{flex-wrap:wrap;height:auto;min-height:calc(56px + env(safe-area-inset-top,0px));}
+  .nav-bus{flex:0 0 100%;order:20;margin-top:2px;padding-top:8px;border-top:1px solid rgba(255,255,255,.2);font-size:13px;font-weight:700;letter-spacing:.01em;color:#fff;}
+  .nav-bus[hidden]{display:none;}
+  .nav-offline{margin-top:8px;padding:8px 10px;border:1px solid #fff;border-radius:var(--r-m);background:rgba(0,0,0,.35);font-size:11px;line-height:1.4;color:#fff;}
+  .nav-offline[hidden]{display:none;}
+  .marker-interruzione{width:28px;height:28px;border-radius:var(--r-cerchio);border:2px solid #fff;background:var(--rosso);color:#fff;display:flex;align-items:center;justify-content:center;padding:0;box-shadow:var(--ombra-1);cursor:pointer;}
+  .bus-nav-marker{display:flex;align-items:center;gap:3px;background:var(--rosso);color:#fff;border:2px solid #fff;border-radius:var(--r-pill);padding:2px 7px 2px 3px;font-size:11px;font-weight:800;box-shadow:var(--ombra-1);}
+  .bus-nav-punto{width:14px;height:14px;border-radius:var(--r-cerchio);background:#fff;display:inline-block;}
+  .mappa-badge{position:absolute;top:-5px;right:-5px;min-width:16px;height:16px;border-radius:var(--r-pill);background:var(--rosso);color:#fff;font-size:11px;font-weight:800;line-height:16px;text-align:center;padding:0 3px;border:2px solid var(--sup);}
+  .mappa-strumenti .mappa-interruzioni{position:relative;right:auto;bottom:auto;}
+  .riprendi-nav{position:fixed;z-index:1700;left:12px;right:12px;top:calc(64px + env(safe-area-inset-top));max-width:560px;margin:0 auto;background:var(--sup);border:1px solid var(--bordo);border-radius:var(--r-l);padding:12px 14px;display:flex;align-items:center;gap:8px;box-shadow:var(--ombra-1);font-size:13px;}
+  .riprendi-nav[hidden]{display:none;}
+  .riprendi-nav>span{flex:1;line-height:1.35;}
+  .riprendi-nav-azioni{display:flex;align-items:center;gap:3px;}
+  .riprendi-nav-azioni .btn{min-height:36px;padding:0 10px;font-size:13px;}
+  .interruzioni-elenco{display:flex;flex-direction:column;gap:13px;}
+  .interruzione{border:1px solid var(--bordo);border-left:4px solid var(--rosso);border-radius:var(--r-m);padding:12px;background:var(--sup);}
+  .interruzione h3{margin:0 0 6px;font-size:13px;}
+  .interruzione p{margin:0 0 6px;font-size:13px;line-height:1.45;color:var(--testo-2);}
+  .interruzione-linee,.interruzione-fermate{color:var(--testo) !important;}
+  .interruzione-meta{font-size:11px !important;}
+  .interruzione-azioni{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;}
+  .interruzione-azioni .btn{min-height:38px;padding:0 11px;font-size:13px;}
+  .access-fermata{margin-top:14px;padding:12px;border:1px solid var(--bordo);border-radius:var(--r-m);background:var(--sup);}
+  .access-fermata-testa{display:flex;align-items:center;gap:5px;font-size:13px;margin-bottom:6px;}
+  .access-fermata p{margin:0 0 7px;font-size:13px;line-height:1.4;color:var(--testo-2);}
+  .access-fermata .access-live-guasto{color:var(--rosso-testo);font-weight:700;}
+  .access-segnala{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0;}
+  .access-segnala .btn{min-height:38px;padding:0 10px;font-size:13px;}
+  .linea-affidabilita{display:flex;align-items:center;gap:5px;margin-top:6px;font-size:11px;font-weight:600;color:var(--testo-2);}
+  .linea-affidabilita svg{flex:0 0 auto;}
+  .linea-affidabilita .affidabilita{font-size:11px;font-weight:700;color:var(--testo-2);}
+  .linea-affidabilita .affidabilita.buona{color:var(--ok-testo);}
+  .linea-affidabilita .affidabilita.media{color:var(--attenzione-testo);}
+  .linea-affidabilita .affidabilita.scarsa{color:var(--rosso-testo);}
+  .linea-affidabilita .affidabilita.insufficiente{font-weight:500;font-style:italic;}
+  .corsa-info .affidabilita{font-weight:700;}
+  .corsa-info .affidabilita.buona{color:var(--ok-testo);}
+  .corsa-info .affidabilita.media{color:var(--attenzione-testo);}
+  .corsa-info .affidabilita.scarsa{color:var(--rosso-testo);}
+  .pendolarismo-linea{display:block;margin-top:4px;font-size:11px;color:var(--testo-2);}
+  .pendolarismo-linea b{color:var(--testo);}
+  .pendolarismo-salva{display:block;margin:10px auto 2px;text-align:center;}
+
+  /* ==================== Stile mappe: superfici e accento ==================== */
+  /* Le parti nuove usano la stessa palette dell’app: rosso, nero, bianco
+     e grigi di superficie. Nessun colore estraneo. */
+  :root{--accento:var(--rosso);--accento-scuro:#9E0E19;--superficie-tenue:var(--campo);}
+  :root[data-tema="scuro"]{--accento:var(--rosso);--accento-scuro:var(--rosso-testo);--superficie-tenue:var(--campo);}
+  .btn-primario{background:var(--accento);}
+  .btn-primario:active{background:var(--accento-scuro);}
+  .interruttore input:checked + .binario{background:var(--accento);}
+  .chip-filtro.attivo{background:var(--accento);border-color:var(--accento);}
+  .chip-avviso[aria-pressed="true"]{background:var(--accento);border-color:var(--accento);}
+  .nav-ico{background:var(--accento);}
+  .b-corpo a.b-compra{background:var(--accento);}
+  .quando-btn svg{color:var(--accento);}
+  .segmento button.attivo{color:var(--accento-scuro);}
+  .adesso{color:var(--accento-scuro);}
+
+  /* La barra non è una banda: la ricerca galleggia sulla mappa. */
+  .barra{background:transparent;border-bottom:0;box-shadow:none;}
+  .barra[data-stato="dettaglio"]{background:var(--sup);border-bottom:1px solid var(--bordo);}
+  .barra .icona{background:var(--sup);box-shadow:0 1px 3px rgba(0,0,0,.18),0 3px 8px rgba(0,0,0,.10);}
+  .search-box{height:52px;background:var(--sup);box-shadow:0 1px 3px rgba(0,0,0,.18),0 4px 12px rgba(0,0,0,.10);border-radius:var(--r-pill);}
+  .search-box.con-percorso{height:56px;}
+  .search-lente{color:var(--testo-2);}
+  #barra-percorso-testo{font-weight:600;color:var(--testo);}
+  .barra[data-stato="dettaglio"] .search-box{display:none;}
+  /* Mappa più sobria, come nelle foto. */
+  #mappa .maplibregl-canvas{filter:saturate(.72) brightness(1.03);}
+
+  /* Foglio più arrotondato e maniglia discreta. */
+  .sheet{border-radius:var(--r-xl) var(--r-xl) 0 0;}
+  .grab span{width:36px;height:4px;background:var(--bordo-2);}
+
+  .gm-tondo{width:40px;height:40px;border:0;border-radius:var(--r-cerchio);background:var(--campo);color:var(--testo);display:flex;align-items:center;justify-content:center;cursor:pointer;}
+  .gm-tondo:active{background:var(--bordo);}
+  .gm-tondo svg{width:18px;height:18px;}
+
+  /* Risultati di ricerca: righe pulite con icona tonda. */
+  .cerca .voce{border-radius:0;padding:11px 4px;}
+  .cerca .voce + .voce{border-top:1px solid var(--bordo);}
+  .cerca .voce-con-rimuovi{border-bottom:1px solid var(--bordo);}
+  .cerca .voce-con-rimuovi .voce{border-top:0;}
+  .cerca .voce-ico{width:40px;height:40px;border-radius:var(--r-cerchio);background:var(--superficie-tenue);}
+  .cerca-preferiti{display:flex;gap:8px;overflow-x:auto;padding:10px 16px 2px;scrollbar-width:none;}
+  .cerca-preferiti::-webkit-scrollbar{display:none;}
+  .cerca-preferiti button{flex:0 0 auto;display:inline-flex;align-items:center;gap:7px;min-height:38px;padding:0 14px;border:1px solid var(--bordo);border-radius:var(--r-pill);background:var(--sup);color:var(--testo);font:600 13px/1 var(--font);cursor:pointer;}
+  .cerca-preferiti svg{color:var(--accento);flex:0 0 auto;}
+  .cerca-preferiti[hidden]{display:none;}
+  .cerca-lista .gruppo-titolo{font-size:13px;font-weight:600;color:var(--testo);margin:18px 6px 4px;}
+
+  /* ---- Finestra data e ora ---- */
+  .quando-velo{z-index:1315;background:rgba(0,0,0,.38);}
+  .quando-modale{position:fixed;z-index:1320;left:50%;top:50%;transform:translate(-50%,-50%);width:min(360px,calc(100vw - 32px));max-height:calc(100dvh - 48px);overflow-y:auto;padding:18px 20px 20px;border-radius:var(--r-xl);background:var(--sup);box-shadow:0 12px 40px rgba(0,0,0,.28);display:flex;flex-direction:column;gap:10px;}
+  .quando-modale[hidden]{display:none;}
+  .qm-testa{display:flex;align-items:center;justify-content:space-between;gap:8px;}
+  .qm-testa .gm-tondo:focus-visible{outline:2px solid var(--accento);outline-offset:2px;}
+  .qm-testa h2{margin:0;font-size:20px;font-weight:650;letter-spacing:-.4px;}
+  .qm-tabs{display:flex;gap:20px;border-bottom:1px solid var(--bordo);margin:4px 0 2px;}
+  .qm-tabs button{position:relative;border:0;background:transparent;min-height:44px;padding:0 2px;color:var(--testo-2);font:600 14px/1 var(--font);cursor:pointer;}
+  .qm-tabs button.attivo{color:var(--accento-scuro);}
+  .qm-tabs button.attivo::after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:3px;border-radius:var(--r-s) var(--r-s) 0 0;background:var(--accento);}
+  .qm-data-riga{display:flex;align-items:center;justify-content:space-between;margin-top:6px;}
+  .qm-freccia{width:44px;height:44px;border:0;border-radius:var(--r-cerchio);background:var(--campo);color:var(--testo);display:flex;align-items:center;justify-content:center;cursor:pointer;}
+  .qm-oggi{border:0;background:transparent;color:var(--testo);font:600 15px/1 var(--font);padding:10px 18px;border-radius:var(--r-pill);cursor:pointer;}
+  .qm-oggi:active{background:var(--campo);}
+  .qm-campo{display:flex;flex-direction:column;gap:4px;}
+  .qm-campo span{font-size:11px;font-weight:600;color:var(--testo-2);text-transform:uppercase;letter-spacing:.04em;}
+  .qm-campo input{width:100%;min-height:56px;border:1px solid var(--bordo-2);border-radius:var(--r-l);background:var(--sup);color:var(--testo);font:500 20px/1 var(--font);padding:0 14px;}
+  .qm-campo-ora input{font-size:32px;font-weight:600;letter-spacing:-1px;text-align:center;}
+  .qm-adesso{align-self:center;border:0;background:transparent;color:var(--accento-scuro);font:600 13px/1 var(--font);min-height:44px;cursor:pointer;}
+  .qm-azioni{display:flex;gap:8px;margin-top:4px;}
+  .qm-azioni .btn{flex:1 1 0;}
+  .pref-titolo{margin:2px 0 4px;font-size:16px;font-weight:650;letter-spacing:-.2px;}
+  .quando-apri{display:flex;align-items:center;gap:8px;width:100%;min-height:48px;padding:0 12px;border:1px solid var(--bordo);border-radius:var(--r-m);background:var(--sup);color:var(--testo);font:600 13px/1.2 var(--font);text-align:left;cursor:pointer;}
+  .quando-apri svg{flex:0 0 auto;color:var(--accento);}
+  .quando-apri span{flex:1;min-width:0;}
+
+  /* ---- Dettaglio fermata ---- */
+  .mini-occhiello{display:block;font-size:11px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--testo-2);margin:0 0 1px;}
+  .mini-azioni-luogo{margin-bottom:10px;}
+  .mini-azioni-luogo .btn-primario{flex:1 1 auto;}
+  .mini-azioni-luogo .mini-condividi{flex:0 0 44px;width:44px;padding:0;}
+
+  /* ==================== shadcn/ui · componenti ==================== */
+  /* L'interfaccia usa i componenti e i token di shadcn/ui (stile new-york):
+     Button (default, secondary, ghost), Input, Card, Alert, Sheet, Dialog,
+     Tabs, Switch, Badge, DropdownMenu. Classi e ID storici restano invariati:
+     sono il contratto di app.js, dei moduli e dei test. */
+
+  /* --- Button --- */
+  /* La classe base .btn è la variante secondaria (grigia). Il rosso del
+     marchio resta solo su .btn-primario: un pulsante .btn senza variante
+     non deve mai diventare rosso per errore. */
+  .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 16px;border:1px solid transparent;border-radius:var(--r-m);background:var(--secondary);color:var(--secondary-foreground);font-size:13px;font-weight:500;line-height:1;white-space:nowrap;cursor:pointer;box-shadow:var(--ombra-1);outline:none;transition:background-color .15s var(--ease),color .15s var(--ease),border-color .15s var(--ease),box-shadow .15s var(--ease),transform .15s var(--ease);}
+  .btn > svg{flex:0 0 auto;}
+  .btn-primario{background:var(--primary);color:var(--primary-foreground);}
+  .btn-tenue{background:var(--secondary);color:var(--secondary-foreground);}
+  .btn-icona{flex:0 0 44px;width:44px;padding:0;}
+  .btn:focus-visible{outline:none;border-color:var(--ring);box-shadow:0 0 0 3px color-mix(in srgb,var(--ring) 35%,transparent);}
+  .btn:active{transform:scale(.98);background:color-mix(in srgb,var(--secondary) 90%,var(--foreground));}
+  .btn-primario:active{background:color-mix(in srgb,var(--primary) 86%,#000);}
+  .btn:disabled,.btn[aria-disabled="true"]{background:var(--secondary) !important;color:var(--muted-foreground) !important;border-color:transparent !important;box-shadow:none;opacity:.55;cursor:not-allowed;}
+  .link{font-weight:500;color:var(--foreground);text-decoration-color:var(--muted-foreground);text-underline-offset:4px;}
+  .link:hover{color:var(--rosso-testo);text-decoration-color:var(--rosso-testo);}
+  @media (hover:hover) and (pointer:fine){
+    .btn:hover,.btn-tenue:hover{background:color-mix(in srgb,var(--secondary) 90%,var(--foreground));}
+    .btn-primario:hover{background:color-mix(in srgb,var(--primary) 90%,#000);}
+  }
+
+  /* --- Icon button (ghost) --- */
+  .icona{color:var(--foreground);}
+  .icona:focus-visible{outline:none;box-shadow:0 0 0 3px color-mix(in srgb,var(--ring) 35%,transparent);}
+  .barra .icona{background:var(--card);border:1px solid var(--border);border-radius:var(--r-m);box-shadow:var(--ombra-1);color:var(--foreground);}
+  .barra .icona:active{background:var(--accent);}
+
+  /* --- Input e gruppo campi (Input / InputGroup) --- */
+  .campi{border:1px solid var(--input);border-radius:var(--r-xl);background:var(--card);box-shadow:var(--ombra-1);}
+  .campo-riga + .campo-riga{border-top-color:var(--border);}
+  .feriale-riga input,.feriale-riga select,.conviene-riga input,.menu-select,.quando-campi input,.ob-riga select,.avvisi-cerca,.impostazioni-corpo input[type="search"],.campo-relay input{border:1px solid var(--input);border-radius:var(--r-m);background:var(--card);color:var(--foreground);box-shadow:0 1px 2px 0 rgba(0,0,0,.05);}
+  .feriale-riga input:focus-visible,.feriale-riga select:focus-visible,.conviene-riga input:focus-visible,.menu-select:focus-visible,.quando-campi input:focus-visible,.ob-riga select:focus-visible,.avvisi-cerca:focus-visible,.impostazioni-corpo input[type="search"]:focus-visible,.campo-relay input:focus-visible{outline:none;border-color:var(--ring);box-shadow:0 0 0 3px color-mix(in srgb,var(--ring) 30%,transparent);}
+  .search-box{height:52px;border:1px solid var(--border);border-radius:var(--r-m);background:var(--card);box-shadow:var(--ombra-1);color:var(--muted-foreground);}
+  .search-box.con-percorso{height:56px;}
+  #barra-percorso-testo{font-size:13px;font-weight:400;color:var(--muted-foreground);}
+  .search-box.con-percorso #barra-percorso-testo{color:var(--foreground);}
+  .search-box:active{background:var(--accent);}
+  .cerca{background:var(--card);}
+  .cerca-campi{border-bottom:1px solid var(--border);}
+  .cerca-campo{border:1px solid var(--input);border-radius:var(--r-m);background:var(--card);box-shadow:0 1px 2px 0 rgba(0,0,0,.05);}
+  .cerca-campo input{color:var(--foreground);}
+  .cerca-campo:focus-within{border-color:var(--ring);box-shadow:0 0 0 3px color-mix(in srgb,var(--ring) 30%,transparent);}
+  .cerca-preferiti button{border:1px solid var(--border);border-radius:var(--r-m);background:var(--card);box-shadow:0 1px 2px 0 rgba(0,0,0,.05);font-weight:500;}
+
+  /* --- Card e Alert --- */
+  .mini{background:var(--card);border:1px solid var(--border);border-bottom:0;box-shadow:0 -8px 24px rgba(0,0,0,.12);}
+  .box,.avviso-app,.avviso-card,.biglietto,.rituale,.access-fermata,.feedback-avviso,.invito-avvisi,.proposta-push,.riprendi-nav,.home-partenza,.home-vicine-azione,.chip-ricerca,.ob-scelta,.ob-bisogno,.ob-riga,.ob-riep-riga{border:1px solid var(--border);border-radius:var(--r-xl);background:var(--card);box-shadow:var(--ombra-1);}
+  .rituale::after{display:none;}
+  .avviso-card::before{height:4px;background:var(--avviso-attenzione-ico);}
+  .avviso-app-info{background:var(--avviso-info-sfondo);border-color:var(--avviso-info-bordo);}
+  .avviso-app-attenzione{background:var(--avviso-attenzione-sfondo);border-color:var(--avviso-attenzione-bordo);}
+  .avviso-app-errore{background:var(--avviso-errore-sfondo);border-color:var(--avviso-errore-bordo);}
+  .avviso-banner,.config-banner{border:1px solid var(--border);border-radius:var(--r-l);background:var(--card);box-shadow:none;}
+  .avviso-banner.grave{border-color:var(--avviso-errore-bordo);background:var(--avviso-errore-sfondo);color:var(--avviso-errore-testo);}
+  .avviso-banner.grave > svg{color:var(--avviso-errore-ico);}
+  .config-banner-avviso{border-color:var(--avviso-attenzione-bordo);background:var(--avviso-attenzione-sfondo);color:var(--avviso-attenzione-testo);}
+  .config-banner-avviso > svg{color:var(--avviso-attenzione-ico);}
+  .config-banner-urgente{border-color:var(--avviso-errore-bordo);background:var(--avviso-errore-sfondo);color:var(--avviso-errore-testo);}
+  .config-banner-urgente > svg{color:var(--avviso-errore-ico);}
+
+  /* --- Sheet e Dialog --- */
+  .sheet{background:var(--card);border-top:1px solid var(--border);}
+  .grab span{background:var(--border);}
+  .velo{background:rgba(9,9,11,.5);}
+  .drawer{background:var(--card);border-right:1px solid var(--border);}
+  .impostazioni{background:var(--card);}
+  .drawer-testa h2,.impostazioni-testa h2{font-weight:600;}
+  .quando-modale{border:1px solid var(--border);background:var(--card);box-shadow:var(--ombra-2);}
+  .gm-tondo,.qm-freccia{border:1px solid var(--border);border-radius:var(--r-m);background:var(--card);}
+  .gm-tondo:active,.qm-freccia:active{background:var(--accent);}
+
+  /* --- Switch --- */
+  .interruttore{width:44px;height:24px;}
+  .interruttore .binario{background:var(--input);}
+  .interruttore .binario::after{left:2px;top:2px;width:20px;height:20px;background:#fff;}
+  .interruttore input:checked + .binario{background:var(--primary);}
+  .interruttore input:checked + .binario::after{transform:translateX(20px);}
+  .interruttore input:focus-visible + .binario{box-shadow:0 0 0 3px color-mix(in srgb,var(--ring) 35%,transparent);}
+
+  /* --- Tabs --- */
+  .segmento{background:var(--muted);border-radius:var(--r-l);padding:3px;}
+  .segmento button{border-radius:var(--r-m);font-weight:500;color:var(--muted-foreground);}
+  .segmento button.attivo{background:var(--background);color:var(--foreground);box-shadow:var(--ombra-1);}
+  .home-tabs{background:var(--muted);border-radius:var(--r-l);padding:3px;gap:3px;}
+  .home-tab{border:1px solid transparent;border-radius:var(--r-m);background:transparent;color:var(--muted-foreground);font-weight:500;}
+  .home-tab[aria-selected="true"]{background:var(--background);border-color:transparent;color:var(--foreground);box-shadow:var(--ombra-1);}
+  .qm-tabs{display:inline-flex;align-self:flex-start;align-items:center;gap:3px;margin:4px 0 2px;border:0;border-radius:var(--r-l);background:var(--muted);padding:3px;}
+  .qm-tabs button{padding:0 14px;border-radius:var(--r-m);font-size:13px;font-weight:500;color:var(--muted-foreground);}
+  .qm-tabs button.attivo{background:var(--background);color:var(--foreground);box-shadow:var(--ombra-1);}
+  .qm-tabs button.attivo::after{display:none;}
+
+  /* --- Badge --- */
+  .badge-linea,.linea,.opzione-linea,.corsa-badge,.linea-titolo-badge{border-radius:var(--r-s);}
+  .badge-nuovo,.badge-piano,.opzione-badge,.tratta-stato,.avviso-verifica,.avviso-tipo,.tag-live,.tag-orario,.zona-pill,.chip-quando{border-radius:var(--r-s);}
+  .badge-piano{background:var(--secondary);color:var(--secondary-foreground);border:1px solid var(--border);padding:2px 6px;font-weight:500;}
+  .tag-live,.tag-orario,.avviso-tipo{background:var(--secondary);color:var(--muted-foreground);font-weight:500;}
+  .pill-offline{border:1px solid var(--border);border-radius:var(--r-s);background:var(--secondary);color:var(--muted-foreground);font-weight:500;}
+
+  /* --- Menu (DropdownMenu / Sheet laterale) --- */
+  .voce-menu{width:calc(100% - 16px);margin:0 8px;padding:0 12px;border-radius:var(--r-m);gap:10px;font-weight:500;color:var(--foreground);}
+  .voce-menu:active{background:var(--accent);}
+  @media (hover:hover){.voce-menu:hover{background:var(--accent);}}
+  .voce-menu .nota{color:var(--muted-foreground);font-weight:400;}
+  .menu-sezione,.menu-sottosezione{padding:16px 20px 6px;font-size:12px;font-weight:600;letter-spacing:0;text-transform:none;color:var(--muted-foreground);}
+  .menu-sezione-riga{display:flex;align-items:center;justify-content:space-between;gap:8px;}
+  .menu-nota-notifiche{padding:2px 20px 10px 50px;color:var(--muted-foreground);}
+
+  /* --- Righe e liste --- */
+  .opzione-riga[aria-current="true"]{background:var(--muted);}
+  @media (hover:hover){
+    .voce:hover,.linea-riga:hover,.arrivo:hover,.opzione-riga:hover{background:var(--accent);}
+  }
+
+  /* --- Comandi sulla mappa (ButtonGroup) --- */
+  .mappa-strumenti,.mappa-comandi{border:1px solid var(--border);background:var(--card);box-shadow:var(--ombra-1);}
+  .mappa-strumenti .mappa-btn + .mappa-btn,.mappa-comandi .mappa-btn + .mappa-btn{border-top-color:var(--border);}
+  .zona-indicatore,.meteo-chip{border:1px solid var(--border);background:var(--card);box-shadow:var(--ombra-1);}
+
+  /* --- Onboarding --- */
+  .onboarding{background:var(--card);}
+  .ob-scelta-primaria,.ob-bisogno.scelto{border-color:var(--primary);box-shadow:0 0 0 1px var(--primary);}
+  .ob-consigliato{border-radius:var(--r-s);}
+  .ob-scelta:active,.ob-bisogno:active{background:var(--accent);}
+
+  /* --- Comandi rimasti fuori (outline, ghost e link) --- */
+  /* Stesse varianti shadcn/ui applicate ai comandi che non usano .btn. */
+  .proposta-push .proposta-ok{flex:1;display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 16px;border:0;border-radius:var(--r-m);background:var(--primary);color:var(--primary-foreground);font:inherit;font-size:13px;font-weight:500;box-shadow:var(--ombra-1);cursor:pointer;}
+  .proposta-push .proposta-no{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 12px;border:0;border-radius:var(--r-m);background:transparent;color:var(--muted-foreground);font:inherit;font-size:13px;font-weight:500;cursor:pointer;}
+  .torna-soluzioni,.linea-tutti-orari,.stato-dati-riprova,.avvisi-mostra-tutte,.quando-apri,.cerca-preferiti button{border:1px solid var(--border);border-radius:var(--r-m);background:var(--card);color:var(--foreground);font-weight:500;box-shadow:0 1px 2px 0 rgba(0,0,0,.05);}
+  .sheet[data-stato="piena"] .torna-soluzioni{border:1px solid var(--border);border-radius:var(--r-m);background:var(--card);font-weight:500;}
+  .chip-avviso,.chip-suggerimento,.chip-vuoto,.chip-pref,.chip-filtro{border:1px solid transparent;border-radius:var(--r-m);background:var(--secondary);color:var(--secondary-foreground);font-weight:500;}
+  .chip-avviso[aria-pressed="true"],.chip-filtro.attivo{background:var(--primary);border-color:var(--primary);color:var(--primary-foreground);}
+  .chip-filtro.con-colore.attivo{box-shadow:inset 0 0 0 2px #fff,0 0 0 2px var(--foreground);}
+  .home-vedi,.link-mini,.notizie-riprova,.qm-adesso{background:transparent;color:var(--rosso-testo);font-weight:500;}
+  .menu-sezione-azione,.pref-aggiungi,.menu-pref-aggiungi,.qm-oggi{background:transparent;color:var(--muted-foreground);font-weight:500;}
+  .menu-sezione-azione{color:var(--foreground);}
+  .live-azione{border:1px solid var(--border);border-radius:var(--r-m);background:var(--card);color:var(--rosso-testo);font-weight:500;}
+  .live-azione.primaria{border-color:var(--primary);background:var(--primary);color:var(--primary-foreground);}
+  .avviso-app-azione{border:1px solid currentColor;border-radius:var(--r-m);background:transparent;font-weight:500;}
+  .avviso-azione,.btn-aggiorna,.orari-comandi .orari-azione,.cerca-scambia,.linea-freccia{border:1px solid var(--border);border-radius:var(--r-m);background:var(--card);color:var(--foreground);}
+  .btn-aggiorna:active,.orari-comandi .orari-azione:active,.linea-freccia:active,.avviso-azione:active,.cerca-scambia:active{background:var(--accent);}
+  .cerca-area-btn{border:1px solid transparent;border-radius:var(--r-m);background:transparent;color:var(--muted-foreground);font-weight:500;}
+  .cerca-area-btn.attiva{border-color:var(--border);background:var(--accent);color:var(--foreground);}
+  .mini-arrivo{border:0;border-radius:var(--r-m);background:var(--secondary);color:var(--secondary-foreground);font-weight:500;}
+  .mini-arrivo:active{background:color-mix(in srgb,var(--secondary) 90%,var(--foreground));}
+  .dati-azioni button.pericolo{color:var(--destructive);border-color:color-mix(in srgb,var(--destructive) 40%,var(--border));}
+  @media (hover:hover) and (pointer:fine){
+    .proposta-push .proposta-ok:hover,.live-azione.primaria:hover{background:color-mix(in srgb,var(--primary) 90%,#000);}
+    .torna-soluzioni:hover,.linea-tutti-orari:hover,.stato-dati-riprova:hover,.avvisi-mostra-tutte:hover,.quando-apri:hover,.dati-azioni button:hover,.chip-suggerimento:hover,.chip-vuoto:hover,.chip-pref:hover{background:var(--accent);}
+    .home-vedi:hover,.link-mini:hover,.notizie-riprova:hover,.qm-adesso:hover,.menu-sezione-azione:hover,.pref-aggiungi:hover,.menu-pref-aggiungi:hover,.qm-oggi:hover{background:var(--accent);}
+    .avviso-azione:hover,.btn-aggiorna:hover,.orari-comandi .orari-azione:hover,.cerca-scambia:hover,.linea-freccia:hover,.cerca-area-btn:hover{background:var(--accent);}
+    .chip-avviso[aria-pressed="true"]:hover,.chip-filtro.attivo:hover{background:color-mix(in srgb,var(--primary) 90%,#000);}
+  }
+
+  /* --- Campi rimasti fuori (Input / Select) --- */
+  .qm-campo input,.linea-direzione select,.pref-riga select{border:1px solid var(--input);border-radius:var(--r-m);background:var(--card);color:var(--foreground);}
+  .qm-campo input:focus-visible,.linea-direzione select:focus-visible,.pref-riga select:focus-visible{outline:none;border-color:var(--ring);box-shadow:0 0 0 3px color-mix(in srgb,var(--ring) 30%,transparent);}
+
+  /* --- Navigazione, dialoghi e pannelli rimasti fuori --- */
+  .nav{border-bottom:1px solid var(--border);background:var(--card);box-shadow:none;}
+  .nav-fondo{border-top:1px solid var(--border);background:var(--card);}
+  .nav-reroute{border:1px solid var(--border);background:var(--card);box-shadow:var(--ombra-2);}
+  .nav-ico,.nav-reroute-ico{background:var(--primary);color:var(--primary-foreground);}
+  .nav-ico.fine{background:var(--foreground);color:var(--background);}
+  .nav-chiudi{border-radius:var(--r-m);color:var(--foreground);}
+  .nav-chiudi:active{background:var(--accent);}
+  .nav-progresso i{background:var(--muted);}
+  .nav-progresso i.fatto{background:var(--primary);}
+  .nav-bus{border-top:1px solid var(--border);color:var(--foreground);}
+  .nav-offline{border:1px solid var(--border);background:var(--muted);color:var(--muted-foreground);}
+  .admin{background:rgba(9,9,11,.5);}
+  .admin-foglio{border:1px solid var(--border);background:var(--card);box-shadow:var(--ombra-2);}
+  .admin-testa{border-bottom:1px solid var(--border);}
+  .admin-testa h2{font-weight:600;}
+  .punto-menu{background:var(--card);}
+  .punto-menu button + button{border-top-color:var(--border);}
+  .punto-menu button:active{background:var(--accent);}

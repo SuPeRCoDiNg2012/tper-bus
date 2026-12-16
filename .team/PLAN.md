@@ -42,3 +42,5 @@
 - T-40: migrare a React, Vite e Tailwind i tre pannelli informativi dell'app (Stato del servizio, Domande frequenti, I tuoi dati) con ui/pannelli.js + ui/pannelli.css, mantenendo lo scheletro di apriPannello, testi bilingui e selettori e2e. (fatto)
 
 - T-41 (16/12/2026) — Pannelli dinamici a React/Vite/Tailwind: Notizie TPER, Deviazioni, Avvisi di servizio, Stato dell'app, Interruzioni sulla mappa in `src/pannelli/`; `apriElencoAvvisi` rifattorizzato a controller dati/callback con radice React riusata; test icone aggiornato. Verifica: build, 518/518 unitari, e2e mirati e smoke. Prossimi blocchi: involucro `index.html` (markup+CSS) e motore `app.js`/moduli.
+
+- T-42 (16/12/2026) — Involucro app a React/Vite: markup in `src/app/shell.html`, CSS in `src/app/app.css`, bundle `ui/app.js` e `ui/app.css`; `index.html` ridotta a shell; service worker aggiornato; test che leggono `index.html` puntati a shell/CSS sorgenti. Verifica: build, 518/518, e2e mirati, PWA, controllo visivo. Resta solo la logica JS classica (`app.js` e moduli).
