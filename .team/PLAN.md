@@ -35,3 +35,4 @@
 - T-33: verificare lo stato dati al 16/12/2026 e decidere la strategia per i PDF invernali mancanti. (fatto)
 - T-34: sbloccare la pipeline treni con un fix strutturale: aggiornare periodi S1/SFM, adottare in automatico l'edizione nuova dei PDF, trattare un PDF dell'edizione precedente come avviso, reimportare i dati scaduti, rigenerare versione.json e allineare i test. (fatto)
 - T-35: recuperare le corse S1A complete (S1A Bologna–Porretta dal parser ufficiale, ramo Pianoro da SFMBO) e togliere le corse SFM duplicate; aggiungere il test anti-duplicati. (fatto)
+- T-36: completare il restyle shadcn/ui su componenti e pagine rimaste fuori (pagine legali, changelog, admin, navigazione, chip e pulsanti secondari) e correggere .btn senza variante, che non deve essere rosso. (fatto)

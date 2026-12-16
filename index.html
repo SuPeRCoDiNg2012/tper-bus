@@ -1893,18 +1893,23 @@
      sono il contratto di app.js, dei moduli e dei test. */
 
   /* --- Button --- */
-  .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 16px;border:1px solid transparent;border-radius:var(--r-m);background:var(--primary);color:var(--primary-foreground);font-size:13px;font-weight:500;line-height:1;white-space:nowrap;cursor:pointer;box-shadow:var(--ombra-1);outline:none;transition:background-color .15s var(--ease),color .15s var(--ease),border-color .15s var(--ease),box-shadow .15s var(--ease),transform .15s var(--ease);}
+  /* La classe base .btn è la variante secondaria (grigia). Il rosso del
+     marchio resta solo su .btn-primario: un pulsante .btn senza variante
+     non deve mai diventare rosso per errore. */
+  .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 16px;border:1px solid transparent;border-radius:var(--r-m);background:var(--secondary);color:var(--secondary-foreground);font-size:13px;font-weight:500;line-height:1;white-space:nowrap;cursor:pointer;box-shadow:var(--ombra-1);outline:none;transition:background-color .15s var(--ease),color .15s var(--ease),border-color .15s var(--ease),box-shadow .15s var(--ease),transform .15s var(--ease);}
   .btn > svg{flex:0 0 auto;}
   .btn-primario{background:var(--primary);color:var(--primary-foreground);}
   .btn-tenue{background:var(--secondary);color:var(--secondary-foreground);}
+  .btn-icona{flex:0 0 44px;width:44px;padding:0;}
   .btn:focus-visible{outline:none;border-color:var(--ring);box-shadow:0 0 0 3px color-mix(in srgb,var(--ring) 35%,transparent);}
-  .btn:active{transform:scale(.98);}
-  .btn:disabled,.btn[aria-disabled="true"]{background:var(--muted) !important;color:var(--muted-foreground) !important;border-color:transparent !important;box-shadow:none;opacity:.6;cursor:not-allowed;}
+  .btn:active{transform:scale(.98);background:color-mix(in srgb,var(--secondary) 90%,var(--foreground));}
+  .btn-primario:active{background:color-mix(in srgb,var(--primary) 86%,#000);}
+  .btn:disabled,.btn[aria-disabled="true"]{background:var(--secondary) !important;color:var(--muted-foreground) !important;border-color:transparent !important;box-shadow:none;opacity:.55;cursor:not-allowed;}
   .link{font-weight:500;color:var(--foreground);text-decoration-color:var(--muted-foreground);text-underline-offset:4px;}
-  .link:hover{color:var(--primary);text-decoration-color:var(--primary);}
+  .link:hover{color:var(--rosso-testo);text-decoration-color:var(--rosso-testo);}
   @media (hover:hover) and (pointer:fine){
-    .btn:hover{background:color-mix(in srgb,var(--primary) 90%,#000);}
-    .btn-tenue:hover{background:color-mix(in srgb,var(--secondary) 88%,#000);}
+    .btn:hover,.btn-tenue:hover{background:color-mix(in srgb,var(--secondary) 90%,var(--foreground));}
+    .btn-primario:hover{background:color-mix(in srgb,var(--primary) 90%,#000);}
   }
 
   /* --- Icon button (ghost) --- */
@@ -2009,6 +2014,60 @@
   .ob-scelta-primaria,.ob-bisogno.scelto{border-color:var(--primary);box-shadow:0 0 0 1px var(--primary);}
   .ob-consigliato{border-radius:var(--r-s);}
   .ob-scelta:active,.ob-bisogno:active{background:var(--accent);}
+
+  /* --- Comandi rimasti fuori (outline, ghost e link) --- */
+  /* Stesse varianti shadcn/ui applicate ai comandi che non usano .btn. */
+  .proposta-push .proposta-ok{flex:1;display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 16px;border:0;border-radius:var(--r-m);background:var(--primary);color:var(--primary-foreground);font:inherit;font-size:13px;font-weight:500;box-shadow:var(--ombra-1);cursor:pointer;}
+  .proposta-push .proposta-no{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 12px;border:0;border-radius:var(--r-m);background:transparent;color:var(--muted-foreground);font:inherit;font-size:13px;font-weight:500;cursor:pointer;}
+  .torna-soluzioni,.linea-tutti-orari,.stato-dati-riprova,.avvisi-mostra-tutte,.quando-apri,.dati-azioni button,.cerca-preferiti button{border:1px solid var(--border);border-radius:var(--r-m);background:var(--card);color:var(--foreground);font-weight:500;box-shadow:0 1px 2px 0 rgba(0,0,0,.05);}
+  .sheet[data-stato="piena"] .torna-soluzioni{border:1px solid var(--border);border-radius:var(--r-m);background:var(--card);font-weight:500;}
+  .chip-avviso,.chip-suggerimento,.chip-vuoto,.chip-pref,.chip-filtro{border:1px solid transparent;border-radius:var(--r-m);background:var(--secondary);color:var(--secondary-foreground);font-weight:500;}
+  .chip-avviso[aria-pressed="true"],.chip-filtro.attivo{background:var(--primary);border-color:var(--primary);color:var(--primary-foreground);}
+  .chip-filtro.con-colore.attivo{box-shadow:inset 0 0 0 2px #fff,0 0 0 2px var(--foreground);}
+  .home-vedi,.link-mini,.notizie-riprova,.qm-adesso{background:transparent;color:var(--rosso-testo);font-weight:500;}
+  .menu-sezione-azione,.pref-aggiungi,.menu-pref-aggiungi,.qm-oggi{background:transparent;color:var(--muted-foreground);font-weight:500;}
+  .menu-sezione-azione{color:var(--foreground);}
+  .live-azione{border:1px solid var(--border);border-radius:var(--r-m);background:var(--card);color:var(--rosso-testo);font-weight:500;}
+  .live-azione.primaria{border-color:var(--primary);background:var(--primary);color:var(--primary-foreground);}
+  .avviso-app-azione{border:1px solid currentColor;border-radius:var(--r-m);background:transparent;font-weight:500;}
+  .avviso-azione,.btn-aggiorna,.orari-comandi .orari-azione,.cerca-scambia,.linea-freccia{border:1px solid var(--border);border-radius:var(--r-m);background:var(--card);color:var(--foreground);}
+  .btn-aggiorna:active,.orari-comandi .orari-azione:active,.linea-freccia:active,.avviso-azione:active,.cerca-scambia:active{background:var(--accent);}
+  .cerca-area-btn{border:1px solid transparent;border-radius:var(--r-m);background:transparent;color:var(--muted-foreground);font-weight:500;}
+  .cerca-area-btn.attiva{border-color:var(--border);background:var(--accent);color:var(--foreground);}
+  .mini-arrivo{border:0;border-radius:var(--r-m);background:var(--secondary);color:var(--secondary-foreground);font-weight:500;}
+  .mini-arrivo:active{background:color-mix(in srgb,var(--secondary) 90%,var(--foreground));}
+  .dati-azioni button.pericolo{color:var(--destructive);border-color:color-mix(in srgb,var(--destructive) 40%,var(--border));}
+  @media (hover:hover) and (pointer:fine){
+    .proposta-push .proposta-ok:hover,.live-azione.primaria:hover{background:color-mix(in srgb,var(--primary) 90%,#000);}
+    .torna-soluzioni:hover,.linea-tutti-orari:hover,.stato-dati-riprova:hover,.avvisi-mostra-tutte:hover,.quando-apri:hover,.dati-azioni button:hover,.chip-suggerimento:hover,.chip-vuoto:hover,.chip-pref:hover{background:var(--accent);}
+    .home-vedi:hover,.link-mini:hover,.notizie-riprova:hover,.qm-adesso:hover,.menu-sezione-azione:hover,.pref-aggiungi:hover,.menu-pref-aggiungi:hover,.qm-oggi:hover{background:var(--accent);}
+    .avviso-azione:hover,.btn-aggiorna:hover,.orari-comandi .orari-azione:hover,.cerca-scambia:hover,.linea-freccia:hover,.cerca-area-btn:hover{background:var(--accent);}
+    .chip-avviso[aria-pressed="true"]:hover,.chip-filtro.attivo:hover{background:color-mix(in srgb,var(--primary) 90%,#000);}
+  }
+
+  /* --- Campi rimasti fuori (Input / Select) --- */
+  .qm-campo input,.linea-direzione select,.pref-riga select{border:1px solid var(--input);border-radius:var(--r-m);background:var(--card);color:var(--foreground);}
+  .qm-campo input:focus-visible,.linea-direzione select:focus-visible,.pref-riga select:focus-visible{outline:none;border-color:var(--ring);box-shadow:0 0 0 3px color-mix(in srgb,var(--ring) 30%,transparent);}
+
+  /* --- Navigazione, dialoghi e pannelli rimasti fuori --- */
+  .nav{border-bottom:1px solid var(--border);background:var(--card);box-shadow:none;}
+  .nav-fondo{border-top:1px solid var(--border);background:var(--card);}
+  .nav-reroute{border:1px solid var(--border);background:var(--card);box-shadow:var(--ombra-2);}
+  .nav-ico,.nav-reroute-ico{background:var(--primary);color:var(--primary-foreground);}
+  .nav-ico.fine{background:var(--foreground);color:var(--background);}
+  .nav-chiudi{border-radius:var(--r-m);color:var(--foreground);}
+  .nav-chiudi:active{background:var(--accent);}
+  .nav-progresso i{background:var(--muted);}
+  .nav-progresso i.fatto{background:var(--primary);}
+  .nav-bus{border-top:1px solid var(--border);color:var(--foreground);}
+  .nav-offline{border:1px solid var(--border);background:var(--muted);color:var(--muted-foreground);}
+  .admin{background:rgba(9,9,11,.5);}
+  .admin-foglio{border:1px solid var(--border);background:var(--card);box-shadow:var(--ombra-2);}
+  .admin-testa{border-bottom:1px solid var(--border);}
+  .admin-testa h2{font-weight:600;}
+  .punto-menu{background:var(--card);}
+  .punto-menu button + button{border-top-color:var(--border);}
+  .punto-menu button:active{background:var(--accent);}
 </style>
 </head>
 <body>

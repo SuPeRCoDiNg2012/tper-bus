@@ -185,6 +185,97 @@
     .stato-tecnico{grid-template-columns:1fr 1fr}
     .grafico .giorno span{font-size:8px}
   }
+
+  /* ==================== shadcn/ui · adattamento admin ==================== */
+  /* Stessi token e componenti di index.html e legale.css (chiaro e scuro).
+     Classi e ID storici restano invariati: admin.js li usa per aggiornare
+     la pagina. */
+  body{background:var(--background);color:var(--foreground);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;}
+  .barra-superiore{background:var(--card);border-bottom:1px solid var(--border);}
+  .barra-superiore a{color:var(--foreground);}
+  .marchio-logo{background:var(--primary);color:var(--primary-foreground)!important;}
+  .marchio-app{color:var(--muted-foreground)!important;}
+  .card{border:1px solid var(--border);border-radius:var(--r-xl);background:var(--card);box-shadow:var(--ombra-1);}
+  .nota{margin:12px 0;padding:12px 14px;border:1px solid var(--border);border-left:0;border-radius:var(--r-l);background:var(--muted);color:var(--muted-foreground);line-height:1.55;}
+  .nota b,.nota strong{color:var(--foreground);}
+  .nota-piccola,.sottotitolo{color:var(--muted-foreground);}
+  .laterale{border:1px solid var(--border);border-radius:var(--r-xl);background:var(--card);}
+  .etichetta-laterale,.laterale-piede span{color:var(--muted-foreground);}
+  .laterale-piede{border-top:1px solid var(--border);}
+  .laterale-piede a{color:var(--rosso-testo);}
+  /* Button: default = primario (rosso), .secondario = secondario, .mini = piccolo. */
+  button{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:40px;padding:0 16px;border:1px solid transparent;border-radius:var(--r-m);background:var(--primary);color:var(--primary-foreground);font:inherit;font-size:13px;font-weight:500;line-height:1;box-shadow:var(--ombra-1);cursor:pointer;transition:background-color .15s var(--ease),color .15s var(--ease),border-color .15s var(--ease),box-shadow .15s var(--ease);}
+  button.secondario{background:var(--secondary);color:var(--secondary-foreground);}
+  button.mini{font-size:12px;min-height:32px;padding:0 12px;}
+  button:disabled{opacity:.5;cursor:not-allowed;}
+  button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible{outline:none;border-color:var(--ring);box-shadow:0 0 0 3px color-mix(in srgb,var(--ring) 35%,transparent);}
+  @media (hover:hover) and (pointer:fine){
+    button:hover{background:color-mix(in srgb,var(--primary) 90%,#000);}
+    button.secondario:hover{background:color-mix(in srgb,var(--secondary) 90%,var(--foreground));}
+  }
+  /* Input */
+  input,textarea,select{border:1px solid var(--input);border-radius:var(--r-m);background:var(--card);color:var(--foreground);font-size:14px;min-height:40px;box-shadow:0 1px 2px 0 rgba(0,0,0,.05);}
+  textarea{padding:10px 12px;}
+  select{padding:0 10px;}
+  input[type=checkbox]{min-height:auto;box-shadow:none;accent-color:var(--primary);}
+  /* Tabs */
+  .tabs{background:var(--muted);border-radius:var(--r-l);padding:4px;gap:2px;}
+  .tabs button{display:flex;width:100%;align-items:center;justify-content:space-between;border:1px solid transparent;border-radius:var(--r-m);background:transparent;color:var(--muted-foreground);font-weight:500;box-shadow:none;min-height:40px;padding:8px 10px;}
+  .tabs button:hover{background:color-mix(in srgb,var(--muted) 70%,var(--foreground));}
+  .tabs button[aria-selected=true]{background:var(--card);color:var(--foreground);box-shadow:var(--ombra-1);}
+  /* Badge, pillole e KPI */
+  .pillola{border:1px solid var(--ok-bordo);background:var(--ok-sfondo);color:var(--ok-testo);}
+  .pillola.attenzione{border-color:var(--avviso-attenzione-bordo);background:var(--avviso-attenzione-sfondo);color:var(--avviso-attenzione-testo);}
+  .pillola.urgente{border-color:var(--avviso-errore-bordo);background:var(--avviso-errore-sfondo);color:var(--avviso-errore-testo);}
+  .pillola-soft{border:1px solid var(--border);background:var(--secondary);color:var(--muted-foreground);}
+  .pillola-soft.attenzione{border-color:var(--avviso-attenzione-bordo);background:var(--avviso-attenzione-sfondo);color:var(--avviso-attenzione-testo);}
+  .badge-neutro{border:1px solid var(--border);background:var(--secondary);color:var(--muted-foreground);border-radius:var(--r-s);}
+  .badge-neutro.attenzione{border-color:var(--avviso-attenzione-bordo);background:var(--avviso-attenzione-sfondo);color:var(--avviso-attenzione-testo);}
+  .badge-neutro.urgente{border-color:var(--avviso-errore-bordo);background:var(--avviso-errore-sfondo);color:var(--avviso-errore-testo);}
+  .kpi{border:1px solid var(--border);border-radius:var(--r-l);background:var(--card);}
+  .kpi.attenzione{border-color:var(--avviso-attenzione-bordo);background:var(--avviso-attenzione-sfondo);}
+  .kpi.urgente{border-color:var(--avviso-errore-bordo);background:var(--avviso-errore-sfondo);}
+  .kpi .kpi-etichetta,.kpi .kpi-nota{color:var(--muted-foreground);}
+  /* Problemi, anteprime, avvisi e barra di salvataggio */
+  .problema{border:1px solid var(--border);border-radius:var(--r-m);background:var(--card);}
+  .problema .segno{background:var(--ok-testo);}
+  .problema.attenzione .segno{background:var(--avviso-attenzione-testo);}
+  .problema.urgente .segno{background:var(--destructive);}
+  .problema span{color:var(--muted-foreground);}
+  .problema button{border:1px solid var(--border);border-radius:var(--r-m);background:var(--secondary);color:var(--secondary-foreground);font-size:11.5px;min-height:30px;padding:0 10px;box-shadow:none;}
+  .problema.vuoto{border-color:var(--ok-bordo);background:var(--ok-sfondo);}
+  .problema.vuoto .segno{background:var(--ok-testo);}
+  .anteprima-banner{border:1px solid var(--avviso-info-bordo);border-radius:var(--r-l);background:var(--avviso-info-sfondo);color:var(--avviso-info-testo);}
+  .anteprima-banner.avviso{border-color:var(--avviso-attenzione-bordo);background:var(--avviso-attenzione-sfondo);color:var(--avviso-attenzione-testo);}
+  .anteprima-banner.urgente{border-color:var(--avviso-errore-bordo);background:var(--avviso-errore-sfondo);color:var(--avviso-errore-testo);}
+  .anteprima-banner .anteprima-etichetta{color:var(--muted-foreground);}
+  .anteprima-push{border:1px solid var(--border);border-radius:var(--r-l);background:var(--muted);}
+  .anteprima-push p,.anteprima-push .meta{color:var(--muted-foreground);}
+  .push-icona{background:var(--primary);color:var(--primary-foreground);}
+  .avviso{border:1px solid var(--avviso-attenzione-bordo);border-radius:var(--r-l);background:var(--avviso-attenzione-sfondo);color:var(--avviso-attenzione-testo);}
+  .esito.ok{color:var(--ok-testo);}
+  .esito.errore{color:var(--destructive);}
+  .barra-salva{border:1px solid var(--border);border-radius:var(--r-l);background:var(--card);box-shadow:var(--ombra-2);}
+  .barra-salva > span{color:var(--muted-foreground);}
+  .barra-salva > span.modificato{color:var(--avviso-attenzione-testo);}
+  .servizio{border:1px solid var(--border);border-radius:var(--r-l);background:var(--card);}
+  .servizio .spento{color:var(--destructive);}
+  .servizio .rimuovi{background:transparent;border:0;border-radius:var(--r-m);color:var(--destructive);box-shadow:none;min-height:32px;padding:0 8px;font-weight:500;}
+  .servizio .corsa{border:1px solid var(--border);border-radius:var(--r-m);background:var(--card);}
+  .servizio .avanzate summary{color:var(--muted-foreground);}
+  .storico .voce{border:1px solid var(--border);border-radius:var(--r-m);background:var(--card);}
+  .storico .voce-meta,.stato-tecnico span,.dettagli span{color:var(--muted-foreground);}
+  .dettagli div{border-top:1px solid var(--border);}
+  .accesso-marchio{background:var(--primary);color:var(--primary-foreground);border-radius:var(--r-m);}
+  .occhiello{color:var(--rosso-testo);}
+  @media (max-width:900px){
+    .tabs{display:grid;grid-template-columns:1fr 1fr;gap:4px;}
+    .tabs button{background:transparent;min-height:40px;}
+    .tabs button[aria-selected=true]{background:var(--card);}
+  }
+  @media (max-width:700px){
+    .barra-salva{position:static;box-shadow:none;}
+  }
 </style>
 </head>
 <body>

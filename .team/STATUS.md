@@ -38,5 +38,11 @@
   - Dati rigenerati in locale il 16/12/2026: `versione.json` b777c908… data 2026-12-16, 9713 fermate, 248 linee, 31543 corse, 1712 forme; S1A 83 corse (56 Porretta + 27 Pianoro), totale corse treno 4016.
   - Test allineati ai dati nuovi (incluso test anti-duplicati SFM); `npm test` 518/518; `node scripts/scadenze.js --oggi 2026-12-16` exit 0. Modifiche non ancora committate.
 
+- Restyle shadcn/ui completato (16/12/2026, cache v498):
+  - `index.html`: la classe base `.btn` è la variante secondaria grigia (non più rossa); il rosso resta su `.btn-primario`. Aggiunti agli stessi token i comandi rimasti fuori: `proposta-push`, chip (avvisi, filtri, preferiti, suggerimenti, vuoti), pulsanti outline/ghost (Torna alle soluzioni, Riprova, Vedi tutte, ecc.), campi di data/ora e select, navigazione, foglio admin in-app e menu della mappa. Corretti i testi bianchi della barra di navigazione (erano illeggibili su fondo chiaro).
+  - `legale.css`: token shadcn/ui completi (chiaro e scuro di sistema), intestazione con barra chiara, tabelle con bordo e intestazione muted, note come Alert, link con rosso leggibile anche in scuro (--rosso-testo). vale per privacy, termini, cookie, note legali, changelog e admin.
+  - `admin.html`: card, pulsanti (primario/secondario/piccolo), campi, tab, pillole, KPI, anteprime e barra di salvataggio con i token condivisi; tema scuro di sistema.
+  - Verifica: `npm test` 518/518; controllo browser (Chromium, 390×844 e pagine legali/admin) con `.btn` base rgb(244,244,245) in chiaro e rgb(39,39,42) in scuro (mai rosso), `.btn-primario` rgb(193,18,31), nessun `.btn` senza variante nel DOM; screenshot controllati di app, note legali e admin in chiaro e scuro; `npm run bump` v497 → v498. Nessuna modifica ad app.js.
+
 ## Aperto
 - (nessuno)

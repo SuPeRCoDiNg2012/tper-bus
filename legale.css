@@ -1,28 +1,236 @@
-/* Muovi Bologna — stile comune alle pagine legali.
- * Un solo foglio per privacy, termini, cookie e note legali: le pagine devono
- * restare leggibili anche senza JavaScript e senza rete oltre il file stesso.
- */
-/* Stessi token shadcn/ui di index.html: superficie, testo, bordi e raggi 6/8/10/14. */
-:root{--rosso:#C1121F;--testo:#09090B;--testo-2:#71717A;--bordo:#E4E4E7;--carta:#fff;
-  --r-s:6px;--r-m:8px;--r-l:10px;--r-xl:14px;--r-pill:999px;--r-cerchio:50%}
+/* Muovi Bologna — stile comune alle pagine legali, al changelog e al centro di
+ * controllo (admin.html). Un solo foglio per privacy, termini, cookie, note
+ * legali, changelog e admin: le pagine restano leggibili anche senza JavaScript
+ * e senza rete oltre al file stesso. Token e componenti seguono shadcn/ui
+ * (stile new-york) come index.html. */
+:root{
+  --background:#FFFFFF;
+  --foreground:#09090B;
+  --card:#FFFFFF;
+  --card-foreground:#09090B;
+  --popover:#FFFFFF;
+  --popover-foreground:#09090B;
+  --primary:#C1121F;              /* rosso del marchio, 5.9:1 con testo bianco */
+  --primary-foreground:#FFFFFF;
+  --rosso-testo:#C1121F;          /* rosso leggibile su testo chiaro */
+  --secondary:#F4F4F5;            /* zinc-100 */
+  --secondary-foreground:#18181B;
+  --muted:#F4F4F5;
+  --muted-foreground:#71717A;     /* zinc-500, 4.6:1 su bianco */
+  --accent:#F4F4F5;
+  --accent-foreground:#18181B;
+  --destructive:#DC2626;
+  --destructive-foreground:#FFFFFF;
+  --border:#E4E4E7;               /* zinc-200 */
+  --input:#E4E4E7;
+  --ring:#C1121F;
+  --radius:10px;                  /* 0.625rem, come shadcn/ui */
+  --radius-sm:6px;
+  --radius-md:8px;
+  --radius-lg:10px;
+  --radius-xl:14px;
+  /* Stati semantici, gli stessi di index.html. */
+  --ok-testo:#1B5E20;
+  --ok-sfondo:#F0FDF4;
+  --ok-bordo:#BBF7D0;
+  --avviso-info-sfondo:#EFF6FF;
+  --avviso-info-bordo:#BFDBFE;
+  --avviso-info-testo:#1E3A8A;
+  --avviso-attenzione-sfondo:#FFFBEB;
+  --avviso-attenzione-bordo:#FDE68A;
+  --avviso-attenzione-testo:#78350F;
+  --avviso-errore-sfondo:#FEF2F2;
+  --avviso-errore-bordo:#FECACA;
+  --avviso-errore-testo:#7F1D1D;
+  --ombra-1:0 1px 3px 0 rgba(0,0,0,.10), 0 1px 2px -1px rgba(0,0,0,.10);
+  --ombra-2:0 10px 15px -3px rgba(0,0,0,.10), 0 4px 6px -4px rgba(0,0,0,.10);
+  --mono:ui-monospace,SFMono-Regular,Menlo,monospace;
+  /* Alias storici usati dalle pagine e da admin.html. */
+  --rosso:var(--primary);
+  --testo:var(--foreground);
+  --testo-2:var(--muted-foreground);
+  --bordo:var(--border);
+  --carta:var(--card);
+  --r-s:var(--radius-sm);
+  --r-m:var(--radius-md);
+  --r-l:var(--radius-lg);
+  --r-xl:var(--radius-xl);
+  --r-pill:999px;
+  --r-cerchio:50%;
+  color-scheme:light;
+}
+/* Tema scuro: gli stessi token shadcn/ui di index.html (zinc). Le pagine
+   seguono il sistema, così restano leggibili anche senza JavaScript. */
+@media (prefers-color-scheme: dark){
+  :root{
+    --background:#09090B;
+    --foreground:#FAFAFA;
+    --card:#18181B;
+    --card-foreground:#FAFAFA;
+    --popover:#18181B;
+    --popover-foreground:#FAFAFA;
+    --primary:#C1121F;
+    --primary-foreground:#FFFFFF;
+    --rosso-testo:#FF7A80;
+    --secondary:#27272A;
+    --secondary-foreground:#FAFAFA;
+    --muted:#27272A;
+    --muted-foreground:#A1A1AA;
+    --accent:#27272A;
+    --accent-foreground:#FAFAFA;
+    --destructive:#F87171;
+    --destructive-foreground:#09090B;
+    --border:#27272A;
+    --input:#3F3F46;
+    --ring:#FF7A80;
+    --ok-testo:#7BD88F;
+    --ok-sfondo:#0F2A17;
+    --ok-bordo:#1E4D2B;
+    --avviso-info-sfondo:#10233D;
+    --avviso-info-bordo:#24466F;
+    --avviso-info-testo:#CFE0F7;
+    --avviso-attenzione-sfondo:#2A210F;
+    --avviso-attenzione-bordo:#5A4A1A;
+    --avviso-attenzione-testo:#F5D9A0;
+    --avviso-errore-sfondo:#2A1113;
+    --avviso-errore-bordo:#5A2025;
+    --avviso-errore-testo:#FFC9CD;
+    --ombra-1:0 1px 3px 0 rgba(0,0,0,.5), 0 1px 2px -1px rgba(0,0,0,.5);
+    --ombra-2:0 10px 15px -3px rgba(0,0,0,.55), 0 4px 6px -4px rgba(0,0,0,.55);
+    color-scheme:dark;
+  }
+}
 *{box-sizing:border-box}
-body{margin:0;background:var(--carta);color:var(--testo);
-  font:16px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
-header{background:var(--rosso);color:#fff;padding:18px 20px}
-header a{color:#fff;text-decoration:none;font-weight:600;font-size:14px;opacity:.9}
-h1{margin:6px 0 0;font-size:22px;line-height:1.2}
-main{padding:20px;max-width:640px;margin:0 auto}
-h2{font-size:15px;text-transform:uppercase;letter-spacing:.04em;color:var(--testo-2);margin:26px 0 6px}
-h3{font-size:15px;margin:18px 0 4px}
+html{-webkit-text-size-adjust:100%}
+body{
+  margin:0;
+  background:var(--background);
+  color:var(--foreground);
+  font:15px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+  -webkit-font-smoothing:antialiased;
+  text-rendering:optimizeLegibility;
+}
+::selection{background:var(--primary);color:var(--primary-foreground)}
+a{color:var(--rosso-testo);text-decoration:underline;text-decoration-color:color-mix(in srgb,var(--rosso-testo) 45%,transparent);text-underline-offset:3px}
+a:hover{text-decoration-color:var(--rosso-testo)}
+a:focus-visible{outline:none;border-radius:var(--r-s);box-shadow:0 0 0 3px color-mix(in srgb,var(--ring) 35%,transparent)}
+
+/* Intestazione: barra shadcn/ui, non più la fascia rossa. */
+header{
+  display:flex;
+  flex-wrap:wrap;
+  align-items:center;
+  gap:6px 12px;
+  padding:18px 20px;
+  background:var(--card);
+  border-bottom:1px solid var(--border);
+}
+header > a{
+  display:inline-flex;
+  align-items:center;
+  min-height:36px;
+  margin-left:-10px;
+  padding:0 10px;
+  border-radius:var(--r-m);
+  color:var(--muted-foreground);
+  font-size:13px;
+  font-weight:500;
+  text-decoration:none;
+}
+header > a:hover{background:var(--accent);color:var(--foreground)}
+header .lang-switch{margin-left:auto;font-size:13px}
+header .lang-switch a{
+  display:inline-flex;
+  align-items:center;
+  min-height:36px;
+  padding:0 10px;
+  border:1px solid var(--border);
+  border-radius:var(--r-m);
+  background:var(--background);
+  color:var(--foreground);
+  font-weight:500;
+  text-decoration:none;
+}
+header .lang-switch a:hover{background:var(--accent)}
+h1{
+  flex:1 1 100%;
+  margin:4px 0 0;
+  font-size:24px;
+  line-height:1.2;
+  font-weight:650;
+  letter-spacing:-.02em;
+  color:var(--foreground);
+}
+
+main{padding:24px 20px 44px;max-width:680px;margin:0 auto}
+h2{
+  margin:28px 0 8px;
+  font-size:16px;
+  line-height:1.3;
+  font-weight:600;
+  letter-spacing:-.01em;
+  color:var(--foreground);
+}
+h3{margin:18px 0 4px;font-size:14px;font-weight:600;color:var(--foreground)}
+p{margin:8px 0}
 p,li{font-size:15px}
 ul{padding-left:20px}
-a{color:var(--rosso)}
-code{font-size:13px;background:#F4F4F4;padding:1px 4px;border-radius:var(--r-s)}
-table{width:100%;border-collapse:collapse;font-size:14px;margin:8px 0}
-th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--bordo);vertical-align:top}
-th{color:var(--testo-2);font-weight:600}
-.nota{font-size:13px;color:var(--testo-2);border-left:3px solid var(--bordo);padding-left:12px}
-footer{border-top:1px solid var(--bordo);margin-top:28px;padding:14px 0 0;
-  font-size:13px;color:var(--testo-2);display:flex;flex-wrap:wrap;gap:10px 14px}
-footer a{color:var(--testo-2)}
+b,strong{font-weight:600}
+
+code{
+  font-family:var(--mono);
+  font-size:13px;
+  background:var(--muted);
+  color:var(--foreground);
+  padding:2px 5px;
+  border-radius:var(--r-s);
+}
+
+/* Table: bordo e intestazione come il componente Table di shadcn/ui. */
+table{
+  width:100%;
+  border-collapse:separate;
+  border-spacing:0;
+  font-size:14px;
+  margin:12px 0;
+  border:1px solid var(--border);
+  border-radius:var(--r-l);
+  overflow:hidden;
+  background:var(--card);
+}
+th,td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--border);vertical-align:top}
+th{background:var(--muted);color:var(--muted-foreground);font-size:13px;font-weight:600}
+tr:last-child td{border-bottom:0}
+
+/* Alert: la nota diventa un riquadro con i token muted, non una barra laterale. */
+.nota{
+  margin:12px 0;
+  padding:12px 14px;
+  border:1px solid var(--border);
+  border-radius:var(--r-l);
+  background:var(--muted);
+  color:var(--muted-foreground);
+  font-size:14px;
+  line-height:1.55;
+}
+.nota b,.nota strong{color:var(--foreground)}
+
+footer{
+  border-top:1px solid var(--border);
+  margin-top:32px;
+  padding:16px 0 0;
+  font-size:13px;
+  color:var(--muted-foreground);
+  display:flex;
+  flex-wrap:wrap;
+  gap:10px 16px;
+}
+footer a{color:var(--muted-foreground);text-decoration:none;font-weight:500}
+footer a:hover{color:var(--foreground);text-decoration:underline}
 footer .aggiornata{flex-basis:100%}
+
+@media (max-width:480px){
+  header{padding:14px 16px}
+  main{padding:20px 16px 36px}
+  h1{font-size:21px}
+}
