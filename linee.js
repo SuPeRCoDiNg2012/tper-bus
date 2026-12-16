@@ -5,7 +5,7 @@
  * Le corse sono [linea, servizio, fermata0, ora0, Δfermata, Δora, …] con le
  * fermate come indici nell'array `fermate` degli orari.
  */
-(function (globale) {
+const Modulo = (function (globale) {
   'use strict';
 
   function normalizza(testo) {
@@ -390,6 +390,26 @@
     cerca: cerca
   };
 
-  if (typeof module !== 'undefined' && module.exports) module.exports = API;
-  else globale.Linee = API;
+  
+  if (typeof window !== 'undefined') window.Linee = API;
+  return API;
 })(typeof window !== 'undefined' ? window : globalThis);
+
+export default Modulo;
+export const indice = Modulo.indice;
+export const base = Modulo.base;
+export const lineaDi = Modulo.lineaDi;
+export const versi = Modulo.versi;
+export const gruppoPrincipale = Modulo.gruppoPrincipale;
+export const fermateVerso = Modulo.fermateVerso;
+export const corsaVerso = Modulo.corsaVerso;
+export const partenze = Modulo.partenze;
+export const tragittoAllaFermata = Modulo.tragittoAllaFermata;
+export const partenzeDaTragitto = Modulo.partenzeDaTragitto;
+export const dettaglioCorsa = Modulo.dettaglioCorsa;
+export const tragittiAllaFermata = Modulo.tragittiAllaFermata;
+export const allineaLinee = Modulo.allineaLinee;
+export const semplifica = Modulo.semplifica;
+export const ultima = Modulo.ultima;
+export const ultimaAllaFermata = Modulo.ultimaAllaFermata;
+export const cerca = Modulo.cerca;

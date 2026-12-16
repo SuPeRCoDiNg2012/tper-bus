@@ -1,22 +1,13 @@
 'use strict';
 
-/* app.min.js: app.js minificato, senza bundler.
- *
- * Il progetto non ha un bundler e non ne ha bisogno: index.html carica script
- * normali e app.js è un'unica IIFE che parla con oggetti globali. Qui si fa
- * solo quello che serve al primo avvio, cioè togliere spazi e commenti e
- * accorciare i nomi locali, lasciando intatta la struttura.
- *
- * Il risultato si committa (Vercel e GitHub servono i file così come sono, non
- * c'è una build in produzione) e porta in testa l'impronta di app.js:
- * tests/minificato.test.js fallisce se qualcuno modifica il sorgente e
- * dimentica `npm run minifica`.
- */
+/* app.min.js: bundle del motore dell'app (app.js + moduli ESM) generato da
+ * Vite. Il risultato si committa perché GitHub Pages e Vercel servono la root
+ * così com'è, senza build in produzione. In testa porta l'impronta di app.js:
+ * tests/minificato.test.js fallisce se il bundle resta indietro. */
 
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
-const terser = require('terser');
 
 const radice = path.join(__dirname, '..');
 const sorgente = path.join(radice, 'app.js');
@@ -27,22 +18,23 @@ function impronta(codice) {
 }
 
 async function main() {
+  const { build } = await import('vite');
+  await build({
+    root: radice,
+    configFile: path.join(radice, 'vite.engine.config.mjs'),
+    logLevel: 'warn'
+  });
   const codice = fs.readFileSync(sorgente, 'utf8');
   const firma = impronta(codice);
-  const esito = await terser.minify({ 'app.js': codice }, {
-    compress: true,
-    mangle: true,
-    // Nessun commento nel file servito, ma le direttive restano (servono ai
-    // `use strict` interni).
-    format: { comments: false, ascii_only: true }
-  });
-  if (!esito || !esito.code) throw new Error('terser non ha prodotto codice');
+  const temporaneo = path.join(radice, '.tmp-motore', 'app.min.js');
+  const bundle = fs.readFileSync(temporaneo, 'utf8');
+  fs.rmSync(path.join(radice, '.tmp-motore'), { recursive: true, force: true });
   const testa = '/* app.min.js — generato da app.js con `npm run minifica`. Non modificare a mano.\n' +
     ' * app.js: ' + Buffer.byteLength(codice) + ' byte, impronta ' + firma + '.\n' +
-    ' * app.min.js: ' + Buffer.byteLength(esito.code) + ' byte. */\n';
-  fs.writeFileSync(destinazione, testa + esito.code);
+    ' * app.min.js: ' + Buffer.byteLength(bundle) + ' byte. */\n';
+  fs.writeFileSync(destinazione, testa + bundle);
   console.log('app.js      ' + Buffer.byteLength(codice) + ' byte · impronta ' + firma);
-  console.log('app.min.js  ' + Buffer.byteLength(testa + esito.code) + ' byte');
+  console.log('app.min.js  ' + Buffer.byteLength(testa + bundle) + ' byte');
 }
 
 main().catch((errore) => {

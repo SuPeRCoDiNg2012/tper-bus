@@ -4,7 +4,7 @@
  * Nessun orario reale viene inventato: le corse qui sono solo un giro
  * dimostrativo, dichiarato "non ufficiale" nella nota del servizio.
  */
-(function (globale) {
+const Modulo = (function (globale) {
   'use strict';
 
   function numeroData(testo) {
@@ -95,6 +95,21 @@
     corsaPrincipale: corsaPrincipale,
     chiaviRicerca: chiaviRicerca
   };
-  if (typeof module !== 'undefined' && module.exports) module.exports = API;
-  else globale.ServiziSpeciali = API;
+  
+  if (typeof window !== 'undefined') window.ServiziSpeciali = API;
+  return API;
 })(typeof window !== 'undefined' ? window : globalThis);
+
+export default Modulo;
+export const numeroData = Modulo.numeroData;
+export const oggiNumerico = Modulo.oggiNumerico;
+export const dentroFinestra = Modulo.dentroFinestra;
+export const attivi = Modulo.attivi;
+export const corseDelGiorno = Modulo.corseDelGiorno;
+export const perFermata = Modulo.perFermata;
+export const badge = Modulo.badge;
+export const orario = Modulo.orario;
+export const secondi = Modulo.secondi;
+export const dataBreve = Modulo.dataBreve;
+export const corsaPrincipale = Modulo.corsaPrincipale;
+export const chiaviRicerca = Modulo.chiaviRicerca;

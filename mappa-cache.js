@@ -2,7 +2,7 @@
  * Logica pura, senza DOM né Cache API: la usa app.js e la verifica
  * tests/mappa-cache.test.js.
  */
-(function (globale) {
+const Modulo = (function (globale) {
   'use strict';
 
   const ZOOM = [12, 13, 14];
@@ -156,6 +156,20 @@
     byteLeggibili: byteLeggibili
   };
 
-  if (typeof module !== 'undefined' && module.exports) module.exports = API;
-  else globale.MappaCache = API;
+  
+  if (typeof window !== 'undefined') window.MappaCache = API;
+  return API;
 })(typeof window !== 'undefined' ? window : globalThis);
+
+export default Modulo;
+export const ZOOM = Modulo.ZOOM;
+export const TASSELLI_MAX = Modulo.TASSELLI_MAX;
+export const GIORNI_VECCHIA = Modulo.GIORNI_VECCHIA;
+export const coordinateValide = Modulo.coordinateValide;
+export const tasselliAttorno = Modulo.tasselliAttorno;
+export const tasselliPercorso = Modulo.tasselliPercorso;
+export const campionaPercorso = Modulo.campionaPercorso;
+export const interpolaPercorso = Modulo.interpolaPercorso;
+export const statoCache = Modulo.statoCache;
+export const stimaDownload = Modulo.stimaDownload;
+export const byteLeggibili = Modulo.byteLeggibili;

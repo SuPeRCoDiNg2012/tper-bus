@@ -12,7 +12,7 @@
  * Cambio lingua = ricaricamento: le stringhe nascono in italiano e non c'è un
  * modo sicuro di tornare indietro modificando il DOM già tradotto.
  */
-(function (globale) {
+const Modulo = (function (globale) {
   'use strict';
 
   const K_LINGUA = 'tperzc_lingua_v1';
@@ -1556,12 +1556,13 @@
     dizionario: DIZIONARIO
   };
 
-  if (typeof module !== 'undefined' && module.exports) module.exports = API;
-  else {
-    globale.Lingua = API;
-    if (typeof document !== 'undefined') {
-      if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', avvia);
-      else avvia();
-    }
-  }
+  
+  if (typeof window !== 'undefined') window.Lingua = API;
+  return API;
 })(typeof window !== 'undefined' ? window : globalThis);
+
+export default Modulo;
+export const lingua = Modulo.lingua;
+export const imposta = Modulo.imposta;
+export const traduci = Modulo.traduci;
+export const dizionario = Modulo.dizionario;

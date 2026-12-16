@@ -9,7 +9,7 @@
  *
  * Regola: un dato che non c'è vale zero, mai una stima inventata.
  * ------------------------------------------------------------------------- */
-(function (globale) {
+const Modulo = (function (globale) {
   'use strict';
 
   // Pesi in secondi equivalenti (Parte 7.1). Un unico posto da tarare.
@@ -473,6 +473,34 @@
     PRIORITA_SUGGERIMENTI
   };
 
-  if (typeof module !== 'undefined' && module.exports) module.exports = API;
-  else globale.Intelligenza = API;
-})(typeof globalThis !== 'undefined' ? globalThis : this);
+  
+  if (typeof window !== 'undefined') window.Intelligenza = API;
+  return API;
+})(typeof window !== 'undefined' ? window : globalThis);
+
+export default Modulo;
+export const PESI = Modulo.PESI;
+export const SOGLIE = Modulo.SOGLIE;
+export const probabilitaCambio = Modulo.probabilitaCambio;
+export const ritardoEffettivo = Modulo.ritardoEffettivo;
+export const bufferEffettivo = Modulo.bufferEffettivo;
+export const rischioCambi = Modulo.rischioCambi;
+export const ritardoCascata = Modulo.ritardoCascata;
+export const affidabilitaRealtime = Modulo.affidabilitaRealtime;
+export const coperturaRealtime = Modulo.coperturaRealtime;
+export const corsaDaScartare = Modulo.corsaDaScartare;
+export const mediana = Modulo.mediana;
+export const statistiche = Modulo.statistiche;
+export const registraOsservazione = Modulo.registraOsservazione;
+export const statisticheLinea = Modulo.statisticheLinea;
+export const giudizioAffidabilita = Modulo.giudizioAffidabilita;
+export const festivo = Modulo.festivo;
+export const aggiustamentoMeteo = Modulo.aggiustamentoMeteo;
+export const aggiustamentoOra = Modulo.aggiustamentoOra;
+export const disturboAttivo = Modulo.disturboAttivo;
+export const toccaDisturbo = Modulo.toccaDisturbo;
+export const punteggioCombinato = Modulo.punteggioCombinato;
+export const scegliSuggerimento = Modulo.scegliSuggerimento;
+export const registraIgnorato = Modulo.registraIgnorato;
+export const spiegaConfronto = Modulo.spiegaConfronto;
+export const PRIORITA_SUGGERIMENTI = Modulo.PRIORITA_SUGGERIMENTI;

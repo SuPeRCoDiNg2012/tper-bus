@@ -3,7 +3,7 @@
  * Gli SVG sono inline: nessuna CDN, nessun font di icone, nessuna richiesta
  * di rete e quindi nessun buco quando l'app è offline.
  */
-(function (globale) {
+const Modulo = (function (globale) {
   'use strict';
 
   const PERCORSI = {
@@ -127,13 +127,12 @@
     idrata: idrata,
     nomi: Object.keys(PERCORSI)
   };
-  if (typeof module !== 'undefined' && module.exports) module.exports = API;
-  else globale.Icone = API;
-  if (typeof document !== 'undefined') {
-    if (document.readyState === 'loading') {
-      document.addEventListener('DOMContentLoaded', () => idrata(), { once: true });
-    } else {
-      idrata();
-    }
-  }
+  
+  if (typeof window !== 'undefined') window.Icone = API;
+  return API;
 })(typeof window !== 'undefined' ? window : globalThis);
+
+export default Modulo;
+export const svg = Modulo.svg;
+export const idrata = Modulo.idrata;
+export const nomi = Modulo.nomi;

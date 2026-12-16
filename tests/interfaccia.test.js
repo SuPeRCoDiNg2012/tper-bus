@@ -26,15 +26,15 @@ test('gli ID critici cercati dall’app esistono nell’HTML', () => {
   });
 });
 
-test('push e stato servizi sono caricati prima dell’app', () => {
-  const push = html.indexOf('src="./push.js"');
-  const servizi = html.indexOf('src="./stato-servizi.js"');
-  const mappa = html.indexOf('src="./mappa-cache.js"');
+test('i moduli del motore sono importati da app.js e serviti dal bundle', () => {
+  ['push', 'stato-servizi', 'mappa-cache'].forEach((nome) => {
+    assert.match(app, new RegExp("import [A-Za-z]+ from '\\./" + nome + "\\.js';"));
+    assert.equal(html.includes('src="./' + nome + '.js"'), false,
+      nome + '.js non deve più essere caricato da index.html');
+  });
+  const vendor = html.indexOf('src="./vendor/maplibre-gl.js"');
   const appMin = html.indexOf('src="./app.min.js"');
-  assert.ok(push >= 0 && servizi >= 0 && mappa >= 0 && appMin >= 0);
-  assert.ok(push < appMin);
-  assert.ok(servizi < appMin);
-  assert.ok(mappa < appMin);
+  assert.ok(vendor >= 0 && appMin >= 0 && vendor < appMin);
 });
 
 test('il pulsante della notifica di prova ha un gestore e un limite', () => {

@@ -7,7 +7,7 @@
  * Esempio:
  *   TperHellobus: 20 DaSatellite 08:12 (Bus 4412 CON PEDANA), ...
  */
-(function (globale) {
+const Modulo = (function (globale) {
   'use strict';
 
   function minutiA(ora, adessoMinuti) {
@@ -62,7 +62,11 @@
   const API = { parse: parse, minutiA: minutiA };
   // Vedi avvisi.js: in Electron `module` può esistere nella pagina, quindi
   // l'export per Node si fa solo fuori dal browser.
-  if (typeof module !== 'undefined' && module.exports && typeof window === 'undefined') module.exports = API;
-  if (typeof globale !== 'undefined') globale.Hellobus = API;
+  
   if (typeof window !== 'undefined') window.Hellobus = API;
+  return API;
 })(typeof window !== 'undefined' ? window : globalThis);
+
+export default Modulo;
+export const parse = Modulo.parse;
+export const minutiA = Modulo.minutiA;

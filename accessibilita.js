@@ -7,7 +7,7 @@
  * La pedana è del mezzo (HelloBus), non della fermata: questo modulo parla
  * solo di fermate e stazioni.
  */
-(function (globale) {
+const Modulo = (function (globale) {
   'use strict';
 
   const SCHEMA = 2;
@@ -372,6 +372,27 @@
     urlValida: urlValida,
     urlSegnalazione: urlSegnalazione
   };
-  if (typeof module !== 'undefined' && module.exports) module.exports = API;
-  else globale.Accessibilita = API;
+  
+  if (typeof window !== 'undefined') window.Accessibilita = API;
+  return API;
 })(typeof window !== 'undefined' ? window : globalThis);
+
+export default Modulo;
+export const SCHEMA = Modulo.SCHEMA;
+export const LIVELLI = Modulo.LIVELLI;
+export const CARATTERISTICHE = Modulo.CARATTERISTICHE;
+export const normalizza = Modulo.normalizza;
+export const normalizzaFermata = Modulo.normalizzaFermata;
+export const record = Modulo.record;
+export const livello = Modulo.livello;
+export const etichetta = Modulo.etichetta;
+export const caratteristiche = Modulo.caratteristiche;
+export const stazione = Modulo.stazione;
+export const descrizione = Modulo.descrizione;
+export const riepilogo = Modulo.riepilogo;
+export const tratta = Modulo.tratta;
+export const copertura = Modulo.copertura;
+export const stepFreePronto = Modulo.stepFreePronto;
+export const dataValida = Modulo.dataValida;
+export const urlValida = Modulo.urlValida;
+export const urlSegnalazione = Modulo.urlSegnalazione;

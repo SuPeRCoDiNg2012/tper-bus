@@ -1,5 +1,8 @@
 import * as React from 'react';
 import { Input } from '../components/ui/input.jsx';
+import {
+  Accordion, AccordionContent, AccordionItem, AccordionTrigger
+} from '../components/ui/accordion.jsx';
 import { traduci } from './testo.js';
 
 export const VOCI = [
@@ -45,14 +48,16 @@ export function Faq() {
         aria-label={traduci('Cerca nelle domande frequenti')}
         className="mb-3 border-solid"
       />
-      <div id="faq-elenco">
+      <Accordion type="single" collapsible id="faq-elenco" className="w-full">
         {voci.map((voce, indice) => (
-          <details key={indice} hidden={!voce.mostra}>
-            <summary>{voce.domanda}</summary>
-            <p className="menu-nota-notifiche">{voce.risposta}</p>
-          </details>
+          <AccordionItem key={indice} value={'voce-' + indice} hidden={!voce.mostra} data-voce={indice}>
+            <AccordionTrigger>{voce.domanda}</AccordionTrigger>
+            <AccordionContent>
+              <p>{voce.risposta}</p>
+            </AccordionContent>
+          </AccordionItem>
         ))}
-      </div>
+      </Accordion>
       <p className="menu-nota-notifiche" id="faq-vuoto" hidden={trovato}>
         {traduci('Nessun risultato.')}
       </p>

@@ -4,7 +4,7 @@
  * con tempo minimo di cambio alla stessa fermata.
  * Nessuna dipendenza esterna.
  */
-(function (globale) {
+const Modulo = (function (globale) {
   'use strict';
 
   // Il cambio non costa lo stesso tempo per tutti i mezzi, e non costa nemmeno
@@ -1124,6 +1124,32 @@
     etichettaTreno: etichettaTreno
   };
 
-  if (typeof module !== 'undefined' && module.exports) module.exports = API;
-  else globale.TPERRouting = API;
+  
+  if (typeof window !== 'undefined') window.TPERRouting = API;
+  return API;
 })(typeof window !== 'undefined' ? window : globalThis);
+
+export default Modulo;
+export const carica = Modulo.carica;
+export const ricarica = Modulo.ricarica;
+export const orari = Modulo.orari;
+export const serviziDelGiorno = Modulo.serviziDelGiorno;
+export const formaCorsa = Modulo.formaCorsa;
+export const formaDettaglio = Modulo.formaDettaglio;
+export const impostaCammini = Modulo.impostaCammini;
+export const caricaTracciati = Modulo.caricaTracciati;
+export const tratta = Modulo.tratta;
+export const calcola = Modulo.calcola;
+export const alternative = Modulo.alternative;
+export const partenzeFermata = Modulo.partenzeFermata;
+export const chiaveCorsa = Modulo.chiaveCorsa;
+export const punteggio = Modulo.punteggio;
+export const migliore = Modulo.migliore;
+export const graduatoria = Modulo.graduatoria;
+export const costoDi = Modulo.costoDi;
+export const PESI_MIGLIORE = Modulo.PESI_MIGLIORE;
+export const impostaIntelligenza = Modulo.impostaIntelligenza;
+export const impostaPesoCammino = Modulo.impostaPesoCammino;
+export const disponibile = Modulo.disponibile;
+export const fermateDisponibili = Modulo.fermateDisponibili;
+export const etichettaTreno = Modulo.etichettaTreno;

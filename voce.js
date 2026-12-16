@@ -3,7 +3,7 @@
  * Costruisce solo testo: la sintesi vocale resta nel browser (Web Speech API).
  * La frase è breve e contiene una sola azione: chi ascolta sta camminando.
  */
-(function (globale) {
+const Modulo = (function (globale) {
   'use strict';
 
   const TESTI = {
@@ -156,6 +156,16 @@
     dataEstesa: dataEstesa,
     testoCondivisione: testoCondivisione
   };
-  if (typeof module !== 'undefined' && module.exports) module.exports = API;
-  else globale.Voce = API;
+  
+  if (typeof window !== 'undefined') window.Voce = API;
+  return API;
 })(typeof window !== 'undefined' ? window : globalThis);
+
+export default Modulo;
+export const lingua = Modulo.lingua;
+export const nomeFermata = Modulo.nomeFermata;
+export const frasePasso = Modulo.frasePasso;
+export const fraseDiscesa = Modulo.fraseDiscesa;
+export const riepilogo = Modulo.riepilogo;
+export const dataEstesa = Modulo.dataEstesa;
+export const testoCondivisione = Modulo.testoCondivisione;

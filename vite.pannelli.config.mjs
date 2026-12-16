@@ -15,6 +15,7 @@ export default defineConfig({
   build: {
     outDir: 'ui',
     emptyOutDir: false,
+    rollupOptions: { output: { inlineDynamicImports: true } },
     target: 'es2020',
     lib: {
       entry: 'src/pannelli/main.jsx',

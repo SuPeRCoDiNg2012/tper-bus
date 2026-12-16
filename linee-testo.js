@@ -3,7 +3,7 @@
  * leggono solo i numeri scritti dopo la parola linea, così le tessere colorate
  * mostrano dati veri e mai linee inventate.
  */
-(function (globale) {
+const Modulo = (function (globale) {
   'use strict';
 
   // «linee 14, 25 e 36», «linea 345», «linee A e T2», «bus 27». Il prefisso può
@@ -36,6 +36,11 @@
     return viste.slice(0, MASSIME);
   }
 
-  globale.LineeTesto = { linee: linee };
-  if (typeof module !== 'undefined' && module.exports) module.exports = globale.LineeTesto;
+  const API = { linee: linee };
+  
+  if (typeof window !== 'undefined') window.LineeTesto = API;
+  return API;
 })(typeof window !== 'undefined' ? window : globalThis);
+
+export default Modulo;
+export const linee = Modulo.linee;

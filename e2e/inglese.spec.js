@@ -212,11 +212,11 @@ test('con la lingua inglese FAQ, dati, notizie, deviazioni e stato servizio sono
   await expect(faq).toContainText('How do I change language or text size?');
   await expect(faq.locator('#faq-cerca')).toHaveAttribute('placeholder', 'Search questions');
   await faq.locator('#faq-cerca').fill('scooters');
-  await expect(faq.locator('details:not([hidden])')).toHaveCount(1);
-  await expect(faq.locator('details:not([hidden])')).toContainText('Why are there no scooters or taxis?');
+  await expect(faq.locator('[data-voce]:not([hidden])')).toHaveCount(1);
+  await expect(faq.locator('[data-voce]:not([hidden])')).toContainText('Why are there no scooters or taxis?');
   await faq.locator('#faq-cerca').fill('ufficiale');
-  await expect(faq.locator('details:not([hidden])')).toHaveCount(1);
-  await expect(faq.locator('details:not([hidden])')).toContainText('Is the app official TPER?');
+  await expect(faq.locator('[data-voce]:not([hidden])')).toHaveCount(1);
+  await expect(faq.locator('[data-voce]:not([hidden])')).toContainText('Is the app official TPER?');
   await expect(faq.locator('.impostazioni-testa button')).toHaveAttribute('aria-label', 'Close');
   await faq.locator('.impostazioni-testa button').click();
   await expect(faq).toBeHidden();

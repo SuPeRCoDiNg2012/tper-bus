@@ -4,7 +4,7 @@
  * un codice abbreviato ha bisogno di una località di riferimento e non va
  * indovinato. La conversione è locale, senza servizi esterni.
  */
-(function (globale) {
+const Modulo = (function (globale) {
   'use strict';
 
   const ALFABETO = '23456789CFGHJMPQRVWX';
@@ -121,6 +121,13 @@
     codifica: codifica,
     decodifica: decodifica
   };
-  if (typeof module !== 'undefined' && module.exports) module.exports = API;
-  else globale.PlusCode = API;
+  
+  if (typeof window !== 'undefined') window.PlusCode = API;
+  return API;
 })(typeof window !== 'undefined' ? window : globalThis);
+
+export default Modulo;
+export const ALFABETO = Modulo.ALFABETO;
+export const sembra = Modulo.sembra;
+export const codifica = Modulo.codifica;
+export const decodifica = Modulo.decodifica;

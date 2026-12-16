@@ -1,5 +1,7 @@
 import * as React from 'react';
-import * as TabsPrimitive from '@radix-ui/react-tabs';
+/* Primitiva Radix animata da animate-ui: indicatore che scorre e pannelli
+ * con transizione al cambio scheda. */
+import * as TabsPrimitive from '@animate-ui/react/primitives/radix-ui/tabs';
 import { cn } from '../../lib/utils';
 
 const Tabs = TabsPrimitive.Root;

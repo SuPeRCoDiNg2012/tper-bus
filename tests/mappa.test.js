@@ -150,9 +150,9 @@ test('i marker dei bus restano ancorati alla mappa durante lo zoom', () => {
 
 test('i marker con GPS BusOne si distinguono da quelli stimati, senza sigla', () => {
   const css = fs.readFileSync(path.join(__dirname, '..', 'src', 'app', 'app.css'), 'utf8');
-  const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
+  const app = fs.readFileSync(path.join(__dirname, '..', 'app.js'), 'utf8');
   assert.match(css, /\.bus-mappa\.gps \.bus-mappa-punto\{/);
   // Sul bus restano linea, minuti e direzione: la sigla GPS era testo in più.
   assert.doesNotMatch(css, /\.bus-mappa-gps\{/);
-  assert.match(html, /<script src="\.\/busone\.js" defer><\/script>/);
+  assert.match(app, /import BusOne from '\.\/busone\.js';/);
 });

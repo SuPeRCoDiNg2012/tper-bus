@@ -16,6 +16,7 @@ export default defineConfig({
   build: {
     outDir: 'ui',
     emptyOutDir: true,
+    rollupOptions: { output: { inlineDynamicImports: true } },
     target: 'es2020',
     lib: {
       entry: 'src/admin/main.jsx',

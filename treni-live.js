@@ -4,7 +4,7 @@
  * mappa delle stazioni in data/treni-rt.json. Nessun ritardo inventato: se la
  * corsa o la stazione non sono nel feed, la risposta è null.
  */
-(function (globale) {
+const Modulo = (function (globale) {
   'use strict';
 
   const URL_FEED = 'https://proxy.busone.app/trenitalia/gtfs-rt/trip-updates.json';
@@ -163,12 +163,21 @@
     corseTs = 0;
   }
 
-  globale.TreniLive = {
+  const API = {
     prepara: prepara,
     perTappa: perTappa,
     trova: trova,
     indice: indice,
     dimentica: dimentica
   };
-  if (typeof module !== 'undefined' && module.exports) module.exports = globale.TreniLive;
+  
+  if (typeof window !== 'undefined') window.TreniLive = API;
+  return API;
 })(typeof window !== 'undefined' ? window : globalThis);
+
+export default Modulo;
+export const prepara = Modulo.prepara;
+export const perTappa = Modulo.perTappa;
+export const trova = Modulo.trova;
+export const indice = Modulo.indice;
+export const dimentica = Modulo.dimentica;

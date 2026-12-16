@@ -1,21 +1,33 @@
+import Utilita from './utilita.js';
+import Hellobus from './hellobus.js';
+import Avvisi from './avvisi.js';
+import Accessibilita from './accessibilita.js';
+import Migliorie from './migliorie.js';
+import Indirizzi from './indirizzi.js';
+import PlusCode from './pluscode.js';
+import Voce from './voce.js';
+import Intelligenza from './intelligenza.js';
+import TPERRouting from './routing.js';
+import Posizioni from './posizioni.js';
+import BusOne from './busone.js';
+import Linee from './linee.js';
+import Icone from './icone.js';
+import VistaPercorso from './vista-percorso.js';
+import Tariffe from './tariffe.js';
+import Piedi from './piedi.js';
+import Push from './push.js';
+import StatoServizi from './stato-servizi.js';
+import MappaCache from './mappa-cache.js';
+import TreniLive from './treni-live.js';
+import Lingua from './lingua.js';
+import ServiziSpeciali from './servizi-speciali.js';
+import Deviazioni from './deviazioni.js';
+import LineeTesto from './linee-testo.js';
+
 /* Muovi Bologna — logica dell'app
    Dati fermate: open data TPER/Regione Emilia-Romagna
    Orari in tempo reale: web service pubblico HelloBus di TPER */
-(function () {
-  'use strict';
-
   // Le logiche pure vivono in moduli separati, così sono testabili a parte.
-  const Tariffe = window.Tariffe;
-  const Hellobus = window.Hellobus;
-  const Avvisi = window.Avvisi;
-  const Accessibilita = window.Accessibilita;
-  const Migliorie = window.Migliorie;
-  const Indirizzi = window.Indirizzi;
-  const PlusCode = window.PlusCode;
-  const Voce = window.Voce;
-  const Piedi = window.Piedi;
-  const MappaCache = window.MappaCache;
-  const StatoServizi = window.StatoServizi;
   const registroServizi = StatoServizi ? StatoServizi.crea() : null;
   // Criterio unico della scelta: «combinato» usa i pesi di intelligenza.js
   // (cambi, cammino, attesa, ora, ritardo a cascata) dentro la stessa soglia
@@ -679,9 +691,7 @@
       return Icone.svg('info', dimensione);
     }
   }
-  const Icone = window.Icone;
   // Funzioni pure (contrasto, cache, inviti) verificate da tests/utilita.test.js.
-  const Utilita = window.Utilita;
   const MENO_MOVIMENTO = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
 
   // Con "riduci movimento" attivo la mappa salta invece di volare.
@@ -11191,11 +11201,6 @@
     return (Array.isArray(ids) ? ids : []).map(fermataPerId).filter(Boolean).slice(0, 3);
   }
 
-  function secondiAdesso() {
-    const d = new Date();
-    return d.getHours() * 3600 + d.getMinutes() * 60 + d.getSeconds();
-  }
-
   // Prossime partenze reali da una fermata, su tutte le linee del dataset.
   function prossimeAllaFermata(id, limite, secondi) {
     const indice = lineeIndice();
@@ -19075,4 +19080,3 @@
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', avvia);
   else avvia();
-})();

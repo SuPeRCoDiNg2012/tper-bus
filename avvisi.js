@@ -11,7 +11,7 @@
  *   - `verificato: false` significa «da verificare», non «falso»;
  *   - la linea 13 e la 13A sono la stessa linea per il matching.
  */
-(function (globale) {
+const Modulo = (function (globale) {
   'use strict';
 
   const SCHEMA = 1;
@@ -282,9 +282,34 @@
   // In Electron (anteprima desktop) `module` può esistere anche nella pagina:
   // il controllo su `window` evita di esportare solo per Node e di lasciare
   // l'app senza `Avvisi` nel browser.
-  if (typeof module !== 'undefined' && module.exports && typeof window === 'undefined') module.exports = API;
-  if (typeof globale !== 'undefined') globale.Avvisi = API;
-  // Esplicito anche su window: in alcune anteprime desktop il globale del
-  // modulo non coincide con la pagina che carica lo script.
+  
   if (typeof window !== 'undefined') window.Avvisi = API;
+  return API;
 })(typeof window !== 'undefined' ? window : globalThis);
+
+export default Modulo;
+export const SCHEMA = Modulo.SCHEMA;
+export const giornoDi = Modulo.giornoDi;
+export const dataValida = Modulo.dataValida;
+export const testo = Modulo.testo;
+export const chiaveLinea = Modulo.chiaveLinea;
+export const coincideLinea = Modulo.coincideLinea;
+export const normalizzaAvviso = Modulo.normalizzaAvviso;
+export const normalizza = Modulo.normalizza;
+export const attivo = Modulo.attivo;
+export const futuro = Modulo.futuro;
+export const scaduto = Modulo.scaduto;
+export const attivi = Modulo.attivi;
+export const prossimi = Modulo.prossimi;
+export const globale = Modulo.globale;
+export const perLinea = Modulo.perLinea;
+export const perLinee = Modulo.perLinee;
+export const perFermata = Modulo.perFermata;
+export const perFermate = Modulo.perFermate;
+export const perContesto = Modulo.perContesto;
+export const etichettaValidita = Modulo.etichettaValidita;
+export const dataBreve = Modulo.dataBreve;
+export const testoBreve = Modulo.testoBreve;
+export const daVerificare = Modulo.daVerificare;
+export const link = Modulo.link;
+export const stato = Modulo.stato;

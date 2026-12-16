@@ -3,7 +3,7 @@
    Il file data/indirizzi.json è compatto: le coordinate sono interi in metri
    rispetto a un'origine fissa, così 77.000 civici restano sotto pochi MB.
    Qui non c'è DOM: il modulo si può provare con Node e caricare nel browser. */
-(function (globale) {
+const Modulo = (function (globale) {
   'use strict';
 
   const URL_INDICE = './data/indirizzi.json';
@@ -293,6 +293,22 @@
     meta
   };
 
-  if (typeof module !== 'undefined' && module.exports) module.exports = API;
-  else globale.Indirizzi = API;
+  
+  if (typeof window !== 'undefined') window.Indirizzi = API;
+  return API;
 })(typeof window !== 'undefined' ? window : globalThis);
+
+export default Modulo;
+export const URL_INDICE = Modulo.URL_INDICE;
+export const ORIGINE_LAT = Modulo.ORIGINE_LAT;
+export const ORIGINE_LON = Modulo.ORIGINE_LON;
+export const METRI_LAT = Modulo.METRI_LAT;
+export const METRI_LON = Modulo.METRI_LON;
+export const normalizza = Modulo.normalizza;
+export const bellaVia = Modulo.bellaVia;
+export const numeroCivico = Modulo.numeroCivico;
+export const crea = Modulo.crea;
+export const cerca = Modulo.cerca;
+export const carica = Modulo.carica;
+export const pronto = Modulo.pronto;
+export const meta = Modulo.meta;

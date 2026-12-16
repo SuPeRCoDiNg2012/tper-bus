@@ -3,11 +3,12 @@
  * snapshot ({ stato, esito, opzioni, modo, ... }) e la funzione che risolve i
  * nomi delle fermate, così il rendering resta isolato e verificabile a parte.
  */
-(function (globale) {
+import Icone from './icone.js';
+import Utilita from './utilita.js';
+
+const Modulo = (function (globale) {
   'use strict';
 
-  const Icone = typeof require === 'function' ? require('./icone') : globale.Icone;
-  const Utilita = typeof require === 'function' ? require('./utilita') : globale.Utilita;
   // Le impronte a 16px si leggono come due puntini: una figura intera è
   // riconoscibile anche a questa dimensione.
   const ICONA_PEDANA = Icone.svg('person-standing', 18);
@@ -735,6 +736,23 @@
     accessibilitaTrattaHTML: accessibilitaTrattaHTML,
     ICONA_PEDANA: ICONA_PEDANA
   };
-  if (typeof module !== 'undefined' && module.exports) module.exports = API;
-  else globale.VistaPercorso = API;
+  
+  if (typeof window !== 'undefined') window.VistaPercorso = API;
+  return API;
 })(typeof window !== 'undefined' ? window : globalThis);
+
+export default Modulo;
+export const controlli = Modulo.controlli;
+export const esito = Modulo.esito;
+export const dettaglio = Modulo.dettaglio;
+export const arriviUniti = Modulo.arriviUniti;
+export const chiaveLinea = Modulo.chiaveLinea;
+export const lineeElenco = Modulo.lineeElenco;
+export const filtraLinea = Modulo.filtraLinea;
+export const filtraPedana = Modulo.filtraPedana;
+export const prossimaCorsaStessaLinea = Modulo.prossimaCorsaStessaLinea;
+export const preparaProposteTratte = Modulo.preparaProposteTratte;
+export const chiaviDaSaltare = Modulo.chiaviDaSaltare;
+export const minutiA = Modulo.minutiA;
+export const accessibilitaTrattaHTML = Modulo.accessibilitaTrattaHTML;
+export const ICONA_PEDANA = Modulo.ICONA_PEDANA;

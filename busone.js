@@ -6,7 +6,7 @@
  * L'incrocio usa fermata, linea, orario previsto e capolinea: se non basta,
  * meglio nessun GPS che il GPS di un altro bus.
  */
-(function (globale) {
+const Modulo = (function (globale) {
   'use strict';
 
   const URL_VEICOLI = 'https://proxy.busone.app/tper/gtfs-rt/vehicle-positions.json';
@@ -336,7 +336,7 @@
     };
   }
 
-  globale.BusOne = {
+  const API = {
     prepara: prepara,
     incrociaDati: incrociaDati,
     orarioTabella: orarioTabella,
@@ -347,5 +347,18 @@
     normalizzaFermata: normalizzaFermata,
     seconda: seconda
   };
-  if (typeof module !== 'undefined' && module.exports) module.exports = globale.BusOne;
+  
+  if (typeof window !== 'undefined') window.BusOne = API;
+  return API;
 })(typeof window !== 'undefined' ? window : globalThis);
+
+export default Modulo;
+export const prepara = Modulo.prepara;
+export const incrociaDati = Modulo.incrociaDati;
+export const orarioTabella = Modulo.orarioTabella;
+export const varianteAllaFermata = Modulo.varianteAllaFermata;
+export const indiceVeicoli = Modulo.indiceVeicoli;
+export const indiceCorse = Modulo.indiceCorse;
+export const chiaveLinea = Modulo.chiaveLinea;
+export const normalizzaFermata = Modulo.normalizzaFermata;
+export const seconda = Modulo.seconda;

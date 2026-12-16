@@ -4,7 +4,7 @@
  * dati normalizzati. Serve a tenere le regole di sessione, feedback, riepilogo
  * settimanale, interruzioni e accessibilità live verificabili con i test Node.
  */
-(function (globale) {
+const Modulo = (function (globale) {
   'use strict';
 
   const SESSIONE_SCHEMA = 1;
@@ -450,6 +450,34 @@
     oraSecondi: oraSecondi
   };
 
-  if (typeof module !== 'undefined' && module.exports) module.exports = API;
-  else globale.Migliorie = API;
+  
+  if (typeof window !== 'undefined') window.Migliorie = API;
+  return API;
 })(typeof window !== 'undefined' ? window : globalThis);
+
+export default Modulo;
+export const SESSIONE_SCHEMA = Modulo.SESSIONE_SCHEMA;
+export const FEEDBACK_SCHEMA = Modulo.FEEDBACK_SCHEMA;
+export const ACCESSIBILITA_LIVE_SCHEMA = Modulo.ACCESSIBILITA_LIVE_SCHEMA;
+export const nuovoIdSessione = Modulo.nuovoIdSessione;
+export const eventoDaPayload = Modulo.eventoDaPayload;
+export const eventoDaQuery = Modulo.eventoDaQuery;
+export const parametriEvento = Modulo.parametriEvento;
+export const sessioneDi = Modulo.sessioneDi;
+export const eventoDellaSessione = Modulo.eventoDellaSessione;
+export const feedbackVuoto = Modulo.feedbackVuoto;
+export const normalizzaFeedback = Modulo.normalizzaFeedback;
+export const registraFeedback = Modulo.registraFeedback;
+export const riepilogoFeedback = Modulo.riepilogoFeedback;
+export const silenzioAttivo = Modulo.silenzioAttivo;
+export const silenzia = Modulo.silenzia;
+export const riepilogoSettimana = Modulo.riepilogoSettimana;
+export const lineeDiEsito = Modulo.lineeDiEsito;
+export const testoBriefingPendolarismo = Modulo.testoBriefingPendolarismo;
+export const interruzioni = Modulo.interruzioni;
+export const normalizzaAccessibilitaLive = Modulo.normalizzaAccessibilitaLive;
+export const statoLive = Modulo.statoLive;
+export const stepFree = Modulo.stepFree;
+export const etichettaStatoAccessibilita = Modulo.etichettaStatoAccessibilita;
+export const isoGiorno = Modulo.isoGiorno;
+export const oraSecondi = Modulo.oraSecondi;

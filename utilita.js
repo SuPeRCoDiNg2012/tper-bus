@@ -1,7 +1,7 @@
 /* Muovi Bologna — rifiniture trasversali
  * Logica pura, senza DOM: la usa l'app e la verifica tests/utilita.test.js.
  */
-(function (globale) {
+const Modulo = (function (globale) {
   'use strict';
 
   /* Timeout per tipo di chiamata: un file di orari da 280 KB non può avere lo
@@ -813,6 +813,37 @@
     cerchio: cerchio
   };
 
-  if (typeof module !== 'undefined' && module.exports) module.exports = API;
-  else globale.Utilita = API;
+  
+  if (typeof window !== 'undefined') window.Utilita = API;
+  return API;
 })(typeof window !== 'undefined' ? window : globalThis);
+
+export default Modulo;
+export const TIMEOUT = Modulo.TIMEOUT;
+export const disponiBus = Modulo.disponiBus;
+export const direzioneCompatta = Modulo.direzioneCompatta;
+export const esportaDati = Modulo.esportaDati;
+export const applicaDati = Modulo.applicaDati;
+export const NON_DA_BACKUP = Modulo.NON_DA_BACKUP;
+export const urlSegnalazione = Modulo.urlSegnalazione;
+export const espandi = Modulo.espandi;
+export const distanzaEdit = Modulo.distanzaEdit;
+export const vicina = Modulo.vicina;
+export const CACHE_RIGENERABILI = Modulo.CACHE_RIGENERABILI;
+export const SOGLIA_CACHE = Modulo.SOGLIA_CACHE;
+export const luminanza = Modulo.luminanza;
+export const contrasto = Modulo.contrasto;
+export const testoSuColore = Modulo.testoSuColore;
+export const cacheDaSvuotare = Modulo.cacheDaSvuotare;
+export const deveMostrareInvito = Modulo.deveMostrareInvito;
+export const timeoutPer = Modulo.timeoutPer;
+export const durata = Modulo.durata;
+export const semplifica = Modulo.semplifica;
+export const coordinateCondivise = Modulo.coordinateCondivise;
+export const testoCondiviso = Modulo.testoCondiviso;
+export const analizzaRitardi = Modulo.analizzaRitardi;
+export const scegliOrigineRitardo = Modulo.scegliOrigineRitardo;
+export const involucro = Modulo.involucro;
+export const raggruppa = Modulo.raggruppa;
+export const centroide = Modulo.centroide;
+export const cerchio = Modulo.cerchio;

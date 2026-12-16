@@ -5,7 +5,7 @@
  * ok, degradato, vecchio, offline. La logica è pura, così i test non dipendono
  * dalla rete.
  */
-(function (globale) {
+const Modulo = (function (globale) {
   'use strict';
 
   const SERVIZI = [
@@ -307,6 +307,19 @@
     analizzaFeed: analizzaFeed
   };
 
-  if (typeof module !== 'undefined' && module.exports) module.exports = API;
-  else globale.StatoServizi = API;
+  
+  if (typeof window !== 'undefined') window.StatoServizi = API;
+  return API;
 })(typeof window !== 'undefined' ? window : globalThis);
+
+export default Modulo;
+export const SERVIZI = Modulo.SERVIZI;
+export const FEEDS = Modulo.FEEDS;
+export const crea = Modulo.crea;
+export const registra = Modulo.registra;
+export const statoCorrente = Modulo.statoCorrente;
+export const riepilogo = Modulo.riepilogo;
+export const etichetta = Modulo.etichetta;
+export const attesaRetry = Modulo.attesaRetry;
+export const messaggio = Modulo.messaggio;
+export const analizzaFeed = Modulo.analizzaFeed;

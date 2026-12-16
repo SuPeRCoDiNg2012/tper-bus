@@ -35,20 +35,27 @@ async function senzaRete(page, opzioni) {
   const conHellobus = !!(opzioni && (opzioni.hellobus || opzioni.hellobusRisposta));
   const conMex = !!(opzioni && opzioni.mex);
   const conTreni = !!(opzioni && opzioni.treni);
-  await page.route('**/*', (route) => {
+  await page.route('**/*', async (route) => {
     const url = route.request().url();
-    if (opzioni && opzioni.pushStub && url.endsWith('/push.js')) {
+    if (opzioni && opzioni.pushStub && url.endsWith('/app.min.js')) {
+      // Il motore è un bundle unico: si modifica dopo il caricamento, così
+      // window.Push è lo stesso oggetto che app.js ha importato.
+      const risposta = await route.fetch();
       const stub = [
         'Object.defineProperty(window, "Notification", { value: { permission: "granted", requestPermission: function () { return Promise.resolve("granted"); } } });',
-        'window.Push = {',
+        'Object.assign(window.Push, {',
         '  configurato: function () { return true; },',
         '  supportato: function () { return true; },',
         '  attivo: function () { return true; },',
         '  stato: function () { return Promise.resolve({ iscritto: true, consegne: 2, ultimoInvio: Date.now() - 60000, ultimoErrore: null, promemoria: 1 }); },',
         '  prova: function () { window.__provePush = (window.__provePush || 0) + 1; return Promise.resolve({ esito: "ok", stato: 201 }); }',
-        '};'
+        '});'
       ].join('\n');
-      return route.fulfill({ status: 200, contentType: 'text/javascript', body: stub });
+      return route.fulfill({
+        status: 200,
+        contentType: 'text/javascript',
+        body: (await risposta.text()) + '\n' + stub
+      });
     }
     if (url.startsWith(ORIGINE)) return route.continue();
     if (conTreni && url.includes('proxy.busone.app/trenitalia/gtfs-rt/trip-updates.json')) {
@@ -468,11 +475,13 @@ test('la notifica di prova si invia dal menu e mostra lo stato del Worker', asyn
 test('la notifica di prova dice quando il Worker non risponde', async ({ page }) => {
   await page.context().grantPermissions(['notifications']);
   await senzaRete(page, { pushStub: true });
-  await page.route('**/push.js', (route) => route.fulfill({
-    status: 200,
-    contentType: 'text/javascript',
-    body: 'Object.defineProperty(window, "Notification", { value: { permission: "granted", requestPermission: function(){return Promise.resolve("granted");} } }); window.Push = { configurato: function(){return true;}, supportato: function(){return true;}, attivo: function(){return true;}, stato: function(){return Promise.resolve({iscritto:true,consegne:0,ultimoInvio:null,ultimoErrore:null,promemoria:0});}, prova: function(){return Promise.resolve({esito:"errore",status:0});} };'
-  }));
+  await page.route('**/app.min.js', async (route) => {
+    const risposta = await route.fetch();
+    const corpo = await risposta.text() + '\n' +
+      'Object.defineProperty(window, "Notification", { value: { permission: "granted", requestPermission: function(){return Promise.resolve("granted");} } });\n' +
+      'Object.assign(window.Push, { configurato: function(){return true;}, supportato: function(){return true;}, attivo: function(){return true;}, stato: function(){return Promise.resolve({iscritto:true,consegne:0,ultimoInvio:null,ultimoErrore:null,promemoria:0});}, prova: function(){return Promise.resolve({esito:"errore",status:0});} });';
+    await route.fulfill({ status: 200, contentType: 'text/javascript', body: corpo });
+  });
   await page.goto('/');
   await chiudiOnboarding(page);
   await apriImpostazioni(page);
@@ -1648,9 +1657,9 @@ test('la guardia programma uscita e controllo del cambio con il pianificatore re
     { tipo: 3, linea: '27', da: '1', a: '4305', partenza: 10 * 3600 + 10 * 60, arrivo: 10 * 3600 + 20 * 60, fermate: 2, attesa: 600, camminoPrima: null, forma: 0 }
   ]);
   await senzaRete(page);
-  // Il vero push.js, con solo l'invio sostituito: così i pianificatori sono
+  // Il vero motore con solo l'invio sostituito: così i pianificatori sono
   // quelli di produzione e il test vede l'elenco che arriverebbe al Worker.
-  await page.route('**/push.js', async (route) => {
+  await page.route('**/app.min.js', async (route) => {
     const risposta = await route.fetch();
     const corpo = await risposta.text() + '\n' +
       'window.Push.attivo = function () { return true; };\n' +
@@ -1691,7 +1700,7 @@ test('un percorso a tre gambe programma anche il secondo cambio e le altre cance
     { tipo: 2, linea: 'S1A', da: '4305', a: 'TRN001', partenza: 10 * 3600 + 30 * 60, arrivo: 11 * 3600, inizioCorsa: 10 * 3600 + 25 * 60, fermate: 4, attesa: 900, camminoPrima: null, forma: 0 }
   ]);
   await senzaRete(page);
-  await page.route('**/push.js', async (route) => {
+  await page.route('**/app.min.js', async (route) => {
     const risposta = await route.fetch();
     const corpo = await risposta.text() + '\n' +
       'window.Push.attivo = function () { return true; };\n' +
@@ -1841,7 +1850,7 @@ test('i tuoi dati elenca le chiavi locali e le FAQ si cercano', async ({ page })
   await page.locator('#menu-faq').click();
   await expect(page.locator('#pannello-faq')).toBeVisible();
   await page.locator('#faq-cerca').fill('offline');
-  await expect(page.locator('#faq-elenco details:not([hidden])')).toHaveCount(1);
+  await expect(page.locator('#faq-elenco [data-voce]:not([hidden])')).toHaveCount(1);
 });
 
 // Harness di campo: GPS finto e feed BusOne registrato. Non è una simulazione
@@ -1862,16 +1871,16 @@ async function gpsFinto(page) {
 }
 
 async function busOneFinto(page) {
-  await page.route('**/busone.js', (route) => route.fulfill({
-    status: 200,
-    contentType: 'text/javascript',
-    body: [
-      'window.BusOne = {',
+  await page.route('**/app.min.js', async (route) => {
+    const risposta = await route.fetch();
+    const corpo = await risposta.text() + '\n' + [
+      'Object.assign(window.BusOne, {',
       '  prepara: function () { return Promise.resolve({ fresco: true, veicoli: [], corse: [] }); },',
       '  incrociaDati: function () { return { gps: true, ritardo: 120, veicolo: { lat: 44.4985, lon: 11.3401, ts: Date.now() } }; }',
-      '};'
-    ].join('\n')
-  }));
+      '});'
+    ].join('\n');
+    await route.fulfill({ status: 200, contentType: 'text/javascript', body: corpo });
+  });
 }
 
 test('il GPS finto avvia la navigazione e il bus live compare sulla mappa', async ({ page }) => {

@@ -8,7 +8,7 @@
  * Per accenderlo: `node push/genera-chiavi.js`, deploy di push/wrangler.toml,
  * poi incolla qui l'URL del Worker. Vedi il CHANGELOG.
  */
-(function (globale) {
+const Modulo = (function (globale) {
   'use strict';
 
   // Base del Worker, senza slash finale. Vuota = funzione spenta.
@@ -678,6 +678,31 @@
     prova: prova
   };
 
-  if (typeof module !== 'undefined' && module.exports) module.exports = API;
-  else globale.Push = API;
+  
+  if (typeof window !== 'undefined') window.Push = API;
+  return API;
 })(typeof window !== 'undefined' ? window : globalThis);
+
+export default Modulo;
+export const configurato = Modulo.configurato;
+export const supportato = Modulo.supportato;
+export const attivo = Modulo.attivo;
+export const attiva = Modulo.attiva;
+export const spegni = Modulo.spegni;
+export const sincronizza = Modulo.sincronizza;
+export const statoAccessibilita = Modulo.statoAccessibilita;
+export const segnalaAccessibilita = Modulo.segnalaAccessibilita;
+export const preferiti = Modulo.preferiti;
+export const pianificaPartenze = Modulo.pianificaPartenze;
+export const pianificaControlloRitardo = Modulo.pianificaControlloRitardo;
+export const pianificaUscita = Modulo.pianificaUscita;
+export const pianificaCambio = Modulo.pianificaCambio;
+export const pianificaCancellazione = Modulo.pianificaCancellazione;
+export const pianificaRitardoGuardia = Modulo.pianificaRitardoGuardia;
+export const pianificaGuardiePercorso = Modulo.pianificaGuardiePercorso;
+export const minutiUscita = Modulo.minutiUscita;
+export const normalizzaSilenzio = Modulo.normalizzaSilenzio;
+export const inSilenzio = Modulo.inSilenzio;
+export const minutiPioggia = Modulo.minutiPioggia;
+export const stato = Modulo.stato;
+export const prova = Modulo.prova;

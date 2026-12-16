@@ -3,7 +3,7 @@
  * restituisce una polyline con precisione 6. Questo modulo è puro, così
  * l'ordine delle coordinate e la decodifica sono coperti dai test.
  */
-(function (globale) {
+const Modulo = (function (globale) {
   'use strict';
 
   // Istanza pubblica FOSSGIS: nessun self-hosting, fair usage.
@@ -131,6 +131,21 @@
     lunghezza: lunghezza,
     valida: valida
   };
-  if (typeof module !== 'undefined' && module.exports) module.exports = API;
-  else globale.Piedi = API;
+  
+  if (typeof window !== 'undefined') window.Piedi = API;
+  return API;
 })(typeof window !== 'undefined' ? window : globalThis);
+
+export default Modulo;
+export const URL_PIEDI = Modulo.URL_PIEDI;
+export const CLIENTE = Modulo.CLIENTE;
+export const chiave = Modulo.chiave;
+export const url = Modulo.url;
+export const corpo = Modulo.corpo;
+export const corpoProfilo = Modulo.corpoProfilo;
+export const corpoBici = Modulo.corpoBici;
+export const intestazioni = Modulo.intestazioni;
+export const decodifica = Modulo.decodifica;
+export const geometriaRisposta = Modulo.geometriaRisposta;
+export const lunghezza = Modulo.lunghezza;
+export const valida = Modulo.valida;

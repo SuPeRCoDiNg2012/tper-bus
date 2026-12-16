@@ -1,15 +1,20 @@
 'use strict';
 
 const path = require('path');
+const { pathToFileURL } = require('url');
+
+let contatore = 0;
 
 /**
  * Carica routing.js da zero e gli passa i dati tramite un fetch finto.
- * Ogni test parte da uno stato pulito: i moduli tengono dati e cache in memoria.
+ * Ogni test parte da uno stato pulito: i moduli ESM restano in cache, quindi
+ * si importa una nuova istanza con un parametro diverso nell'URL.
  */
 async function caricaRouting(orari, tracciati) {
+  contatore += 1;
   const percorso = path.join(__dirname, '..', 'routing.js');
-  delete require.cache[require.resolve(percorso)];
-  const routing = require(percorso);
+  const modulo = await import(pathToFileURL(percorso).href + '?test=' + contatore);
+  const routing = modulo.default;
   global.fetch = async (url) => {
     const indirizzo = String(url);
     const dati = tracciati && indirizzo.includes('tracciati') ? tracciati : orari;

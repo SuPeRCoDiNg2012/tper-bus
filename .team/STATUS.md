@@ -88,3 +88,16 @@
   - Test aggiornati: `icone.test.js` legge `src/app/shell.html`; `interfaccia.test.js` unisce `index.html` e `shell.html`; `mappa.test.js` legge le regole da `src/app/app.css` e gli script da `index.html`.
   - Verifica: `npm run build:ui` ok; `npm test` 518/518; e2e mirati app 6/6 (desktop+telefono), PWA 4/4; controllo visivo Chromium 390×844 della home, layout invariato. Suite e2e completa non rieseguita; modifiche non committate.
   - Resta in JS classico la logica di `app.js` e dei moduli di calcolo (nessuna pagina HTML legacy rimasta).
+
+- Interfaccia shadcn/ui + animate-ui (16/12/2026, cache v506):
+  - Installati `@animate-ui/react`, `motion` e `radix-ui`; `src/components/ui/tabs.jsx` usa la primitiva Radix animata di animate-ui (indicatore che scorre e transizione tra i pannelli nella scheda admin).
+  - Nuovo `src/components/ui/accordion.jsx` su primitiva Accordion animata di animate-ui; il pannello FAQ usa `Input` shadcn e `Accordion` shadcn animato con ricerca invariata (voci filtrate con `hidden` e `data-voce`). Test e2e FAQ aggiornati al nuovo markup.
+  - `src/app/app.css`: rifinitura shadcn/new-york di ricerca, bottoni, sheet, mini-scheda, chip, avvisi e pannelli; animazioni d'ingresso di pannelli e dialoghi e transizione del drawer con rispetto di `prefers-reduced-motion`.
+  - Build: `vite.config.mjs` e `vite.pannelli.config.mjs` con `inlineDynamicImports` per evitare chunk `.mjs` separati non in precache; `ui/pannelli.js` 638,5 kB / 175,1 kB gzip, `ui/app.css` 146,8 kB / 25,4 kB gzip, `ui/admin.js` 517,1 kB.
+  - Verifica: `npm run build:ui` ok; `npm test` 518/518; e2e FAQ 2/2, inglese 2/2, admin desktop 7/7, PWA 4/4; controllo visivo home 390×844. Suite e2e completa non rieseguita; modifiche non committate.
+
+- Motore a moduli ES gestiti da Vite (16/12/2026, cache v507):
+  - 25 moduli root (`utilita.js` … `linee-testo.js`) convertiti in ESM mantenendo `require` Node (export default + nominati) e `window.X = API` nel browser; `deviazioni.js` usa `Risultato` per non scontrarsi con la costante URL `API`; `vista-percorso.js` importa `Icone` e `Utilita` via ESM.
+  - `app.js` è un modulo ES con 25 import espliciti, senza wrapper IIFE né `const X = window.X`; rimosso il duplicato di `secondiAdesso`. `vite.engine.config.mjs` compila tutto in `app.min.js` classico (IIFE, terser) in `.tmp-motore`; `scripts/minifica.js` lo sposta in root e aggiunge l'intestazione con byte e impronta di `app.js`; `npm run build:ui` ora termina con `minifica`.
+  - `index.html` carica solo `vendor/maplibre-gl.js` e `app.min.js` (rimossi i 25 script); `sw.js` precarica e mette in network-first solo `app.min.js` e gli asset UI/vendor; `tests/{helpers,interfaccia,mappa,pwa}.test.js` adattati; e2e `app.spec.js` modifica il bundle unico per gli stub Push/BusOne.
+  - Verifica: `npm run build:ui` ok (`app.min.js` 581.540 byte); `npm test` 518/518; e2e desktop mirati 14/14 (smoke, push, guardia, GPS BusOne), PWA 4/4. Suite e2e completa non rieseguita; modifiche non committate.

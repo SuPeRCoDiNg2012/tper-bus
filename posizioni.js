@@ -4,7 +4,7 @@
  * non inventa un GPS che HelloBus non fornisce: segue la forma della linea e
  * la tabella fermata→vertice calcolata in preprocessing.
  */
-(function (globale) {
+const Modulo = (function (globale) {
   'use strict';
 
   const RAGGIO_TERRA = 6371000;
@@ -120,6 +120,12 @@
     distanzaMetri: distanzaMetri
   };
 
-  if (typeof module !== 'undefined' && module.exports) module.exports = API;
-  else globale.Posizioni = API;
+  
+  if (typeof window !== 'undefined') window.Posizioni = API;
+  return API;
 })(typeof window !== 'undefined' ? window : globalThis);
+
+export default Modulo;
+export const stimaPosizione = Modulo.stimaPosizione;
+export const vertici = Modulo.vertici;
+export const distanzaMetri = Modulo.distanzaMetri;

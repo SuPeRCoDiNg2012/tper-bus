@@ -4,7 +4,7 @@
  * espone i contenuti in JSON con CORS: qui si puliscono, si ordinano e si
  * tengono solo i link sicuri. Meglio nessuna voce che una voce inventata.
  */
-(function (globale) {
+const Modulo = (function (globale) {
   'use strict';
 
   const API = 'https://rs-smixer.vercel.app/api/feed/154d98e1-ebb3-4e6f-9f63-0e57603b017f?format=json';
@@ -205,7 +205,7 @@
     };
   }
 
-  globale.Deviazioni = {
+  const Risultato = {
     API: API,
     MASSIME: MASSIME,
     titolo: titolo,
@@ -218,5 +218,20 @@
     somiglianza: somiglianza,
     normalizza: normalizza
   };
-  if (typeof module !== 'undefined' && module.exports) module.exports = globale.Deviazioni;
+  
+  if (typeof window !== 'undefined') window.Deviazioni = Risultato;
+  return Risultato;
 })(typeof window !== 'undefined' ? window : globalThis);
+
+export default Modulo;
+export const API = Modulo.API;
+export const MASSIME = Modulo.MASSIME;
+export const titolo = Modulo.titolo;
+export const sommario = Modulo.sommario;
+export const link = Modulo.link;
+export const dataOra = Modulo.dataOra;
+export const fonte = Modulo.fonte;
+export const scadenza = Modulo.scadenza;
+export const localita = Modulo.localita;
+export const somiglianza = Modulo.somiglianza;
+export const normalizza = Modulo.normalizza;

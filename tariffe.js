@@ -1,7 +1,7 @@
 /* Muovi Bologna — stima zone e prezzo
  * Logica pura, senza DOM: la usa l'app e la verifica tests/tariffe.test.js.
  */
-(function (globale) {
+const Modulo = (function (globale) {
   'use strict';
 
   const ZONE_URBANE = new Set(['500', '501', '502', '503', '504', '505', '506', '507', '508', '509']);
@@ -238,6 +238,22 @@
     calcola: calcola
   };
 
-  if (typeof module !== 'undefined' && module.exports) module.exports = API;
-  else globale.Tariffe = API;
+  
+  if (typeof window !== 'undefined') window.Tariffe = API;
+  return API;
 })(typeof window !== 'undefined' ? window : globalThis);
+
+export default Modulo;
+export const ZONE_URBANE = Modulo.ZONE_URBANE;
+export const TARIFFE_BUS = Modulo.TARIFFE_BUS;
+export const SCAGLIONI_TRENO = Modulo.SCAGLIONI_TRENO;
+export const ACQUISTO = Modulo.ACQUISTO;
+export const isZonaUrbana = Modulo.isZonaUrbana;
+export const etichettaZona = Modulo.etichettaZona;
+export const distanzaKm = Modulo.distanzaKm;
+export const prezzoTreno = Modulo.prezzoTreno;
+export const avvisoConfine = Modulo.avvisoConfine;
+export const calcolaMex = Modulo.calcolaMex;
+export const contaBiglietti = Modulo.contaBiglietti;
+export const convenienza = Modulo.convenienza;
+export const calcola = Modulo.calcola;
