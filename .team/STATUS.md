@@ -25,5 +25,18 @@
 - Menù ripulito, Impostazioni riorganizzate per gruppi, preferiti con «Modifica/Fatto», footer compatto.
 - Riepilogo percorso: in compatto tutte le soluzioni; toccandone una si espande il dettaglio del viaggio scelto con azioni fisse in fondo.
 
+- Interfaccia shadcn/ui (16/12/2026): ricostruiti token e componenti dell'interfaccia con il design system di shadcn/ui in index.html e legale.css (Button, Input, Card, Alert, Sheet, Dialog, Tabs, Switch, Badge; raggi 6/8/10/14px; tema chiaro e scuro), mantenendo classi e ID usati da app.js e dai test. Nessuna modifica ad app.js; cache v493 → v494.
+
+- Easter egg fuori dalle righe delle fermate (16/12/2026): `metaFermata` in app.js filtra i servizi speciali attivi prima di mostrare le linee, quindi ricerca, home, mini-card e condivisione fermata non mostrano più SANTA EXPRESS (o altri servizi speciali). Nella scheda della fermata restano visibili nel tab Linee. Cache v494 → v495; test unitari 513/513; e2e Santa Express 4/4 (desktop, telefono).
+
+- Pipeline treni sbloccata (16/12/2026, cache v497):
+  - `scripts/freschezza.js`: `secondaDomenica`, `periodoStagionale`, `scegliPeriodo` (adotta il PDF se più recente, tiene il JSON se valido, usa il calendario se scaduto).
+  - `scripts/periodi-validita.json`: S1/SFM a 20261213–20270612 (S2A 20261213–20271211); `periodi-validita.js` espone `aggiorna()` e il workflow committa il file quando cambia.
+  - `aggiungi-s1.js` e `aggiungi-sfm.py`: validità letta dal PDF/copertina; edizione precedente ri-taggata col periodo del JSON con avviso, edizione nuova adottata e salvata in automatico; niente più blocco se SFMBO pubblica in ritardo.
+  - S1A Porretta viene dalle 56 corse di `aggiungi-s1.js` (23 andata, 33 ritorno, prima corsa 05:15 e 08:17→09:30 ripristinata); `aggiungi-sfm.py` tiene la linea e aggiunge solo il ramo Pianoro (27 corse). Deduplicate le corse SFM identiche (S1B 28, S3 45, S4A 23, S4B 49, S5 55).
+  - `scadenze.js`: PDF S1 dell'edizione precedente = avviso con promemoria (S2A e PDF più recente restano errore).
+  - Dati rigenerati in locale il 16/12/2026: `versione.json` b777c908… data 2026-12-16, 9713 fermate, 248 linee, 31543 corse, 1712 forme; S1A 83 corse (56 Porretta + 27 Pianoro), totale corse treno 4016.
+  - Test allineati ai dati nuovi (incluso test anti-duplicati SFM); `npm test` 518/518; `node scripts/scadenze.js --oggi 2026-12-16` exit 0. Modifiche non ancora committate.
+
 ## Aperto
-- Nessun punto aperto per questa richiesta. Prossimo passo: pubblicare/verificare online se serve.
+- (nessuno)

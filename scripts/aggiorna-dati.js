@@ -84,6 +84,8 @@ const RADICE = path.join(__dirname, '..');
 const DATA = path.join(RADICE, 'data');
 const TMP = path.join(RADICE, '.tmp-dati');
 const PRIMA = path.join(TMP, 'prima');
+// In CI il comando è python3; in locale si può indicare PYTHON (per esempio python).
+const PYTHON = process.env.PYTHON || 'python3';
 
 const UA = 'MuoviBologna/1.0 (aggiornamento dati)';
 const CKAN_FERMATE = 'https://dati.emilia-romagna.it/api/3/action/package_show?id=tper-fermate-autobus';
@@ -663,7 +665,7 @@ async function faseFermate() {
   }
   console.log('  record fermata+linea: ' + grezze.length);
 
-  esegui('python3', [
+  esegui(PYTHON, [
     path.join('scripts', 'converti-fermate-autobus.py'),
     path.relative(RADICE, file),
     path.join('data', 'fermate.json'),
@@ -709,7 +711,7 @@ async function faseGtfs() {
     path.join('data', 'orari.json')
   ]);
 
-  esegui('python3', [
+  esegui(PYTHON, [
     path.join('scripts', 'estrai-colori-linee.py'),
     path.join(path.relative(RADICE, cartella), 'routes.txt'),
     path.join('data', 'linee-colori.json')
@@ -775,7 +777,7 @@ async function faseTreni() {
   // Linee SFM S1A, S1B, S2B, S3, S4A, S4B e S5: gli orari sono nei PDF
   // ufficiali SFMBO, non in un GTFS ferroviario completo. Lo script scarica i
   // PDF, estrae le tabelle con PyMuPDF e aggiunge fermate, corse e geometrie.
-  esegui('python3', [path.join('scripts', 'aggiungi-sfm.py')]);
+  esegui(PYTHON, [path.join('scripts', 'aggiungi-sfm.py')]);
   registraFonte('sfm-pdf', 'PDF SFMBO');
 
   // Marconi Express: GTFS ufficiale TPER separato (filename=gtfsmex).

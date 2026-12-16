@@ -133,3 +133,25 @@ test('scadenze: un PDF incoerente con periodi-validita.json è un problema', () 
   assert.equal(API.problemiDi(risultato).length, 1);
   assert.match(API.riepilogo(risultato), /Da aggiornare/);
 });
+
+test('scadenze: un PDF della stagione precedente è un avviso per S1 e un errore per S2A', () => {
+  const estate = { inizio: 20260614, fine: 20261212 };
+  const inverno = { inizio: 20261213, fine: 20270612 };
+  const precedente = API.esitoValiditaPdf(estate, inverno, true);
+  assert.equal(precedente.livello, 'avviso');
+  assert.equal(precedente.promemoria, true);
+  assert.match(precedente.messaggio, /edizione precedente/);
+  const risultato = {
+    oggi: '2026-12-16',
+    esiti: [],
+    controlli: [{ fonte: 'PDF S1', ...precedente }]
+  };
+  assert.equal(API.problemiDi(risultato).length, 0, 'non blocca la pipeline');
+  assert.equal(API.problemiPromemoria(risultato).length, 1, 'resta nel promemoria mensile');
+
+  assert.equal(API.esitoValiditaPdf(estate, inverno, false).livello, 'errore');
+  assert.equal(API.esitoValiditaPdf(inverno, inverno, true), null);
+  const nuovo = API.esitoValiditaPdf({ inizio: 20261213, fine: 20271211 }, inverno, true);
+  assert.equal(nuovo.livello, 'errore', 'un PDF più recente del JSON va segnalato');
+  assert.equal(API.esitoValiditaPdf(null, inverno, true).livello, 'avviso');
+});

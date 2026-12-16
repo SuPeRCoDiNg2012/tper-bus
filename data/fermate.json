@@ -1,6 +1,6 @@
 {
-  "aggiornato": "2026-11-27",
-  "fonte": "Dataset ufficiale TPER (open data) convertito con converti-fermate-autobus.py; stazioni ferroviarie integrate manualmente; orari SFMBO (PDF ufficiali); orari SFMBO (PDF ufficiali)",
+  "aggiornato": "2026-12-16",
+  "fonte": "Dataset ufficiale TPER (open data) convertito con converti-fermate-autobus.py; stazioni ferroviarie integrate manualmente; orari SFMBO (PDF ufficiali)",
   "fermate": [
     {
       "id": "75253",
@@ -75,6 +75,15 @@
       "indirizzo": "Via Massafiscaglia 409"
     },
     {
+      "id": "604063",
+      "nome": "Alberone - Alberone",
+      "tipo": "bus",
+      "zona": "425",
+      "lat": 44.813875,
+      "lon": 11.312409,
+      "indirizzo": "Via Chiesa"
+    },
+    {
       "id": "620051",
       "nome": "Alberone - Alberone",
       "tipo": "bus",
@@ -91,15 +100,6 @@
       "lat": 44.963825,
       "lon": 11.836643,
       "indirizzo": "Piazza Zambonati 13"
-    },
-    {
-      "id": "604063",
-      "nome": "Alberone - Alberone",
-      "tipo": "bus",
-      "zona": "425",
-      "lat": 44.813875,
-      "lon": 11.312409,
-      "indirizzo": "Via Chiesa"
     },
     {
       "id": "620053",
@@ -3942,6 +3942,14 @@
       "indirizzo": "Interporto Uffici Dogana"
     },
     {
+      "id": "664001",
+      "nome": "Bentivoglio - Marposs",
+      "tipo": "bus",
+      "zona": "544",
+      "lat": 44.62331,
+      "lon": 11.416927
+    },
+    {
       "id": "34303",
       "nome": "Bentivoglio - Marposs",
       "tipo": "bus",
@@ -3949,14 +3957,6 @@
       "lat": 44.62262,
       "lon": 11.413785,
       "indirizzo": "SP45 Via di Saliceto"
-    },
-    {
-      "id": "664001",
-      "nome": "Bentivoglio - Marposs",
-      "tipo": "bus",
-      "zona": "544",
-      "lat": 44.62331,
-      "lon": 11.416927
     },
     {
       "id": "34311",
@@ -4847,6 +4847,14 @@
       "lat": 44.52942,
       "lon": 11.2927,
       "indirizzo": "Aeroporto Arrivi Terminal"
+    },
+    {
+      "id": "TRN044",
+      "nome": "Bologna - Aeroporto",
+      "tipo": "treno",
+      "zona": "500",
+      "lat": 44.52876,
+      "lon": 11.2944
     },
     {
       "id": "5713",
@@ -6588,6 +6596,14 @@
       "indirizzo": "Via Ducati Fr 124"
     },
     {
+      "id": "500225",
+      "nome": "Bologna - Ca' dei Fiori",
+      "tipo": "bus",
+      "zona": "500",
+      "lat": 44.513672,
+      "lon": 11.347291
+    },
+    {
       "id": "4009",
       "nome": "Bologna - Ca' dei Fiori",
       "tipo": "bus",
@@ -6604,14 +6620,6 @@
       "lat": 44.514384,
       "lon": 11.347269,
       "indirizzo": "Via Corticella 56/2"
-    },
-    {
-      "id": "500225",
-      "nome": "Bologna - Ca' dei Fiori",
-      "tipo": "bus",
-      "zona": "500",
-      "lat": 44.513672,
-      "lon": 11.347291
     },
     {
       "id": "500226",
@@ -8167,6 +8175,22 @@
       "indirizzo": "Via Croara 3/5"
     },
     {
+      "id": "500217",
+      "nome": "Bologna - Croce Coperta",
+      "tipo": "bus",
+      "zona": "500",
+      "lat": 44.531473,
+      "lon": 11.353254
+    },
+    {
+      "id": "500218",
+      "nome": "Bologna - Croce Coperta",
+      "tipo": "bus",
+      "zona": "500",
+      "lat": 44.531483,
+      "lon": 11.35323
+    },
+    {
       "id": "4025",
       "nome": "Bologna - Croce Coperta",
       "tipo": "bus",
@@ -8183,22 +8207,6 @@
       "lat": 44.530451,
       "lon": 11.352206,
       "indirizzo": "Via Corticella 180/45"
-    },
-    {
-      "id": "500217",
-      "nome": "Bologna - Croce Coperta",
-      "tipo": "bus",
-      "zona": "500",
-      "lat": 44.531473,
-      "lon": 11.353254
-    },
-    {
-      "id": "500218",
-      "nome": "Bologna - Croce Coperta",
-      "tipo": "bus",
-      "zona": "500",
-      "lat": 44.531483,
-      "lon": 11.35323
     },
     {
       "id": "2301",
@@ -8641,6 +8649,14 @@
       "lon": 11.356436
     },
     {
+      "id": "500214",
+      "nome": "Bologna - Don Fiammelli",
+      "tipo": "bus",
+      "zona": "500",
+      "lat": 44.537972,
+      "lon": 11.356386
+    },
+    {
       "id": "4031",
       "nome": "Bologna - Don Fiammelli",
       "tipo": "bus",
@@ -8657,14 +8673,6 @@
       "lat": 44.539422,
       "lon": 11.356344,
       "indirizzo": "Via Corticella Pl 16544"
-    },
-    {
-      "id": "500214",
-      "nome": "Bologna - Don Fiammelli",
-      "tipo": "bus",
-      "zona": "500",
-      "lat": 44.537972,
-      "lon": 11.356386
     },
     {
       "id": "3320",
@@ -11301,6 +11309,15 @@
       "indirizzo": "Via dei Mille 19"
     },
     {
+      "id": "473",
+      "nome": "Bologna - Mille",
+      "tipo": "bus",
+      "zona": "500",
+      "lat": 44.501385,
+      "lon": 11.343288,
+      "indirizzo": "Via dei Mille 8/C"
+    },
+    {
       "id": "500229",
       "nome": "Bologna - Mille",
       "tipo": "bus",
@@ -11315,15 +11332,6 @@
       "zona": "500",
       "lat": 44.501964,
       "lon": 11.340959
-    },
-    {
-      "id": "473",
-      "nome": "Bologna - Mille",
-      "tipo": "bus",
-      "zona": "500",
-      "lat": 44.501385,
-      "lon": 11.343288,
-      "indirizzo": "Via dei Mille 8/C"
     },
     {
       "id": "500299",
@@ -12917,15 +12925,6 @@
       "indirizzo": "Via Putti 32"
     },
     {
-      "id": "8017",
-      "nome": "Bologna - Piazzale Bacchelli",
-      "tipo": "bus",
-      "zona": "500",
-      "lat": 44.480714,
-      "lon": 11.343793,
-      "indirizzo": "Salita San Benedetto P.L. 1"
-    },
-    {
       "id": "99031",
       "nome": "Bologna - Piazzale Bacchelli",
       "tipo": "bus",
@@ -12933,6 +12932,15 @@
       "lat": 44.480331,
       "lon": 11.344017,
       "indirizzo": "Piazzale Bacchelli"
+    },
+    {
+      "id": "8017",
+      "nome": "Bologna - Piazzale Bacchelli",
+      "tipo": "bus",
+      "zona": "500",
+      "lat": 44.480714,
+      "lon": 11.343793,
+      "indirizzo": "Salita San Benedetto P.L. 1"
     },
     {
       "id": "9325",
@@ -13034,6 +13042,14 @@
       "indirizzo": "Via Gian Luigi Protche P.L. 102"
     },
     {
+      "id": "500216",
+      "nome": "Bologna - Pinardi",
+      "tipo": "bus",
+      "zona": "500",
+      "lat": 44.534294,
+      "lon": 11.354425
+    },
+    {
       "id": "4027",
       "nome": "Bologna - Pinardi",
       "tipo": "bus",
@@ -13041,14 +13057,6 @@
       "lat": 44.534245,
       "lon": 11.3546,
       "indirizzo": "Via Corticella 201/2"
-    },
-    {
-      "id": "500216",
-      "nome": "Bologna - Pinardi",
-      "tipo": "bus",
-      "zona": "500",
-      "lat": 44.534294,
-      "lon": 11.354425
     },
     {
       "id": "4028",
@@ -13498,6 +13506,14 @@
       "indirizzo": "Via Irnerio 46"
     },
     {
+      "id": "500124",
+      "nome": "Bologna - Porta San Felice",
+      "tipo": "bus",
+      "zona": "500",
+      "lat": 44.498987,
+      "lon": 11.328047
+    },
+    {
       "id": "52",
       "nome": "Bologna - Porta San Felice",
       "tipo": "bus",
@@ -13523,14 +13539,6 @@
       "lat": 44.49882,
       "lon": 11.328267,
       "indirizzo": "Via San Felice 134"
-    },
-    {
-      "id": "500124",
-      "nome": "Bologna - Porta San Felice",
-      "tipo": "bus",
-      "zona": "500",
-      "lat": 44.498987,
-      "lon": 11.328047
     },
     {
       "id": "5209",
@@ -14463,6 +14471,14 @@
       "lon": 11.320022
     },
     {
+      "id": "500121",
+      "nome": "Bologna - Saffi",
+      "tipo": "bus",
+      "zona": "500",
+      "lat": 44.501816,
+      "lon": 11.319996
+    },
+    {
       "id": "6208",
       "nome": "Bologna - Saffi",
       "tipo": "bus",
@@ -14470,14 +14486,6 @@
       "lat": 44.500742,
       "lon": 11.32145,
       "indirizzo": "Via Vittorio Veneto 6"
-    },
-    {
-      "id": "500121",
-      "nome": "Bologna - Saffi",
-      "tipo": "bus",
-      "zona": "500",
-      "lat": 44.501816,
-      "lon": 11.319996
     },
     {
       "id": "3052",
@@ -15484,14 +15492,6 @@
       "indirizzo": "Via Creti 36"
     },
     {
-      "id": "500141",
-      "nome": "Bologna - Stalingrado",
-      "tipo": "bus",
-      "zona": "500",
-      "lat": 44.510497,
-      "lon": 11.357216
-    },
-    {
       "id": "4107",
       "nome": "Bologna - Stalingrado",
       "tipo": "bus",
@@ -15499,6 +15499,14 @@
       "lat": 44.510679,
       "lon": 11.355789,
       "indirizzo": "Via della Liberazione Fr 1/G"
+    },
+    {
+      "id": "500141",
+      "nome": "Bologna - Stalingrado",
+      "tipo": "bus",
+      "zona": "500",
+      "lat": 44.510497,
+      "lon": 11.357216
     },
     {
       "id": "500142",
@@ -15541,6 +15549,14 @@
       "zona": "500",
       "lat": 44.514264,
       "lon": 11.283915
+    },
+    {
+      "id": "500136",
+      "nome": "Bologna - Stazione Centrale",
+      "tipo": "bus",
+      "zona": "500",
+      "lat": 44.504314,
+      "lon": 11.345318
     },
     {
       "id": "2",
@@ -15622,14 +15638,6 @@
       "lat": 44.505186,
       "lon": 11.343189,
       "indirizzo": "Viale Pietramellara Fr 53"
-    },
-    {
-      "id": "500136",
-      "nome": "Bologna - Stazione Centrale",
-      "tipo": "bus",
-      "zona": "500",
-      "lat": 44.504314,
-      "lon": 11.345318
     },
     {
       "id": "7",
@@ -16291,6 +16299,14 @@
       "indirizzo": "Via Tuscolano Fr 6"
     },
     {
+      "id": "500130",
+      "nome": "Bologna - Ugo Bassi",
+      "tipo": "bus",
+      "zona": "500",
+      "lat": 44.495599,
+      "lon": 11.338302
+    },
+    {
       "id": "601",
       "nome": "Bologna - Ugo Bassi",
       "tipo": "bus",
@@ -16316,14 +16332,6 @@
       "lat": 44.49547,
       "lon": 11.338473,
       "indirizzo": "Via Bassi U. 10/I"
-    },
-    {
-      "id": "500130",
-      "nome": "Bologna - Ugo Bassi",
-      "tipo": "bus",
-      "zona": "500",
-      "lat": 44.495599,
-      "lon": 11.338302
     },
     {
       "id": "500129",
@@ -32216,24 +32224,6 @@
       "indirizzo": "Via Resistenza N. 56"
     },
     {
-      "id": "690143",
-      "nome": "Codigoro - Codigoro Stazione [143]",
-      "tipo": "bus",
-      "zona": "617",
-      "lat": 44.835938,
-      "lon": 12.102786,
-      "indirizzo": "Via Rossini 5"
-    },
-    {
-      "id": "691143",
-      "nome": "Codigoro - Codigoro Stazione [143]",
-      "tipo": "bus",
-      "zona": "617",
-      "lat": 44.836125,
-      "lon": 12.102846,
-      "indirizzo": "Via Rossini Fr 5"
-    },
-    {
       "id": "605023",
       "nome": "Codigoro - Codigoro Stazione [143]",
       "tipo": "bus",
@@ -32250,6 +32240,24 @@
       "lat": 44.835491,
       "lon": 12.102661,
       "indirizzo": "P.Le Papa Giovanni 23 F.29"
+    },
+    {
+      "id": "690143",
+      "nome": "Codigoro - Codigoro Stazione [143]",
+      "tipo": "bus",
+      "zona": "617",
+      "lat": 44.835938,
+      "lon": 12.102786,
+      "indirizzo": "Via Rossini 5"
+    },
+    {
+      "id": "691143",
+      "nome": "Codigoro - Codigoro Stazione [143]",
+      "tipo": "bus",
+      "zona": "617",
+      "lat": 44.836125,
+      "lon": 12.102846,
+      "indirizzo": "Via Rossini Fr 5"
     },
     {
       "id": "690628",
@@ -35798,15 +35806,6 @@
       "indirizzo": "Via Bottoni 147"
     },
     {
-      "id": "691050",
-      "nome": "Copparo - Provinciale per Formignan",
-      "tipo": "bus",
-      "zona": "612",
-      "lat": 44.87753,
-      "lon": 11.839587,
-      "indirizzo": "Provinciale per Formignana"
-    },
-    {
       "id": "607075",
       "nome": "Copparo - Provinciale per Formignan",
       "tipo": "bus",
@@ -35816,13 +35815,13 @@
       "indirizzo": "Provinciale per Formignana 59"
     },
     {
-      "id": "607077",
+      "id": "691050",
       "nome": "Copparo - Provinciale per Formignan",
       "tipo": "bus",
       "zona": "612",
-      "lat": 44.88027,
-      "lon": 11.839469,
-      "indirizzo": "Provinciale per Formignana F59"
+      "lat": 44.87753,
+      "lon": 11.839587,
+      "indirizzo": "Provinciale per Formignana"
     },
     {
       "id": "691046",
@@ -35850,6 +35849,15 @@
       "lat": 44.885003,
       "lon": 11.837727,
       "indirizzo": "Provinciale per Formignana 31"
+    },
+    {
+      "id": "607077",
+      "nome": "Copparo - Provinciale per Formignan",
+      "tipo": "bus",
+      "zona": "612",
+      "lat": 44.88027,
+      "lon": 11.839469,
+      "indirizzo": "Provinciale per Formignana F59"
     },
     {
       "id": "690046",
@@ -47331,15 +47339,6 @@
       "indirizzo": "Via Provanone 8584"
     },
     {
-      "id": "56602",
-      "nome": "Galeazza - Galeazza",
-      "tipo": "bus",
-      "zona": "556",
-      "lat": 44.797954,
-      "lon": 11.277724,
-      "indirizzo": "Via Provanone Fr 8584"
-    },
-    {
       "id": "670000",
       "nome": "Galeazza - Galeazza",
       "tipo": "bus",
@@ -47347,6 +47346,15 @@
       "lat": 44.797906,
       "lon": 11.277406,
       "indirizzo": "Via Provanone"
+    },
+    {
+      "id": "56602",
+      "nome": "Galeazza - Galeazza",
+      "tipo": "bus",
+      "zona": "556",
+      "lat": 44.797954,
+      "lon": 11.277724,
+      "indirizzo": "Via Provanone Fr 8584"
     },
     {
       "id": "40665",
@@ -48069,21 +48077,21 @@
       "indirizzo": "Via del Lavoro"
     },
     {
-      "id": "691848",
-      "nome": "Goro - Goro Cimitero [848]",
-      "tipo": "bus",
-      "zona": "619",
-      "lat": 44.829947,
-      "lon": 12.344441,
-      "indirizzo": "Strada Comunale per Gorino"
-    },
-    {
       "id": "625015",
       "nome": "Goro - Goro Cimitero [848]",
       "tipo": "bus",
       "zona": "619",
       "lat": 44.82994,
       "lon": 12.344377,
+      "indirizzo": "Strada Comunale per Gorino"
+    },
+    {
+      "id": "691848",
+      "nome": "Goro - Goro Cimitero [848]",
+      "tipo": "bus",
+      "zona": "619",
+      "lat": 44.829947,
+      "lon": 12.344441,
       "indirizzo": "Strada Comunale per Gorino"
     },
     {
@@ -50103,15 +50111,6 @@
       "indirizzo": "Via Canale 56"
     },
     {
-      "id": "244017",
-      "nome": "Guarda - Guarda",
-      "tipo": "bus",
-      "zona": "537",
-      "lat": 44.610049,
-      "lon": 11.622466,
-      "indirizzo": "Via Canale 29"
-    },
-    {
       "id": "620008",
       "nome": "Guarda - Guarda",
       "tipo": "bus",
@@ -50119,6 +50118,15 @@
       "lat": 44.972913,
       "lon": 11.805855,
       "indirizzo": "Ro - Cologna 1"
+    },
+    {
+      "id": "244017",
+      "nome": "Guarda - Guarda",
+      "tipo": "bus",
+      "zona": "537",
+      "lat": 44.610049,
+      "lon": 11.622466,
+      "indirizzo": "Via Canale 29"
     },
     {
       "id": "620009",
@@ -54644,6 +54652,14 @@
       "lat": 44.532417,
       "lon": 11.232293,
       "indirizzo": "Via Lepido 220"
+    },
+    {
+      "id": "TRN043",
+      "nome": "Lazzaretto - Stazione",
+      "tipo": "treno",
+      "zona": "500",
+      "lat": 44.51792,
+      "lon": 11.31785
     },
     {
       "id": "52537",
@@ -80444,6 +80460,15 @@
       "indirizzo": "Corso Pietrobuoni Fr 81"
     },
     {
+      "id": "680002",
+      "nome": "Sant'Agata Bolognese - S.agata B. Grattacielo",
+      "tipo": "bus",
+      "zona": "554",
+      "lat": 44.662454,
+      "lon": 11.131726,
+      "indirizzo": "Corso a. Pietrobuoni"
+    },
+    {
       "id": "56529",
       "nome": "Sant'Agata Bolognese - S.agata B. Grattacielo",
       "tipo": "bus",
@@ -80460,15 +80485,6 @@
       "lat": 44.66254,
       "lon": 11.132411,
       "indirizzo": "Via Circondaria Est 3"
-    },
-    {
-      "id": "680002",
-      "nome": "Sant'Agata Bolognese - S.agata B. Grattacielo",
-      "tipo": "bus",
-      "zona": "554",
-      "lat": 44.662454,
-      "lon": 11.131726,
-      "indirizzo": "Corso a. Pietrobuoni"
     },
     {
       "id": "56537",
@@ -81785,21 +81801,21 @@
       "indirizzo": "Via Porrettana Fr 104"
     },
     {
-      "id": "70078",
-      "nome": "Sasso Marconi - Sasso Marconi Terminal",
-      "tipo": "bus",
-      "zona": "582",
-      "lat": 44.392477,
-      "lon": 11.246714,
-      "indirizzo": "Via Kennedy Piazzale Terminal"
-    },
-    {
       "id": "70075",
       "nome": "Sasso Marconi - Sasso Marconi Terminal",
       "tipo": "bus",
       "zona": "582",
       "lat": 44.392361,
       "lon": 11.246659,
+      "indirizzo": "Via Kennedy Piazzale Terminal"
+    },
+    {
+      "id": "70078",
+      "nome": "Sasso Marconi - Sasso Marconi Terminal",
+      "tipo": "bus",
+      "zona": "582",
+      "lat": 44.392477,
+      "lon": 11.246714,
       "indirizzo": "Via Kennedy Piazzale Terminal"
     },
     {
@@ -86867,22 +86883,6 @@
       "lat": 44.615604,
       "lon": 11.369659,
       "indirizzo": "Via Galliera SP4 Km 7+480"
-    },
-    {
-      "id": "TRN043",
-      "nome": "Lazzaretto - Stazione",
-      "tipo": "treno",
-      "zona": "500",
-      "lat": 44.51792,
-      "lon": 11.31785
-    },
-    {
-      "id": "TRN044",
-      "nome": "Bologna - Aeroporto",
-      "tipo": "treno",
-      "zona": "500",
-      "lat": 44.52876,
-      "lon": 11.2944
     },
     {
       "id": "TRN062",

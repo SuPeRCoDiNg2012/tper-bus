@@ -30,3 +30,8 @@
 - T-28: completare la verifica inglese fuori da Impostazioni e l'accessibilità con test tastiera e lettori di schermo. (fatto)
 - T-29: misurare avvio e peso dati e ottimizzare il precache selettivo, differendo gli indirizzi alla ricerca. (fatto)
 - T-30: rendere il flusso fermata→orari più diretto: recenti, mini-card con Orari primario e linee cliccabili, scorciatoia agli orari della linea filtrata. (fatto)
+- T-31: ricostruire l'interfaccia con il design system di shadcn/ui (token, componenti, varianti) in index.html e legale.css, senza framework e senza build. (fatto)
+- T-32: togliere gli easter egg (servizi speciali) dalle righe delle fermate in ricerca e home; restano solo nella scheda della fermata. (fatto)
+- T-33: verificare lo stato dati al 16/12/2026 e decidere la strategia per i PDF invernali mancanti. (fatto)
+- T-34: sbloccare la pipeline treni con un fix strutturale: aggiornare periodi S1/SFM, adottare in automatico l'edizione nuova dei PDF, trattare un PDF dell'edizione precedente come avviso, reimportare i dati scaduti, rigenerare versione.json e allineare i test. (fatto)
+- T-35: recuperare le corse S1A complete (S1A Bologna–Porretta dal parser ufficiale, ramo Pianoro da SFMBO) e togliere le corse SFM duplicate; aggiungere il test anti-duplicati. (fatto)

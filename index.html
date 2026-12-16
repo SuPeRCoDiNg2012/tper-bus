@@ -21,34 +21,62 @@
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400..800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="./vendor/maplibre-gl.css">
 <style>
-  /* ---------- Design tokens ---------- */
+  /* ---------- Design tokens (shadcn/ui · new-york) ---------- */
+  /* Token di shadcn/ui: superfici, testo, bordi, primario (rosso del marchio),
+     anello di focus e raggio. Gli alias storici dell'app puntano qui, così
+     tutte le regole esistenti prendono la nuova tavolozza. */
   :root{
-    --rosso:#C1121F;          /* 5.9:1 su bianco */
-    --testo:#1A1A1A;          /* 15.9:1 */
-    --testo-2:#6B6B6B;        /* 5.1:1 */
-    --sup:#FFFFFF;
-    --bordo:#EBEBEB;
-    --bordo-2:#DADADA;
-    --sup-2:#F7F7F7;
-    --campo:#F2F2F2;
+    --background:#FFFFFF;
+    --foreground:#09090B;       /* zinc-950, 19:1 su bianco */
+    --card:#FFFFFF;
+    --card-foreground:#09090B;
+    --popover:#FFFFFF;
+    --popover-foreground:#09090B;
+    --primary:#C1121F;          /* rosso del marchio, 5.9:1 con testo bianco */
+    --primary-foreground:#FFFFFF;
+    --secondary:#F4F4F5;        /* zinc-100 */
+    --secondary-foreground:#18181B;
+    --muted:#F4F4F5;
+    --muted-foreground:#71717A; /* zinc-500, 4.6:1 su bianco */
+    --accent:#F4F4F5;
+    --accent-foreground:#18181B;
+    --destructive:#DC2626;
+    --destructive-foreground:#FFFFFF;
+    --border:#E4E4E7;           /* zinc-200 */
+    --input:#E4E4E7;
+    --ring:#C1121F;
+    --radius:10px;              /* 0.625rem, come shadcn/ui */
+    --radius-sm:6px;
+    --radius-md:8px;
+    --radius-lg:10px;
+    --radius-xl:14px;
+    /* Alias storici, mappati sui token shadcn/ui. */
+    --rosso:var(--primary);
+    --testo:var(--foreground);
+    --testo-2:var(--muted-foreground);
+    --sup:var(--card);
+    --sup-2:var(--muted);
+    --campo:var(--muted);
     --vetro:rgba(255,255,255,.94);
     --rosso-testo:#C1121F;
     --ok-testo:#1B5E20;
     --attenzione-testo:#8A4B00;
     --blu:#1A73E8;
     --blu-alone:rgba(26,115,232,.16);
-    --avviso-info-sfondo:#EEF4FF;
-    --avviso-info-bordo:#CFE0FF;
-    --avviso-info-testo:#123A6B;
-    --avviso-info-ico:#1A5FB4;
-    --avviso-attenzione-sfondo:#FFF8E8;
-    --avviso-attenzione-bordo:#F0D48A;
-    --avviso-attenzione-testo:#5A3A00;
-    --avviso-attenzione-ico:#A15C00;
-    --avviso-errore-sfondo:#FDECEC;
-    --avviso-errore-bordo:#F0B5B8;
-    --avviso-errore-testo:#7A0C14;
-    --avviso-errore-ico:#C1121F;
+    --avviso-info-sfondo:#EFF6FF;
+    --avviso-info-bordo:#BFDBFE;
+    --avviso-info-testo:#1E3A8A;
+    --avviso-info-ico:#2563EB;
+    --avviso-attenzione-sfondo:#FFFBEB;
+    --avviso-attenzione-bordo:#FDE68A;
+    --avviso-attenzione-testo:#78350F;
+    --avviso-attenzione-ico:#B45309;
+    --avviso-errore-sfondo:#FEF2F2;
+    --avviso-errore-bordo:#FECACA;
+    --avviso-errore-testo:#7F1D1D;
+    --avviso-errore-ico:#DC2626;
+    --bordo:var(--border);
+    --bordo-2:var(--input);
     /* Scala tipografica unica: 11 / 13 / 16 / 20 / 28. */
     --t-11:11px;
     --t-13:13px;
@@ -62,27 +90,48 @@
     --sp-4:13px;
     --sp-5:21px;
     --sp-6:34px;
-    /* Due sole ombre: una per i comandi, una per il pannello. */
-    --ombra-1:0 1px 2px rgba(0,0,0,.05), 0 4px 12px rgba(0,0,0,.09);
-    --ombra-2:0 -6px 24px rgba(0,0,0,.08);
-    /* Scala dei raggi: quattro passi (8 / 12 / 16 / 24), più pillola e cerchio. */
-    --r-s:8px;
-    --r-m:12px;
-    --r-l:16px;
-    --r-xl:24px;
+    /* Ombre shadcn/ui: shadow-sm per i comandi, shadow-lg per i pannelli. */
+    --ombra-1:0 1px 3px 0 rgba(0,0,0,.10), 0 1px 2px -1px rgba(0,0,0,.10);
+    --ombra-2:0 10px 15px -3px rgba(0,0,0,.10), 0 4px 6px -4px rgba(0,0,0,.10);
+    /* Scala dei raggi shadcn/ui: 6 / 8 / 10 / 14, più pillola e cerchio. */
+    --r-s:var(--radius-sm);
+    --r-m:var(--radius-md);
+    --r-l:var(--radius-lg);
+    --r-xl:var(--radius-xl);
     --r-pill:999px;
     --r-cerchio:50%;
-    --r-sheet:var(--r-xl);
-    --r-card:var(--r-l);
+    --r-sheet:var(--radius-xl);
+    --r-card:var(--radius-xl);
     --barra:56px;
     --ease:cubic-bezier(.4,0,.2,1);
     --font:'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif;
+    --mono:ui-monospace,SFMono-Regular,Menlo,monospace;
     color-scheme:light;
   }
-  /* Tema scuro: stesse superfici, valori scuri. Il rosso del marchio resta sui
-     riempimenti (bianco sopra, 5.9:1); per testo, bordi e puntini serve una
-     variante chiara, altrimenti su fondo scuro il contrasto scende sotto 4.5:1. */
+  /* Tema scuro: gli stessi token shadcn/ui in versione scura (zinc).
+     Il rosso del marchio resta sui riempimenti; per testo e anello serve
+     una variante chiara, altrimenti il contrasto scende sotto 4.5:1. */
   :root[data-tema="scuro"]{
+    --background:#09090B;
+    --foreground:#FAFAFA;
+    --card:#18181B;
+    --card-foreground:#FAFAFA;
+    --popover:#18181B;
+    --popover-foreground:#FAFAFA;
+    --primary:#C1121F;
+    --primary-foreground:#FFFFFF;
+    --secondary:#27272A;
+    --secondary-foreground:#FAFAFA;
+    --muted:#27272A;
+    --muted-foreground:#A1A1AA;
+    --accent:#27272A;
+    --accent-foreground:#FAFAFA;
+    --destructive:#F87171;
+    --destructive-foreground:#09090B;
+    --border:#27272A;
+    --input:#3F3F46;
+    --ring:#FF7A80;
+    --vetro:rgba(9,9,11,.94);
     --rosso-testo:#FF7A80;
     --ok-testo:#7BD88F;
     --attenzione-testo:#F0B45A;
@@ -100,16 +149,8 @@
     --avviso-errore-bordo:#5A2025;
     --avviso-errore-testo:#FFC9CD;
     --avviso-errore-ico:#FF7A80;
-    --testo:#F3F3F3;
-    --testo-2:#A3A3A3;
-    --sup:#121212;
-    --sup-2:#1B1B1B;
-    --campo:#242424;
-    --vetro:rgba(18,18,18,.94);
-    --bordo:#2A2A2A;
-    --bordo-2:#3A3A3A;
-    --ombra-1:0 1px 2px rgba(0,0,0,.5), 0 4px 12px rgba(0,0,0,.45);
-    --ombra-2:0 -6px 24px rgba(0,0,0,.5);
+    --ombra-1:0 1px 3px 0 rgba(0,0,0,.5), 0 1px 2px -1px rgba(0,0,0,.5);
+    --ombra-2:0 10px 15px -3px rgba(0,0,0,.55), 0 4px 6px -4px rgba(0,0,0,.55);
     color-scheme:dark;
   }
   /* Stessa tavolozza scura quando il sistema è scuro e l'utente non ha ancora
@@ -117,6 +158,26 @@
      legga la preferenza salvata. */
   @media (prefers-color-scheme: dark){
     :root:not([data-tema="chiaro"]){
+      --background:#09090B;
+      --foreground:#FAFAFA;
+      --card:#18181B;
+      --card-foreground:#FAFAFA;
+      --popover:#18181B;
+      --popover-foreground:#FAFAFA;
+      --primary:#C1121F;
+      --primary-foreground:#FFFFFF;
+      --secondary:#27272A;
+      --secondary-foreground:#FAFAFA;
+      --muted:#27272A;
+      --muted-foreground:#A1A1AA;
+      --accent:#27272A;
+      --accent-foreground:#FAFAFA;
+      --destructive:#F87171;
+      --destructive-foreground:#09090B;
+      --border:#27272A;
+      --input:#3F3F46;
+      --ring:#FF7A80;
+      --vetro:rgba(9,9,11,.94);
       --rosso-testo:#FF7A80;
       --ok-testo:#7BD88F;
       --attenzione-testo:#F0B45A;
@@ -134,16 +195,8 @@
       --avviso-errore-bordo:#5A2025;
       --avviso-errore-testo:#FFC9CD;
       --avviso-errore-ico:#FF7A80;
-      --testo:#F3F3F3;
-      --testo-2:#A3A3A3;
-      --sup:#121212;
-      --sup-2:#1B1B1B;
-      --campo:#242424;
-      --vetro:rgba(18,18,18,.94);
-      --bordo:#2A2A2A;
-      --bordo-2:#3A3A3A;
-      --ombra-1:0 1px 2px rgba(0,0,0,.5), 0 4px 12px rgba(0,0,0,.45);
-      --ombra-2:0 -6px 24px rgba(0,0,0,.5);
+      --ombra-1:0 1px 3px 0 rgba(0,0,0,.5), 0 1px 2px -1px rgba(0,0,0,.5);
+      --ombra-2:0 10px 15px -3px rgba(0,0,0,.55), 0 4px 6px -4px rgba(0,0,0,.55);
       color-scheme:dark;
     }
   }
@@ -915,6 +968,11 @@
      dopo. Con html vincevano loro e restavano schede scure su pannello
      bianco, con testo chiaro illeggibile. */
   :root[data-contrasto="alto"]{
+    --background:#FFF;--foreground:#000;--card:#FFF;--card-foreground:#000;
+    --popover:#FFF;--popover-foreground:#000;--primary:#A50E19;--primary-foreground:#FFF;
+    --secondary:#FFF;--secondary-foreground:#000;--muted:#FFF;--muted-foreground:#000;
+    --accent:#FFF;--accent-foreground:#000;--destructive:#A50E19;--destructive-foreground:#FFF;
+    --border:#000;--input:#000;--ring:#000;
     --testo:#000;--testo-2:#000;--sup:#FFF;--sup-2:#FFF;--campo:#FFF;
     --bordo:#000;--bordo-2:#000;--ombra-1:none;--ombra-2:none;--vetro:#FFF;
     --rosso-testo:#A50E19;
@@ -1827,6 +1885,130 @@
   .mini-azioni-luogo{margin-bottom:10px;}
   .mini-azioni-luogo .btn-primario{flex:1 1 auto;}
   .mini-azioni-luogo .mini-condividi{flex:0 0 44px;width:44px;padding:0;}
+
+  /* ==================== shadcn/ui · componenti ==================== */
+  /* L'interfaccia usa i componenti e i token di shadcn/ui (stile new-york):
+     Button (default, secondary, ghost), Input, Card, Alert, Sheet, Dialog,
+     Tabs, Switch, Badge, DropdownMenu. Classi e ID storici restano invariati:
+     sono il contratto di app.js, dei moduli e dei test. */
+
+  /* --- Button --- */
+  .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 16px;border:1px solid transparent;border-radius:var(--r-m);background:var(--primary);color:var(--primary-foreground);font-size:13px;font-weight:500;line-height:1;white-space:nowrap;cursor:pointer;box-shadow:var(--ombra-1);outline:none;transition:background-color .15s var(--ease),color .15s var(--ease),border-color .15s var(--ease),box-shadow .15s var(--ease),transform .15s var(--ease);}
+  .btn > svg{flex:0 0 auto;}
+  .btn-primario{background:var(--primary);color:var(--primary-foreground);}
+  .btn-tenue{background:var(--secondary);color:var(--secondary-foreground);}
+  .btn:focus-visible{outline:none;border-color:var(--ring);box-shadow:0 0 0 3px color-mix(in srgb,var(--ring) 35%,transparent);}
+  .btn:active{transform:scale(.98);}
+  .btn:disabled,.btn[aria-disabled="true"]{background:var(--muted) !important;color:var(--muted-foreground) !important;border-color:transparent !important;box-shadow:none;opacity:.6;cursor:not-allowed;}
+  .link{font-weight:500;color:var(--foreground);text-decoration-color:var(--muted-foreground);text-underline-offset:4px;}
+  .link:hover{color:var(--primary);text-decoration-color:var(--primary);}
+  @media (hover:hover) and (pointer:fine){
+    .btn:hover{background:color-mix(in srgb,var(--primary) 90%,#000);}
+    .btn-tenue:hover{background:color-mix(in srgb,var(--secondary) 88%,#000);}
+  }
+
+  /* --- Icon button (ghost) --- */
+  .icona{color:var(--foreground);}
+  .icona:focus-visible{outline:none;box-shadow:0 0 0 3px color-mix(in srgb,var(--ring) 35%,transparent);}
+  .barra .icona{background:var(--card);border:1px solid var(--border);border-radius:var(--r-m);box-shadow:var(--ombra-1);color:var(--foreground);}
+  .barra .icona:active{background:var(--accent);}
+
+  /* --- Input e gruppo campi (Input / InputGroup) --- */
+  .campi{border:1px solid var(--input);border-radius:var(--r-xl);background:var(--card);box-shadow:var(--ombra-1);}
+  .campo-riga + .campo-riga{border-top-color:var(--border);}
+  .feriale-riga input,.feriale-riga select,.conviene-riga input,.menu-select,.quando-campi input,.ob-riga select,.avvisi-cerca,.impostazioni-corpo input[type="search"],.campo-relay input{border:1px solid var(--input);border-radius:var(--r-m);background:var(--card);color:var(--foreground);box-shadow:0 1px 2px 0 rgba(0,0,0,.05);}
+  .feriale-riga input:focus-visible,.feriale-riga select:focus-visible,.conviene-riga input:focus-visible,.menu-select:focus-visible,.quando-campi input:focus-visible,.ob-riga select:focus-visible,.avvisi-cerca:focus-visible,.impostazioni-corpo input[type="search"]:focus-visible,.campo-relay input:focus-visible{outline:none;border-color:var(--ring);box-shadow:0 0 0 3px color-mix(in srgb,var(--ring) 30%,transparent);}
+  .search-box{height:52px;border:1px solid var(--border);border-radius:var(--r-m);background:var(--card);box-shadow:var(--ombra-1);color:var(--muted-foreground);}
+  .search-box.con-percorso{height:56px;}
+  #barra-percorso-testo{font-size:13px;font-weight:400;color:var(--muted-foreground);}
+  .search-box.con-percorso #barra-percorso-testo{color:var(--foreground);}
+  .search-box:active{background:var(--accent);}
+  .cerca{background:var(--card);}
+  .cerca-campi{border-bottom:1px solid var(--border);}
+  .cerca-campo{border:1px solid var(--input);border-radius:var(--r-m);background:var(--card);box-shadow:0 1px 2px 0 rgba(0,0,0,.05);}
+  .cerca-campo input{color:var(--foreground);}
+  .cerca-campo:focus-within{border-color:var(--ring);box-shadow:0 0 0 3px color-mix(in srgb,var(--ring) 30%,transparent);}
+  .cerca-preferiti button{border:1px solid var(--border);border-radius:var(--r-m);background:var(--card);box-shadow:0 1px 2px 0 rgba(0,0,0,.05);font-weight:500;}
+
+  /* --- Card e Alert --- */
+  .mini{background:var(--card);border:1px solid var(--border);border-bottom:0;box-shadow:0 -8px 24px rgba(0,0,0,.12);}
+  .box,.avviso-app,.avviso-card,.biglietto,.rituale,.access-fermata,.feedback-avviso,.invito-avvisi,.proposta-push,.riprendi-nav,.home-partenza,.home-vicine-azione,.chip-ricerca,.ob-scelta,.ob-bisogno,.ob-riga,.ob-riep-riga{border:1px solid var(--border);border-radius:var(--r-xl);background:var(--card);box-shadow:var(--ombra-1);}
+  .rituale::after{display:none;}
+  .avviso-card::before{height:4px;background:var(--avviso-attenzione-ico);}
+  .avviso-app-info{background:var(--avviso-info-sfondo);border-color:var(--avviso-info-bordo);}
+  .avviso-app-attenzione{background:var(--avviso-attenzione-sfondo);border-color:var(--avviso-attenzione-bordo);}
+  .avviso-app-errore{background:var(--avviso-errore-sfondo);border-color:var(--avviso-errore-bordo);}
+  .avviso-banner,.config-banner{border:1px solid var(--border);border-radius:var(--r-l);background:var(--card);box-shadow:none;}
+  .avviso-banner.grave{border-color:var(--avviso-errore-bordo);background:var(--avviso-errore-sfondo);color:var(--avviso-errore-testo);}
+  .avviso-banner.grave > svg{color:var(--avviso-errore-ico);}
+  .config-banner-avviso{border-color:var(--avviso-attenzione-bordo);background:var(--avviso-attenzione-sfondo);color:var(--avviso-attenzione-testo);}
+  .config-banner-avviso > svg{color:var(--avviso-attenzione-ico);}
+  .config-banner-urgente{border-color:var(--avviso-errore-bordo);background:var(--avviso-errore-sfondo);color:var(--avviso-errore-testo);}
+  .config-banner-urgente > svg{color:var(--avviso-errore-ico);}
+
+  /* --- Sheet e Dialog --- */
+  .sheet{background:var(--card);border-top:1px solid var(--border);}
+  .grab span{background:var(--border);}
+  .velo{background:rgba(9,9,11,.5);}
+  .drawer{background:var(--card);border-right:1px solid var(--border);}
+  .impostazioni{background:var(--card);}
+  .drawer-testa h2,.impostazioni-testa h2{font-weight:600;}
+  .quando-modale{border:1px solid var(--border);background:var(--card);box-shadow:var(--ombra-2);}
+  .gm-tondo,.qm-freccia{border:1px solid var(--border);border-radius:var(--r-m);background:var(--card);}
+  .gm-tondo:active,.qm-freccia:active{background:var(--accent);}
+
+  /* --- Switch --- */
+  .interruttore{width:44px;height:24px;}
+  .interruttore .binario{background:var(--input);}
+  .interruttore .binario::after{left:2px;top:2px;width:20px;height:20px;background:#fff;}
+  .interruttore input:checked + .binario{background:var(--primary);}
+  .interruttore input:checked + .binario::after{transform:translateX(20px);}
+  .interruttore input:focus-visible + .binario{box-shadow:0 0 0 3px color-mix(in srgb,var(--ring) 35%,transparent);}
+
+  /* --- Tabs --- */
+  .segmento{background:var(--muted);border-radius:var(--r-l);padding:3px;}
+  .segmento button{border-radius:var(--r-m);font-weight:500;color:var(--muted-foreground);}
+  .segmento button.attivo{background:var(--background);color:var(--foreground);box-shadow:var(--ombra-1);}
+  .home-tabs{background:var(--muted);border-radius:var(--r-l);padding:3px;gap:3px;}
+  .home-tab{border:1px solid transparent;border-radius:var(--r-m);background:transparent;color:var(--muted-foreground);font-weight:500;}
+  .home-tab[aria-selected="true"]{background:var(--background);border-color:transparent;color:var(--foreground);box-shadow:var(--ombra-1);}
+  .qm-tabs{display:inline-flex;align-self:flex-start;align-items:center;gap:3px;margin:4px 0 2px;border:0;border-radius:var(--r-l);background:var(--muted);padding:3px;}
+  .qm-tabs button{padding:0 14px;border-radius:var(--r-m);font-size:13px;font-weight:500;color:var(--muted-foreground);}
+  .qm-tabs button.attivo{background:var(--background);color:var(--foreground);box-shadow:var(--ombra-1);}
+  .qm-tabs button.attivo::after{display:none;}
+
+  /* --- Badge --- */
+  .badge-linea,.linea,.opzione-linea,.corsa-badge,.linea-titolo-badge{border-radius:var(--r-s);}
+  .badge-nuovo,.badge-piano,.opzione-badge,.tratta-stato,.avviso-verifica,.avviso-tipo,.tag-live,.tag-orario,.zona-pill,.chip-quando{border-radius:var(--r-s);}
+  .badge-piano{background:var(--secondary);color:var(--secondary-foreground);border:1px solid var(--border);padding:2px 6px;font-weight:500;}
+  .tag-live,.tag-orario,.avviso-tipo{background:var(--secondary);color:var(--muted-foreground);font-weight:500;}
+  .pill-offline{border:1px solid var(--border);border-radius:var(--r-s);background:var(--secondary);color:var(--muted-foreground);font-weight:500;}
+
+  /* --- Menu (DropdownMenu / Sheet laterale) --- */
+  .voce-menu{width:calc(100% - 16px);margin:0 8px;padding:0 12px;border-radius:var(--r-m);gap:10px;font-weight:500;color:var(--foreground);}
+  .voce-menu:active{background:var(--accent);}
+  @media (hover:hover){.voce-menu:hover{background:var(--accent);}}
+  .voce-menu .nota{color:var(--muted-foreground);font-weight:400;}
+  .menu-sezione,.menu-sottosezione{padding:16px 20px 6px;font-size:12px;font-weight:600;letter-spacing:0;text-transform:none;color:var(--muted-foreground);}
+  .menu-sezione-riga{display:flex;align-items:center;justify-content:space-between;gap:8px;}
+  .menu-nota-notifiche{padding:2px 20px 10px 50px;color:var(--muted-foreground);}
+
+  /* --- Righe e liste --- */
+  .opzione-riga[aria-current="true"]{background:var(--muted);}
+  @media (hover:hover){
+    .voce:hover,.linea-riga:hover,.arrivo:hover,.opzione-riga:hover{background:var(--accent);}
+  }
+
+  /* --- Comandi sulla mappa (ButtonGroup) --- */
+  .mappa-strumenti,.mappa-comandi{border:1px solid var(--border);background:var(--card);box-shadow:var(--ombra-1);}
+  .mappa-strumenti .mappa-btn + .mappa-btn,.mappa-comandi .mappa-btn + .mappa-btn{border-top-color:var(--border);}
+  .zona-indicatore,.meteo-chip{border:1px solid var(--border);background:var(--card);box-shadow:var(--ombra-1);}
+
+  /* --- Onboarding --- */
+  .onboarding{background:var(--card);}
+  .ob-scelta-primaria,.ob-bisogno.scelto{border-color:var(--primary);box-shadow:0 0 0 1px var(--primary);}
+  .ob-consigliato{border-radius:var(--r-s);}
+  .ob-scelta:active,.ob-bisogno:active{background:var(--accent);}
 </style>
 </head>
 <body>

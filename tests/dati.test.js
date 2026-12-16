@@ -157,7 +157,7 @@ test('treni in tempo reale: la mappa usa fermate e codici RF validi', () => {
 
 test('indice statico treni: trip_id, coppie e servizi coerenti', () => {
   assert.match(treniCorse.aggiornato, /^\d{4}-\d{2}-\d{2}$/);
-  assert.ok(Array.isArray(treniCorse.servizi) && treniCorse.servizi.length > 500);
+  assert.ok(Array.isArray(treniCorse.servizi) && treniCorse.servizi.length > 400);
   assert.ok(treniCorse.corse && typeof treniCorse.corse === 'object');
   let voci = 0;
   Object.entries(treniCorse.corse).forEach(([chiave, elenco]) => {
@@ -167,13 +167,14 @@ test('indice statico treni: trip_id, coppie e servizi coerenti', () => {
       assert.ok(Array.isArray(voce) && voce.length === 4, 'voce indice malformata');
       assert.ok(Number.isInteger(voce[0]) && voce[0] >= 0 && voce[0] < 48 * 3600);
       assert.ok(Number.isInteger(voce[1]) && voce[1] >= voce[0] && voce[1] < 48 * 3600);
-      // Il feed rimuove il prefisso IT::VehicleJourney:railTRENITALIA:.
-      assert.match(String(voce[2]), /^\d{4}_\d+_/);
+      // Il feed rimuove il prefisso IT::VehicleJourney:railTRENITALIA: e
+      // accorcia l'hash della variante (es. 680083_0_68-8802_68-8802).
+      assert.match(String(voce[2]), /^\d+_\d+_/);
       assert.ok(Number.isInteger(voce[3]) && voce[3] >= 0 && voce[3] < treniCorse.servizi.length);
       voci += 1;
     });
   });
-  assert.ok(voci >= 4000, 'indice troppo piccolo: ' + voci);
+  assert.ok(voci >= 2500, 'indice troppo piccolo: ' + voci);
   assert.ok(treniCorse.corse['05043|05054'], 'manca Bologna–Imola');
   Object.entries(treniCorse.eccezioni || {}).forEach(([giorno, voce]) => {
     assert.match(giorno, /^\d{8}$/);
@@ -363,7 +364,7 @@ test('treni: stazioni, linee e corse con geometria', () => {
     if (orari.linee[corsa[0]][1] !== 2) return;
     corseTreno.push({ corsa, indice });
   });
-  assert.equal(corseTreno.length, 4204);
+  assert.equal(corseTreno.length, 4016);
   corseTreno.forEach(({ corsa, indice }) => {
     const fermateCorsa = [];
     let fermata = corsa[2];
@@ -378,6 +379,28 @@ test('treni: stazioni, linee e corse con geometria', () => {
     });
     assert.notEqual(tracciati.corse[indice], -1, 'corsa treno senza geometria');
   });
+});
+
+test('treni SFM: nessuna corsa duplicata con fermate e orari identici', () => {
+  const lineeSfm = new Set(['S1A', 'S1B', 'S2B', 'S3', 'S4A', 'S4B', 'S5']);
+  const viste = new Map();
+  const duplicati = [];
+  orari.corse.forEach((corsa, indice) => {
+    const nome = orari.linee[corsa[0]][0];
+    if (!lineeSfm.has(nome)) return;
+    let fermata = corsa[2];
+    let tempo = corsa[3];
+    const firma = [orari.fermate[fermata], tempo];
+    for (let k = 4; k < corsa.length; k += 2) {
+      fermata += corsa[k];
+      tempo += corsa[k + 1];
+      firma.push(orari.fermate[fermata], tempo);
+    }
+    const chiave = nome + '|' + orari.servizi[corsa[1]].join(',') + '|' + firma.join('|');
+    if (viste.has(chiave)) duplicati.push(chiave);
+    else viste.set(chiave, indice);
+  });
+  assert.deepEqual(duplicati.slice(0, 5), []);
 });
 
 test('Marconi Express: corse MEX, fermate e calendario ufficiale', () => {
@@ -439,7 +462,7 @@ test('treni S2A: corse Vignola validate, servizi e geometria', () => {
     }
     corse.push({ indice, fermate: fermateCorsa, tempi, servizio: corsa[1] });
   });
-  assert.equal(corse.length, 58);
+  assert.equal(corse.length, 68);
   assert.ok(corse.some((c) => c.fermate.length === 18), 'manca una corsa completa Bologna–Vignola');
   corse.forEach(({ indice, fermate: f, tempi, servizio }) => {
     assert.ok(f.length >= 2, 'corsa S2A con meno di due fermate');
@@ -487,8 +510,8 @@ test('treni S1A: corse Bologna–Porretta validate, servizio e geometria', () =>
     if (orari.linee[corsa[0]][0] !== 'S1A') return;
     corse.push({ indice, fermate: fermateCorsa, tempi, servizio: corsa[1] });
   });
-  assert.equal(corse.length, 67);
-  assert.equal(corse.filter((c) => c.fermate[0] === 'TRN001').length, 34);
+  assert.equal(corse.length, 56);
+  assert.equal(corse.filter((c) => c.fermate[0] === 'TRN001').length, 23);
   assert.equal(corse.filter((c) => c.fermate[c.fermate.length - 1] === 'TRN001').length, 33);
   corse.forEach(({ indice, fermate: f, tempi, servizio }) => {
     assert.ok(f.length >= 2, 'corsa S1 con meno di due fermate');
@@ -505,7 +528,7 @@ test('treni S1A: corse Bologna–Porretta validate, servizio e geometria', () =>
       assert.ok(j < canonica.length, 'fermata S1 fuori sequenza: ' + id);
     });
     assert.ok(servizio >= 0 && servizio < orari.servizi.length, 'servizio S1 fuori range');
-    assert.deepEqual(orari.servizi[servizio], [127, 20260614, 20261212]);
+    assert.deepEqual(orari.servizi[servizio], [127, 20261213, 20270612]);
     assert.notEqual(tracciati.corse[indice], -1, 'corsa S1 senza geometria');
     assert.ok(tracciati.forme[tracciati.corse[indice]].length > 0, 'geometria S1 vuota');
   });

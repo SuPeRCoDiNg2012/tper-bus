@@ -134,16 +134,6 @@ STAZIONI = {
 
 LINEE = [
     {
-        "nome": "S1A", "tipo": 2, "pdf": "S1", "minimo": 15,
-        "fermate": [
-            "Bologna Centrale", "Bologna Borgo Panigale", "Casteldebole", "Casalecchio Garibaldi",
-            "Casalecchio di Reno", "Borgonuovo", "Pontecchio Marconi", "Sasso Marconi",
-            "Lama di Reno", "Marzabotto", "Pian di Venola", "Pioppe di Salvaro", "Vergato",
-            "Carbona", "Riola", "Silla", "Porretta Terme",
-        ],
-        "capolinea": ("Bologna Centrale", "Porretta Terme"),
-    },
-    {
         "nome": "S1B", "tipo": 2, "pdf": "S1B", "minimo": 9,
         "fermate": [
             "Bologna Centrale", "Bologna S. Vitale", "Bologna Mazzini", "Bologna S. Ruffillo",
@@ -192,13 +182,110 @@ LINEE = [
 ]
 
 PERIODI_FILE = os.path.join(RADICE, "scripts", "periodi-validita.json")
-try:
-    with open(PERIODI_FILE, encoding="utf-8") as file:
-        PERIODI = json.load(file)
-    SFM = PERIODI["SFM"]
-    SERVIZIO = [127, int(SFM["inizio"]), int(SFM["fine"])]
-except (OSError, ValueError, KeyError) as errore:
-    sys.exit("Errore: scripts/periodi-validita.json non leggibile: " + str(errore))
+MESI = {
+    "gennaio": 1, "febbraio": 2, "marzo": 3, "aprile": 4, "maggio": 5, "giugno": 6,
+    "luglio": 7, "agosto": 8, "settembre": 9, "ottobre": 10, "novembre": 11, "dicembre": 12,
+}
+
+
+def leggi_periodi():
+    try:
+        with open(PERIODI_FILE, encoding="utf-8") as file:
+            return json.load(file)
+    except (OSError, ValueError) as errore:
+        sys.exit("Errore: scripts/periodi-validita.json non leggibile: " + str(errore))
+
+
+def seconda_domenica(anno, mese):
+    primo = datetime.date(anno, mese, 1)
+    giorno = 1 + ((6 - primo.weekday()) % 7) + 7
+    return datetime.date(anno, mese, giorno)
+
+
+def periodo_stagionale(oggi):
+    """Stessa regola di scripts/freschezza.js: seconda domenica di giugno e
+    di dicembre, con fine alla vigilia del cambio successivo."""
+    anno = oggi.year
+    giugno = seconda_domenica(anno, 6)
+    dicembre = seconda_domenica(anno, 12)
+    numero = lambda data: int(data.strftime("%Y%m%d"))
+    if oggi >= dicembre:
+        return {"inizio": numero(dicembre), "fine": numero(seconda_domenica(anno + 1, 6) - datetime.timedelta(days=1))}
+    if oggi >= giugno:
+        return {"inizio": numero(giugno), "fine": numero(dicembre - datetime.timedelta(days=1))}
+    return {"inizio": numero(seconda_domenica(anno - 1, 12)), "fine": numero(giugno - datetime.timedelta(days=1))}
+
+
+def estrai_validita(testo):
+    """Legge la validità in copertina: «14 giugno-12 dicembre 2026» oppure
+    «14 dicembre-13 giugno 2025-2026». Restituisce None se non la riconosce."""
+    pulito = re.sub(r"\s+", " ", str(testo or ""))
+    mese = r"(gennaio|febbraio|marzo|aprile|maggio|giugno|luglio|agosto|settembre|ottobre|novembre|dicembre)"
+    trovato = re.search(r"(\d{1,2})\s+" + mese + r"\s*[-–—]\s*(\d{1,2})\s+" + mese, pulito, re.I)
+    if not trovato:
+        return None
+    dopo = pulito[trovato.end():trovato.end() + 160]
+    intervallo = re.search(r"\b(20\d{2})\s*[-–/]\s*(20\d{2})\b", dopo)
+    singolo = re.search(r"\b(20\d{2})\b", dopo)
+    if intervallo:
+        anno_inizio, anno_fine = int(intervallo.group(1)), int(intervallo.group(2))
+    elif singolo:
+        anno_inizio = anno_fine = int(singolo.group(1))
+    else:
+        return None
+    mese_inizio = MESI[trovato.group(2).lower()]
+    mese_fine = MESI[trovato.group(4).lower()]
+    if not intervallo and mese_inizio > mese_fine:
+        anno_fine = anno_inizio + 1
+    try:
+        inizio = datetime.date(anno_inizio, mese_inizio, int(trovato.group(1)))
+        fine = datetime.date(anno_fine, mese_fine, int(trovato.group(3)))
+    except ValueError:
+        return None
+    if inizio > fine:
+        return None
+    return {"inizio": int(inizio.strftime("%Y%m%d")), "fine": int(fine.strftime("%Y%m%d"))}
+
+
+def scegli_periodo(attuale, dichiarato, oggi):
+    """Stessa regola di scegliPeriodo in scripts/freschezza.js."""
+    def valido(voce):
+        if not isinstance(voce, dict):
+            return None
+        try:
+            inizio = int(voce["inizio"])
+            fine = int(voce["fine"])
+            datetime.datetime.strptime(str(inizio), "%Y%m%d")
+            datetime.datetime.strptime(str(fine), "%Y%m%d")
+        except (KeyError, TypeError, ValueError):
+            return None
+        return {"inizio": inizio, "fine": fine} if inizio <= fine else None
+
+    corrente = valido(attuale)
+    pdf = valido(dichiarato)
+    uguale = lambda a, b: bool(a and b and a["inizio"] == b["inizio"] and a["fine"] == b["fine"])
+    if not corrente:
+        return pdf, False, ("pdf" if pdf else None), ("corrente" if pdf else "non-riconosciuta")
+    if pdf and pdf["inizio"] >= corrente["inizio"] and pdf["fine"] > corrente["fine"]:
+        return pdf, True, "pdf", "nuova"
+    if int(oggi.strftime("%Y%m%d")) <= corrente["fine"]:
+        stessa = uguale(pdf, corrente)
+        return corrente, False, ("pdf" if stessa else "json"), ("corrente" if stessa else ("precedente" if pdf else "non-riconosciuta"))
+    atteso = periodo_stagionale(oggi)
+    if atteso["fine"] > corrente["fine"]:
+        return atteso, not uguale(corrente, atteso), "calendario", ("precedente" if pdf else "non-riconosciuta")
+    return corrente, False, "json", ("precedente" if pdf else "non-riconosciuta")
+
+
+def aggiorna_periodo_sfm(periodo):
+    dati = leggi_periodi()
+    if int(dati.get("SFM", {}).get("inizio", 0)) == periodo["inizio"] and int(dati.get("SFM", {}).get("fine", 0)) == periodo["fine"]:
+        return False
+    dati["SFM"] = {"inizio": periodo["inizio"], "fine": periodo["fine"]}
+    with open(PERIODI_FILE, "w", encoding="utf-8", newline="\n") as file:
+        json.dump(dati, file, ensure_ascii=False, indent=2)
+        file.write("\n")
+    return True
 
 
 def normalizza(testo):
@@ -305,7 +392,17 @@ def estrai(pdf, fermate, minimo, capolinea, obbligatorie=(), codici="treni"):
         if any(normalizzate[i][1] <= normalizzate[i - 1][1] for i in range(1, len(normalizzate))):
             continue
         risultato[codice] = normalizzate
-    return risultato
+    # Lo stesso orario può comparire due volte nella tabella con codici
+    # diversi: per chi viaggia è la stessa corsa, quindi si tiene una volta.
+    visti = set()
+    puliti = {}
+    for codice in sorted(risultato):
+        firma = tuple(risultato[codice])
+        if firma in visti:
+            continue
+        visti.add(firma)
+        puliti[codice] = risultato[codice]
+    return puliti
 
 
 def polilinea(punti):
@@ -348,12 +445,44 @@ def forma_dritta(sequenza, coordinate):
 
 
 def main():
+    # La validità si legge dai PDF SFMBO in copertina: così l'import non si
+    # blocca se SFMBO pubblica l'edizione nuova in ritardo e si aggiorna da
+    # solo quando i PDF cambiano stagione.
+    oggi = datetime.date.today()
+    attuale = leggi_periodi().get("SFM")
+    dichiarate = []
+    for chiave in PDF:
+        nome_pdf, url = PDF[chiave]
+        percorso = scarica_pdf(nome_pdf, url)
+        documento = pymupdf.open(percorso)
+        copertina = documento[0].get_text() if len(documento) else ""
+        documento.close()
+        dichiarate.append(estrai_validita(copertina))
+    riconosciute = [voce for voce in dichiarate if voce]
+    dichiarato = None
+    if riconosciute and len(riconosciute) == len(dichiarate) and all(voce == riconosciute[0] for voce in riconosciute):
+        dichiarato = riconosciute[0]
+    periodo, aggiornato, origine, edizione = scegli_periodo(attuale, dichiarato, oggi)
+    if not periodo:
+        sys.exit("Errore: nessun periodo SFM valido in scripts/periodi-validita.json.")
+    SERVIZIO = [127, int(periodo["inizio"]), int(periodo["fine"])]
+    if aggiornato:
+        aggiorna_periodo_sfm(periodo)
+        print("  validità PDF    " + str(SERVIZIO[1]) + "–" + str(SERVIZIO[2]) + " (aggiornato scripts/periodi-validita.json)")
+    elif edizione == "precedente":
+        print("  validità PDF    " + str(dichiarato["inizio"]) + "–" + str(dichiarato["fine"]) +
+              " (edizione precedente): uso " + str(SERVIZIO[1]) + "–" + str(SERVIZIO[2]) + " di scripts/periodi-validita.json")
+    elif edizione == "corrente":
+        print("  validità PDF    " + str(SERVIZIO[1]) + "–" + str(SERVIZIO[2]) + " (coerente)")
+    else:
+        print("  validità PDF    non riconosciuta: uso " + str(SERVIZIO[1]) + "–" + str(SERVIZIO[2]) +
+              " di scripts/periodi-validita.json")
     fine = datetime.datetime.strptime(str(SERVIZIO[2]), "%Y%m%d").date()
-    giorni = (fine - datetime.date.today()).days
+    giorni = (fine - oggi).days
     if giorni < 0:
-        sys.exit("Errore: gli orari SFM di scripts/periodi-validita.json sono scaduti il " +
-                 fine.isoformat() + ". Aggiorna il periodo e i PDF SFMBO prima di importare.")
-    if giorni <= 14:
+        print("ATTENZIONE: gli orari SFM sono scaduti il " + fine.isoformat() +
+              ": le corse restano nel dataset ma l'app non le mostra finché non arriva un'edizione valida.")
+    elif giorni <= 14:
         print("ATTENZIONE: gli orari SFM scadono tra " + str(giorni) + " giorni (" + fine.isoformat() + ").")
 
     with open(FILE_ORARI, encoding="utf-8") as file:
@@ -366,8 +495,17 @@ def main():
         linee_file = json.load(file)
     linee_file.setdefault("linee", {})
 
+    def fermate_della_corsa(corsa):
+        fermate_corsa = [orari["fermate"][corsa[2]]]
+        indice = corsa[2]
+        for k in range(4, len(corsa), 2):
+            indice += corsa[k]
+            fermate_corsa.append(orari["fermate"][indice])
+        return fermate_corsa
+
     nomi = {linea["nome"] for linea in LINEE}
     vecchie = {i for i, linea in enumerate(orari["linee"]) if linea and linea[0] in nomi}
+    indici_s1a = {i for i, linea in enumerate(orari["linee"]) if linea and linea[0] == "S1A"}
 
     # Il GTFS nazionale aveva già alcune corse Bologna–Porretta sotto REG/RV:
     # ora la fonte ufficiale è il PDF SFMBO. Si tolgono quei doppioni, così il
@@ -379,18 +517,25 @@ def main():
         nome_linea = orari["linee"][corsa[0]][0] if corsa[0] < len(orari["linee"]) else ""
         if nome_linea not in ("REG", "RV"):
             continue
-        fermate_corsa = [orari["fermate"][corsa[2]]]
-        indice = corsa[2]
-        for k in range(4, len(corsa), 2):
-            indice += corsa[k]
-            fermate_corsa.append(orari["fermate"][indice])
+        fermate_corsa = fermate_della_corsa(corsa)
         if "TRN037" in fermate_corsa and "TRN001" in fermate_corsa:
             sostituite.add(i)
 
-    if vecchie or sostituite:
-        # Riesecuzione: toglie le corse SFM già importate e i doppioni S1 del
-        # GTFS nazionale, lasciando intatto tutto il resto (bus, S2A, MEX).
-        tenute = [i for i in range(len(orari["corse"])) if i not in sostituite and orari["corse"][i][0] not in vecchie]
+    # Le corse S1A Bologna–Porretta arrivano da scripts/aggiungi-s1.js (parser
+    # del PDF S1 completo): qui si tiene quella linea e si rifà solo il ramo
+    # Pianoro, tolto prima di riaggiungerlo.
+    ramo_pianoro = {
+        i for i, corsa in enumerate(orari["corse"])
+        if corsa[0] in indici_s1a and "TRN037" not in fermate_della_corsa(corsa)
+    }
+    da_togliere = sostituite | ramo_pianoro | {
+        i for i, corsa in enumerate(orari["corse"]) if corsa[0] in vecchie
+    }
+
+    if da_togliere:
+        # Riesecuzione: toglie le corse SFM già importate, il solo ramo Pianoro
+        # di S1A e i doppioni S1 del GTFS nazionale, lasciando intatto il resto.
+        tenute = [i for i in range(len(orari["corse"])) if i not in da_togliere]
         orari["corse"] = [orari["corse"][i] for i in tenute]
         tracciati["corse"] = [tracciati["corse"][i] for i in tenute]
 
@@ -426,10 +571,15 @@ def main():
             return False
         if len(identificativi) < 2:
             return False
-        if nome_linea not in nuove_linee:
-            nuove_linee.append(nome_linea)
-            conteggi[nome_linea] = 0
-        indice_linea = len(orari["linee"]) + nuove_linee.index(nome_linea)
+        indice_linea = next(
+            (i for i, linea in enumerate(orari["linee"]) if linea and linea[0] == nome_linea),
+            None,
+        )
+        if indice_linea is None:
+            if nome_linea not in nuove_linee:
+                nuove_linee.append(nome_linea)
+                conteggi[nome_linea] = 0
+            indice_linea = len(orari["linee"]) + nuove_linee.index(nome_linea)
         chiave = tuple(identificativi)
         if chiave not in forme_per_sequenza:
             forma, posizioni = forma_dritta(identificativi, coordinate)
@@ -446,7 +596,7 @@ def main():
                 (tempi[i] - tempi[i - 1]) * 60,
             ])
         nuove_corse.append(corsa)
-        conteggi[nome_linea] += 1
+        conteggi[nome_linea] = conteggi.get(nome_linea, 0) + 1
         return True
 
     for configurazione in LINEE:
@@ -497,6 +647,7 @@ def main():
             if len(ramo) < 2:
                 continue
             aggiungi_corsa("S1A", 2, ramo, [t for _, t in ramo])
+        print("  S1A (ramo Pianoro): " + str(conteggi.get("S1A", 0)) + " corse")
 
     # Le linee S2B sono bus sostitutivi: restano tipo 3, non vengono presentate
     # come treni. Le altre sono tipo 2.
@@ -521,8 +672,12 @@ def main():
 
     # Indice fermata -> linee, per la ricerca e la scheda della fermata.
     per_fermata = {identificativo: set(elenco) for identificativo, elenco in linee_file.get("linee", {}).items()}
-    for corsa in nuove_corse:
-        nome_linea = orari["linee"][corsa[0]][0]
+    nomi_aggiornati = set(nuove_linee) | {"S1A"}
+    nomi_linea_per_indice = {i: linea[0] for i, linea in enumerate(orari["linee"]) if linea}
+    for corsa in orari["corse"]:
+        nome_linea = nomi_linea_per_indice.get(corsa[0])
+        if nome_linea not in nomi_aggiornati:
+            continue
         indice = corsa[2]
         per_fermata.setdefault(orari["fermate"][indice], set()).add(nome_linea)
         for k in range(4, len(corsa), 2):

@@ -30,6 +30,7 @@ const zlib = require('zlib');
 const { spawnSync } = require('child_process');
 const periodiValidita = require('./periodi-validita');
 const { estraiValiditaPdf } = require('./scadenze');
+const { dataOggi, scegliPeriodo } = require('./freschezza');
 
 const RADICE = path.join(__dirname, '..');
 const FILE_ORARI = path.join(RADICE, 'data', 'orari.json');
@@ -45,9 +46,8 @@ const indiceTesto = ARGS.indexOf('--testo');
 const PDF = indicePdf >= 0 && ARGS[indicePdf + 1] ? ARGS[indicePdf + 1] : PDF_PREDEFINITO;
 const TESTO = indiceTesto >= 0 && ARGS[indiceTesto + 1] ? ARGS[indiceTesto + 1] : null;
 
-const VALIDITA = periodiValidita.periodi.S1;
 const MASCHERA_TUTTI_I_GIORNI = 127;
-const LINEA = 'REG';
+const LINEA = 'S1A';
 
 // Stazioni della S1 tra Bologna e Porretta, nell'ordine di andata.
 const STAZIONI = [
@@ -341,14 +341,23 @@ function polilinea(punti) {
 function main() {
   const testo = estraiTesto();
   const dichiarata = estraiValiditaPdf(testo);
-  if (!dichiarata) {
-    console.log('  validità PDF    non riconosciuta: confronto con periodi-validita.json saltato');
-  } else if (dichiarata.inizio !== VALIDITA.inizio || dichiarata.fine !== VALIDITA.fine) {
-    errore('il PDF dichiara la validità ' + dichiarata.inizio + '–' + dichiarata.fine +
-      ', ma scripts/periodi-validita.json dice ' + VALIDITA.inizio + '–' + VALIDITA.fine +
-      ': aggiorna il periodo prima di importare (e le fasce stagionali se sono cambiate).');
+  // Il periodo del PDF non blocca più l'import: se il PDF è più nuovo si
+  // aggiorna scripts/periodi-validita.json, se è ancora la stagione prima si
+  // usa il periodo salvato (o quello del calendario se è scaduto).
+  const scelta = scegliPeriodo(periodiValidita.carica().S1, dichiarata, dataOggi());
+  if (!scelta.periodo) errore('periodo S1 non disponibile: controlla scripts/periodi-validita.json.');
+  const VALIDITA = scelta.periodo;
+  if (scelta.aggiornato) {
+    periodiValidita.aggiorna('S1', VALIDITA);
+    console.log('  validità PDF    ' + VALIDITA.inizio + '–' + VALIDITA.fine + ' (aggiornato scripts/periodi-validita.json)');
+  } else if (scelta.edizione === 'precedente') {
+    console.log('  validità PDF    ' + dichiarata.inizio + '–' + dichiarata.fine +
+      ' (edizione precedente): uso ' + VALIDITA.inizio + '–' + VALIDITA.fine + ' di scripts/periodi-validita.json');
+  } else if (scelta.edizione === 'corrente') {
+    console.log('  validità PDF    ' + VALIDITA.inizio + '–' + VALIDITA.fine + ' (coerente)');
   } else {
-    console.log('  validità PDF    ' + dichiarata.inizio + '–' + dichiarata.fine + ' (coerente)');
+    console.log('  validità PDF    non riconosciuta: uso ' + VALIDITA.inizio + '–' + VALIDITA.fine +
+      ' di scripts/periodi-validita.json');
   }
 
   const { corse, lette, scartate } = estraiCorse(testo);

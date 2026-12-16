@@ -1016,7 +1016,12 @@
   }
   function metaFermata(f) {
     // Palina e zona restano nel dettaglio: in ricerca bastano le linee.
-    return lineaDi(f).slice(0, 4).join(' · ');
+    // Gli easter egg (servizi speciali) non compaiono nelle righe delle
+    // fermate: restano visibili solo nella scheda della singola fermata.
+    return lineaDi(f)
+      .filter((nome) => !servizioSpecialePerNome(nome))
+      .slice(0, 4)
+      .join(' · ');
   }
 
   function eIndirizzo(luogo) {

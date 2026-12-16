@@ -2,8 +2,9 @@
  * Un solo foglio per privacy, termini, cookie e note legali: le pagine devono
  * restare leggibili anche senza JavaScript e senza rete oltre il file stesso.
  */
-:root{--rosso:#C1121F;--testo:#1A1A1A;--testo-2:#6B6B6B;--bordo:#E6E6E6;--carta:#fff;
-  --r-s:8px;--r-m:12px;--r-l:16px;--r-xl:24px;--r-pill:999px;--r-cerchio:50%}
+/* Stessi token shadcn/ui di index.html: superficie, testo, bordi e raggi 6/8/10/14. */
+:root{--rosso:#C1121F;--testo:#09090B;--testo-2:#71717A;--bordo:#E4E4E7;--carta:#fff;
+  --r-s:6px;--r-m:8px;--r-l:10px;--r-xl:14px;--r-pill:999px;--r-cerchio:50%}
 *{box-sizing:border-box}
 body{margin:0;background:var(--carta);color:var(--testo);
   font:16px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}

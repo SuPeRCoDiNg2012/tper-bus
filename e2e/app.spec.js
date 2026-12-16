@@ -1443,9 +1443,12 @@ test('la Santa Express porta al Polo Nord solo il 25 dicembre a mezzanotte', asy
   // Si trova anche cercando «Natale», senza sapere il nome della linea.
   await page.goto('/');
   await chiudiOnboarding(page);
+  // Nelle righe delle fermate l'easter egg non compare: solo nel dettaglio.
+  await expect(page.locator('#home-pannello .voce-meta', { hasText: 'SANTA EXPRESS' })).toHaveCount(0);
   await page.locator('#barra-percorso').click();
   await page.locator('#cerca-input').fill('babbo natale');
   await expect(page.locator('#overlay-lista .voce[data-linea="SANTA EXPRESS"]')).toBeVisible();
+  await expect(page.locator('#overlay-lista .voce[data-voce] .voce-meta', { hasText: 'SANTA EXPRESS' })).toHaveCount(0);
 });
 
 test('la Santa Express non compare fuori dal periodo di Natale', async ({ page }) => {

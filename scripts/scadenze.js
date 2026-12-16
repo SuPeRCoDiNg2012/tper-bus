@@ -230,6 +230,40 @@ function formattaPeriodo(periodo) {
   return inizio + ' – ' + fine;
 }
 
+/**
+ * Confronta la validità dichiarata da un PDF con il periodo salvato.
+ * Restituisce null se coincidono, altrimenti un controllo {livello, messaggio}.
+ * Quando il PDF è ancora l'edizione precedente (per esempio SFMBO pubblica
+ * l'edizione invernale in ritardo) e il periodo salvato copre già oggi, è un
+ * avviso: le corse usano comunque il periodo del JSON e la pipeline prosegue.
+ * Un PDF più recente del JSON resta un errore: va aggiornato il periodo.
+ */
+function esitoValiditaPdf(dichiarata, periodo, tolleraPrecedente) {
+  if (!dichiarata) {
+    return {
+      livello: 'avviso',
+      messaggio: 'validità non riconosciuta nel PDF: confronto con periodi-validita.json saltato'
+    };
+  }
+  if (dichiarata.inizio === periodo.inizio && dichiarata.fine === periodo.fine) return null;
+  const precedente = dichiarata.inizio <= periodo.inizio && dichiarata.fine < periodo.fine;
+  if (precedente && tolleraPrecedente) {
+    return {
+      livello: 'avviso',
+      promemoria: true,
+      messaggio: 'il PDF dichiara ' + formattaPeriodo(dichiarata) +
+        ' (edizione precedente), ma scripts/periodi-validita.json dice ' + formattaPeriodo(periodo) +
+        ': in attesa del PDF aggiornato; le corse usano il periodo del JSON'
+    };
+  }
+  return {
+    livello: 'errore',
+    messaggio: 'il PDF dichiara ' + formattaPeriodo(dichiarata) +
+      ', ma scripts/periodi-validita.json dice ' + formattaPeriodo(periodo) +
+      ': aggiorna il periodo e le fasce stagionali in aggiungi-treni-locali.js / aggiungi-s1.js'
+  };
+}
+
 /* ------------------------------------------------------------------ *
  * Raccolta e valutazione
  * ------------------------------------------------------------------ */
@@ -244,7 +278,8 @@ function raccogliScadenze(opzioni) {
   const scelte = opzioni || {};
   const cartella = scelte.cartella || TMP;
   const oggi = scelte.oggi || dataOggi();
-  const periodi = scelte.periodi || periodiValidita.periodi;
+  // Rilegge il file: gli import possono aver appena aggiornato il periodo.
+  const periodi = scelte.periodi || periodiValidita.carica();
   const avvisoGiorni = Number.isFinite(Number(scelte.avvisoGiorni))
     ? Number(scelte.avvisoGiorni)
     : AVVISO_PREDEFINITO;
@@ -282,32 +317,17 @@ function raccogliScadenze(opzioni) {
   });
 
   [
-    ['PDF S2A', 'S2A', 'treni-locali.pdf', 'pdf-s2a'],
-    ['PDF S1', 'S1', 'treni-s1.pdf', 'pdf-s1']
-  ].forEach(([fonte, chiave, nomeFile, chiaveStato]) => {
+    ['PDF S2A', 'S2A', 'treni-locali.pdf', 'pdf-s2a', false],
+    ['PDF S1', 'S1', 'treni-s1.pdf', 'pdf-s1', true]
+  ].forEach(([fonte, chiave, nomeFile, chiaveStato, tolleraPrecedente]) => {
     const periodo = periodi[chiave];
     fonti.push({ fonte: fonte, fine: periodo.fine, chiave: chiaveStato });
     if (!controllaPdf) return;
     const percorso = path.join(cartella, nomeFile);
     if (!fs.existsSync(percorso)) return;
     const dichiarata = estraiValiditaPdf(testoPdf(percorso));
-    if (!dichiarata) {
-      controlli.push({
-        fonte: fonte,
-        livello: 'avviso',
-        messaggio: 'validità non riconosciuta nel PDF: confronto con periodi-validita.json saltato'
-      });
-      return;
-    }
-    if (dichiarata.inizio !== periodo.inizio || dichiarata.fine !== periodo.fine) {
-      controlli.push({
-        fonte: fonte,
-        livello: 'errore',
-        messaggio: 'il PDF dichiara ' + formattaPeriodo(dichiarata) +
-          ', ma scripts/periodi-validita.json dice ' + formattaPeriodo(periodo) +
-          ': aggiorna il periodo e le fasce stagionali in aggiungi-treni-locali.js / aggiungi-s1.js'
-      });
-    }
+    const esito = esitoValiditaPdf(dichiarata, periodo, tolleraPrecedente);
+    if (esito) controlli.push({ fonte: fonte, ...esito });
   });
 
   fonti.push({ fonte: 'PDF SFMBO', fine: periodi.SFM.fine, chiave: 'sfm-pdf' });
@@ -417,7 +437,7 @@ function problemiPromemoria(risultato) {
     });
   });
   (risultato.controlli || [])
-    .filter((controllo) => controllo.livello === 'errore')
+    .filter((controllo) => controllo.livello === 'errore' || controllo.promemoria)
     .forEach((controllo) => elenco.push(controllo));
   return elenco;
 }
@@ -547,6 +567,7 @@ module.exports = {
   fineOrari,
   testoPdf,
   formattaPeriodo,
+  esitoValiditaPdf,
   raccogliScadenze,
   riepilogo,
   problemiDi,

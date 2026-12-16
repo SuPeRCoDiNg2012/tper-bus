@@ -1,39 +1,39 @@
 {
   "schema": 1,
-  "versione": "242a9d8d4a90be556e004120c1b260f0",
-  "data": "2026-11-27",
+  "versione": "b777c908d24f3209348b28ea705227f7",
+  "data": "2026-12-16",
   "file": {
     "fermate.json": {
-      "sha256": "86c617f4217b17fb62934dbf6401d509d2266be53789e2656121b6f0ea1275f7",
-      "byte": 2137121
+      "sha256": "12592b3941465272097ad91077c704c58901014af9f598b76f9764e7de78669e",
+      "byte": 2137094
     },
     "linee-per-fermata.json": {
-      "sha256": "cf6b6e79af5a45855101a4de96ab441d944a49a5f620987edc429436ccfa5a3a",
-      "byte": 493671
+      "sha256": "85eb7d786b7651d9a79ca32f9a8a7bea7f2c3e67121aa3573adc870f0a90a81a",
+      "byte": 493637
     },
     "linee-colori.json": {
-      "sha256": "cbfcff6b0aa87787e96edb0c33e965f4d64820f1c0893c5b9333c6daaa42e99f",
+      "sha256": "7e620f06a620d267770525c005afa8270cf29bca0868afb109e1a8b6b05225cb",
       "byte": 6547
     },
     "orari.json": {
-      "sha256": "4ab5e68ee06d5acd5657a3bc7f6b77e05455a6443bc045fda07088a730f112d3",
-      "byte": 6284195
+      "sha256": "c93abfbddcf16b534d572d25f712440d9bc059dd62671dca9f2156a1e81875c5",
+      "byte": 6088722
     },
     "orari.json.gz": {
-      "sha256": "1f67fa4ce0c7698ec6e833c199c6782faff77d8542c0be517fcfa914767bd5d2",
-      "byte": 296548
+      "sha256": "959b70a6f9ba1e5a6b688215d07ebca78fd9f6f3215f8f1daf30040b795d33a6",
+      "byte": 285964
     },
     "tracciati.json": {
-      "sha256": "54cdda9e945d42c93df2ba22dafcce0cbd063c99406c864c96f558ae678a7788",
-      "byte": 2105121
+      "sha256": "b5ca318d4949e316941b2bb47375b6a335d06d56d2bee361d54c0da7a8fb406d",
+      "byte": 1989686
     },
     "tracciati.json.gz": {
-      "sha256": "20016b051b8c9ae242d241756cb90133ee85b319307610b1df48fc5f3d779ef8",
-      "byte": 432070
+      "sha256": "fb5345089d14f7c82097420c47ac768e5ea3c10fee7c103ad4533c4b7d161d51",
+      "byte": 418045
     },
     "treni-corse.json": {
-      "sha256": "76ce5d90e6f4ccfe7715e71f054f9849ae1c0e259fb1a22c6a54f7290afe3656",
-      "byte": 562687
+      "sha256": "a9c8a9cbc4d54e8295bd74417e03b8efcbacf5123a8e232f7e802a27c15ce7df",
+      "byte": 306606
     },
     "treni-rt.json": {
       "sha256": "15400985b9b1bd9cc3430a8adbca132113ec775ee0d8ef0cd74cc731f49e6a06",
@@ -44,8 +44,8 @@
       "byte": 118476
     },
     "avvisi.json": {
-      "sha256": "6aec46e4270d57b11c86d0d94bb58f53cd1683eb8cfe02818f5d69fb59bf901a",
-      "byte": 1355
+      "sha256": "ac5ab88eeb61d1fc79b1ce494e3003cbcda84d2bb10199b4bdc4bbdbe9cbf220",
+      "byte": 161
     },
     "accessibilita.json": {
       "sha256": "6ac7c1e5908b9e9138b8803db9f860a3094dc9159b39787afa780b42e26a0472",
@@ -60,18 +60,18 @@
     "fermate": 9713,
     "fermateConLinee": 9055,
     "linee": 248,
-    "corse": 32458,
-    "servizi": 520,
-    "forme": 1721,
-    "avvisi": 1,
+    "corse": 31543,
+    "servizi": 470,
+    "forme": 1712,
+    "avvisi": 0,
     "accessibilita": 0,
     "vie": 1881,
     "indirizzi": 77619
   },
   "avvisi": {
-    "versione": "6aec46e4270d57b1",
-    "aggiornato": "2026-12-04",
-    "conteggi": 1
+    "versione": "ac5ab88eeb61d1fc",
+    "aggiornato": "2026-12-16",
+    "conteggi": 0
   },
   "accessibilita": {
     "versione": "6ac7c1e5908b9e91",

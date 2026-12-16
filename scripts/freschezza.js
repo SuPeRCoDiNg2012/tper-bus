@@ -93,6 +93,101 @@ function valutaScadenza(fine, oggi, giorniAvviso) {
   return { fine: fineISO, giorni: giorni, livello: 'ok' };
 }
 
+/* ------------------------------------------------------------------ *
+ * Periodi stagionali degli orari ferroviari
+ * ------------------------------------------------------------------ */
+
+/** Seconda domenica del mese (1-12) come numero YYYYMMDD. */
+function secondaDomenica(anno, mese) {
+  const primo = new Date(Date.UTC(anno, mese - 1, 1));
+  const giorno = 1 + ((7 - primo.getUTCDay()) % 7) + 7;
+  return Number(String(anno) + String(mese).padStart(2, '0') + String(giorno).padStart(2, '0'));
+}
+
+function giornoPrima(numero) {
+  const iso = isoDaNumero(numero);
+  const data = new Date(Date.parse(iso + 'T00:00:00Z') - 86400000);
+  return Number(data.toISOString().slice(0, 10).replace(/-/g, ''));
+}
+
+/**
+ * Periodo degli orari ferroviari regionali che contiene `oggi`: dalla seconda
+ * domenica di giugno alla vigilia della seconda domenica di dicembre (estate)
+ * e dalla seconda domenica di dicembre alla vigilia di quella di giugno
+ * (inverno). È la regola dei cambi orario Trenitalia.
+ */
+function periodoStagionale(oggi) {
+  const numero = numeroDaData(oggi);
+  if (!numero) return null;
+  const anno = Math.floor(numero / 10000);
+  const giugno = secondaDomenica(anno, 6);
+  const dicembre = secondaDomenica(anno, 12);
+  if (numero >= dicembre) {
+    return { inizio: dicembre, fine: giornoPrima(secondaDomenica(anno + 1, 6)) };
+  }
+  if (numero >= giugno) return { inizio: giugno, fine: giornoPrima(dicembre) };
+  return { inizio: secondaDomenica(anno - 1, 12), fine: giornoPrima(giugno) };
+}
+
+/**
+ * Sceglie il periodo da usare per importare un PDF ferroviario:
+ *  - se il PDF dichiara un'edizione più recente di quella salvata, si adotta
+ *    il periodo del PDF (e `aggiornato` dice di riscriverlo nel JSON);
+ *  - se il periodo salvato copre ancora oggi, resta quello (anche quando il
+ *    PDF è ancora l'edizione precedente: le corse vengono riallineate al
+ *    periodo nuovo, così il cambio orario non blocca il resto dei dati);
+ *  - se il periodo salvato è scaduto e il PDF non porta un'edizione nuova, si
+ *    usa il periodo del calendario.
+ * `edizione` è `corrente`, `precedente` o `non-riconosciuta`.
+ */
+function scegliPeriodo(attuale, dichiarato, oggi) {
+  const valido = (voce) => {
+    if (!voce) return null;
+    const inizio = numeroDaData(voce.inizio);
+    const fine = numeroDaData(voce.fine);
+    return inizio && fine && inizio <= fine ? { inizio: inizio, fine: fine } : null;
+  };
+  const corrente = valido(attuale);
+  const pdf = valido(dichiarato);
+  const uguale = (a, b) => !!a && !!b && a.inizio === b.inizio && a.fine === b.fine;
+  if (!corrente) {
+    return {
+      periodo: pdf,
+      aggiornato: false,
+      origine: pdf ? 'pdf' : null,
+      edizione: pdf ? 'corrente' : 'non-riconosciuta'
+    };
+  }
+  if (pdf && pdf.inizio >= corrente.inizio && pdf.fine > corrente.fine) {
+    return { periodo: pdf, aggiornato: true, origine: 'pdf', edizione: 'nuova' };
+  }
+  const numero = numeroDaData(oggi) || numeroDaData(dataOggi());
+  if (numero <= corrente.fine) {
+    const stessa = uguale(pdf, corrente);
+    return {
+      periodo: corrente,
+      aggiornato: false,
+      origine: stessa ? 'pdf' : 'json',
+      edizione: stessa ? 'corrente' : (pdf ? 'precedente' : 'non-riconosciuta')
+    };
+  }
+  const atteso = periodoStagionale(oggi || dataOggi());
+  if (atteso && atteso.fine > corrente.fine) {
+    return {
+      periodo: atteso,
+      aggiornato: !uguale(corrente, atteso),
+      origine: 'calendario',
+      edizione: pdf ? 'precedente' : 'non-riconosciuta'
+    };
+  }
+  return {
+    periodo: corrente,
+    aggiornato: false,
+    origine: 'json',
+    edizione: pdf ? 'precedente' : 'non-riconosciuta'
+  };
+}
+
 module.exports = {
   dataOggi,
   giorniTra,
@@ -100,5 +195,8 @@ module.exports = {
   numeroDaData,
   isoDaNumero,
   valutaFreschezza,
-  valutaScadenza
+  valutaScadenza,
+  secondaDomenica,
+  periodoStagionale,
+  scegliPeriodo
 };
