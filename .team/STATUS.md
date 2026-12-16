@@ -72,3 +72,10 @@
 
 ## Aperto
 - (nessuno)
+
+- Migrazione pannelli dinamici a React + Vite + Tailwind v4 (16/12/2026, cache v504):
+  - Sorgenti in `src/pannelli/`: `ElencoAvvisi.jsx` (Notizie TPER e Deviazioni: ricerca, filtri mie linee/città, riepilogo, tenuti, scadute, tessere linea, ascolto, link), `AvvisiServizio.jsx`, `StatoApp.jsx`, `Interruzioni.jsx`; `main.jsx` ora riusa la radice React negli aggiornamenti senza rimontare e smonta solo alla riapertura.
+  - `app.js`: `apriElencoAvvisi` tiene lo stato e passa dati/callback al componente; `apriNotizie`/`apriDeviazioni` passano date e fonti strutturate; `apriAvvisi`, `apriDettagliStato` e `mostraInterruzioni` usano `apriPannelloReattivo` + `window.Pannelli`; rimossi HTML stringa e `schedaAvviso`/`tessereLinea` legacy.
+  - `tests/icone.test.js`: la stella degli avvisi tenuti è ora verificata in `src/pannelli/ElencoAvvisi.jsx` (lucide-react) invece che in `app.js`.
+  - `npm run build:ui` ok; `npm test` 518/518; e2e mirati: notizie/deviazioni/tenuti/badge 10/10 (desktop+telefono), inglese 2/2, interruzioni 2/2, smoke temporaneo Avvisi di servizio e Stato dell'app 2/2; `node --check app.js` ok; `npm run bump` v502 → v504.
+  - Restano legacy involucro di `index.html` (markup statico, CSS inline) e logica/moduli di `app.js`; nessun pannello informativo costruisce più HTML in `app.js`. Suite e2e completa non rieseguita; modifiche non committate.

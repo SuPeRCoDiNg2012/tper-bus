@@ -79,5 +79,7 @@ test('app.js non disegna icone SVG a mano', () => {
   const app = fs.readFileSync(path.join(radice, 'app.js'), 'utf8');
   assert.doesNotMatch(app, /<svg/i);
   assert.match(app, /Icone\.svg\('check', 22/);
-  assert.match(app, /Icone\.svg\('star', 18/);
+  // La stella degli avvisi tenuti ora è disegnata dal componente React.
+  const elenco = fs.readFileSync(path.join(radice, 'src', 'pannelli', 'ElencoAvvisi.jsx'), 'utf8');
+  assert.match(elenco, /<Star size=\{18\}/);
 });

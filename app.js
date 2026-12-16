@@ -2009,33 +2009,39 @@
     const elenco = avvisiRilevanti();
     const miei = contesto.tipo === 'home'
       ? new Set(avvisiMiei().map((voce) => voce.id)) : new Set();
-    let html = '';
+    const contenitore = apriPannelloReattivo('pannello-avvisi', 'Avvisi di servizio');
     if (avvisiStato.stato === 'errore' && !elenco.length) {
-      html = '<p class="box">Avvisi di servizio non disponibili: nessuna copia salvata e rete non raggiungibile. Riprova più tardi.</p>';
-    } else if (!elenco.length) {
-      html = '<p class="box">Nessun avviso attivo per ' +
-        (contesto.tipo === 'fermata' ? 'questa fermata' : (contesto.tipo === 'linea' ? 'questa linea' : 'oggi')) + '.</p>';
-    } else {
-      html = '<div class="avvisi-elenco">' + elenco.map((avviso) => {
-        const link = Avvisi.link(avviso);
-        return '<article class="avviso-dettaglio' + (avviso.gravita === 'alta' ? ' grave' : '') + '">' +
-          '<div class="avviso-dettaglio-testa"><h3>' + esc(avviso.titolo) + '</h3>' +
-          (miei.has(avviso.id)
-            ? '<span class="avviso-verifica avviso-per-te">Per te</span>' : '') +
-          (Avvisi.daVerificare(avviso)
-            ? '<span class="avviso-verifica">da verificare</span>' : '') + '</div>' +
-          (avviso.testo ? '<p>' + esc(avviso.testo) + '</p>' : '') +
-          (avviso.linee.length ? '<p class="avviso-linee">Linee: <b>' + esc(avviso.linee.join(' · ')) + '</b></p>' : '') +
-          (avviso.fermate.length ? '<p class="avviso-linee">Fermate: <b>' + esc(avviso.fermate.join(' · ')) + '</b></p>' : '') +
-          '<p class="avviso-meta">' + esc(Avvisi.etichettaValidita(avviso)) +
-          ' · fonte ' + esc(avviso.fonte) +
-          (avviso.aggiornato ? ' · aggiornato ' + esc(dataEstesa(avviso.aggiornato)) : '') + '</p>' +
-          (avviso.nota ? '<p class="avviso-nota">' + esc(avviso.nota) + '</p>' : '') +
-          (link ? '<a class="avviso-link" href="' + esc(link) + '" target="_blank" rel="noopener noreferrer">Apri la notizia TPER</a>' : '') +
-          '</article>';
-      }).join('') + '</div>';
+      window.Pannelli.avvisiServizio(contenitore, { errore: true, elenco: [] });
+      return;
     }
-    apriPannello('pannello-avvisi', 'Avvisi di servizio', html);
+    if (!elenco.length) {
+      const dove = contesto.tipo === 'fermata' ? 'questa fermata' : (contesto.tipo === 'linea' ? 'questa linea' : 'oggi');
+      window.Pannelli.avvisiServizio(contenitore, {
+        errore: false,
+        vuoto: 'Nessun avviso attivo per ' + dove + '.',
+        elenco: []
+      });
+      return;
+    }
+    const voci = elenco.map((avviso) => {
+      const linee = Array.isArray(avviso.linee) ? avviso.linee : [];
+      const fermate = Array.isArray(avviso.fermate) ? avviso.fermate : [];
+      return {
+        id: avviso.id,
+        grave: avviso.gravita === 'alta',
+        titolo: avviso.titolo || '',
+        testo: avviso.testo || '',
+        linee: linee,
+        fermate: fermate,
+        perTe: miei.has(avviso.id),
+        daVerificare: !!Avvisi.daVerificare(avviso),
+        meta: Avvisi.etichettaValidita(avviso) + ' · fonte ' + avviso.fonte +
+          (avviso.aggiornato ? ' · aggiornato ' + dataEstesa(avviso.aggiornato) : ''),
+        nota: avviso.nota || '',
+        link: Avvisi.link(avviso) || ''
+      };
+    });
+    window.Pannelli.avvisiServizio(contenitore, { errore: false, elenco: voci });
   }
 
   function programmaAggiornamentoMezzanotte() {
@@ -2381,24 +2387,23 @@
   function apriDettagliStato() {
     const parti = [];
     if (statoRiga.mappa) {
-      parti.push('<p class="stato-dettaglio">La mappa non si carica. Fermate, orari e percorsi restano negli elenchi.</p>');
+      parti.push('La mappa non si carica. Fermate, orari e percorsi restano negli elenchi.');
     }
     if (statoRiga.servizi) {
-      parti.push('<p class="stato-dettaglio">' + esc(statoRiga.servizi) + '</p>');
+      parti.push(statoRiga.servizi);
     }
     if (!parti.length) return;
-    const pannello = apriPannello('pannello-avvisi-stato', 'Stato dell\'app',
-      '<div class="stato-dettagli">' + parti.join('') + '</div>');
-    if (!StatoServizi || !registroServizi) return;
-    const azione = document.createElement('button');
-    azione.type = 'button';
-    azione.className = 'btn btn-tenue';
-    azione.textContent = 'Controlla i servizi';
-    azione.addEventListener('click', () => {
-      pannello.hidden = true;
-      apriStatoServizio();
+    const contenitore = apriPannelloReattivo('pannello-avvisi-stato', 'Stato dell\'app');
+    const mostraAzione = !!(StatoServizi && registroServizi);
+    window.Pannelli.statoApp(contenitore, {
+      parti: parti,
+      mostraAzione: mostraAzione,
+      onControlla: () => {
+        const pannello = contenitore.closest('.impostazioni');
+        if (pannello) pannello.hidden = true;
+        apriStatoServizio();
+      }
     });
-    pannello.querySelector('.stato-dettagli').appendChild(azione);
   }
 
   function mostraAvvisoMappa() {
@@ -7768,33 +7773,26 @@
 
   function mostraInterruzioni() {
     const elenco = interruzioniAttive();
-    let html;
-    if (!elenco.length) {
-      html = '<p class="box">Nessuna interruzione verificata e attiva oggi. Gli avvisi non verificati restano separati.</p>';
-    } else {
-      html = '<p class="nota-piccola">Solo avvisi verificati con gravità alta e una parola di interruzione nel testo: non sono tutte le notizie TPER.</p><div class="interruzioni-elenco">' +
-        elenco.map((voce) => {
-          const linee = (voce.linee || []).length
-            ? '<p class="interruzione-linee">Linee: ' + esc(voce.linee.join(' · ')) + '</p>' : '';
-          const fermate = (voce.fermate || []).map((id) => {
-            const fermata = fermataPerId(id);
-            return fermata ? '<button type="button" class="chip-pref" data-interruzione-fermata="' + esc(id) + '">' + esc(nomeBreve(fermata.nome)) + '</button>' : '';
-          }).join(' ');
-          const alt = (voce.linee || []).length
-            ? '<button type="button" class="btn btn-primario" data-interruzione-alternativa="' + esc(voce.linee[0]) + '">Cerca alternativa senza ' + esc(voce.linee[0]) + '</button>'
-            : '';
-          return '<article class="interruzione">' +
-            '<h3>' + esc(voce.titolo) + '</h3>' +
-            (voce.testo ? '<p>' + esc(voce.testo) + '</p>' : '') + linee +
-            (fermate ? '<p class="interruzione-fermate">Fermate: ' + fermate + '</p>' : '') +
-            '<p class="interruzione-meta">' + esc(voce.fonte || 'Fonte non indicata') +
-            (voce.aggiornato ? ' · ' + esc(dataEstesa(voce.aggiornato)) : '') + '</p>' +
-            '<div class="interruzione-azioni">' + alt +
-            (voce.fonteUrl ? '<a class="btn btn-tenue" href="' + esc(voce.fonteUrl) + '" target="_blank" rel="noopener noreferrer">Fonte</a>' : '') +
-            '</div></article>';
-        }).join('') + '</div>';
-    }
-    apriPannello('pannello-interruzioni', 'Interruzioni sulla mappa', html);
+    const voci = elenco.map((voce, indice) => {
+      const linee = Array.isArray(voce.linee) ? voce.linee : [];
+      const fermate = (voce.fermate || []).map((id) => {
+        const fermata = fermataPerId(id);
+        return fermata ? { id: id, nome: nomeBreve(fermata.nome) } : null;
+      }).filter(Boolean);
+      return {
+        chiave: voce.id || ('interruzione-' + indice),
+        titolo: voce.titolo || '',
+        testo: voce.testo || '',
+        linee: linee,
+        fermate: fermate,
+        meta: (voce.fonte || 'Fonte non indicata') +
+          (voce.aggiornato ? ' · ' + dataEstesa(voce.aggiornato) : ''),
+        lineaAlternativa: linee.length ? linee[0] : '',
+        fonteUrl: voce.fonteUrl || ''
+      };
+    });
+    const contenitore = apriPannelloReattivo('pannello-interruzioni', 'Interruzioni sulla mappa');
+    window.Pannelli.interruzioni(contenitore, { elenco: voci });
     disegnaInterruzioni(elenco, true);
   }
 
@@ -8821,14 +8819,14 @@
       .slice(0, AVVISI_MASSIME);
   }
 
-  // Una scheda avviso nello stile TPER: barra gialla in alto, triangolo,
-  // titolo, testo, tessere delle linee col colore ufficiale e tipo di mezzo.
-  function tessereLinea(testo) {
-    if (typeof LineeTesto === 'undefined') return '';
+  // Dati di una scheda avviso nello stile TPER: le tessere delle linee col
+  // colore ufficiale e il tipo di mezzo. Il disegno è nel componente React.
+  function tessereLineaDati(testo) {
+    if (typeof LineeTesto === 'undefined') return [];
     const nomi = LineeTesto.linee(testo);
-    if (!nomi.length) return '';
+    if (!nomi.length) return [];
     const hex = /^#[0-9a-f]{3,8}$/i;
-    return '<div class="avviso-linee">' + nomi.map((nome) => {
+    return nomi.map((nome) => {
       const colore = coloreLinea(nome);
       const sfondo = colore && hex.test(colore[0]) ? colore[0] : '';
       // Il colore del testo GTFS non è sempre leggibile: su un verde chiaro
@@ -8838,11 +8836,8 @@
           ? Utilita.testoSuColore(sfondo, colore[1] || '#FFFFFF')
           : ((colore && hex.test(colore[1] || '')) ? colore[1] : '#FFFFFF'))
         : '#FFFFFF';
-      const stile = sfondo ? ' style="background:' + sfondo + ';color:' + inchiostro + '"' : '';
-      // La tessera è un tasto: un tocco apre gli orari della linea.
-      return '<button type="button" class="avviso-linea" data-linea="' + esc(nome) +
-        '" aria-label="Apri la linea ' + esc(nome) + '"' + stile + '>' + esc(nome) + '</button>';
-    }).join('') + '</div>';
+      return { nome: nome, sfondo: sfondo, inchiostro: inchiostro };
+    });
   }
 
   // Le linee che contano per questa persona: quelle evitate, quelle delle
@@ -8933,93 +8928,44 @@
     window.speechSynthesis.speak(frase);
   }
 
-  function schedaAvviso(voce, meta, href, scaduta, tenuta) {
+  function schedaAvvisoDati(voce, cfg, scaduta, tenuta) {
     const testo = voce.testoUnito || ((voce.titolo || '') + ' ' + (voce.sommario || ''));
-    const linee = tessereLinea(testo);
-    const chiave = chiaveAvviso(voce);
-    const titolo = href
-      ? '<a class="avviso-titolo" href="' + esc(href) + '" target="_blank" rel="noopener noreferrer">' + esc(voce.titolo) + '</a>'
-      : '<span class="avviso-titolo">' + esc(voce.titolo) + '</span>';
-    return '<li class="avviso-card' + (scaduta ? ' avviso-scaduta' : '') + '">' +
-      '<div class="avviso-testa">' +
-      Icone.svg('triangle-alert', 22, 'avviso-ico') +
-      titolo +
-      (href ? Icone.svg('chevron-right', 18, 'avviso-freccia') : '') +
-      '</div>' +
-      (voce.sommario ? '<p class="avviso-testo">' + esc(voce.sommario) + '</p>' : '') +
-      linee +
-      '<div class="avviso-piede">' +
-      '<span class="avviso-meta">' + (meta || '') + '</span>' +
-      '<span class="avviso-azioni">' +
-      '<button type="button" class="avviso-azione" data-ascolta="' + esc(chiave) + '" aria-label="Ascolta questa voce">' +
-      Icone.svg('volume-2', 18) + '</button>' +
-      '<button type="button" class="avviso-azione avviso-tieni" data-tieni="' + esc(chiave) + '" aria-pressed="' + (tenuta ? 'true' : 'false') +
-      '" aria-label="' + (tenuta ? 'Togli dai tenuti' : 'Tieni questa') + '">' +
-      Icone.svg('star', 18, '', { fill: tenuta ? 'currentColor' : 'none' }) + '</button>' +
-      (scaduta ? '<span class="avviso-tipo avviso-tipo-scaduta">Scaduta</span>' :
-        (linee ? '<span class="avviso-tipo">Bus</span>' : '')) +
-      '</span>' +
-      '</div>' +
-      '</li>';
+    const meta = cfg.meta(voce) || {};
+    return {
+      chiave: chiaveAvviso(voce),
+      titolo: voce.titolo || '',
+      href: cfg.href(voce) || '',
+      sommario: voce.sommario || '',
+      meta: { iso: meta.iso || '', testo: meta.testo || '', fonte: meta.fonte || '' },
+      linee: tessereLineaDati(testo),
+      scaduta: !!scaduta,
+      tenuta: !!tenuta
+    };
   }
 
   // Motore comune dei due pannelli: filtri, tenuti, scadute, tessere e voce.
+  // Lo stato resta qui; disegno e interazioni sono nel componente React.
   function apriElencoAvvisi(cfg) {
     badgeSospeso = true;
-    const pannello = apriPannello(cfg.id, cfg.titolo,
-      '<div class="avvisi-filtri" id="' + cfg.id + '-filtri"></div>' +
-      '<p class="menu-nota-notifiche" id="' + cfg.id + '-stato" aria-live="polite">' + esc(cfg.testoCarico) + '</p>' +
-      '<ul class="notizie-elenco avvisi-elenco" id="' + cfg.id + '-elenco"></ul>' +
-      '<p class="menu-nota-notifiche">Pubblicate da TPER. Restano salvate sul telefono per leggerle anche senza rete.</p>');
-    const statoEl = pannello.querySelector('#' + cfg.id + '-stato');
-    const elenco = pannello.querySelector('#' + cfg.id + '-elenco');
-    const filtri = pannello.querySelector('#' + cfg.id + '-filtri');
-    if (!statoEl || !elenco) return;
-    const stato = { mie: statoMieLinee() && lineeMie().length > 0, citta: '', cerca: '' };
+    const contenitore = apriPannelloReattivo(cfg.id, cfg.titolo);
+    const pannello = contenitore.closest('.impostazioni');
+    const stato = {
+      mie: statoMieLinee() && lineeMie().length > 0,
+      citta: '',
+      cerca: '',
+      cercaTesto: ''
+    };
     let dati = null;
     let nota = '';
     let letta = 0;
+    let caricamento = false;
+    let errore = false;
     let perChiave = {};
-    const riepilogo = document.createElement('p');
-    riepilogo.className = 'avvisi-riepilogo';
-    riepilogo.setAttribute('aria-live', 'polite');
-    riepilogo.hidden = true;
-    if (elenco.parentNode) elenco.parentNode.insertBefore(riepilogo, elenco);
+    let focusTieni = '';
 
-    const disegnaFiltri = () => {
+    const calcola = () => {
       const mie = lineeMie();
-      const citta = [['', 'Tutte le città'], ['bologna', 'Bologna'], ['ferrara', 'Ferrara']];
-      filtri.innerHTML =
-        '<input type="search" class="avvisi-cerca" id="' + cfg.id + '-cerca" ' +
-        'placeholder="Cerca via, linea o quartiere" aria-label="Cerca nelle voci" value="' + esc(stato.cerca) + '">' +
-        '<div class="avvisi-scelte" role="group" aria-label="Filtri delle voci">' +
-        (mie.length ? '<button type="button" class="chip-avviso" data-mie="1" aria-pressed="' + (stato.mie ? 'true' : 'false') + '">Le mie linee (' + mie.length + ')</button>' : '') +
-        citta.map(([valore, testo]) =>
-          '<button type="button" class="chip-avviso" data-citta="' + valore + '" aria-pressed="' + (stato.citta === valore ? 'true' : 'false') + '">' + testo + '</button>'
-        ).join('') +
-        '</div>' +
-        (mie.length ? '' : '<p class="menu-nota-notifiche">Aggiungi un preferito, una linea da evitare o salva un viaggio per usare «Le mie linee».</p>');
-    };
-
-    const aggiornaScelte = () => {
-      filtri.querySelectorAll('[data-mie]').forEach((tasto) => {
-        tasto.setAttribute('aria-pressed', stato.mie ? 'true' : 'false');
-      });
-      filtri.querySelectorAll('[data-citta]').forEach((tasto) => {
-        tasto.setAttribute('aria-pressed', tasto.getAttribute('data-citta') === stato.citta ? 'true' : 'false');
-      });
-    };
-
-    const disegna = () => {
-      const voci = cfg.voci(dati);
-      const quando = dati ? cfg.quando(dati) : '';
-      const etaLettura = letta ? etaDato(letta) : '';
-      statoEl.innerHTML = (quando ? '<span class="avvisi-quando">' + esc(quando) + '</span>' : '') +
-        (nota ? ' <span class="avvisi-nota">' + esc(nota) + '</span>' : '') +
-        (etaLettura ? ' <span class="avvisi-lettura">letto ' + esc(etaLettura) + '</span>' : '') +
-        ' <button type="button" class="notizie-riprova" data-riprova-pannello' +
-        ' aria-label="Riprova ad aggiornare">Riprova</button>';
-      const mie = lineeMie();
+      const voci = dati ? cfg.voci(dati) : [];
       const oggi = oggiISO();
       const attive = [];
       const scadute = [];
@@ -9052,122 +8998,121 @@
       const tenute = tenuteDisponibili.filter(passa);
       tenute.forEach((voce) => { perChiave[chiaveAvviso(voce)] = voce; });
 
+      const righe = [];
+      tenute.forEach((voce) => righe.push(schedaAvvisoDati(voce, cfg, false, true)));
+      attive.forEach((voce) => righe.push(schedaAvvisoDati(voce, cfg, false, eTenuta(voce))));
+      scadute.forEach((voce) => righe.push(schedaAvvisoDati(voce, cfg, true, eTenuta(voce))));
+
       const filtriAttivi = stato.mie || stato.citta || stato.cerca;
       const totale = voci.length + tenuteDisponibili.length;
-      const visibili = attive.length + scadute.length + tenute.length;
-      if (filtriAttivi && visibili < totale) {
-        riepilogo.innerHTML = (visibili === 1 ? 'Resta 1 voce su ' : 'Restano ' + visibili + ' voci su ') +
-          totale + '. <button type="button" class="avvisi-mostra-tutte" data-tutte>Torna a tutte</button>';
-        riepilogo.hidden = false;
-      } else {
-        riepilogo.hidden = true;
-        riepilogo.innerHTML = '';
-      }
-      if (!attive.length && !scadute.length && !tenute.length) {
-        elenco.innerHTML = '<li class="notizia"><p class="notizia-testo">' +
-          (filtriAttivi ? 'Nessun risultato con questi filtri.' : cfg.vuoto) + '</p></li>';
-        return;
-      }
-      const html = tenute.map((voce) => schedaAvviso(voce, cfg.meta(voce), cfg.href(voce), false, true));
-      attive.forEach((voce) => {
-        html.push(schedaAvviso(voce, cfg.meta(voce), cfg.href(voce), false, eTenuta(voce)));
+      const visibili = righe.length;
+      const riepilogo = filtriAttivi && visibili < totale
+        ? ((visibili === 1 ? 'Resta 1 voce su ' : 'Restano ' + visibili + ' voci su ') + totale + '.')
+        : '';
+      const vuoto = righe.length
+        ? ''
+        : (filtriAttivi ? 'Nessun risultato con questi filtri.' : cfg.vuoto);
+      return { mie: mie, righe: righe, riepilogo: riepilogo, vuoto: vuoto };
+    };
+
+    const disegna = () => {
+      const calcolato = calcola();
+      const quando = dati ? cfg.quando(dati) : '';
+      const etaLettura = letta ? etaDato(letta) : '';
+      window.Pannelli.elencoAvvisi(contenitore, {
+        id: cfg.id,
+        filtri: {
+          mieCount: calcolato.mie.length,
+          mie: stato.mie,
+          citta: stato.citta,
+          cercaTesto: stato.cercaTesto
+        },
+        stato: {
+          caricamento: caricamento,
+          errore: errore && !dati,
+          quando: quando || '',
+          nota: nota || '',
+          lettura: etaLettura || '',
+          testoCarico: cfg.testoCarico,
+          testoErrore: cfg.testoErrore
+        },
+        righe: calcolato.righe,
+        riepilogo: calcolato.riepilogo,
+        vuoto: calcolato.vuoto,
+        focusTieni: focusTieni,
+        onCerca: (valore) => {
+          stato.cercaTesto = valore;
+          stato.cerca = valore.trim().toLowerCase();
+          disegna();
+        },
+        onMie: () => {
+          stato.mie = !stato.mie;
+          scrivi(K_AVVISI_MIE, stato.mie ? '1' : '0');
+          disegna();
+        },
+        onCitta: (valore) => {
+          stato.citta = valore;
+          disegna();
+        },
+        onTutte: () => {
+          stato.mie = false;
+          stato.citta = '';
+          stato.cerca = '';
+          stato.cercaTesto = '';
+          scrivi(K_AVVISI_MIE, '0');
+          disegna();
+        },
+        onRiprova: () => carica(),
+        onTieni: (chiave) => {
+          const voce = perChiave[chiave];
+          if (!voce) return;
+          const oraTenuta = alternaAvvisoTenuto(voce, cfg.tipo);
+          mostraToast(oraTenuta ? 'Voce tenuta sul telefono' : 'Voce tolta dai tenuti');
+          focusTieni = chiave;
+          disegna();
+        },
+        onAscolta: (chiave) => {
+          const voce = perChiave[chiave];
+          if (voce) ascoltaTesto([voce.titolo, voce.sommario].filter(Boolean).join('. '));
+        },
+        onLinea: (nome) => {
+          if (pannello) pannello.hidden = true;
+          apriLinea(nome);
+        },
+        onFocusFatto: () => { focusTieni = ''; }
       });
-      scadute.forEach((voce) => {
-        html.push(schedaAvviso(voce, cfg.meta(voce), cfg.href(voce), true, eTenuta(voce)));
-      });
-      elenco.innerHTML = html.join('');
     };
 
     const segnaVistiOra = () => {
       if (dati) segnaVisti(cfg.visto, cfg.voci(dati));
     };
 
-    riepilogo.addEventListener('click', (evento) => {
-      if (!evento.target.closest('[data-tutte]')) return;
-      stato.mie = false;
-      stato.citta = '';
-      stato.cerca = '';
-      scrivi(K_AVVISI_MIE, '0');
-      disegnaFiltri();
-      disegna();
-    });
-
     const carica = () => {
-      statoEl.textContent = cfg.testoCarico;
+      caricamento = true;
+      errore = false;
+      disegna();
       cfg.carica((nuovi, testoNota) => {
         dati = nuovi;
         nota = testoNota || '';
         const salvato = cfg.leggiCache ? cfg.leggiCache() : null;
         letta = salvato && salvato.letto ? Number(salvato.letto) || 0 : 0;
+        caricamento = false;
+        errore = false;
         disegna();
         segnaVistiOra();
       }, () => {
         if (dati) {
           nota = 'non aggiornato ora';
+          caricamento = false;
+          errore = false;
           disegna();
           return;
         }
-        statoEl.innerHTML = cfg.testoErrore + ' ' +
-          '<button type="button" class="notizie-riprova" id="' + cfg.id + '-riprova">Riprova</button>';
-        const riprova = statoEl.querySelector('#' + cfg.id + '-riprova');
-        if (riprova) riprova.addEventListener('click', carica);
-        elenco.innerHTML = '';
+        caricamento = false;
+        errore = true;
+        disegna();
       });
     };
-
-    statoEl.addEventListener('click', (evento) => {
-      if (evento.target.closest('[data-riprova-pannello]')) carica();
-    });
-    disegnaFiltri();
-    filtri.addEventListener('input', (evento) => {
-      if (!evento.target.classList.contains('avvisi-cerca')) return;
-      stato.cerca = evento.target.value.trim().toLowerCase();
-      disegna();
-    });
-    filtri.addEventListener('click', (evento) => {
-      const mie = evento.target.closest('[data-mie]');
-      if (mie) {
-        stato.mie = !stato.mie;
-        scrivi(K_AVVISI_MIE, stato.mie ? '1' : '0');
-        aggiornaScelte();
-        disegna();
-        return;
-      }
-      const citta = evento.target.closest('[data-citta]');
-      if (citta) {
-        stato.citta = citta.getAttribute('data-citta');
-        aggiornaScelte();
-        disegna();
-      }
-    });
-
-    elenco.addEventListener('click', (evento) => {
-      const linea = evento.target.closest('[data-linea]');
-      if (linea) {
-        const nome = linea.getAttribute('data-linea');
-        pannello.hidden = true;
-        apriLinea(nome);
-        return;
-      }
-      const tieni = evento.target.closest('[data-tieni]');
-      if (tieni) {
-        const chiave = tieni.getAttribute('data-tieni');
-        const voce = perChiave[chiave];
-        if (!voce) return;
-        const oraTenuta = alternaAvvisoTenuto(voce, cfg.tipo);
-        mostraToast(oraTenuta ? 'Voce tenuta sul telefono' : 'Voce tolta dai tenuti');
-        disegna();
-        const nuovo = Array.prototype.find.call(elenco.querySelectorAll('[data-tieni]'),
-          (tasto) => tasto.getAttribute('data-tieni') === chiave);
-        if (nuovo) nuovo.focus();
-        return;
-      }
-      const ascolta = evento.target.closest('[data-ascolta]');
-      if (ascolta) {
-        const voce = perChiave[ascolta.getAttribute('data-ascolta')];
-        if (voce) ascoltaTesto([voce.titolo, voce.sommario].filter(Boolean).join('. '));
-      }
-    });
 
     // Aprire il pannello vuol dire «ho visto»: il pallino sparisce e si
     // ricordano le chiavi delle voci presenti.
@@ -9177,6 +9122,7 @@
     const salvato = cfg.leggiCache();
     if (salvato) {
       dati = salvato.dati;
+      letta = salvato.letto ? Number(salvato.letto) || 0 : 0;
       disegna();
       segnaVistiOra();
       if (Date.now() - Number(salvato.letto) < AVVISI_DURATA) return;
@@ -9227,11 +9173,11 @@
         const data = dati && notiziaData(dati.aggiornato);
         return data ? 'Aggiornate al ' + data : '';
       },
-      meta: (voce) => {
-        const data = notiziaData(voce.data);
-        return (data ? '<time datetime="' + esc(voce.data) + '">' + esc(data) + '</time>' : '') +
-          (voce.fonte ? '<span>·</span><span>' + esc(voce.fonte) + '</span>' : '');
-      },
+      meta: (voce) => ({
+        iso: voce.data || '',
+        testo: notiziaData(voce.data) || '',
+        fonte: voce.fonte || ''
+      }),
       href: (voce) => linkNotizia(voce.link),
       leggiCache: notizieSalvate,
       carica: (fatto, fallito) => scaricaFeedAvvisi({
@@ -9304,11 +9250,11 @@
         const quando = dati && Deviazioni.dataOra(dati.aggiornato);
         return quando ? 'Aggiornate al ' + quando : '';
       },
-      meta: (voce) => {
-        const data = Deviazioni.dataOra(voce.iso);
-        return (data ? '<time datetime="' + esc(voce.iso) + '">' + esc(data) + '</time>' : '') +
-          (voce.fonte ? '<span>·</span><span>' + esc(voce.fonte) + '</span>' : '');
-      },
+      meta: (voce) => ({
+        iso: voce.iso || '',
+        testo: Deviazioni.dataOra(voce.iso) || '',
+        fonte: voce.fonte || ''
+      }),
       href: (voce) => Deviazioni.link(voce.link),
       leggiCache: deviazioniSalvate,
       carica: (fatto, fallito) => scaricaFeedAvvisi({

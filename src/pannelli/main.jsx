@@ -4,18 +4,26 @@ import '../pannelli.css';
 import { StatoServizio } from './StatoServizio.jsx';
 import { Faq } from './Faq.jsx';
 import { Dati } from './Dati.jsx';
+import { ElencoAvvisi } from './ElencoAvvisi.jsx';
+import { AvvisiServizio } from './AvvisiServizio.jsx';
+import { StatoApp } from './StatoApp.jsx';
+import { Interruzioni } from './Interruzioni.jsx';
 
 const radici = new WeakMap();
 
+/* Se il contenitore ha già una radice si aggiorna la stessa: i pannelli che
+ * cambiano dati dopo il caricamento (elenchi, stato servizi) conservano filtri
+ * e stato dei componenti senza rimontarli. smonta() azzera tutto alla
+ * riapertura del pannello. */
 function monta(contenitore, elemento) {
-  const vecchia = radici.get(contenitore);
-  if (vecchia) {
-    vecchia.unmount();
-    contenitore.replaceChildren();
+  const radice = radici.get(contenitore);
+  if (radice) {
+    radice.render(elemento);
+    return;
   }
-  const radice = createRoot(contenitore);
-  radici.set(contenitore, radice);
-  radice.render(elemento);
+  const nuova = createRoot(contenitore);
+  radici.set(contenitore, nuova);
+  nuova.render(elemento);
 }
 
 function smonta(contenitore) {
@@ -38,5 +46,17 @@ window.Pannelli = {
   },
   dati(contenitore, dati) {
     monta(contenitore, <Dati {...(dati || {})} />);
+  },
+  elencoAvvisi(contenitore, dati) {
+    monta(contenitore, <ElencoAvvisi {...(dati || {})} />);
+  },
+  avvisiServizio(contenitore, dati) {
+    monta(contenitore, <AvvisiServizio {...(dati || {})} />);
+  },
+  statoApp(contenitore, dati) {
+    monta(contenitore, <StatoApp {...(dati || {})} />);
+  },
+  interruzioni(contenitore, dati) {
+    monta(contenitore, <Interruzioni {...(dati || {})} />);
   }
 };
