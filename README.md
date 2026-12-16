@@ -401,13 +401,13 @@ I test Node non richiedono browser né rete: usano i file in `data/` e un `fetch
 
 ## Changelog della pagina
 
-`changelog.html` non si scrive a mano: si rigenera dai commit del repository, un giorno per sezione e una voce per commit con la sigla che porta a GitHub.
+`changelog.html` non si scrive a mano: è una shell React che carica `ui/changelog.js` e `ui/changelog.css`, e i dati arrivano dai commit del repository, un giorno per sezione e una voce per commit con la sigla che porta a GitHub.
 
 ```bash
 npm run changelog      # oppure: node scripts/genera-changelog.js
 ```
 
-Lo script legge `git log` dalla cartella del progetto, quindi va lanciato dove c'è la storia git (non in un archivio scaricato senza `.git`). I messaggi troppo telegrafici si riscrivono nella mappa `sostituzioni` in testa a `scripts/genera-changelog.js`: chiave = oggetto esatto del commit, valore = testo mostrato; i commit non elencati compaiono con il loro oggetto originale. Se una chiave non corrisponde più a nessun commit lo script lo segnala senza fermarsi. Dopo la rigenerazione conviene `npm run bump` per la cache del service worker.
+Lo script legge `git log` dalla cartella del progetto, quindi va lanciato dove c'è la storia git (non in un archivio scaricato senza `.git`), scrive `src/changelog/dati.json` e ricostruisce il bundle `ui/changelog.*` con Vite. I messaggi troppo telegrafici si riscrivono nella mappa `sostituzioni` in testa a `scripts/genera-changelog.js`: chiave = oggetto esatto del commit, valore = testo mostrato; i commit non elencati compaiono con il loro oggetto originale. Se una chiave non corrisponde più a nessun commit lo script lo segnala senza fermarsi. Dopo la rigenerazione conviene `npm run bump` per la cache del service worker.
 
 ### `app.min.js`
 

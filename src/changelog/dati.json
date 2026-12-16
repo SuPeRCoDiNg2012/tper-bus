@@ -1,0 +1,1101 @@
+{
+  "totale": 245,
+  "intervallo": "22 novembre 2026 al 16 dicembre 2026",
+  "giorni": [
+    {
+      "titolo": "16 dicembre 2026",
+      "voci": [
+        {
+          "testo": "Migra la pagina admin a React, Vite e Tailwind",
+          "hash": "4246c67"
+        },
+        {
+          "testo": "Completa il restyle shadcn/ui su componenti e pagine rimaste fuori",
+          "hash": "3516527"
+        },
+        {
+          "testo": "Sblocca la pipeline treni e aggiorna i dati al 16/12/2026",
+          "hash": "c2b604b"
+        }
+      ]
+    },
+    {
+      "titolo": "15 dicembre 2026",
+      "voci": [
+        {
+          "testo": "feat: interfaccia fermata→orari con mini-card e passaggi cliccabili; traduzioni inglese; test e2e; cache v493",
+          "hash": "219f21b"
+        },
+        {
+          "testo": "Interfaccia e dati: home a 1/4 utile, avvisi nel percorso, stato dati e inglese",
+          "hash": "20e7334"
+        },
+        {
+          "testo": "Home: scheda ridotta a un quarto dello schermo",
+          "hash": "a41cc78"
+        },
+        {
+          "testo": "Interfaccia: icone Lucide, marker bus, traduzione inglese e scala dei raggi",
+          "hash": "e43adfc"
+        },
+        {
+          "testo": "Interfaccia: ritorno alle soluzioni, legenda orari compatta e filtri più grandi",
+          "hash": "afceb68"
+        },
+        {
+          "testo": "Home: ultime tratte, fermate vicine senza GPS e orari live dall'ultimo dato",
+          "hash": "8e17e5f"
+        },
+        {
+          "testo": "Home con recenti e fermate vicine, percorso compatto ed espanso al tocco",
+          "hash": "e3893a4"
+        },
+        {
+          "testo": "Interfaccia: menu semplice, pannello percorso in cima e solo la soluzione più veloce",
+          "hash": "2aff8af"
+        }
+      ]
+    },
+    {
+      "titolo": "14 dicembre 2026",
+      "voci": [
+        {
+          "testo": "Interfaccia: data e ora in finestra e palette dell’app",
+          "hash": "bc36b5b"
+        },
+        {
+          "testo": "Interfaccia: barra inferiore, modi e data/ora",
+          "hash": "437656a"
+        },
+        {
+          "testo": "S2A: periodo 2026/27 e nuova tabella orari",
+          "hash": "b46bf27"
+        },
+        {
+          "testo": "Interfaccia: ricerca e percorso in stile mappe",
+          "hash": "f6bc103"
+        },
+        {
+          "testo": "Piè di pagina: solo la data dei dati",
+          "hash": "eef8110"
+        },
+        {
+          "testo": "Percorso: via la curva, consigliata fissa e icone modi",
+          "hash": "848bc65"
+        },
+        {
+          "testo": "Corse cancellate: capolinea con nome e messaggio neutro",
+          "hash": "bb9ca88"
+        },
+        {
+          "testo": "Treni cancellati: proposta successiva e stato solo live",
+          "hash": "b0eec52"
+        },
+        {
+          "testo": "Percorso: stato di ogni corsa e proposta della successiva",
+          "hash": "23f7248"
+        },
+        {
+          "testo": "BusOne: varianti solo con un abbinamento sicuro",
+          "hash": "7586402"
+        },
+        {
+          "testo": "Varianti di linea negli orari e mappa più pulita",
+          "hash": "0de1133"
+        },
+        {
+          "testo": "Avvisi «Per te», bus su tutta la mappa, bici e ritorno in un tocco, interfaccia più minimale",
+          "hash": "593f86f"
+        },
+        {
+          "testo": "Aggiorna le notizie TPER (2026-12-14)",
+          "hash": "6b7bf2f"
+        }
+      ]
+    },
+    {
+      "titolo": "13 dicembre 2026",
+      "voci": [
+        {
+          "testo": "Una sola riga di stato sopra la mappa e scheletro del percorso con la griglia delle righe vere",
+          "hash": "26b886e"
+        },
+        {
+          "testo": "Elenco delle soluzioni come un tabellone: minuti grandi a sinistra, orari, mezzi e «Anche orario previsto», riepilogo più compatto e righe senza card.",
+          "hash": "568ee20"
+        },
+        {
+          "testo": "Semplificare le tab e la gerarchia delle schermate: una sola barra Percorso/Orari/Linee, azioni della fermata compatte, prossimo bus più in alto e meno righe vuote in linea e percorso.",
+          "hash": "786b90f"
+        },
+        {
+          "testo": "Applicare la scala tipografica 11/13/16/20/28 e le due ombre a tutte le schermate. Semplificare le dieci migliorie grafiche e correggere i viaggi salvati e la riga della dimensione del testo.",
+          "hash": "2f98202"
+        }
+      ]
+    },
+    {
+      "titolo": "12 dicembre 2026",
+      "voci": [
+        {
+          "testo": "Mostrare subito le fermate sulla mappa: rimossa la mappa calma che le nascondeva fino alla prima ricerca o al primo tocco",
+          "hash": "6d443e9"
+        }
+      ]
+    },
+    {
+      "titolo": "11 dicembre 2026",
+      "voci": [
+        {
+          "testo": "Implementare nove miglioramenti grafici Muovi Bologna: mappa calma, puntino blu, tre forme, badge unificati, testi 11px, avvisi unificati, comandi mappa gruppo, scheletri percorso, legenda zone",
+          "hash": "db3db30"
+        },
+        {
+          "testo": "Trasforma l'admin in un centro di controllo e semplifica la pagina.",
+          "hash": "303111b"
+        },
+        {
+          "testo": "Completa l'admin con statistiche, configurazione e storico notifiche, e aggiunge chip meteo e aggiornamento dati manuale.",
+          "hash": "c88f0ce"
+        }
+      ]
+    },
+    {
+      "titolo": "10 dicembre 2026",
+      "voci": [
+        {
+          "testo": "Implementa idee 1-4 e 6-10: filtro linee, badge nuovi, tessere button, scadenza, dedupe, ricerca filtri, stelle ascolta linea-testo cookie",
+          "hash": "6aa4e97"
+        },
+        {
+          "testo": "Notizie e deviazioni con le schede in stile TPER",
+          "hash": "53a7e0b"
+        },
+        {
+          "testo": "Porta notizie e deviazioni nel menu ad hamburger",
+          "hash": "056a05d"
+        },
+        {
+          "testo": "Aggiorna le notizie anche se la pipeline dei dati fallisce",
+          "hash": "4081f04"
+        },
+        {
+          "testo": "Ripristina la pipeline con Xpdf e aggiunge notizie e deviazioni",
+          "hash": "efbfb72"
+        },
+        {
+          "testo": "Corregge il pannello servizi: i percorsi a piedi ora controllano Valhalla, non più OSRM",
+          "hash": "0592d22"
+        },
+        {
+          "testo": "Scarica gli orari in sottofondo dopo il primo disegno, così la fermata è pronta al primo tocco",
+          "hash": "860fa63"
+        },
+        {
+          "testo": "Aggiunge la pagina admin: accesso con segreto, stato iscrizioni, servizi speciali e notifica a tutti",
+          "hash": "37987b3"
+        },
+        {
+          "testo": "Fix PIN fermata: la scheda si apre anche senza orari in memoria",
+          "hash": "5953308"
+        },
+        {
+          "testo": "Altri easter egg stagionali e annuali",
+          "hash": "3264a07"
+        },
+        {
+          "testo": "Motore servizi speciali, Valhalla pedonale e scorciatoia Casa",
+          "hash": "dcc52a4"
+        }
+      ]
+    },
+    {
+      "titolo": "9 dicembre 2026",
+      "voci": [
+        {
+          "testo": "Add Easter eggs for seasonal events: April Fools, Halloween, New Year",
+          "hash": "9a537b1"
+        },
+        {
+          "testo": "Implement roadmap quick wins: daily card time removed, serv. speciali.json, tests, UI fixes",
+          "hash": "5f41f88"
+        },
+        {
+          "testo": "Animazioni, card del viaggio di oggi e quick win della roadmap",
+          "hash": "579d018"
+        },
+        {
+          "testo": "La Santa Express si vede solo a dicembre",
+          "hash": "22938e8"
+        },
+        {
+          "testo": "Morbida le animazioni, aggiunge la vibrazione e la Santa Express",
+          "hash": "9f0ebb3"
+        },
+        {
+          "testo": "Ritocca tab fermata e stato nell'URL, con animazioni",
+          "hash": "89eb25d"
+        },
+        {
+          "testo": "Refactor tab fermata e pagina linea: pannelli, frecce orario e stato nell'URL",
+          "hash": "5b0fdcc"
+        }
+      ]
+    },
+    {
+      "titolo": "8 dicembre 2026",
+      "voci": [
+        {
+          "testo": "Fix ReferenceError: box is not defined — move box.innerHTML inside renderLinea()\\n\\nThe renderLinea() function's closing brace was placed before 'box.innerHTML = html;',\\ncausing 'box' (declared inside the function with const) to be referenced in\\nthe global scope where it doesn't exist. Moved the closing brace to after\\n'aggiornaBannerAvvisi()' so all DOM updates execute inside the function.\\n\\nCo-Authored-By: Codebuff <noreply@codebuff.com>",
+          "hash": "f40dca7"
+        },
+        {
+          "testo": "Fix Manifest: Enctype — add explicit enctype to share_target\\n\\nCo-Authored-By: Codebuff <noreply@codebuff.com>",
+          "hash": "2c16069"
+        },
+        {
+          "testo": "Fix renderLinea(): remove broken if (avvisiStato.dati) block from UI commit 8758eb5",
+          "hash": "41a15ca"
+        },
+        {
+          "testo": "Fix renderLinea(): remove broken if (avvisiStato.dati) block that broke minification and caused app hang",
+          "hash": "fb553cc"
+        },
+        {
+          "testo": "Modifiche UI: freccette navigazione orario linea e allineamento icone pedana",
+          "hash": "8758eb5"
+        },
+        {
+          "testo": "Allinea le schede fermata e linea al tabellone",
+          "hash": "d2d3a75"
+        },
+        {
+          "testo": "Aggiorna lo stato live solo dopo un invio riuscito",
+          "hash": "0641783"
+        },
+        {
+          "testo": "Raccoglie dieci migliorie al viaggio in un unico flusso",
+          "hash": "1924c30"
+        },
+        {
+          "testo": "Distingue un feed assente da una corsa sparita",
+          "hash": "90342e0"
+        },
+        {
+          "testo": "Non annuncia la salita quando il cambio è già perso",
+          "hash": "1d9a8e7"
+        },
+        {
+          "testo": "Propone alternative durante il viaggio e avvisi non sonori",
+          "hash": "48a1666"
+        },
+        {
+          "testo": "Rimuove il codice rimasto della vecchia scheda fermata",
+          "hash": "39546c9"
+        }
+      ]
+    },
+    {
+      "titolo": "5 dicembre 2026",
+      "voci": [
+        {
+          "testo": "Fissa il menu a sinistra e sposta il GPS sotto i controlli mappa",
+          "hash": "9b16da8"
+        },
+        {
+          "testo": "Mostra solo l'icona della pedana negli arrivi",
+          "hash": "2126730"
+        },
+        {
+          "testo": "Semplifica la scheda della fermata",
+          "hash": "b821cf2"
+        },
+        {
+          "testo": "Riapre la configurazione iniziale dalle Impostazioni",
+          "hash": "50a0797"
+        },
+        {
+          "testo": "Rifinisce l'interfaccia e rende la voce un'opzione facoltativa",
+          "hash": "19d72c6"
+        },
+        {
+          "testo": "Aggiunge il wizard di configurazione iniziale e rifinisce il percorso",
+          "hash": "b86daf7"
+        },
+        {
+          "testo": "Consolida barra, pannello percorso e accessibilità",
+          "hash": "0597077"
+        }
+      ]
+    },
+    {
+      "titolo": "4 dicembre 2026",
+      "voci": [
+        {
+          "testo": "Consolida dati offline, avvisi e controlli mappa",
+          "hash": "03b5c23"
+        }
+      ]
+    },
+    {
+      "titolo": "3 dicembre 2026",
+      "voci": [
+        {
+          "testo": "Passa la pipeline notturna a Node 24",
+          "hash": "176a921"
+        },
+        {
+          "testo": "Porta la CI su Node 24 ed esegue anche i test PWA",
+          "hash": "6eb0631"
+        },
+        {
+          "testo": "Versiona screenshot e trascrizione del progetto",
+          "hash": "82f53f6"
+        },
+        {
+          "testo": "Automatizza test e diagnostica della pipeline dati",
+          "hash": "a760e55"
+        },
+        {
+          "testo": "Versiona l'app Android per il Play Store",
+          "hash": "b7f69d9"
+        }
+      ]
+    },
+    {
+      "titolo": "2 dicembre 2026",
+      "voci": [
+        {
+          "testo": "Aggiorna i dati a mezzanotte e irrobustisce la pipeline",
+          "hash": "a13d499"
+        }
+      ]
+    },
+    {
+      "titolo": "1 dicembre 2026",
+      "voci": [
+        {
+          "testo": "Riserva il tetto delle guardie alle urgenze del viaggio",
+          "hash": "dd8f91c"
+        },
+        {
+          "testo": "Estende la guardia del percorso a tutte le gambe",
+          "hash": "f7ff8a9"
+        },
+        {
+          "testo": "Verifica forma e freschezza dei feed in tempo reale",
+          "hash": "7b9a695"
+        },
+        {
+          "testo": "Aggiunge un outbox con retry e backoff alle notifiche push",
+          "hash": "63cf81b"
+        },
+        {
+          "testo": "Riconosce le cancellazioni treno senza fermate da un indice statico",
+          "hash": "7b54b03"
+        }
+      ]
+    },
+    {
+      "titolo": "30 novembre 2026",
+      "voci": [
+        {
+          "testo": "Allinea i parser push alle strutture reali dei feed TPER e Trenitalia",
+          "hash": "79a73e4"
+        },
+        {
+          "testo": "Implementa la guardia del viaggio con avvisi push per uscita, cambio e cancellazione",
+          "hash": "743bdb4"
+        },
+        {
+          "testo": "Aggiunge diagnostica push, mappa offline verificata e stato unico dei servizi",
+          "hash": "69246e1"
+        },
+        {
+          "testo": "Corregge stato del percorso, ritorno da fermata e note mancanti",
+          "hash": "7a28d1c"
+        },
+        {
+          "testo": "Porta il biglietto al checkout ufficiale",
+          "hash": "aa0cd3b"
+        },
+        {
+          "testo": "Riduci l'interfaccia all'essenziale",
+          "hash": "a13a671"
+        },
+        {
+          "testo": "BusOne anche nella scheda percorso",
+          "hash": "c9a45fc"
+        },
+        {
+          "testo": "Rigenera la mappa delle linee BusOne dai routes.txt",
+          "hash": "ac6eb7c"
+        },
+        {
+          "testo": "Rafforza l'incrocio BusOne contro il GPS sbagliato",
+          "hash": "ba017e9"
+        },
+        {
+          "testo": "Arrivi e bus essenziali: linea, minuti e direzione",
+          "hash": "1f74bdf"
+        },
+        {
+          "testo": "Biglietto giusto e acquisto nel flusso",
+          "hash": "372a104"
+        }
+      ]
+    },
+    {
+      "titolo": "29 novembre 2026",
+      "voci": [
+        {
+          "testo": "Rigenera la pagina Changelog",
+          "hash": "f77a961"
+        },
+        {
+          "testo": "Mostra il tempo reale del people mover MEX",
+          "hash": "6a6ecbc"
+        },
+        {
+          "testo": "Rigenera la pagina Changelog",
+          "hash": "ebdacf1"
+        },
+        {
+          "testo": "Cerca le ferrovie anche per REG e RV",
+          "hash": "8a4840f"
+        },
+        {
+          "testo": "Rigenera la pagina Changelog",
+          "hash": "e00c2b9"
+        },
+        {
+          "testo": "Chiama i treni REG o RV, non con la sigla SFM",
+          "hash": "27dc83e"
+        },
+        {
+          "testo": "Aggiorna changelog e pagina dei commit",
+          "hash": "ced3838"
+        },
+        {
+          "testo": "Nasconde le altre fermate quando ne apri una",
+          "hash": "d6010ce"
+        },
+        {
+          "testo": "Rimette sulla mappa i bus in arrivo",
+          "hash": "06bfb07"
+        },
+        {
+          "testo": "Svuota la scheda fermata dai pannelli accessori",
+          "hash": "62fc00c"
+        },
+        {
+          "testo": "Toglie il groviglio di linee dalla mappa della fermata",
+          "hash": "7b8bf93"
+        },
+        {
+          "testo": "Allinea i tempi della fermata e toglie le sezioni fragili",
+          "hash": "652174e"
+        },
+        {
+          "testo": "Semplifica la scheda della fermata",
+          "hash": "7e688d7"
+        },
+        {
+          "testo": "Rende azionabile e leggibile la mappa della fermata",
+          "hash": "1ac5446"
+        },
+        {
+          "testo": "Toglie il doppio calcolo della corsia",
+          "hash": "8558721"
+        },
+        {
+          "testo": "Rende la mappa della fermata leggibile e utilizzabile",
+          "hash": "6ebd56c"
+        },
+        {
+          "testo": "Attacca le corsie della fermata con uno scostamento in pixel",
+          "hash": "c95be56"
+        },
+        {
+          "testo": "Ancora la corsia alla fermata anche per i rami",
+          "hash": "a1a6f8f"
+        },
+        {
+          "testo": "Allinea l'elenco della fermata alle linee presenti in mappa",
+          "hash": "e23ab8f"
+        },
+        {
+          "testo": "Tiene tutte le forme della linea sulla stessa corsia",
+          "hash": "af4fe3c"
+        },
+        {
+          "testo": "Rimette i bus in mappa e li disegna con icona e tag",
+          "hash": "5e8be46"
+        },
+        {
+          "testo": "Una riga sola per linea sulla mappa della fermata",
+          "hash": "32ff326"
+        },
+        {
+          "testo": "Affianca le linee della fermata e scopre la mappa anche sul telefono",
+          "hash": "5ae3e3f"
+        },
+        {
+          "testo": "Il criterio combinato sceglie il percorso e gli avvisi seguono il ritardo",
+          "hash": "08ed0af"
+        }
+      ]
+    },
+    {
+      "titolo": "28 novembre 2026",
+      "voci": [
+        {
+          "testo": "Registra lo storico dei ritardi e stimalo quando HelloBus non risponde",
+          "hash": "d1a35b8"
+        },
+        {
+          "testo": "Semplifica il collegamento del motore e qualifica l'affidabilità con i treni",
+          "hash": "1972611"
+        },
+        {
+          "testo": "Disegna sulla mappa tutte le linee che servono la fermata aperta",
+          "hash": "375bcf8"
+        },
+        {
+          "testo": "Ridisegna il dettaglio quando arrivano i ritardi live",
+          "hash": "168e0c5"
+        },
+        {
+          "testo": "Affidabilità del viaggio solo quando HelloBus copre tutte le corse bus",
+          "hash": "e45ea79"
+        },
+        {
+          "testo": "Mostra sulla mappa i bus in arrivo alla fermata aperta",
+          "hash": "24c4f5f"
+        },
+        {
+          "testo": "Cambi a rischio e affidabilità visibili nel percorso",
+          "hash": "1a31e3e"
+        },
+        {
+          "testo": "Motore dell'intelligenza: ritardi, cambi a rischio, affidabilità, contesto e scelta dei suggerimenti",
+          "hash": "acd9a26"
+        },
+        {
+          "testo": "I tuoi dati: elenco delle chiavi locali, export e cancellazione; ricerca nelle FAQ",
+          "hash": "6b07649"
+        },
+        {
+          "testo": "Impostazioni accessibili: tre dimensioni del testo, alto contrasto, caratteri leggibili, modalità semplice, stato del servizio, FAQ e 112",
+          "hash": "2e56a94"
+        },
+        {
+          "testo": "Propone il push dopo la terza apertura della stessa fermata",
+          "hash": "5d8a5b3"
+        },
+        {
+          "testo": "Sposta la regola dei dati vecchi nei fogli di stile veri",
+          "hash": "b78af51"
+        },
+        {
+          "testo": "Minifica app.js e dichiara l'app non ufficiale",
+          "hash": "5564cdf"
+        },
+        {
+          "testo": "Sistema le quote del Worker push e completa le notifiche",
+          "hash": "28390be"
+        },
+        {
+          "testo": "Manda col push anche le notifiche dei bus in arrivo",
+          "hash": "3ecb272"
+        },
+        {
+          "testo": "Corregge l'origine autorizzata del Worker push",
+          "hash": "b2f4260"
+        },
+        {
+          "testo": "Accende le notifiche push puntando al Worker deployato",
+          "hash": "2287f1f"
+        },
+        {
+          "testo": "Inserisce la chiave VAPID pubblica del Worker push",
+          "hash": "393969e"
+        },
+        {
+          "testo": "Aggiunge npm run changelog per rigenerare la pagina dai commit",
+          "hash": "1062ef1"
+        },
+        {
+          "testo": "Aggiunge il changelog nell'app, ricavato dai commit",
+          "hash": "34ec951"
+        },
+        {
+          "testo": "Raccoglie tutte le impostazioni dietro un tasto unico nel menu",
+          "hash": "e2bf95b"
+        },
+        {
+          "testo": "Aggiunge promemoria feriale, ricerca a voce, mappa offline e preferiti personali",
+          "hash": "e263f42"
+        },
+        {
+          "testo": "Traduce in inglese anche le pagine legali",
+          "hash": "918fcea"
+        }
+      ]
+    },
+    {
+      "titolo": "27 novembre 2026",
+      "voci": [
+        {
+          "testo": "Aggiunge backup dei dati e testo grande",
+          "hash": "8d1e01f"
+        },
+        {
+          "testo": "Apre una issue GitHub già compilata da fermata e corsa",
+          "hash": "a5bcd34"
+        },
+        {
+          "testo": "Aggiunge push, mappa scura, ultima corsa, inglese e test end-to-end",
+          "hash": "c92a798"
+        },
+        {
+          "testo": "Anima icone e schermate in stile animate-ui",
+          "hash": "5683539"
+        },
+        {
+          "testo": "Riduce le scritte dell'interfaccia",
+          "hash": "2095628"
+        },
+        {
+          "testo": "Adatta la finestra di unione alla frequenza della linea",
+          "hash": "6d45dbc"
+        },
+        {
+          "testo": "Unisce la corsa reale e la sua programmata negli arrivi",
+          "hash": "423e79c"
+        },
+        {
+          "testo": "Aggiunge tema scuro, palina, avvisi intelligenti e confronto abbonamento",
+          "hash": "f1203bd"
+        },
+        {
+          "testo": "Rimuove la notifica di prova dal menu",
+          "hash": "744abb6"
+        },
+        {
+          "testo": "Chiarisce nel menu che le notifiche non sono push ad app chiusa",
+          "hash": "da842a0"
+        },
+        {
+          "testo": "Aggiunge una notifica di prova nella voce Notifiche",
+          "hash": "d902642"
+        },
+        {
+          "testo": "Aggiunge le notifiche locali per le corse",
+          "hash": "b8cd108"
+        },
+        {
+          "testo": "Aggiunge le linee ferroviarie SFM di Bologna",
+          "hash": "112cf1f"
+        },
+        {
+          "testo": "Integra il people mover Marconi Express",
+          "hash": "ee2d88e"
+        },
+        {
+          "testo": "Mantiene il nome delle stazioni negli elenchi",
+          "hash": "27eb7c5"
+        },
+        {
+          "testo": "Rende più robusto l'aggiornamento notturno delle fermate",
+          "hash": "2c04124"
+        },
+        {
+          "testo": "Nuovo marchio e icone animate",
+          "hash": "60967a1"
+        },
+        {
+          "testo": "Pulisce le vecchie preferenze dei criteri all'avvio",
+          "hash": "fa296ac"
+        },
+        {
+          "testo": "Zone a cerchi concentrici, senza buchi tra le aree urbane",
+          "hash": "2ed080f"
+        },
+        {
+          "testo": "Ottimizza la ricerca di luoghi e indirizzi",
+          "hash": "625b3fa"
+        },
+        {
+          "testo": "Aggiunge gli orari S1 Bologna–Porretta",
+          "hash": "161e30d"
+        }
+      ]
+    },
+    {
+      "titolo": "26 novembre 2026",
+      "voci": [
+        {
+          "testo": "Lascia all'algoritmo la scelta del percorso migliore",
+          "hash": "6423604"
+        },
+        {
+          "testo": "Corregge il cambio direzione delle linee",
+          "hash": "ce9ff6e"
+        },
+        {
+          "testo": "Mostra solo il nome della fermata, con il comune nell'indirizzo",
+          "hash": "6683263"
+        },
+        {
+          "testo": "Ricalcola il viaggio dal punto in cui si è",
+          "hash": "179bb29"
+        },
+        {
+          "testo": "Mostra il capolinea anche per i bus live in anticipo",
+          "hash": "5078efe"
+        },
+        {
+          "testo": "Aggiunge ritorno, viaggi salvati e condivisione dei luoghi",
+          "hash": "e8cb75f"
+        },
+        {
+          "testo": "Apre la linea toccando una corsa negli orari",
+          "hash": "93a1d12"
+        },
+        {
+          "testo": "Rimuove la segnalazione dei controllori",
+          "hash": "d99f872"
+        },
+        {
+          "testo": "Durate oltre l'ora in formato leggibile",
+          "hash": "5b89b80"
+        },
+        {
+          "testo": "Mostra il percorso quando la posizione arriva dopo lo shortcut",
+          "hash": "997f6ef"
+        },
+        {
+          "testo": "Flusso di percorso coerente tra menu, home, linea e orari",
+          "hash": "1715dcb"
+        },
+        {
+          "testo": "Home con la posizione come partenza e pin più morbidi",
+          "hash": "8dfbb12"
+        },
+        {
+          "testo": "Tracciato nel colore della linea e direzione a tendina",
+          "hash": "be4979d"
+        },
+        {
+          "testo": "Indietro vero, tracciato pronto e avviso azzerato",
+          "hash": "1b668dd"
+        },
+        {
+          "testo": "Linee, ultima corsa e avviso di discesa",
+          "hash": "f8aaeb9"
+        },
+        {
+          "testo": "Zone tariffarie: aree locali, numeri e pillola della zona",
+          "hash": "5b2050a"
+        },
+        {
+          "testo": "Via il CSS della vecchia sezione orari e filtro fuori dalla cache",
+          "hash": "16c5bad"
+        },
+        {
+          "testo": "Filtro dell'elenco fermata sulla linea base",
+          "hash": "7f6d67a"
+        },
+        {
+          "testo": "Pacchetto legale: privacy, termini, cookie e note legali",
+          "hash": "cf84b80"
+        },
+        {
+          "testo": "Un solo tasto in alto: freccia o hamburger",
+          "hash": "caa3c36"
+        },
+        {
+          "testo": "Impostazioni tecniche dietro la parola «admin»",
+          "hash": "44c65b4"
+        },
+        {
+          "testo": "Aggiorna la versione della cache per le zone",
+          "hash": "8235c57"
+        },
+        {
+          "testo": "Mappa: aree delle zone tariffarie, toccabili",
+          "hash": "bd95efb"
+        },
+        {
+          "testo": "Elenco fermata: tutte le corse della giornata, righe compatte",
+          "hash": "13655b1"
+        },
+        {
+          "testo": "Linee sulla mappa in stile metropolitana",
+          "hash": "71e5692"
+        },
+        {
+          "testo": "Unisce gli arrivi live e programmati in un solo elenco con i minuti",
+          "hash": "da37762"
+        },
+        {
+          "testo": "Corregge il buffer bus-bus nel changelog (documentazione)",
+          "hash": "6c7416c"
+        },
+        {
+          "testo": "Privacy, cancellazione dati e service worker più robusto",
+          "hash": "075b249"
+        },
+        {
+          "testo": "Aggiunge FUNZIONI.md, l'indice completo delle funzioni (documentazione interna)",
+          "hash": "223087b"
+        }
+      ]
+    },
+    {
+      "titolo": "25 novembre 2026",
+      "voci": [
+        {
+          "testo": "Segnala il controllore a bordo e mostralo agli altri dispositivi",
+          "hash": "fe60a35"
+        },
+        {
+          "testo": "Pesa i tratti a piedi in base al meteo",
+          "hash": "89048d6"
+        },
+        {
+          "testo": "Permette di escludere una linea dai percorsi",
+          "hash": "b198100"
+        },
+        {
+          "testo": "Mostra i ritardi live di tutte le tappe del percorso",
+          "hash": "25646a9"
+        },
+        {
+          "testo": "Aggiunge margine di arrivo, note sui piedi stimati e buffer treno",
+          "hash": "6f54954"
+        },
+        {
+          "testo": "Rigenera con uno script la trascrizione del progetto (documentazione interna)",
+          "hash": "4cfafb6"
+        },
+        {
+          "testo": "Riduce l'interfaccia all'essenziale",
+          "hash": "0169a97"
+        },
+        {
+          "testo": "Evita che etichette e icone si accavallino nei pulsanti",
+          "hash": "05b6610"
+        },
+        {
+          "testo": "Uniforma pin e mappa e rinnova la grafica",
+          "hash": "0643fb5"
+        },
+        {
+          "testo": "Attribuzione e comandi mappa agganciati al bordo del pannello",
+          "hash": "fe69b76"
+        },
+        {
+          "testo": "Avviso locale sul prossimo bus della fermata preferita",
+          "hash": "3d61a9b"
+        },
+        {
+          "testo": "Preferiti casa e lavoro: due scorciatoie che restano sul dispositivo",
+          "hash": "c4536ff"
+        },
+        {
+          "testo": "Service worker: niente file mescolati tra due versioni",
+          "hash": "11b194c"
+        },
+        {
+          "testo": "Dettagli: figura intera per i tratti a piedi e attribuzione leggibile",
+          "hash": "9dfbc12"
+        },
+        {
+          "testo": "Dati GTFS 20261123: forma scartata quando una fermata resta fuori linea",
+          "hash": "83d482f"
+        },
+        {
+          "testo": "Lista di ricerca: nome senza comune ripetuto e icona di scelta",
+          "hash": "3ad07b7"
+        },
+        {
+          "testo": "Rifinisce l'interfaccia: gerarchia del pannello, orario di arrivo, aree di tocco",
+          "hash": "bbc8a9b"
+        },
+        {
+          "testo": "Linee sulla mappa colorate e affiancate",
+          "hash": "eddc325"
+        },
+        {
+          "testo": "Fermate sulla mappa più grandi e più facili da toccare",
+          "hash": "4cfb936"
+        },
+        {
+          "testo": "Guida la navigazione passo per passo, come un navigatore",
+          "hash": "fa8ae79"
+        },
+        {
+          "testo": "Rifinisce interfaccia e mette in coda le richieste a piedi",
+          "hash": "9419c8e"
+        },
+        {
+          "testo": "Automatizza l'aggiornamento dei dati con un workflow notturno",
+          "hash": "eaf2f67"
+        },
+        {
+          "testo": "Riallinea il tasto indietro alla storia vera dopo un popstate",
+          "hash": "e6faa86"
+        },
+        {
+          "testo": "Completa il paragrafo C della relazione: prestazioni, PWA, accessibilità e primo avvio (documentazione interna)",
+          "hash": "8f46333"
+        },
+        {
+          "testo": "Rifinisce l'interfaccia: mappa comandabile, timeline live e ricerca più chiara",
+          "hash": "72e2329"
+        },
+        {
+          "testo": "Cerca le corse in una finestra continua e scarta le proposte impossibili",
+          "hash": "cb1ec71"
+        },
+        {
+          "testo": "Filtro per linea negli orari della giornata",
+          "hash": "7aec8a6"
+        },
+        {
+          "testo": "Fermate con pin rosso, nascoste quando c'è un percorso",
+          "hash": "da2dc75"
+        },
+        {
+          "testo": "Ricorda l'abbonamento urbano nel localStorage",
+          "hash": "876acc6"
+        },
+        {
+          "testo": "Tornare al menu principale azzera la navigazione",
+          "hash": "9d97b29"
+        }
+      ]
+    },
+    {
+      "titolo": "24 novembre 2026",
+      "voci": [
+        {
+          "testo": "Fermate sulla mappa e orari dell'intera giornata",
+          "hash": "acb9b1c"
+        },
+        {
+          "testo": "Due criteri di percorso: veloce e ottimizzato",
+          "hash": "fb2fc5a"
+        },
+        {
+          "testo": "Navigazione a tre stati al posto delle tab",
+          "hash": "0e34f57"
+        },
+        {
+          "testo": "Un solo comando per l'abbonamento e pannello più ordinato su mobile",
+          "hash": "29a4b28"
+        },
+        {
+          "testo": "Toglie i badge a piedi dalla riga chiusa delle opzioni",
+          "hash": "a09b618"
+        },
+        {
+          "testo": "Meno testo e meno controlli doppi nell'interfaccia",
+          "hash": "7bdbc02"
+        },
+        {
+          "testo": "Soglia dei minuti a piedi scelta dall'utente",
+          "hash": "3d4922f"
+        },
+        {
+          "testo": "Treni rossi con etichetta REG/RV e prezzo a km",
+          "hash": "b276261"
+        },
+        {
+          "testo": "Mette il prezzo in cima e riordina la scheda viaggio",
+          "hash": "bd76077"
+        },
+        {
+          "testo": "Avvisa quando la posizione è bloccata dal browser",
+          "hash": "a2e9151"
+        },
+        {
+          "testo": "Corregge i difetti trovati nel giro di test dell'app",
+          "hash": "e55b71f"
+        },
+        {
+          "testo": "Disegna il percorso reale dei bus, non la strada più veloce",
+          "hash": "25ffea3"
+        },
+        {
+          "testo": "Rende il calcolo del percorso più preciso e con alternative reali",
+          "hash": "d473468"
+        },
+        {
+          "testo": "Porta il tempo reale della prima corsa nella scheda percorso",
+          "hash": "fabcb3d"
+        },
+        {
+          "testo": "Sistema la fisica del pannello inferiore",
+          "hash": "988f6cf"
+        },
+        {
+          "testo": "Impedisce con un test il map matching stradale dei tratti ferroviari",
+          "hash": "322a55b"
+        },
+        {
+          "testo": "Aggiunge la navigazione guidata con la posizione in tempo reale",
+          "hash": "057a4af"
+        },
+        {
+          "testo": "Aggiunge gli orari locali S2A Bologna–Vignola",
+          "hash": "429063b"
+        },
+        {
+          "testo": "Corregge le tracce di bus, piedi e treni",
+          "hash": "a0693cc"
+        }
+      ]
+    },
+    {
+      "titolo": "23 novembre 2026",
+      "voci": [
+        {
+          "testo": "Aggiunge treni, tariffe e tempi a piedi, con i primi test automatici",
+          "hash": "ea146f2"
+        },
+        {
+          "testo": "Rinomina l'app in Muovi Bologna e ottimizza la PWA",
+          "hash": "edfc80e"
+        },
+        {
+          "testo": "Rende fluido il trascinamento del pannello inferiore",
+          "hash": "08eaa9d"
+        },
+        {
+          "testo": "Colora i badge live delle varianti HelloBus",
+          "hash": "06f35c6"
+        },
+        {
+          "testo": "Corregge prima fermata, arrivo dopo mezzanotte e rotazione",
+          "hash": "4a18c49"
+        },
+        {
+          "testo": "Linee colorate, opzioni di percorso e arrivo entro",
+          "hash": "a642979"
+        }
+      ]
+    },
+    {
+      "titolo": "22 novembre 2026",
+      "voci": [
+        {
+          "testo": "Primo commit: TPER Zone Calc, una PWA per zone, prezzi e percorso bus a Bologna",
+          "hash": "6a9e32f"
+        }
+      ]
+    }
+  ]
+}

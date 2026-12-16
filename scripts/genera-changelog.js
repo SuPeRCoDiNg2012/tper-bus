@@ -1,6 +1,7 @@
 'use strict';
 /*
- * Rigenera changelog.html leggendo i commit del repository, raggruppati per giorno.
+ * Rigenera i dati della pagina changelog leggendo i commit del repository,
+ * raggruppati per giorno, poi ricostruisce il bundle ui/changelog.js con Vite.
  * Uso: npm run changelog
  *
  * I messaggi troppo telegrafici si riscrivono in `sostituzioni`:
@@ -12,8 +13,7 @@ const fs = require('fs');
 const path = require('path');
 
 const radice = path.resolve(__dirname, '..');
-const out = path.join(radice, 'changelog.html');
-const REPO = 'SuPeRCoDiNg2012/tper-bus';
+const out = path.join(radice, 'src', 'changelog', 'dati.json');
 
 const sostituzioni = {
   'TPER Zone Calc: PWA per zone, prezzi e percorso bus a Bologna':
@@ -36,7 +36,7 @@ const sostituzioni = {
   'Correggi il buffer bus-bus nel changelog':
     'Corregge il buffer bus-bus nel changelog (documentazione)',
   'Pagina admin: stato iscrizioni, servizi speciali e notifica a tutti':
-    'Aggiunge la pagina admin: accesso con segreto, stato delle iscrizioni, servizi speciali e notifica a tutti',
+    'Aggiunge la pagina admin: accesso con segreto, stato iscrizioni, servizi speciali e notifica a tutti',
   'Carica gli orari in sottofondo dopo il primo disegno':
     'Scarica gli orari in sottofondo dopo il primo disegno, così la fermata è pronta al primo tocco',
   'Pannello servizi: controlla Valhalla al posto del vecchio OSRM':
@@ -86,70 +86,34 @@ function intervallo(prima, ultima) {
   return giorno(prima) + ' al ' + giorno(ultima);
 }
 
-function esc(testo) {
-  return testo.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;');
-}
-
 const perGiorno = new Map();
 for (const c of righe) {
   if (!perGiorno.has(c.data)) perGiorno.set(c.data, []);
   perGiorno.get(c.data).push(c);
 }
 
-const sezioni = [...perGiorno.entries()].map(([data, voci]) => {
-  const elenco = voci.map((v) =>
-    '    <li>' + esc(v.testo) +
-    ' <a class="commit" href="https://github.com/' + REPO + '/commit/' + v.hash +
-    '" target="_blank" rel="noopener">' + v.hash + '</a></li>'
-  ).join('\n');
-  return '  <section>\n    <h2>' + giorno(data) + '</h2>\n    <ul class="voci">\n' + elenco + '\n    </ul>\n  </section>';
-}).join('\n');
-
 const prima = righe[righe.length - 1].data;
 const ultima = righe[0].data;
-const totale = righe.length;
+const dati = {
+  totale: righe.length,
+  intervallo: intervallo(prima, ultima),
+  giorni: [...perGiorno.entries()].map(([data, voci]) => ({
+    titolo: giorno(data),
+    voci: voci.map((v) => ({ testo: v.testo, hash: v.hash }))
+  }))
+};
 
-const pagina = `<!doctype html>
-<html lang="it">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Changelog — Muovi Bologna</title>
-<meta name="theme-color" content="#C1121F">
-<meta name="robots" content="index,follow">
-<link rel="stylesheet" href="legale.css">
-<style>
-  .voci { list-style: none; padding: 0; margin: 0; }
-  .voci li { padding: 7px 0; border-bottom: 1px solid var(--bordo); font-size: 15px; }
-  .voci li:last-child { border-bottom: 0; }
-  .commit { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px;
-    color: var(--testo-2); text-decoration: none; margin-left: 6px; white-space: nowrap; }
-  .commit:hover { color: var(--rosso); text-decoration: underline; }
-  section { margin-top: 22px; }
-  h2 { margin-bottom: 2px; }
-</style>
-</head>
-<body>
-<header>
-  <a href="./">&larr; Torna all'app</a>
-  <h1>Changelog</h1>
-</header>
-<main>
-  <p class="nota">Tutte le modifiche dall'inizio: ${totale} commit dal ${intervallo(prima, ultima)}, uno per voce. La sigla accanto apre il commit su GitHub. È la storia del codice, non un riassunto scritto dopo: le voci sono i messaggi dei commit.</p>
-  <p class="nota">This log is in Italian, the language of the commit history it comes from.</p>
-${sezioni}
-  <footer>
-    <a href="./">App</a>
-    <a href="privacy.html">Privacy</a>
-    <a href="termini.html">Termini</a>
-    <a href="cookie.html">Cookie</a>
-    <a href="note-legali.html">Note legali</a>
-  </footer>
-</main>
-</body>
-</html>
-`;
+fs.mkdirSync(path.dirname(out), { recursive: true });
+fs.writeFileSync(out, JSON.stringify(dati, null, 2) + '\n');
+console.log('scritto ' + path.relative(radice, out) + ' con ' + dati.totale + ' voci');
 
-fs.writeFileSync(out, pagina);
-console.log('scritto ' + path.relative(radice, out) + ' con ' + totale + ' voci');
+/* Il bundle committato in ui/ va aggiornato insieme ai dati: la pagina legge
+ * solo ui/changelog.js, non il JSON a runtime. */
+const viteBin = path.join(radice, 'node_modules', 'vite', 'bin', 'vite.js');
+if (fs.existsSync(viteBin)) {
+  execFileSync(process.execPath, [viteBin, 'build', '--config', 'vite.changelog.config.mjs'], {
+    cwd: radice, stdio: 'inherit'
+  });
+} else {
+  console.warn('nota: Vite non installato, esegui npm install e npm run build:changelog');
+}

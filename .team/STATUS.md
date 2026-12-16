@@ -50,5 +50,19 @@
   - Stessi ID, ruoli, `data-*` e testi: login e sessione, schede da hash, auto-aggiornamento ogni 5 minuti, configurazione con conferme, servizi con ricerca e corse, notifica a tutti con paginazione e storico, dati e sistema.
   - Verifica: build ok; `npm test` 518/518; e2e `e2e/admin.spec.js` 7/7 su desktop e 7/7 su telefono; controllo Chromium chiaro/scuro di accesso, panoramica, configurazione, servizi, notifica e dati senza errori console; screenshot rimossi. `npm run bump` v498 → v499.
 
+- Migrazione pagine legali a React + Vite + Tailwind v4 (16/12/2026, cache v500):
+  - Sorgenti in `src/legale/` (`main.jsx`, `Legale.jsx`, `ui.jsx`, pagine `Privacy`, `Termini`, `Cookie`, `NoteLegali` bilingui IT/EN); token shadcn/ui estratti in `src/tokens.css` e condivisi da `src/index.css` e `src/legale.css`.
+  - `vite.legale.config.mjs` produce `ui/legale.js` e `ui/legale.css` (senza cancellare il bundle admin) dentro `npm run build:ui`.
+  - `privacy.html`, `termini.html`, `cookie.html`, `note-legali.html` ridotte a shell con `#radice-legale` e `data-pagina`; rimossi gli script inline pesanti, resta solo il set di lingua iniziale. Titolo, lingua, testi e link uguali a prima.
+  - `sw.js`: precarica `ui/legale.js` e `ui/legale.css`; le quattro pagine e i due file del bundle sono in network-first.
+  - Verifica: build ok; `npm test` 518/518; e2e pagine legali 2/2 (desktop+telefono), admin desktop 7/7, PWA 4/4; controllo Chromium desktop/telefono chiaro/scuro senza errori console né overflow. `npm run bump` v499 → v500.
+
+- Migrazione changelog a React + Vite + Tailwind v4 (16/12/2026, cache v501):
+  - Sorgenti in `src/changelog/` (`main.jsx`, `Changelog.jsx` bilingue IT/EN) e `src/changelog.css`; `vite.changelog.config.mjs` come terzo passo di `npm run build:ui` produce `ui/changelog.js` (330,6 kB / 87,4 kB gzip) e `ui/changelog.css` (20,1 kB / 4,7 kB gzip) senza cancellare gli altri bundle.
+  - `scripts/genera-changelog.js` scrive `src/changelog/dati.json` (245 voci, 16/12/2026) e ricostruisce subito il bundle con Vite; `changelog.html` è una shell con `#radice-changelog`, lingua iniziale inline e stessi selettori e2e (`div.en`/`div.it`, `p.nota.en`/`p.nota.it`, `footer.en`/`footer.it`, `[data-lang-switch]`).
+  - `sw.js`: precarica `ui/changelog.js` e `ui/changelog.css` e li mette in network-first insieme a `changelog.html`; README aggiornato.
+  - Verifica: build ok; `npm test` 518/518; e2e changelog inglese 2/2 (desktop+telefono) e PWA 4/4.
+  - Aperto: `legale.css` non è più caricato da nessuna pagina (resta su disco per `app playstore/scripts/sincronizza-web.js`).
+
 ## Aperto
 - (nessuno)

@@ -6,178 +6,20 @@
 <title>Cookie — Muovi Bologna</title>
 <meta name="theme-color" content="#C1121F">
 <meta name="robots" content="index,follow">
-<link rel="stylesheet" href="legale.css">
-<style>
-  .en { display: none; }
-  html[data-lang="en"] .it { display: none; }
-  html[data-lang="en"] .en { display: block; }
-  .lang-switch { margin-left: auto; font-size: .85rem; }
-  .lang-switch a { margin-left: .5rem; }
-</style>
+<!-- Pagina React + Tailwind generata da `npm run build:ui` (sorgenti in src/legale/). -->
+<link rel="stylesheet" href="./ui/legale.css">
 <script>
 (function(){
-  var K='tperzc_lingua_v1';
-  function lingua(){ try { var v=localStorage.getItem(K); if(v==='en'||v==='it') return v; } catch(e){} return /^en\b/i.test(navigator.language||'')?'en':'it'; }
-  var L=lingua();
+  var L='it';
+  try { var v=localStorage.getItem('tperzc_lingua_v1'); if(v==='en'||v==='it') L=v; else if(/^en\b/i.test(navigator.language||'')) L='en'; } catch(e){}
   document.documentElement.setAttribute('data-lang', L);
-  document.documentElement.lang = L==='en'?'en':'it';
-  var titoli={it:'Cookie — Muovi Bologna', en:'Cookie policy — Muovi Bologna'};
-  if(titoli[L]) document.title=titoli[L];
-  document.addEventListener('click', function(e){
-    var a=e.target.closest('[data-lang-switch]');
-    if(!a) return;
-    e.preventDefault();
-    try { localStorage.setItem(K, a.getAttribute('data-lang-switch')); } catch(err){}
-    location.reload();
-  });
+  document.documentElement.lang = L;
 })();
 </script>
 </head>
 <body>
-<div class="it">
-<header>
-  <a href="./">&larr; Torna all'app</a>
-  <h1>Cookie policy</h1>
-  <span class="lang-switch"><a href="#" data-lang-switch="en">English</a></span>
-</header>
-<main>
-  <p class="nota"><b>In breve:</b> Muovi Bologna non usa cookie e non usa il browser per riconoscerti. Non c'è quindi nessun banner da accettare: quello che serve al funzionamento è memoria tecnica locale, esente da consenso.</p>
-
-  <h2>Cookie: nessuno</h2>
-  <p>L'app non imposta cookie propri né di terze parti, non usa pixel, fingerprinting o identificatori pubblicitari, e non ha strumenti di statistica. Non c'è profilazione e non c'è pubblicità.</p>
-
-  <h2>Memoria locale tecnica</h2>
-  <p>Per funzionare anche senza rete, l'app salva alcune informazioni in <code>localStorage</code> e nella cache del service worker sul tuo dispositivo. Sono dati che restano lì e che nessuno riceve: servono solo a ricordare le tue scelte e a non riscaricare gli stessi file. Rientrano fra i casi di memoria tecnica esentati dal consenso (art. 122 del Codice in materia di protezione dei dati personali e linee guida del Garante del 2021).</p>
-
-  <table>
-    <tr><th>Chiave</th><th>Contenuto</th><th>A cosa serve</th></tr>
-    <tr><td colspan="3"><b>Preferenze</b></td></tr>
-    <tr><td><code>tperzc_abbonamento_v1</code></td><td>Sì/no</td><td>Mostra il prezzo con l'abbonamento urbano</td></tr>
-    <tr><td><code>tperzc_tema_v1</code></td><td>Chiaro/scuro</td><td>Mantenere il tema scelto (se non c'è, segue il sistema)</td></tr>
-    <tr><td><code>tperzc_camminata_v1</code></td><td>Minuti</td><td>Soglia oltre la quale non si cammina</td></tr>
-    <tr><td><code>tperzc_max_cambi_v1</code></td><td>Numero</td><td>Numero massimo di cambi nei percorsi</td></tr>
-    <tr><td><code>tperzc_meno_cammino_v1</code></td><td>Sì/No</td><td>Preferenza per il percorso con meno cammino</td></tr>
-    <tr><td><code>tperzc_fermate_evitate_v1</code></td><td>Elenco di fermate</td><td>Non usare quelle fermate come cambio</td></tr>
-    <tr><td><code>tperzc_linee_evitate_v1</code></td><td>Elenco di linee</td><td>Non proporre quelle linee nei percorsi</td></tr>
-    <tr><td><code>tperzc_onboarding_visto_v1</code></td><td>Sì/no</td><td>Non ripetere l'invito iniziale</td></tr>
-    <tr><td><code>tperzc_feriale_v1</code></td><td>Ora, preferito e giorno dell'ultimo invio</td><td>Promemoria dal lunedì al venerdì</td></tr>
-    <tr><td><code>tperzc_affidabile_v1</code></td><td>Sì/no</td><td>Preferire i percorsi con migliore affidabilità storica</td></tr>
-    <tr><td><code>tperzc_step_free_v1</code></td><td>Sì/no</td><td>Escludere le fermate con guasto live agli ascensori o agli accessi</td></tr>
-    <tr><td><code>tperzc_feedback_avvisi_v1</code></td><td>Conteggi e ultimo tipo di avviso</td><td>Migliorare gli avvisi e rispettare il silenzio di 15 minuti</td></tr>
-    <tr><td><code>tperzc_schermo_v1</code></td><td>Sì/no</td><td>Tenere acceso lo schermo mentre guardi gli orari</td></tr>
-    <tr><td colspan="3"><b>Tratta e luoghi</b></td></tr>
-    <tr><td><code>tperzc_tratta_v2</code></td><td>Fermate scelte e orario</td><td>Riaprire l'app sull'ultimo percorso</td></tr>
-    <tr><td><code>tperzc_quando_v1</code></td><td>Adesso/partenza/arrivo</td><td>Ricordare il tipo di ricerca</td></tr>
-    <tr><td><code>tperzc_recenti_v2</code></td><td>Fermate e indirizzi</td><td>Elenco «percorsi recenti»</td></tr>
-    <tr><td><code>tperzc_preferiti_v1</code></td><td>Casa e lavoro</td><td>Scorciatoie nel pannello</td></tr>
-    <tr><td><code>tperzc_viaggi_salvati_v1</code></td><td>Partenza, destinazione e ora</td><td>Viaggi salvati nel menu</td></tr>
-    <tr><td><code>tperzc_navigazione_v1</code></td><td>Passo raggiunto e ora</td><td>Offrire di riprendere una navigazione interrotta</td></tr>
-    <tr><td colspan="3"><b>Cache dati</b></td></tr>
-    <tr><td><code>tperzc_fermate_v2</code>, <code>tperzc_linee_v2</code>, <code>tperzc_colori_v1</code>, <code>tperzc_versione_dati_v1</code>, <code>tperzc_avvisi_v1</code></td><td>Elenchi, colori delle linee e versione dell'ultimo aggiornamento</td><td>Avvio più rapido, uso offline e controllo giornaliero dei dati</td></tr>
-    <tr><td><code>tperzc_notizie_v1</code>, <code>tperzc_deviazioni_v1</code></td><td>Ultime notizie e deviazioni, con l'ora dell'ultimo aggiornamento</td><td>Mostrarle senza rete</td></tr>
-    <tr><td><code>tperzc_notizie_visto_v1</code>, <code>tperzc_deviazioni_visto_v1</code></td><td>Quali voci di notizie e deviazioni hai visto l'ultima volta</td><td>Contare le voci nuove</td></tr>
-    <tr><td><code>tperzc_avvisi_tenute_v1</code>, <code>tperzc_avvisi_mie_linee_v1</code></td><td>Le voci che hai tenuto e la scelta del filtro</td><td>Ritrovare le voci scelte e il filtro «Le mie linee»</td></tr>
-    <tr><td><code>tperzc_piedi_v4</code></td><td>Tempi e geometrie a piedi</td><td>Non ricalcolare gli stessi tratti</td></tr>
-    <tr><td><code>tperzc_accessibilita_live_v1</code></td><td>Stato recente di ascensori e accessi, con ora</td><td>Mostrare il dato live anche senza rete, dichiarando quando è vecchio</td></tr>
-    <tr><td colspan="3"><b>Dati tecnici</b></td></tr>
-    <tr><td><code>tperzc_errori_v1</code></td><td>Ultimi errori dell'app</td><td>Diagnosi, visibile solo a te nel pannello «admin»</td></tr>
-    <tr><td><code>tperzc_proxy</code>, <code>tperzc_relay</code></td><td>Indirizzo del relay</td><td>Solo se ne imposti uno tuo</td></tr>
-    <tr><td>Cache del service worker (<code>muovi-bologna-static-*</code>, <code>muovi-bologna-data-*</code>, <code>muovi-bologna-mappa</code>)</td><td>File dell'app, dati e tasselli della mappa</td><td>Funzionare senza connessione</td></tr>
-  </table>
-
-  <h2>Risorse esterne</h2>
-  <p>La mappa, il meteo, gli indirizzi e gli orari arrivano da domini esterni (OpenFreeMap, Open-Meteo, Nominatim, Valhalla via FOSSGIS, HelloBus via relay, BusOne, RSSmixer per le deviazioni TPER, unpkg). Sono richieste di file e dati, non traccianti: l'app non installa cookie per loro conto. Come in ogni connessione, quei server vedono l'indirizzo IP della richiesta. Il dettaglio è nell'<a href="privacy.html">informativa privacy</a>.</p>
-
-  <h2>Come cancellare tutto</h2>
-  <ul>
-    <li>Dentro l'app: menu &rarr; <b>Informazioni e fonti dati</b> &rarr; <b>Cancella tutti i dati</b>. Rimuove preferenze, cache e service worker.</li>
-    <li>Dal browser: impostazioni &rarr; dati dei siti &rarr; cancella i dati di questo sito.</li>
-  </ul>
-
-  <h2>Se in futuro cambiassero le cose</h2>
-  <p>Se un giorno l'app introducesse statistiche o cookie non tecnici, questa pagina verrebbe aggiornata <b>prima</b> e il consenso verrebbe chiesto in modo esplicito, con la possibilità di rifiutare senza perdere le funzioni di base. Oggi non accade.</p>
-
-  <footer>
-    <a href="./">App</a>
-    <a href="privacy.html">Privacy</a>
-    <a href="termini.html">Termini</a>
-    <a href="note-legali.html">Note legali</a>
-    <span class="aggiornata">Ultimo aggiornamento: 10 dicembre 2026</span>
-  </footer>
-</main>
-</div>
-
-<div class="en">
-<header>
-  <a href="./">&larr; Back to app</a>
-  <h1>Cookie policy</h1>
-  <span class="lang-switch"><a href="#" data-lang-switch="it">Italiano</a></span>
-</header>
-<main>
-  <p class="nota"><b>In short:</b> Muovi Bologna uses no cookies and does not use the browser to recognise you. So there is no banner to accept: what is needed to run is technical local memory, exempt from consent.</p>
-
-  <h2>Cookies: none</h2>
-  <p>The app sets no own or third-party cookies, uses no pixels, fingerprinting or advertising identifiers, and has no statistics tools. There is no profiling and no advertising.</p>
-
-  <h2>Technical local memory</h2>
-  <p>To work even offline, the app saves some information in <code>localStorage</code> and in the service worker cache on your device. It is data that stays there and that nobody receives: it only remembers your choices and avoids re-downloading the same files. It falls under technical memory exempt from consent (art. 122 of the Privacy Code and the Garante's 2021 guidelines).</p>
-
-  <table>
-    <tr><th>Key</th><th>Content</th><th>Purpose</th></tr>
-    <tr><td colspan="3"><b>Preferences</b></td></tr>
-    <tr><td><code>tperzc_abbonamento_v1</code></td><td>Yes/no</td><td>Shows the price with the urban pass</td></tr>
-    <tr><td><code>tperzc_tema_v1</code></td><td>Light/dark</td><td>Keeps the chosen theme (if absent, follows the system)</td></tr>
-    <tr><td><code>tperzc_camminata_v1</code></td><td>Minutes</td><td>Threshold beyond which you don't walk</td></tr>
-    <tr><td><code>tperzc_max_cambi_v1</code></td><td>Number</td><td>Maximum number of changes in routes</td></tr>
-    <tr><td><code>tperzc_meno_cammino_v1</code></td><td>Yes/No</td><td>Preference for the route with less walking</td></tr>
-    <tr><td><code>tperzc_fermate_evitate_v1</code></td><td>List of stops</td><td>Don't use those stops as a change</td></tr>
-    <tr><td><code>tperzc_linee_evitate_v1</code></td><td>List of lines</td><td>Doesn't propose those lines in routes</td></tr>
-    <tr><td><code>tperzc_onboarding_visto_v1</code></td><td>Yes/no</td><td>Doesn't repeat the initial prompt</td></tr>
-    <tr><td><code>tperzc_feriale_v1</code></td><td>Time, favourite and last-sent day</td><td>Weekday reminder</td></tr>
-    <tr><td><code>tperzc_affidabile_v1</code></td><td>Yes/no</td><td>Prefer routes with better historical reliability</td></tr>
-    <tr><td><code>tperzc_step_free_v1</code></td><td>Yes/no</td><td>Exclude stops with a live lift or access failure</td></tr>
-    <tr><td><code>tperzc_feedback_avvisi_v1</code></td><td>Counts and last alert type</td><td>Improve alerts and honour the 15-minute silence</td></tr>
-    <tr><td><code>tperzc_schermo_v1</code></td><td>Yes/no</td><td>Keep the screen on while you look at departures</td></tr>
-    <tr><td colspan="3"><b>Route and places</b></td></tr>
-    <tr><td><code>tperzc_tratta_v2</code></td><td>Chosen stops and time</td><td>Reopens the app on the last route</td></tr>
-    <tr><td><code>tperzc_quando_v1</code></td><td>Now/departure/arrival</td><td>Remembers the search type</td></tr>
-    <tr><td><code>tperzc_recenti_v2</code></td><td>Stops and addresses</td><td>"Recent routes" list</td></tr>
-    <tr><td><code>tperzc_preferiti_v1</code></td><td>Home and work</td><td>Shortcuts in the panel</td></tr>
-    <tr><td><code>tperzc_viaggi_salvati_v1</code></td><td>Departure, destination and time</td><td>Saved trips in the menu</td></tr>
-    <tr><td><code>tperzc_navigazione_v1</code></td><td>Current step and time</td><td>Offers to resume an interrupted navigation</td></tr>
-    <tr><td colspan="3"><b>Data cache</b></td></tr>
-    <tr><td><code>tperzc_fermate_v2</code>, <code>tperzc_linee_v2</code>, <code>tperzc_colori_v1</code>, <code>tperzc_avvisi_v1</code></td><td>Line lists and colours</td><td>Faster start and offline use</td></tr>
-    <tr><td><code>tperzc_notizie_v1</code>, <code>tperzc_deviazioni_v1</code></td><td>Latest news and diversions, with the last update time</td><td>Show them offline</td></tr>
-    <tr><td><code>tperzc_notizie_visto_v1</code>, <code>tperzc_deviazioni_visto_v1</code></td><td>Which news and diversion items you saw last time</td><td>Count the new items</td></tr>
-    <tr><td><code>tperzc_avvisi_tenute_v1</code>, <code>tperzc_avvisi_mie_linee_v1</code></td><td>The items you kept and the filter choice</td><td>Find your saved items and the «My lines» filter</td></tr>
-    <tr><td><code>tperzc_piedi_v4</code></td><td>Walking times and geometries</td><td>Doesn't recalculate the same stretches</td></tr>
-    <tr><td><code>tperzc_accessibilita_live_v1</code></td><td>Recent lift and access status, with time</td><td>Shows live data offline too, declaring when it is old</td></tr>
-    <tr><td colspan="3"><b>Technical data</b></td></tr>
-    <tr><td><code>tperzc_errori_v1</code></td><td>Last app errors</td><td>Diagnosis, visible only to you in the "admin" panel</td></tr>
-    <tr><td><code>tperzc_proxy</code>, <code>tperzc_relay</code></td><td>Relay address</td><td>Only if you set one yourself</td></tr>
-    <tr><td>Service worker cache (<code>muovi-bologna-static-*</code>, <code>muovi-bologna-data-*</code>, <code>muovi-bologna-mappa</code>)</td><td>App files, data and map tiles</td><td>Working without a connection</td></tr>
-  </table>
-
-  <h2>External resources</h2>
-  <p>The map, weather, addresses and times come from external domains (OpenFreeMap, Open-Meteo, Nominatim, Valhalla via FOSSGIS, HelloBus via relay, BusOne, RSSmixer for TPER diversions, unpkg). They are file and data requests, not trackers: the app does not install cookies on their behalf. As with any connection, those servers see the request's IP address. Details are in the <a href="privacy.html">privacy policy</a>.</p>
-
-  <h2>How to delete everything</h2>
-  <ul>
-    <li>In the app: menu &rarr; <b>Info and data sources</b> &rarr; <b>Delete all data</b>. Removes preferences, cache and service worker.</li>
-    <li>From the browser: settings &rarr; site data &rarr; clear this site's data.</li>
-  </ul>
-
-  <h2>If things change in the future</h2>
-  <p>If one day the app introduced statistics or non-technical cookies, this page would be updated <b>first</b> and consent would be asked for explicitly, with the option to refuse without losing basic functions. That does not happen today.</p>
-
-  <footer>
-    <a href="./">App</a>
-    <a href="privacy.html">Privacy</a>
-    <a href="termini.html">Terms</a>
-    <a href="note-legali.html">Legal notes</a>
-    <span class="aggiornata">Last updated: 10 December 2026</span>
-  </footer>
-</main>
-</div>
+<div id="radice-legale" data-pagina="cookie"></div>
+<noscript>Questa pagina richiede JavaScript.</noscript>
+<script type="module" src="./ui/legale.js"></script>
 </body>
 </html>

@@ -37,3 +37,5 @@
 - T-35: recuperare le corse S1A complete (S1A Bologna–Porretta dal parser ufficiale, ramo Pianoro da SFMBO) e togliere le corse SFM duplicate; aggiungere il test anti-duplicati. (fatto)
 - T-36: completare il restyle shadcn/ui su componenti e pagine rimaste fuori (pagine legali, changelog, admin, navigazione, chip e pulsanti secondari) e correggere .btn senza variante, che non deve essere rosso. (fatto)
 - T-37: avviare la migrazione incrementale a React, Vite, Tailwind v4 e shadcn/ui partendo dalla pagina admin: sorgenti in src/, build in ui/, admin.html come shell e stesso contratto di ID, ruoli e testi per i test e2e. (fatto)
+- T-38: migrare le quattro pagine legali (privacy, termini, cookie, note legali) a React, Vite e Tailwind con un bundle condiviso ui/legale.js + ui/legale.css, token condivisi in src/tokens.css, shell HTML con #radice-legale e stessi testi, lingua e selettori per gli e2e. (fatto)
+- T-39: migrare changelog.html a React, Vite e Tailwind con ui/changelog.js + ui/changelog.css, dati in src/changelog/dati.json rigenerati da npm run changelog, shell HTML con #radice-changelog e stessi selettori bilingui per gli e2e. (fatto)

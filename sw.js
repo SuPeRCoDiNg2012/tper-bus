@@ -3,8 +3,8 @@
 // Le richieste verso altri domini (mappa, relay degli orari live) non vengono intercettate:
 // gli orari in tempo reale non devono mai arrivare dalla cache.
 
-const CACHE_STATICA = 'muovi-bologna-static-v499';
-const CACHE_DATI = 'muovi-bologna-data-v499';
+const CACHE_STATICA = 'muovi-bologna-static-v501';
+const CACHE_DATI = 'muovi-bologna-data-v501';
 // Mappa: cache non versionata, così la zona salvata sopravvive agli aggiornamenti
 // dell'app. Non entra in pulisciCacheVecchie (che guarda solo i nomi -vN).
 const CACHE_MAPPA = 'muovi-bologna-mappa';
@@ -49,6 +49,10 @@ const ASSET_STATICI = [
   './note-legali.html',
   './changelog.html',
   './legale.css',
+  './ui/legale.js',
+  './ui/legale.css',
+  './ui/changelog.js',
+  './ui/changelog.css',
   './icons/icon-192.svg',
   './icons/icon-512.svg',
   './icons/marchio.svg',
@@ -323,7 +327,11 @@ self.addEventListener('fetch', (event) => {
     url.pathname.endsWith('/vendor/maplibre-gl.js') || url.pathname.endsWith('/vendor/maplibre-gl.css') ||
     url.pathname.endsWith('/treni-live.js') || url.pathname.endsWith('/lingua.js') || url.pathname.endsWith('/tariffe.js') ||
     url.pathname.endsWith('/piedi.js') || url.pathname.endsWith('/manifest.json') ||
-    url.pathname.endsWith('/privacy.html') || url.pathname.endsWith('/changelog.html');
+    url.pathname.endsWith('/privacy.html') || url.pathname.endsWith('/termini.html') ||
+    url.pathname.endsWith('/cookie.html') || url.pathname.endsWith('/note-legali.html') ||
+    url.pathname.endsWith('/ui/legale.js') || url.pathname.endsWith('/ui/legale.css') ||
+    url.pathname.endsWith('/ui/changelog.js') || url.pathname.endsWith('/ui/changelog.css') ||
+    url.pathname.endsWith('/changelog.html');
   if (isApp) {
     event.respondWith(
       // no-cache rivalida sempre: il network-first non basta se il browser
