@@ -1,0 +1,160 @@
+@import "tailwindcss" source(none);
+
+/* Solo i sorgenti dell'interfaccia: niente scansione di ui/ generato, script e
+ * documentazione, così il CSS non cambia da una build all'altra. */
+@source "./admin/**/*.{js,jsx}";
+@source "./components/**/*.{js,jsx}";
+
+/* Token shadcn/ui (stile new-york), gli stessi di legale.css e index.html.
+ * Tema chiaro e scuro seguono il sistema, senza JavaScript. */
+:root {
+  --background: #FFFFFF;
+  --foreground: #09090B;
+  --card: #FFFFFF;
+  --card-foreground: #09090B;
+  --popover: #FFFFFF;
+  --popover-foreground: #09090B;
+  --primary: #C1121F;
+  --primary-foreground: #FFFFFF;
+  --rosso-testo: #C1121F;
+  --secondary: #F4F4F5;
+  --secondary-foreground: #18181B;
+  --muted: #F4F4F5;
+  --muted-foreground: #71717A;
+  --accent: #F4F4F5;
+  --accent-foreground: #18181B;
+  --destructive: #DC2626;
+  --destructive-foreground: #FFFFFF;
+  --border: #E4E4E7;
+  --input: #E4E4E7;
+  --ring: #C1121F;
+  --admin-bg: #F5F5F6;
+  --ok-testo: #1B5E20;
+  --ok-sfondo: #F0FDF4;
+  --ok-bordo: #BBF7D0;
+  --avviso-info-sfondo: #EFF6FF;
+  --avviso-info-bordo: #BFDBFE;
+  --avviso-info-testo: #1E3A8A;
+  --avviso-attenzione-sfondo: #FFFBEB;
+  --avviso-attenzione-bordo: #FDE68A;
+  --avviso-attenzione-testo: #78350F;
+  --avviso-errore-sfondo: #FEF2F2;
+  --avviso-errore-bordo: #FECACA;
+  --avviso-errore-testo: #7F1D1D;
+  color-scheme: light;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --background: #09090B;
+    --foreground: #FAFAFA;
+    --card: #18181B;
+    --card-foreground: #FAFAFA;
+    --popover: #18181B;
+    --popover-foreground: #FAFAFA;
+    --primary: #C1121F;
+    --primary-foreground: #FFFFFF;
+    --rosso-testo: #FF7A80;
+    --secondary: #27272A;
+    --secondary-foreground: #FAFAFA;
+    --muted: #27272A;
+    --muted-foreground: #A1A1AA;
+    --accent: #27272A;
+    --accent-foreground: #FAFAFA;
+    --destructive: #F87171;
+    --destructive-foreground: #09090B;
+    --border: #27272A;
+    --input: #3F3F46;
+    --ring: #FF7A80;
+    --admin-bg: #09090B;
+    --ok-testo: #7BD88F;
+    --ok-sfondo: #0F2A17;
+    --ok-bordo: #1E4D2B;
+    --avviso-info-sfondo: #10233D;
+    --avviso-info-bordo: #24466F;
+    --avviso-info-testo: #CFE0F7;
+    --avviso-attenzione-sfondo: #2A210F;
+    --avviso-attenzione-bordo: #5A4A1A;
+    --avviso-attenzione-testo: #F5D9A0;
+    --avviso-errore-sfondo: #2A1113;
+    --avviso-errore-bordo: #5A2025;
+    --avviso-errore-testo: #FFC9CD;
+    color-scheme: dark;
+  }
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-rosso: var(--rosso-testo);
+  --color-ok: var(--ok-testo);
+  --color-ok-sfondo: var(--ok-sfondo);
+  --color-ok-bordo: var(--ok-bordo);
+  --color-info: var(--avviso-info-testo);
+  --color-info-sfondo: var(--avviso-info-sfondo);
+  --color-info-bordo: var(--avviso-info-bordo);
+  --color-att: var(--avviso-attenzione-testo);
+  --color-att-sfondo: var(--avviso-attenzione-sfondo);
+  --color-att-bordo: var(--avviso-attenzione-bordo);
+  --color-err: var(--avviso-errore-testo);
+  --color-err-sfondo: var(--avviso-errore-sfondo);
+  --color-err-bordo: var(--avviso-errore-bordo);
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 10px;
+  --radius-xl: 14px;
+  --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+}
+
+@layer base {
+  * {
+    border-color: var(--border);
+  }
+
+  html {
+    -webkit-text-size-adjust: 100%;
+  }
+
+  body {
+    margin: 0;
+    min-height: 100vh;
+    background: var(--admin-bg);
+    color: var(--foreground);
+    font: 15px/1.6 var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+
+  [hidden] {
+    display: none !important;
+  }
+
+  button,
+  input,
+  select,
+  textarea {
+    font: inherit;
+  }
+
+  ::selection {
+    background: var(--primary);
+    color: var(--primary-foreground);
+  }
+}

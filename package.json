@@ -8,6 +8,7 @@
   },
   "scripts": {
     "bump": "node scripts/bump-cache.js",
+    "build:ui": "vite build",
     "busone-linee": "node scripts/aggiorna-busone-linee.js",
     "avvisi": "node scripts/aggiorna-avvisi.js",
     "notizie": "node scripts/aggiorna-notizie.js",
@@ -32,6 +33,20 @@
   },
   "devDependencies": {
     "@playwright/test": "^1.65.1",
-    "terser": "^5.51.4"
+    "@tailwindcss/vite": "^4.3.5",
+    "@vitejs/plugin-react": "^6.3.1",
+    "tailwindcss": "^4.3.5",
+    "terser": "^5.51.4",
+    "vite": "^8.4.4"
+  },
+  "dependencies": {
+    "@radix-ui/react-slot": "^1.5.3",
+    "@radix-ui/react-tabs": "^1.2.4",
+    "class-variance-authority": "^0.7.1",
+    "clsx": "^2.1.1",
+    "lucide-react": "^1.93.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "tailwind-merge": "^3.7.3"
   }
 }

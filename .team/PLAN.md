@@ -36,3 +36,4 @@
 - T-34: sbloccare la pipeline treni con un fix strutturale: aggiornare periodi S1/SFM, adottare in automatico l'edizione nuova dei PDF, trattare un PDF dell'edizione precedente come avviso, reimportare i dati scaduti, rigenerare versione.json e allineare i test. (fatto)
 - T-35: recuperare le corse S1A complete (S1A Bologna–Porretta dal parser ufficiale, ramo Pianoro da SFMBO) e togliere le corse SFM duplicate; aggiungere il test anti-duplicati. (fatto)
 - T-36: completare il restyle shadcn/ui su componenti e pagine rimaste fuori (pagine legali, changelog, admin, navigazione, chip e pulsanti secondari) e correggere .btn senza variante, che non deve essere rosso. (fatto)
+- T-37: avviare la migrazione incrementale a React, Vite, Tailwind v4 e shadcn/ui partendo dalla pagina admin: sorgenti in src/, build in ui/, admin.html come shell e stesso contratto di ID, ruoli e testi per i test e2e. (fatto)

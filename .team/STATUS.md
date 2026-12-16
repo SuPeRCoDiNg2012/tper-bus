@@ -44,5 +44,11 @@
   - `admin.html`: card, pulsanti (primario/secondario/piccolo), campi, tab, pillole, KPI, anteprime e barra di salvataggio con i token condivisi; tema scuro di sistema.
   - Verifica: `npm test` 518/518; controllo browser (Chromium, 390×844 e pagine legali/admin) con `.btn` base rgb(244,244,245) in chiaro e rgb(39,39,42) in scuro (mai rosso), `.btn-primario` rgb(193,18,31), nessun `.btn` senza variante nel DOM; screenshot controllati di app, note legali e admin in chiaro e scuro; `npm run bump` v497 → v498. Nessuna modifica ad app.js.
 
+- Migrazione admin a React + Vite + Tailwind v4 + shadcn/ui (16/12/2026, cache v499):
+  - Sorgenti in `src/admin/` (AdminApp e cinque schede) e componenti shadcn/ui in `src/components/ui/`; tema chiaro/scuro con gli stessi token di legale.css.
+  - Build `npm run build:ui` (Vite 8 in modalità libreria) → `ui/admin.js` e `ui/admin.css`, committati; `admin.html` ridotta a shell con `#radice-admin`; rimosso il vecchio `admin.js`.
+  - Stessi ID, ruoli, `data-*` e testi: login e sessione, schede da hash, auto-aggiornamento ogni 5 minuti, configurazione con conferme, servizi con ricerca e corse, notifica a tutti con paginazione e storico, dati e sistema.
+  - Verifica: build ok; `npm test` 518/518; e2e `e2e/admin.spec.js` 7/7 su desktop e 7/7 su telefono; controllo Chromium chiaro/scuro di accesso, panoramica, configurazione, servizi, notifica e dati senza errori console; screenshot rimossi. `npm run bump` v498 → v499.
+
 ## Aperto
 - (nessuno)
