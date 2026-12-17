@@ -191,6 +191,27 @@
   h1,h2,h3{text-wrap:balance;}
   ::selection{background:var(--rosso);color:#fff;}
   svg{display:block;}
+  /* Le utility shadcn/ui ([&_svg]:size-4) non devono cambiare la misura
+     delle icone storiche: Icona espone --icona-dim, le regole più specifiche
+     dell'involucro restano comunque prioritarie. */
+  svg:where(.lucide)[style*="--icona-dim"]{width:var(--icona-dim);height:var(--icona-dim);flex-shrink:1;}
+  /* Button, Input e Select dell'involucro usano le varianti e le utility
+     shadcn/ui, ma misure, tipografia e bordo di base restano quelli del
+     browser di prima: le classi storiche, più specifiche, restano
+     prioritarie dove danno già l'aspetto finale. */
+  :where(button[data-involucro]){
+    display:inline-block;width:auto;height:auto;padding:0;border-width:0;border-radius:0;
+    gap:normal;font-size:13.3333px;font-weight:400;line-height:normal;white-space:normal;
+    align-items:normal;justify-content:normal;box-shadow:none;
+  }
+  :where(input[data-involucro],select[data-involucro]){
+    display:inline-block;width:auto;height:auto;min-width:auto;padding:0;border-width:0;border-radius:0;
+    gap:normal;font-size:13.3333px;font-weight:400;line-height:normal;box-shadow:none;
+  }
+  :where(input[data-involucro]){white-space:normal;}
+  :where(button[data-involucro]:disabled){opacity:1;pointer-events:auto;}
+  :where(input[data-involucro]:disabled){opacity:1;cursor:default;}
+  :where(select[data-involucro]:disabled){opacity:.7;cursor:default;}
   [hidden]{display:none !important;}
   :focus-visible{outline:2px solid var(--rosso-testo);outline-offset:2px;}
 

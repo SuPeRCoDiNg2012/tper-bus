@@ -2259,7 +2259,9 @@ import LineeTesto from './linee-testo.js';
     elemento.setAttribute('aria-label', scelta
       ? 'Fermata selezionata'
       : (ruolo === 'partenza' ? 'Fermata di partenza' : 'Fermata di destinazione'));
-    elemento.innerHTML = Icone.svg('map-pin-pieno', 34, '', {
+    window.Interfaccia.monta(elemento, 'Icona', {
+      nome: 'map-pin-pieno',
+      dim: 34,
       fill: ruolo === 'destinazione' ? (temaScuro() ? '#F3F3F3' : '#1A1A1A') : '#C1121F',
       stroke: '#fff',
       strokeWidth: 1.3
@@ -2422,7 +2424,7 @@ import LineeTesto from './linee-testo.js';
     const elemento = $('mappa');
     if (!window.maplibregl) {
       elemento.classList.add('senza-mappa');
-      elemento.innerHTML = '<p>Mappa non disponibile.</p>';
+      window.Interfaccia.html(elemento, '<p>Mappa non disponibile.</p>');
       const strumenti = $('mappa-strumenti');
       const scala = $('mappa-scala');
       if (strumenti) strumenti.hidden = true;
@@ -2968,7 +2970,7 @@ import LineeTesto from './linee-testo.js';
   function aggiornaZonaIndicatore() {
     const riga = $('zona-indicatore');
     if (!riga) return;
-    if (!mappa) { riga.hidden = true; riga.textContent = ''; return; }
+    if (!mappa) { riga.hidden = true; window.Interfaccia.smonta(riga); return; }
     const zona = zonaAlCentro();
     riga.hidden = false;
     // Il prezzo serve solo con un percorso attivo: e' la seconda domanda dopo
@@ -2980,7 +2982,7 @@ import LineeTesto from './linee-testo.js';
     if (!zona) {
       riga.className = 'zona-indicatore extra';
       riga.dataset.zona = '';
-      riga.textContent = 'Fuori zona' + (prezzo ? ' · ' + prezzo : '');
+      window.Interfaccia.html(riga, esc('Fuori zona' + (prezzo ? ' · ' + prezzo : '')));
       riga.setAttribute('aria-label', 'Fuori zona' + (prezzo ? ', biglietto ' + prezzo : ''));
       return;
     }
@@ -2988,8 +2990,8 @@ import LineeTesto from './linee-testo.js';
     const nome = nomeZonaPill(zona);
     riga.className = 'zona-indicatore' + (famiglia === 'urbana' ? '' : ' extra');
     riga.dataset.zona = zona;
-    riga.innerHTML = '<span class="zona-punto"></span><span class="zona-nome">' + esc(nome) + '</span>' +
-      (prezzo ? '<span class="zona-prezzo">' + esc(prezzo) + '</span>' : '');
+    window.Interfaccia.html(riga, '<span class="zona-punto"></span><span class="zona-nome">' + esc(nome) + '</span>' +
+      (prezzo ? '<span class="zona-prezzo">' + esc(prezzo) + '</span>' : ''));
     riga.setAttribute('aria-label', nome + (prezzo ? ', ' + prezzo : '') +
       '. Apri i dettagli della zona');
   }
@@ -3196,8 +3198,8 @@ import LineeTesto from './linee-testo.js';
     evidenziaZona(zona);
     const nodo = document.createElement('div');
     nodo.className = 'zona-scheda';
-    nodo.innerHTML = '<b>' + esc(proprieta.titolo || ('Zona ' + zona)) + '</b>' +
-      '<span>' + esc(proprieta.nota || '') + '</span>';
+    window.Interfaccia.html(nodo, '<b>' + esc(proprieta.titolo || ('Zona ' + zona)) + '</b>' +
+      '<span>' + esc(proprieta.nota || '') + '</span>');
     if (popupZona) { popupZona.remove(); popupZona = null; }
     popupZona = new maplibregl.Popup({ closeButton: false, closeOnClick: true, offset: 6, className: 'zona-popup' })
       .setLngLat(punto)
@@ -4162,7 +4164,7 @@ import LineeTesto from './linee-testo.js';
     const elemento = document.createElement('div');
     elemento.className = 'pin-utente';
     elemento.setAttribute('aria-hidden', 'true');
-    elemento.innerHTML = '<span class="pin-utente-alone"></span><span class="pin-utente-punto"></span>';
+    window.Interfaccia.html(elemento, '<span class="pin-utente-alone"></span><span class="pin-utente-punto"></span>');
     markerUtente = new maplibregl.Marker({ element: elemento, anchor: 'center' });
     return markerUtente;
   }
@@ -4219,8 +4221,8 @@ import LineeTesto from './linee-testo.js';
     const vicina = fermateVicine(lat, lon, 1)[0];
     const nodo = document.createElement('div');
     nodo.className = 'punto-menu';
-    nodo.innerHTML = '<button type="button" data-punto="partenza">Imposta come partenza</button>' +
-      '<button type="button" data-punto="destinazione">Imposta come destinazione</button>';
+    window.Interfaccia.html(nodo, '<button type="button" data-punto="partenza">Imposta come partenza</button>' +
+      '<button type="button" data-punto="destinazione">Imposta come destinazione</button>');
     nodo.addEventListener('click', (evento) => {
       const scelta = evento.target.closest('[data-punto]');
       if (!scelta) return;
@@ -4283,11 +4285,11 @@ import LineeTesto from './linee-testo.js';
     const barra = $('nav-progresso');
     if (!barra) return;
     const passi = navigazione.passi || [];
-    if (passi.length < 2) { barra.hidden = true; barra.innerHTML = ''; return; }
+    if (passi.length < 2) { barra.hidden = true; window.Interfaccia.smonta(barra); return; }
     const fatti = navigazione.arrivato ? passi.length : navigazione.indice;
     barra.hidden = false;
     if (barra.childElementCount !== passi.length) {
-      barra.innerHTML = passi.map(() => '<i></i>').join('');
+      window.Interfaccia.html(barra, passi.map(() => '<i></i>').join(''));
     }
     Array.prototype.forEach.call(barra.children, (segmento, i) => {
       const fatto = i < fatti;
@@ -4639,7 +4641,7 @@ import LineeTesto from './linee-testo.js';
       titolo = 'Sei arrivato';
       sotto = nomeFermataBreve(passo.nome, passo.modo);
       destra = '0 m';
-      icona = ICONA_FINE;
+      icona = { nome: 'check', dim: 22, strokeWidth: 2.6 };
       if (!navigazione.arrivato) {
         navigazione.arrivato = true;
         if (navigator.vibrate) { try { navigator.vibrate([90, 60, 90]); } catch (errore) { /* niente */ } }
@@ -4648,12 +4650,14 @@ import LineeTesto from './linee-testo.js';
       titolo = passo.fermata ? 'Cammina fino alla fermata' : 'A piedi fino a';
       sotto = nomeFermataBreve(passo.nome, passo.modo);
       destra = navigazione.ultima ? metriTesto(distanza) : '…';
-      icona = ICONA_PIEDANA;
+      icona = { nome: 'person-standing', dim: 20 };
     } else if (allaSalita) {
       titolo = 'Sali sul ' + (passo.modo === 'treno' ? 'treno ' : '') + passo.linea;
       sotto = 'Fermata ' + nomeFermataBreve(passo.nomeSalita, passo.modo);
       destra = 'Ora';
-      icona = passo.modo === 'treno' ? ICONA_TRENO : ICONA_BUS;
+      icona = passo.modo === 'treno'
+        ? { nome: 'train-front', dim: 18 }
+        : { nome: 'bus-front', dim: 18 };
     } else {
       titolo = 'Scendi a ' + nomeFermataBreve(passo.nome, passo.modo);
       const conto = passo.fermate > 1 ? passo.fermate + ' fermate' : '1 fermata';
@@ -4662,13 +4666,15 @@ import LineeTesto from './linee-testo.js';
       sotto = (passo.modo === 'treno' ? 'Treno ' : 'Bus ') + passo.linea +
         (passo.nomeSalita ? ' · da ' + nomeFermataBreve(passo.nomeSalita, passo.modo) : '');
       destra = conto;
-      icona = passo.modo === 'treno' ? ICONA_TRENO : ICONA_BUS;
+      icona = passo.modo === 'treno'
+        ? { nome: 'train-front', dim: 18 }
+        : { nome: 'bus-front', dim: 18 };
     }
 
     const nodoIcona = $('nav-ico');
     if (nodoIcona) {
       nodoIcona.className = 'nav-ico ' + (arrivato ? 'fine' : passo.modo);
-      nodoIcona.innerHTML = icona;
+      window.Interfaccia.monta(nodoIcona, 'Icona', icona);
     }
     scriviTesto('nav-titolo', titolo);
     scriviTesto('nav-sotto', sotto);
@@ -5845,7 +5851,7 @@ import LineeTesto from './linee-testo.js';
         esc(suggerimenti.query) + '”. Prova con:</p>' +
         '<div>' + CHIP_RICERCA.map(chipSuggerimento).join('') + '</div>';
     }
-    lista.innerHTML = html;
+    window.Interfaccia.html(lista, html);
   }
 
   function urlNominatim(testo, viewbox) {
@@ -7544,9 +7550,9 @@ import LineeTesto from './linee-testo.js';
     if (campoOra) campoOra.value = config.ora;
     const campoLuogo = $('menu-feriale-luogo');
     if (campoLuogo) {
-      campoLuogo.innerHTML = validi.map((voce) =>
+      window.Interfaccia.html(campoLuogo, validi.map((voce) =>
         '<option value="' + esc(voce.slot) + '">' + esc(voce.etichetta) + '</option>'
-      ).join('');
+      ).join(''));
       if (config.slot) campoLuogo.value = config.slot;
       campoLuogo.disabled = !validi.length;
     }
@@ -7639,11 +7645,11 @@ import LineeTesto from './linee-testo.js';
       (a ? nomeBreve(a.nome) : config.viaggio.a) + '. ' + (riepilogo.testo || '');
     const box = $('menu-pendolarismo-riepilogo');
     if (box) {
-      box.innerHTML = (riepilogo.perLinea || []).map((voce) =>
+      window.Interfaccia.html(box, (riepilogo.perLinea || []).map((voce) =>
         '<span class="pendolarismo-linea"><b>' + esc(voce.linea) + '</b> · ' +
         esc(voce.n + ' corse') + ' · mediana ' +
         (voce.mediana >= 0 ? '+' : '−') + Math.abs(Math.round(voce.mediana / 60)) + ' min</span>'
-      ).join('');
+      ).join(''));
     }
   }
 
@@ -7716,7 +7722,7 @@ import LineeTesto from './linee-testo.js';
         nodo.type = 'button';
         nodo.className = 'marker-interruzione';
         nodo.setAttribute('aria-label', 'Interruzione a ' + nomeBreve(fermata.nome));
-        nodo.innerHTML = iconaSicura('triangle-alert', 16);
+        window.Interfaccia.monta(nodo, 'Icona', { nome: 'triangle-alert', dim: 16 });
         nodo.addEventListener('click', () => mostraInterruzioni());
         const marker = new maplibregl.Marker({ element: nodo, anchor: 'center' })
           .setLngLat([fermata.lon, fermata.lat])
@@ -8545,7 +8551,10 @@ import LineeTesto from './linee-testo.js';
     }
     pannello.setAttribute('aria-label', titolo);
     pannello.querySelector('h2').textContent = titolo;
-    if (contenuto !== undefined) pannello.querySelector('.impostazioni-corpo').innerHTML = contenuto;
+    if (contenuto !== undefined) {
+      const corpo = pannello.querySelector('.impostazioni-corpo');
+      if (window.Interfaccia && window.Interfaccia.html) window.Interfaccia.html(corpo, contenuto);
+    }
     pannello.hidden = false;
     const chiudi = pannello.querySelector('button');
     if (chiudi) chiudi.focus();
@@ -8557,6 +8566,7 @@ import LineeTesto from './linee-testo.js';
   function apriPannelloReattivo(id, titolo) {
     const pannello = apriPannello(id, titolo);
     const corpo = pannello.querySelector('.impostazioni-corpo');
+    if (window.Interfaccia && window.Interfaccia.smonta) window.Interfaccia.smonta(corpo);
     if (window.Pannelli && window.Pannelli.smonta) window.Pannelli.smonta(corpo);
     corpo.replaceChildren();
     corpo.dataset.reattivo = '1';
@@ -9894,7 +9904,7 @@ import LineeTesto from './linee-testo.js';
     const contenuto = $('ob-contenuto');
     if (!contenuto) return;
     contenuto.classList.toggle('ob-lungo', id !== 'benvenuto');
-    contenuto.innerHTML = contenutoOnboarding(id);
+    window.Interfaccia.html(contenuto, contenutoOnboarding(id));
     contenuto.scrollTop = 0;
 
     const piede = $('ob-piede');
@@ -10245,7 +10255,7 @@ import LineeTesto from './linee-testo.js';
       ' aria-label="' + (tutte ? 'Riduci la scheda' : 'Vedi tutte le fermate e i viaggi') + '">' +
       (tutte ? 'Riduci' : 'Vedi tutte') + iconaSicura(tutte ? 'chevron-down' : 'chevron-right', 15) + '</button>' +
       '</div>' +
-      statoDatiHTML({ classe: 'stato-dati-home' }) +
+      '<div data-stato-dati-home="" style="display:contents"></div>' +
       '<div class="home-pannello" id="home-pannello" role="tabpanel"' +
       ' aria-labelledby="home-tab-' + (recentiAttiva ? 'recenti' : 'vicine') + '">' +
       (recentiAttiva ? recentiHTML : vicineHTML) +
@@ -10276,10 +10286,9 @@ import LineeTesto from './linee-testo.js';
     const generazioneScroll = generazioneScrollPannello;
     if (scrollCorpo) bloccoScrollPannello = true;
     impostaContesto(tratta ? 'viaggio' : 'ricerca');
-    vista.innerHTML = tratta
+    const markup = tratta
       ? '<div class="viaggio-quando">' +
-        '<button type="button" class="quando-btn" id="btn-quando" aria-haspopup="dialog">' +
-        ICONA_OROLOGIO + '<span>' + esc(quandoEtichetta()) + '</span>' + ICONA_GIU + '</button>' +
+        '<button type="button" class="quando-btn" id="btn-quando" aria-haspopup="dialog"></button>' +
         '<button type="button" class="icona" data-azione="filtri-viaggio" aria-label="Opzioni di viaggio">' +
         Icone.svg('sliders-horizontal', 18) + '</button>' +
         '<button type="button" class="icona" data-azione="inverti" aria-label="Inverti e pianifica il ritorno">' + ICONA_SCAMBIA + '</button>' +
@@ -10287,6 +10296,13 @@ import LineeTesto from './linee-testo.js';
         (quandoAperto ? pannelloQuandoHTML() : '') +
         '<div id="vista-risultato"></div>'
       : renderContestoRicercaHTML() + '<div id="vista-risultato"></div>';
+    window.Interfaccia.html(vista, markup);
+    if (tratta) {
+      const etichetta = $('btn-quando');
+      if (etichetta) window.Interfaccia.monta(etichetta, 'EtichettaQuando', { testo: quandoEtichetta() });
+    } else {
+      aggiornaStatoDatiHome();
+    }
     // Il parziale viene sostituito a ogni aggiornamento: conservare la
     // posizione evita che il pannello torni in cima mentre si leggono le
     // soluzioni (o mentre si aspetta un dato live). Il ripristino avviene
@@ -10562,7 +10578,7 @@ import LineeTesto from './linee-testo.js';
       '<div class="riep-linee">' + lineeBadge(e) + '</div>' +
       zonePercorsoHTML(e, r) +
       (meta ? '<div class="riep-meta">' + esc(meta) + '</div>' : '') +
-      '<div class="riep-stato-dati">' + statoDatiHTML() + '</div>' +
+      '<div class="riep-stato-dati"></div>' +
       htmlAvvisiPercorso(e) +
       htmlAlternative() +
       htmlAccessibilitaPercorso(e) +
@@ -10926,7 +10942,7 @@ import LineeTesto from './linee-testo.js';
     const box = $('b-timer');
     if (!box) return;
     const r = tariffaCorrente();
-    box.innerHTML = bigliettoTimerHTML(r);
+    window.Interfaccia.html(box, bigliettoTimerHTML(r));
     controllaScadenzaBiglietto();
   }
 
@@ -10957,7 +10973,7 @@ import LineeTesto from './linee-testo.js';
       (nota ? '<span class="b-nota">' + esc(nota) + '</span>' : '') +
       compra +
       quantita +
-      (timer ? '<div id="b-timer">' + timer + '</div>' : '') +
+      (timer ? '<div id="b-timer"></div>' : '') +
       (r.avviso ? '<p>' + esc(r.avviso) + '</p>' : '') +
       '<div class="riga b-riga"><span class="etichetta">Ho l\'abbonamento urbano</span>' +
       '<span class="interruttore"><input type="checkbox" id="check-abbonamento"' + (abbonamento ? ' checked' : '') +
@@ -11328,13 +11344,13 @@ import LineeTesto from './linee-testo.js';
     const meta = $('mini-meta');
     if (meta) meta.textContent = metaFermata(f);
     const arrivi = $('mini-arrivi');
-    if (arrivi) arrivi.innerHTML = prossimiPassaggiHTML(f);
+    if (arrivi) window.Interfaccia.html(arrivi, prossimiPassaggiHTML(f));
     // Gli orari possono non essere ancora in memoria: la card si apre subito e
     // si riempie quando arrivano, invece di restare su «Orari non disponibili».
     if (arrivi && typeof TPERRouting !== 'undefined' && TPERRouting.disponibile &&
         !TPERRouting.disponibile()) {
       caricaOrari().then(() => {
-        if (miniFermata === f) arrivi.innerHTML = prossimiPassaggiHTML(f);
+        if (miniFermata === f) window.Interfaccia.html(arrivi, prossimiPassaggiHTML(f));
       }).catch(() => { /* resta «Orari non disponibili» */ });
     }
     box.hidden = false;
@@ -12027,7 +12043,7 @@ import LineeTesto from './linee-testo.js';
     // resterebbe all'orario precedente dopo un cambio o un ritorno.
     const etichetta = $('btn-quando');
     if (etichetta) {
-      etichetta.innerHTML = ICONA_OROLOGIO + '<span>' + esc(quandoEtichetta()) + '</span>' + ICONA_GIU;
+      window.Interfaccia.monta(etichetta, 'EtichettaQuando', { testo: quandoEtichetta() });
     }
     calcolaPercorso();
   }
@@ -12617,7 +12633,7 @@ import LineeTesto from './linee-testo.js';
     const gradi = Math.round(meteo.temperatura);
     const icona = $('meteo-icona');
     const temperatura = $('meteo-temp');
-    if (icona) icona.innerHTML = Icone.svg(info.icona, 17);
+    if (icona) window.Interfaccia.monta(icona, 'Icona', { nome: info.icona, dim: 17 });
     if (temperatura) temperatura.textContent = gradi + '°';
     const etichetta = 'Meteo a ' + (meteo.luogo || 'Bologna') + ': ' + gradi + ' gradi, ' + info.nome;
     chip.setAttribute('aria-label', etichetta);
@@ -13007,7 +13023,7 @@ import LineeTesto from './linee-testo.js';
       ultimeFeatures = [];
       inquadratoPerFermate = null;
       // In home il pannello resta solo con i recenti e le fermate vicine.
-      box.innerHTML = '';
+      window.Interfaccia.smonta(box);
       if (pannelloCorpo && scrollPannello) setTimeout(() => {
         if (generazioneScroll !== generazioneScrollPannello) return;
         if (pannelloCorpo.isConnected) pannelloCorpo.scrollTop = scrollPannello;
@@ -13023,7 +13039,9 @@ import LineeTesto from './linee-testo.js';
     }
     preparaProposteTratte();
     const r = tariffaCorrente();
-    box.innerHTML = htmlRiepilogo(r) + htmlStatoPercorso();
+    window.Interfaccia.html(box, htmlRiepilogo(r) + htmlStatoPercorso());
+    aggiornaStatoDatiRiepilogo();
+    aggiornaBigliettoUI();
     if (pannelloCorpo && scrollPannello) setTimeout(() => {
       if (pannelloCorpo.isConnected) pannelloCorpo.scrollTop = scrollPannello;
       scrollPannelloVoluto = scrollPannello;
@@ -13424,7 +13442,7 @@ import LineeTesto from './linee-testo.js';
     const tappa = primaCorsaPercorso();
     if (!tappa) {
       contenitore.hidden = true;
-      contenitore.innerHTML = '';
+      window.Interfaccia.smonta(contenitore);
       return;
     }
     const treno = tappa.tipo === 1 || tappa.tipo === 2;
@@ -13558,7 +13576,7 @@ import LineeTesto from './linee-testo.js';
         if (busOne.gps && busOne.distanza != null) tag = '<span class="tag-live">LIVE</span>';
       }
     }
-    contenitore.innerHTML = tag + '<span class="live-testo">' + html + '</span>';
+    window.Interfaccia.html(contenitore, tag + '<span class="live-testo">' + html + '</span>');
     contenitore.hidden = false;
     aggiornaBusNav();
   }
@@ -13621,7 +13639,7 @@ import LineeTesto from './linee-testo.js';
     if (!busNavMarker) {
       const nodo = document.createElement('div');
       nodo.className = 'bus-nav-marker';
-      nodo.innerHTML = '<span class="bus-nav-punto"></span><b>' + esc(tappa.linea) + '</b>';
+      window.Interfaccia.html(nodo, '<span class="bus-nav-punto"></span><b>' + esc(tappa.linea) + '</b>');
       busNavMarker = new maplibregl.Marker({ element: nodo, anchor: 'center' });
     }
     busNavMarker.setLngLat([bus.lon, bus.lat]).addTo(mappa);
@@ -14838,13 +14856,24 @@ import LineeTesto from './linee-testo.js';
   // Quando la rete cambia, lo stato dei dati visibile si aggiorna subito
   // (home, riepilogo percorso, linea e fermata) senza aspettare un tocco.
   let ultimoStatoOffline = null;
+  function aggiornaStatoDatiHome() {
+    const host = document.querySelector('.contesto-ricerca [data-stato-dati-home]');
+    if (host) window.Interfaccia.html(host, statoDatiHTML({ classe: 'stato-dati-home' }));
+  }
+  function aggiornaStatoDatiRiepilogo() {
+    const host = document.querySelector('.riep-stato-dati');
+    if (host) window.Interfaccia.html(host, statoDatiHTML());
+  }
+  function aggiornaStatoDatiLinea() {
+    const host = document.querySelector('.linea-stato-dati');
+    if (host) window.Interfaccia.html(host, statoDatiHTML({
+      attenzione: avvisiStato && avvisiStato.stato === 'errore'
+    }));
+  }
   function aggiornaStatiDatiVisibili() {
-    const home = document.querySelector('.contesto-ricerca .stato-dati-home');
-    if (home) home.outerHTML = statoDatiHTML({ classe: 'stato-dati-home' });
-    const riep = document.querySelector('.riep-stato-dati');
-    if (riep) riep.innerHTML = statoDatiHTML();
-    const linea = document.querySelector('.linea-stato-dati');
-    if (linea) linea.innerHTML = statoDatiHTML({ attenzione: avvisiStato && avvisiStato.stato === 'errore' });
+    aggiornaStatoDatiHome();
+    aggiornaStatoDatiRiepilogo();
+    aggiornaStatoDatiLinea();
     const vistaOrari = $('vista-orari');
     if (vistaAttiva === 'orari' && vistaOrari && !vistaOrari.hidden) renderLive();
     else {
@@ -15378,7 +15407,7 @@ import LineeTesto from './linee-testo.js';
       html += '<div class="pannello-fermata" id="pannello-fermata-linee">' +
         lineeFermataHTML(fermata) + '</div>';
     }
-    box.innerHTML = html;
+    window.Interfaccia.html(box, html);
     aggiornaScrim();
     if (vistaAttiva === 'orari' && fermata) aggiornaBusMappa(fermata);
     aggiornaBannerAvvisi();
@@ -15781,7 +15810,7 @@ import LineeTesto from './linee-testo.js';
       }
       const punto = document.createElement('span');
       punto.className = 'bus-mappa-punto';
-      punto.innerHTML = Icone.svg('bus-front', 18);
+      window.Interfaccia.monta(punto, 'Icona', { nome: 'bus-front', dim: 18 });
       const apri = (evento) => {
         evento.preventDefault();
         evento.stopPropagation();
@@ -16167,12 +16196,12 @@ import LineeTesto from './linee-testo.js';
       const pezzi = [];
       if (attese.FS != null) pezzi.push('dalla Stazione FS <b>' + quandoMex(attese.FS) + '</b>');
       if (attese.BLQ != null) pezzi.push("dall'Aeroporto <b>" + quandoMex(attese.BLQ) + '</b>');
-      nodo.innerHTML = pezzi.length
+      window.Interfaccia.html(nodo, pezzi.length
         ? '<span class="tag-live">LIVE</span><span>Treno MEX ' + pezzi.join(' · ') + '</span>'
-        : '<span>Tempo reale MEX non disponibile.</span>';
+        : '<span>Tempo reale MEX non disponibile.</span>');
     }).catch(() => {
       if (!document.body.contains(nodo) || vistaAttiva !== 'linea') return;
-      nodo.innerHTML = '<span>Tempo reale MEX non raggiungibile.</span>';
+      window.Interfaccia.html(nodo, '<span>Tempo reale MEX non raggiungibile.</span>');
     });
   }
 
@@ -16248,13 +16277,13 @@ import LineeTesto from './linee-testo.js';
     assicuraQuando();
     const speciale = servizioSpecialePerNome(lineaVista.nome);
     if (speciale) {
-      box.innerHTML = servizioSpecialeHTML(speciale);
+      window.Interfaccia.html(box, servizioSpecialeHTML(speciale));
       aggiornaBannerAvvisi();
       return;
     }
     const linea = lineaCorrente();
     if (!linea) {
-      box.innerHTML = '<div class="box">Linea ' + esc(lineaVista.nome) + ' non disponibile.</div>';
+      window.Interfaccia.html(box, '<div class="box">Linea ' + esc(lineaVista.nome) + ' non disponibile.</div>');
       return;
     }
     const versi = Linee.versi(linea);
@@ -16308,7 +16337,7 @@ import LineeTesto from './linee-testo.js';
         lineaAffidabilitaHTML(linea) +
         '</div></div>';
       if (peopleMover) {
-        html += '<div class="linea-live" id="mex-live" aria-live="polite">Tempo reale MEX…</div>';
+        html += '<div class="linea-live" id="mex-live" aria-live="polite"></div>';
       }
       html += statoLineaHTML(linea, ultima);
     }
@@ -16399,10 +16428,14 @@ import LineeTesto from './linee-testo.js';
       html += '<div class="box">Nessuna fermata.</div>';
     }
     // Lo stato dei dati vale anche per la linea: età, offline e Riprova.
-    html = html.replace('</div></div>', '</div></div><div class="linea-stato-dati">' +
-      statoDatiHTML({ attenzione: avvisiStato && avvisiStato.stato === 'errore' }) + '</div>');
-    box.innerHTML = html;
-    if (peopleMover) aggiornaTempoRealeMex();
+    html = html.replace('</div></div>', '</div></div><div class="linea-stato-dati"></div>');
+    window.Interfaccia.html(box, html);
+    aggiornaStatoDatiLinea();
+    if (peopleMover) {
+      const nodoMex = $('mex-live');
+      if (nodoMex) window.Interfaccia.html(nodoMex, 'Tempo reale MEX…');
+      aggiornaTempoRealeMex();
+    }
     aggiornaBannerAvvisi();
   }
 
@@ -17033,7 +17066,7 @@ import LineeTesto from './linee-testo.js';
     const box = $('menu-info-corpo');
     if (!box || box.dataset.pronto === '1') return;
     box.dataset.pronto = '1';
-    box.innerHTML =
+    window.Interfaccia.html(box,
       '<div><h3>Tempo reale</h3><p>Gli arrivi dei bus arrivano da HelloBus, il servizio TPER. LIVE = posizione reale del bus. ORARIO = orario programmato. Per i treni, dove la stazione è coperta, il ritardo arriva dal GTFS-RT nazionale Trenitalia pubblicato da BusOne; altrove resta l\'orario programmato.</p></div>' +
       '<div><h3>Dati</h3><p>Fermate, zone e linee: open data TPER / Regione Emilia-Romagna (CC BY 3.0 IT). Orari bus: GTFS TPER. Orari treni: GTFS Trenitalia (CC BY 4.0), conversione deryclem/trenitalia-gtfs. Ritardi treni: GTFS-RT Trenitalia via BusOne, uso non commerciale con attribuzione. Percorsi a piedi: Valhalla (OpenStreetMap) tramite FOSSGIS.</p>' +
       '<p>Treni coperti: Bologna C.le, Imola, Bologna–Pianoro, la S1 Bologna–Porretta e la S2A Bologna–Vignola.</p>' +
@@ -17046,7 +17079,7 @@ import LineeTesto from './linee-testo.js';
       '<a href="cookie.html">Cookie</a> · ' +
       '<a href="note-legali.html">Note legali</a></p>' +
       '<p><button type="button" class="link-mini" data-azione="cancella-dati">Cancella tutti i dati</button></p></div>' +
-      '<p><b>App non ufficiale</b>: non è realizzata, approvata né supportata da TPER, e non è l\'app del servizio pubblico. Orari e prezzi possono essere imprecisi: per decisioni importanti verifica sempre su <a href="https://www.tper.it" target="_blank" rel="noopener">tper.it</a>.</p>';
+      '<p><b>App non ufficiale</b>: non è realizzata, approvata né supportata da TPER, e non è l\'app del servizio pubblico. Orari e prezzi possono essere imprecisi: per decisioni importanti verifica sempre su <a href="https://www.tper.it" target="_blank" rel="noopener">tper.it</a>.</p>');
   }
 
   // "Cancella tutti i dati": preferenze, cache e service worker. Sul server non
@@ -17072,16 +17105,16 @@ import LineeTesto from './linee-testo.js';
     if (!box) return;
     const elenco = leggiJSON(K_ERRORI) || [];
     if (!elenco.length) {
-      box.innerHTML = '<p>Nessun errore registrato.</p>';
+      window.Interfaccia.html(box, '<p>Nessun errore registrato.</p>');
       return;
     }
-    box.innerHTML = elenco.slice(0, 10).map((voce) => {
+    window.Interfaccia.html(box, elenco.slice(0, 10).map((voce) => {
       const quando = new Date(voce.ts || Date.now()).toLocaleString('it-IT');
       return '<div class="voce-log"><b>' + esc(voce.tipo || 'errore') + '</b> · ' + esc(quando) +
         '<br>' + esc(voce.messaggio || '') + '</div>';
     }).join('') + '<div class="log-azioni">' +
       '<button type="button" class="link-mini" data-azione="copia-log">Copia log</button>' +
-      '<button type="button" class="link-mini" data-azione="cancella-log">Cancella il log</button></div>';
+      '<button type="button" class="link-mini" data-azione="cancella-log">Cancella il log</button></div>');
   }
 
   // Segnalare un problema serve solo se chi legge sa versione, dataset e stack:

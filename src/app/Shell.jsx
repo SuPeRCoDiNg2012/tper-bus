@@ -39,7 +39,7 @@ function Mappa() {
 
 function AvvisoMappa() {
   return (
-    <Button variant="ghost" size="shell" className="mappa-avviso stato-riga sopra-mappa" type="button" id="mappa-avviso" aria-live="polite" hidden={true} />
+    <Button data-involucro="" variant="outline" size="sm" className="mappa-avviso stato-riga sopra-mappa" type="button" id="mappa-avviso" aria-live="polite" hidden={true} />
   );
 }
 
@@ -62,13 +62,13 @@ function BarraSuperiore() {
     <header className="barra" id="barra" data-stato="normale">
       {"\n  "}
       {"\n  "}
-      <Button variant="ghost" size="shell" className="icona" id="btn-menu" aria-label="Apri il menu e i tuoi dati" aria-expanded="false" aria-controls="drawer">
+      <Button data-involucro="" variant="ghost" size="icon" className="icona" id="btn-menu" aria-label="Apri il menu e i tuoi dati" aria-expanded="false" aria-controls="drawer">
         {"\n    "}
         <Icona nome="menu" dim="20" classe="ico-menu" />
         {"\n  "}
       </Button>
       {"\n  "}
-      <Button variant="ghost" size="shell" className="search-box" id="barra-percorso" aria-label="Cerca dove vuoi andare" aria-controls="cerca">
+      <Button data-involucro="" variant="ghost" size="default" className="search-box" id="barra-percorso" aria-label="Cerca dove vuoi andare" aria-controls="cerca">
         {"\n    "}
         <Icona nome="search" dim="18" classe="search-lente" />
         {"\n    "}
@@ -87,7 +87,7 @@ function BarraSuperiore() {
       <span className="topbar-titolo" id="topbar-titolo" hidden={true} />
       {"\n  "}
       {"\n  "}
-      <Button variant="ghost" size="shell" className="icona" id="btn-menu-destra" aria-label="Torna indietro">
+      <Button data-involucro="" variant="ghost" size="icon" className="icona" id="btn-menu-destra" aria-label="Torna indietro">
         {"\n    "}
         <Icona nome="arrow-left" dim="20" classe="ico-indietro" />
         {"\n  "}
@@ -105,31 +105,31 @@ function StrumentiMappa() {
   return (
     <div className="mappa-strumenti" id="mappa-strumenti" role="group" aria-label="Controlli della mappa">
       {"\n  "}
-      <Button variant="ghost" size="shell" className="mappa-btn" id="btn-zoom-piu" aria-label="Ingrandisci la mappa">
+      <Button data-involucro="" variant="ghost" size="icon" className="mappa-btn" id="btn-zoom-piu" aria-label="Ingrandisci la mappa">
         {"\n    "}
         <Icona nome="plus" dim="18" />
         {"\n  "}
       </Button>
       {"\n  "}
-      <Button variant="ghost" size="shell" className="mappa-btn" id="btn-zoom-meno" aria-label="Riduci la mappa">
+      <Button data-involucro="" variant="ghost" size="icon" className="mappa-btn" id="btn-zoom-meno" aria-label="Riduci la mappa">
         {"\n    "}
         <Icona nome="minus" dim="18" />
         {"\n  "}
       </Button>
       {"\n  "}
-      <Button variant="ghost" size="shell" className="mappa-btn" id="btn-bussola" aria-label="Riporta la mappa a nord" hidden={true}>
+      <Button data-involucro="" variant="ghost" size="icon" className="mappa-btn" id="btn-bussola" aria-label="Riporta la mappa a nord" hidden={true}>
         {"\n    "}
         <Icona nome="compass" dim="16" />
         {"\n  "}
       </Button>
       {"\n  "}
-      <Button variant="ghost" size="shell" className="mappa-btn" id="btn-geo" aria-label="Centra la mappa sulla mia posizione">
+      <Button data-involucro="" variant="ghost" size="icon" className="mappa-btn" id="btn-geo" aria-label="Centra la mappa sulla mia posizione">
         {"\n    "}
         <Icona nome="locate-fixed" dim="18" />
         {"\n  "}
       </Button>
       {"\n  "}
-      <Button variant="ghost" size="shell" className="mappa-btn mappa-interruzioni" id="btn-interruzioni" data-funzione="deviazioni" aria-label="Interruzioni sulla mappa" hidden={true}>
+      <Button data-involucro="" variant="ghost" size="icon" className="mappa-btn mappa-interruzioni" id="btn-interruzioni" data-funzione="deviazioni" aria-label="Interruzioni sulla mappa" hidden={true}>
         {"\n    "}
         <Icona nome="triangle-alert" dim="18" />
         {"\n    "}
@@ -154,7 +154,7 @@ function MiniFermata() {
   return (
     <div className="mini" id="mini-fermata" hidden={true} role="dialog" aria-label="Fermata selezionata">
       {"\n  "}
-      <Button variant="ghost" size="shell" className="icona mini-chiudi" id="mini-chiudi" aria-label="Chiudi">
+      <Button data-involucro="" variant="ghost" size="icon" className="icona mini-chiudi" id="mini-chiudi" aria-label="Chiudi">
         {"\n    "}
         <Icona nome="x" dim="18" />
         {"\n  "}
@@ -164,21 +164,21 @@ function MiniFermata() {
         {"Fermata"}
       </span>
       {"\n  "}
-      <Button variant="ghost" size="shell" className="mini-nome" type="button" id="mini-nome" />
+      <Button data-involucro="" variant="ghost" size="default" className="mini-nome" type="button" id="mini-nome" />
       {"\n  "}
       <p className="mini-meta" id="mini-meta" />
       {"\n  "}
       <div className="mini-azioni mini-azioni-luogo">
         {"\n    "}
-        <Button variant="ghost" size="shell" className="btn btn-primario" data-mini="orari">
+        <Button data-involucro="" variant="default" size="default" className="btn btn-primario" data-mini="orari">
           {"Orari"}
         </Button>
         {"\n    "}
-        <Button variant="ghost" size="shell" className="btn btn-tenue" data-mini="indicazioni">
+        <Button data-involucro="" variant="secondary" size="default" className="btn btn-tenue" data-mini="indicazioni">
           {"Indicazioni"}
         </Button>
         {"\n    "}
-        <Button variant="ghost" size="shell" className="btn btn-tenue mini-condividi" data-mini="condividi" aria-label="Condividi la fermata">
+        <Button data-involucro="" variant="secondary" size="default" className="btn btn-tenue mini-condividi" data-mini="condividi" aria-label="Condividi la fermata">
           {"\n      "}
           <Icona nome="share-2" dim="17" />
           {"\n    "}
@@ -236,7 +236,7 @@ function SelettoreQuando() {
           {"Data e ora"}
         </h2>
         {"\n    "}
-        <Button variant="ghost" size="shell" className="gm-tondo" type="button" id="qm-chiudi" aria-label="Chiudi data e ora">
+        <Button data-involucro="" variant="ghost" size="icon" className="gm-tondo" type="button" id="qm-chiudi" aria-label="Chiudi data e ora">
           {"\n      "}
           <Icona nome="x" dim="18" />
           {"\n    "}
@@ -246,11 +246,11 @@ function SelettoreQuando() {
       {"\n  "}
       <div className="qm-tabs" role="tablist" aria-label="Tipo di orario">
         {"\n    "}
-        <Button variant="ghost" size="shell" className="attivo" type="button" role="tab" data-qm-modo="partenza" aria-selected="true">
+        <Button data-involucro="" variant="ghost" size="sm" className="attivo" type="button" role="tab" data-qm-modo="partenza" aria-selected="true">
           {"Partenza"}
         </Button>
         {"\n    "}
-        <Button variant="ghost" size="shell" type="button" role="tab" data-qm-modo="arrivo" aria-selected="false">
+        <Button data-involucro="" variant="ghost" size="sm" type="button" role="tab" data-qm-modo="arrivo" aria-selected="false">
           {"Arrivo"}
         </Button>
         {"\n  "}
@@ -258,17 +258,17 @@ function SelettoreQuando() {
       {"\n  "}
       <div className="qm-data-riga">
         {"\n    "}
-        <Button variant="ghost" size="shell" className="qm-freccia" type="button" id="qm-prima" aria-label="Giorno precedente">
+        <Button data-involucro="" variant="ghost" size="icon" className="qm-freccia" type="button" id="qm-prima" aria-label="Giorno precedente">
           {"\n      "}
           <Icona nome="chevron-left" dim="20" />
           {"\n    "}
         </Button>
         {"\n    "}
-        <Button variant="ghost" size="shell" className="qm-oggi" type="button" id="qm-oggi">
+        <Button data-involucro="" variant="ghost" size="sm" className="qm-oggi" type="button" id="qm-oggi">
           {"Oggi"}
         </Button>
         {"\n    "}
-        <Button variant="ghost" size="shell" className="qm-freccia" type="button" id="qm-dopo" aria-label="Giorno successivo">
+        <Button data-involucro="" variant="ghost" size="icon" className="qm-freccia" type="button" id="qm-dopo" aria-label="Giorno successivo">
           {"\n      "}
           <Icona nome="chevron-right" dim="20" />
           {"\n    "}
@@ -280,27 +280,27 @@ function SelettoreQuando() {
         <span>
           {"Data"}
         </span>
-        <Input shell={true} id="qm-data" type="date" />
+        <Input data-involucro="" id="qm-data" type="date" />
       </label>
       {"\n  "}
       <label className="qm-campo qm-campo-ora" htmlFor="qm-ora">
         <span>
           {"Ora"}
         </span>
-        <Input shell={true} id="qm-ora" type="time" step="300" />
+        <Input data-involucro="" id="qm-ora" type="time" step="300" />
       </label>
       {"\n  "}
-      <Button variant="ghost" size="shell" className="qm-adesso" type="button" id="qm-adesso">
+      <Button data-involucro="" variant="link" size="sm" className="qm-adesso" type="button" id="qm-adesso">
         {"Ripristina ora attuale"}
       </Button>
       {"\n  "}
       <div className="qm-azioni">
         {"\n    "}
-        <Button variant="ghost" size="shell" className="btn btn-tenue" type="button" id="qm-annulla">
+        <Button data-involucro="" variant="secondary" size="default" className="btn btn-tenue" type="button" id="qm-annulla">
           {"Annulla"}
         </Button>
         {"\n    "}
-        <Button variant="ghost" size="shell" className="btn btn-primario" type="button" id="qm-imposta">
+        <Button data-involucro="" variant="default" size="default" className="btn btn-primario" type="button" id="qm-imposta">
           {"Imposta"}
         </Button>
         {"\n  "}
@@ -316,7 +316,7 @@ function Navigazione() {
     <>
     <div className="nav" id="nav" hidden={true} role="status" aria-live="polite">
       {"\n  "}
-      <Button variant="ghost" size="shell" className="nav-chiudi" type="button" id="nav-chiudi" aria-label="Termina la navigazione">
+      <Button data-involucro="" variant="ghost" size="icon" className="nav-chiudi" type="button" id="nav-chiudi" aria-label="Termina la navigazione">
         {"\n    "}
         <Icona nome="x" dim="18" />
         {"\n  "}
@@ -336,7 +336,7 @@ function Navigazione() {
         {"\n  "}
       </div>
       {"\n  "}
-      <Button variant="ghost" size="shell" className="nav-chiudi nav-volume" type="button" id="nav-volume" aria-label="Attiva la voce" aria-pressed="false" />
+      <Button data-involucro="" variant="ghost" size="icon" className="nav-chiudi nav-volume" type="button" id="nav-volume" aria-label="Attiva la voce" aria-pressed="false" />
       {"\n  "}
       <div className="nav-destra">
         {"\n    "}
@@ -367,11 +367,11 @@ function Navigazione() {
       {"\n  "}
       <div className="riprendi-nav-azioni">
         {"\n    "}
-        <Button variant="ghost" size="shell" className="btn btn-primario" type="button" id="riprendi-nav-avvia">
+        <Button data-involucro="" variant="default" size="default" className="btn btn-primario" type="button" id="riprendi-nav-avvia">
           {"Riprendi"}
         </Button>
         {"\n    "}
-        <Button variant="ghost" size="shell" className="icona" type="button" id="riprendi-nav-chiudi" aria-label="Non ora">
+        <Button data-involucro="" variant="ghost" size="icon" className="icona" type="button" id="riprendi-nav-chiudi" aria-label="Non ora">
           {"\n      "}
           <Icona nome="x" dim="16" />
           {"\n    "}
@@ -400,29 +400,29 @@ function NavigazioneFondo() {
         {"\n  "}
       </div>
       {"\n  "}
-      <Button variant="ghost" size="shell" className="btn btn-tenue btn-icona" type="button" id="nav-centra" data-azione="centra-navigazione" aria-label="Centra la mappa sulla tua posizione" hidden={true}>
+      <Button data-involucro="" variant="secondary" size="default" className="btn btn-tenue btn-icona" type="button" id="nav-centra" data-azione="centra-navigazione" aria-label="Centra la mappa sulla tua posizione" hidden={true}>
         {"\n    "}
         <Icona nome="locate-fixed" dim="18" />
         {"\n  "}
       </Button>
       {"\n  "}
-      <Button variant="ghost" size="shell" className="btn btn-tenue btn-icona" type="button" id="nav-voce" data-funzione="voce" data-azione="voce-navigazione" aria-label="Attiva la voce" aria-pressed="false">
+      <Button data-involucro="" variant="secondary" size="default" className="btn btn-tenue btn-icona" type="button" id="nav-voce" data-funzione="voce" data-azione="voce-navigazione" aria-label="Attiva la voce" aria-pressed="false">
         {"\n    "}
         <Icona nome="volume-x" dim="18" />
         {"\n  "}
       </Button>
       {"\n  "}
-      <Button variant="ghost" size="shell" className="btn btn-tenue btn-icona" type="button" id="nav-condividi" data-azione="condividi-eta" aria-label="Condividi arrivo previsto, data e ora">
+      <Button data-involucro="" variant="secondary" size="default" className="btn btn-tenue btn-icona" type="button" id="nav-condividi" data-azione="condividi-eta" aria-label="Condividi arrivo previsto, data e ora">
         {"\n    "}
         <Icona nome="share-2" dim="18" />
         {"\n  "}
       </Button>
       {"\n  "}
-      <Button variant="ghost" size="shell" className="btn btn-tenue" type="button" data-azione="perso-bus">
+      <Button data-involucro="" variant="secondary" size="default" className="btn btn-tenue" type="button" data-azione="perso-bus">
         {"Ho perso il bus"}
       </Button>
       {"\n  "}
-      <Button variant="ghost" size="shell" className="btn btn-tenue" type="button" data-azione="ferma-navigazione">
+      <Button data-involucro="" variant="secondary" size="default" className="btn btn-tenue" type="button" data-azione="ferma-navigazione">
         {"Termina"}
       </Button>
       {"\n"}
@@ -454,11 +454,11 @@ function NavigazioneReroute() {
       {"\n  "}
       <div className="nav-reroute-azioni">
         {"\n    "}
-        <Button variant="ghost" size="shell" className="btn btn-primario" type="button" data-azione="reroute-accetta">
+        <Button data-involucro="" variant="default" size="default" className="btn btn-primario" type="button" data-azione="reroute-accetta">
           {"Accetta"}
         </Button>
         {"\n    "}
-        <Button variant="ghost" size="shell" className="btn btn-tenue" type="button" data-azione="reroute-ignora">
+        <Button data-involucro="" variant="secondary" size="default" className="btn btn-tenue" type="button" data-azione="reroute-ignora">
           {"Ignora"}
         </Button>
         {"\n  "}
@@ -479,7 +479,7 @@ function Onboarding() {
         </span>
       </div>
       {"\n  "}
-      <Button variant="ghost" size="shell" className="icona ob-chiudi" type="button" id="ob-chiudi" aria-label="Chiudi la configurazione" hidden={true}>
+      <Button data-involucro="" variant="ghost" size="icon" className="icona ob-chiudi" type="button" id="ob-chiudi" aria-label="Chiudi la configurazione" hidden={true}>
         {"\n    "}
         <Icona nome="x" dim="18" />
         {"\n  "}
@@ -489,7 +489,7 @@ function Onboarding() {
       {"\n  "}
       <div className="onboarding-piede" id="ob-piede" hidden={true}>
         {"\n    "}
-        <Button variant="ghost" size="shell" className="btn btn-tenue" type="button" id="ob-indietro">
+        <Button data-involucro="" variant="secondary" size="default" className="btn btn-tenue" type="button" id="ob-indietro">
           {"Indietro"}
         </Button>
         {"\n    "}
@@ -501,7 +501,7 @@ function Onboarding() {
           {"\n    "}
         </div>
         {"\n    "}
-        <Button variant="ghost" size="shell" className="btn btn-primario" type="button" id="ob-avanti">
+        <Button data-involucro="" variant="default" size="default" className="btn btn-primario" type="button" id="ob-avanti">
           {"Avanti"}
         </Button>
         {"\n  "}
@@ -523,7 +523,7 @@ function MenuLaterale() {
           {"Menu"}
         </h2>
         {"\n    "}
-        <Button variant="ghost" size="shell" className="icona" id="drawer-chiudi" aria-label="Chiudi il menu">
+        <Button data-involucro="" variant="ghost" size="icon" className="icona" id="drawer-chiudi" aria-label="Chiudi il menu">
           {"\n      "}
           <Icona nome="x" dim="18" />
           {"\n    "}
@@ -533,7 +533,7 @@ function MenuLaterale() {
       {"\n  "}
       <div className="drawer-corpo">
         {"\n    "}
-        <Button variant="ghost" size="shell" className="voce-menu" id="menu-posizione">
+        <Button data-involucro="" variant="ghost" size="lg" className="voce-menu" id="menu-posizione">
           {"\n      "}
           <Icona nome="locate-fixed" dim="20" />
           {"\n      "}
@@ -549,7 +549,7 @@ function MenuLaterale() {
           {"Percorso attuale"}
         </div>
         {"\n    "}
-        <Button variant="ghost" size="shell" className="menu-recente" id="menu-recente" hidden={true} />
+        <Button data-involucro="" variant="ghost" size="default" className="menu-recente" id="menu-recente" hidden={true} />
         {"\n    "}
         <div className="menu-sezione" id="menu-viaggi-sezione" hidden={true}>
           {"Viaggi salvati"}
@@ -563,7 +563,7 @@ function MenuLaterale() {
             {"Preferiti"}
           </span>
           {"\n      "}
-          <Button variant="ghost" size="shell" className="menu-sezione-azione" type="button" id="menu-pref-modifica" data-azione="pref-modifica">
+          <Button data-involucro="" variant="link" size="sm" className="menu-sezione-azione" type="button" id="menu-pref-modifica" data-azione="pref-modifica">
             {"Modifica"}
           </Button>
           {"\n    "}
@@ -575,7 +575,7 @@ function MenuLaterale() {
       {"\n  "}
       <div className="drawer-piede">
         {"\n    "}
-        <Button variant="ghost" size="shell" className="voce-menu voce-menu-piede" id="menu-impostazioni">
+        <Button data-involucro="" variant="ghost" size="lg" className="voce-menu voce-menu-piede" id="menu-impostazioni">
           {"\n      "}
           <Icona nome="settings" dim="20" />
           {"\n      "}
@@ -610,7 +610,7 @@ function Impostazioni() {
       {"\n  "}
       <div className="impostazioni-testa">
         {"\n    "}
-        <Button variant="ghost" size="shell" className="icona" id="impostazioni-indietro" aria-label="Torna al menu">
+        <Button data-involucro="" variant="ghost" size="icon" className="icona" id="impostazioni-indietro" aria-label="Torna al menu">
           {"\n      "}
           <Icona nome="arrow-left" dim="20" />
           {"\n    "}
@@ -620,7 +620,7 @@ function Impostazioni() {
           {"Impostazioni"}
         </h2>
         {"\n    "}
-        <Button variant="ghost" size="shell" className="icona" id="impostazioni-chiudi" aria-label="Chiudi le impostazioni">
+        <Button data-involucro="" variant="ghost" size="icon" className="icona" id="impostazioni-chiudi" aria-label="Chiudi le impostazioni">
           {"\n      "}
           <Icona nome="x" dim="18" />
           {"\n    "}
@@ -634,7 +634,7 @@ function Impostazioni() {
           {"Notifiche e promemoria"}
         </div>
         {"\n    "}
-        <Button variant="ghost" size="shell" className="voce-menu" id="menu-notifiche">
+        <Button data-involucro="" variant="ghost" size="lg" className="voce-menu" id="menu-notifiche">
           {"\n      "}
           <Icona nome="bell" dim="20" />
           {"\n      "}
@@ -665,7 +665,7 @@ function Impostazioni() {
         {"\n    "}
         <p className="menu-nota-notifiche" id="menu-push-nota" hidden={true} />
         {"\n    "}
-        <Button variant="ghost" size="shell" className="voce-menu" type="button" id="menu-push-prova" hidden={true}>
+        <Button data-involucro="" variant="ghost" size="lg" className="voce-menu" type="button" id="menu-push-prova" hidden={true}>
           {"\n      "}
           <Icona nome="bell" dim="20" />
           {"\n      "}
@@ -708,14 +708,14 @@ function Impostazioni() {
             <span>
               {"Da"}
             </span>
-            <Input shell={true} id="menu-push-silenzio-da" type="time" step="300" defaultValue="23:00" aria-label="Inizio del silenzio dei push" />
+            <Input data-involucro="" id="menu-push-silenzio-da" type="time" step="300" defaultValue="23:00" aria-label="Inizio del silenzio dei push" />
           </label>
           {"\n      "}
           <label className="push-silenzio-campo" htmlFor="menu-push-silenzio-a">
             <span>
               {"A"}
             </span>
-            <Input shell={true} id="menu-push-silenzio-a" type="time" step="300" defaultValue="06:00" aria-label="Fine del silenzio dei push" />
+            <Input data-involucro="" id="menu-push-silenzio-a" type="time" step="300" defaultValue="06:00" aria-label="Fine del silenzio dei push" />
           </label>
           {"\n    "}
         </div>
@@ -741,11 +741,9 @@ function Impostazioni() {
         {"\n    "}
         <div className="feriale-riga">
           {"\n      "}
-          <Input shell={true} id="menu-feriale-ora" type="time" step="300" defaultValue="07:35" aria-label="Ora del promemoria feriale" />
+          <Input data-involucro="" id="menu-feriale-ora" type="time" step="300" defaultValue="07:35" aria-label="Ora del promemoria feriale" />
           {"\n      "}
-          <Select shell={true} id="menu-feriale-luogo" aria-label="Preferito da cui parte il promemoria">
-
-          </Select>
+          <Select data-involucro="" id="menu-feriale-luogo" aria-label="Preferito da cui parte il promemoria" />
           {"\n    "}
         </div>
         {"\n    "}
@@ -857,7 +855,7 @@ function Impostazioni() {
           {"Banner a tutto schermo e vibrazione per discesa, cambio, ritardo e corsa cancellata. Su iPhone vibrazione e notifiche in background dipendono dal sistema: il banner resta la garanzia quando l'app è aperta."}
         </p>
         {"\n    "}
-        <Button variant="ghost" size="shell" className="voce-menu" type="button" id="menu-avvisi-prova">
+        <Button data-involucro="" variant="ghost" size="lg" className="voce-menu" type="button" id="menu-avvisi-prova">
           {"\n      "}
           <Icona nome="bell" dim="20" />
           {"\n      "}
@@ -875,7 +873,7 @@ function Impostazioni() {
           {"Nessun avviso ancora mostrato."}
         </p>
         {"\n    "}
-        <Button variant="ghost" size="shell" className="voce-menu" type="button" id="menu-avvisi-silenzia">
+        <Button data-involucro="" variant="ghost" size="lg" className="voce-menu" type="button" id="menu-avvisi-silenzia">
           {"\n      "}
           <Icona nome="bell-off" dim="20" />
           {"\n      "}
@@ -901,7 +899,7 @@ function Impostazioni() {
             {"Dimensione testo"}
           </span>
           {"\n      "}
-          <Select shell={true} className="menu-select" id="menu-testo-livello" aria-label="Dimensione del testo">
+          <Select data-involucro="" className="menu-select" id="menu-testo-livello" aria-label="Dimensione del testo">
             {"\n        "}
             <option value="normale">
               {"Normale"}
@@ -987,7 +985,7 @@ function Impostazioni() {
           {"Mappa"}
         </div>
         {"\n    "}
-        <Button variant="ghost" size="shell" className="voce-menu" id="btn-3d" aria-pressed="false" aria-label="Attiva la vista 3D">
+        <Button data-involucro="" variant="ghost" size="lg" className="voce-menu" id="btn-3d" aria-pressed="false" aria-label="Attiva la vista 3D">
           {"\n      "}
           <Icona nome="box" dim="20" />
           {"\n      "}
@@ -997,7 +995,7 @@ function Impostazioni() {
           {"\n    "}
         </Button>
         {"\n    "}
-        <Button variant="ghost" size="shell" className="voce-menu" id="btn-legenda" aria-expanded="false" aria-controls="legenda-pin">
+        <Button data-involucro="" variant="ghost" size="lg" className="voce-menu" id="btn-legenda" aria-expanded="false" aria-controls="legenda-pin">
           {"\n      "}
           <Icona nome="info" dim="20" />
           {"\n      "}
@@ -1035,7 +1033,7 @@ function Impostazioni() {
           {"Mappa offline"}
         </div>
         {"\n    "}
-        <Button variant="ghost" size="shell" className="voce-menu" id="menu-mappa-area">
+        <Button data-involucro="" variant="ghost" size="lg" className="voce-menu" id="menu-mappa-area">
           {"\n      "}
           <Icona nome="grid-3x3" dim="20" />
           {"\n      "}
@@ -1061,7 +1059,7 @@ function Impostazioni() {
             {"\n      "}
           </summary>
           {"\n      "}
-          <Button variant="ghost" size="shell" className="voce-menu" id="menu-mappa-salva">
+          <Button data-involucro="" variant="ghost" size="lg" className="voce-menu" id="menu-mappa-salva">
             {"\n        "}
             <Icona nome="house" dim="20" />
             {"\n        "}
@@ -1071,7 +1069,7 @@ function Impostazioni() {
             {"\n      "}
           </Button>
           {"\n      "}
-          <Button variant="ghost" size="shell" className="voce-menu" id="menu-mappa-corridoio">
+          <Button data-involucro="" variant="ghost" size="lg" className="voce-menu" id="menu-mappa-corridoio">
             {"\n        "}
             <Icona nome="route" dim="20" />
             {"\n        "}
@@ -1081,7 +1079,7 @@ function Impostazioni() {
             {"\n      "}
           </Button>
           {"\n      "}
-          <Button variant="ghost" size="shell" className="voce-menu" id="menu-mappa-svuota">
+          <Button data-involucro="" variant="ghost" size="lg" className="voce-menu" id="menu-mappa-svuota">
             {"\n        "}
             <Icona nome="trash-2" dim="20" />
             {"\n        "}
@@ -1097,7 +1095,7 @@ function Impostazioni() {
           {"Servizio"}
         </div>
         {"\n    "}
-        <Button variant="ghost" size="shell" className="voce-menu" id="menu-aggiorna-dati">
+        <Button data-involucro="" variant="ghost" size="lg" className="voce-menu" id="menu-aggiorna-dati">
           {"\n      "}
           <Icona nome="refresh-cw" dim="20" />
           {"\n      "}
@@ -1109,7 +1107,7 @@ function Impostazioni() {
           {"\n    "}
         </Button>
         {"\n    "}
-        <Button variant="ghost" size="shell" className="voce-menu" id="menu-stato-servizio">
+        <Button data-involucro="" variant="ghost" size="lg" className="voce-menu" id="menu-stato-servizio">
           {"\n      "}
           <Icona nome="activity" dim="20" />
           {"\n      "}
@@ -1121,7 +1119,7 @@ function Impostazioni() {
           {"\n    "}
         </Button>
         {"\n    "}
-        <Button variant="ghost" size="shell" className="voce-menu" id="menu-notizie" data-funzione="notizie">
+        <Button data-involucro="" variant="ghost" size="lg" className="voce-menu" id="menu-notizie" data-funzione="notizie">
           {"\n      "}
           <Icona nome="newspaper" dim="20" />
           {"\n      "}
@@ -1133,7 +1131,7 @@ function Impostazioni() {
           {"\n    "}
         </Button>
         {"\n    "}
-        <Button variant="ghost" size="shell" className="voce-menu" id="menu-deviazioni" data-funzione="deviazioni">
+        <Button data-involucro="" variant="ghost" size="lg" className="voce-menu" id="menu-deviazioni" data-funzione="deviazioni">
           {"\n      "}
           <Icona nome="route-off" dim="20" />
           {"\n      "}
@@ -1149,7 +1147,7 @@ function Impostazioni() {
           {"I tuoi dati"}
         </div>
         {"\n    "}
-        <Button variant="ghost" size="shell" className="voce-menu" id="menu-dati">
+        <Button data-involucro="" variant="ghost" size="lg" className="voce-menu" id="menu-dati">
           {"\n      "}
           <Icona nome="shield-check" dim="20" />
           {"\n      "}
@@ -1159,7 +1157,7 @@ function Impostazioni() {
           {"\n    "}
         </Button>
         {"\n    "}
-        <Button variant="ghost" size="shell" className="voce-menu" id="menu-esporta">
+        <Button data-involucro="" variant="ghost" size="lg" className="voce-menu" id="menu-esporta">
           {"\n      "}
           <Icona nome="download" dim="20" />
           {"\n      "}
@@ -1185,7 +1183,7 @@ function Impostazioni() {
           {"App"}
         </div>
         {"\n    "}
-        <Button variant="ghost" size="shell" className="voce-menu" id="menu-aggiorna" hidden={true}>
+        <Button data-involucro="" variant="ghost" size="lg" className="voce-menu" id="menu-aggiorna" hidden={true}>
           {"\n      "}
           <Icona nome="rotate-cw" dim="20" />
           {"\n      "}
@@ -1195,7 +1193,7 @@ function Impostazioni() {
           {"\n    "}
         </Button>
         {"\n    "}
-        <Button variant="ghost" size="shell" className="voce-menu" id="menu-installa" hidden={true}>
+        <Button data-involucro="" variant="ghost" size="lg" className="voce-menu" id="menu-installa" hidden={true}>
           {"\n      "}
           <Icona nome="arrow-down-to-line" dim="20" />
           {"\n      "}
@@ -1205,7 +1203,7 @@ function Impostazioni() {
           {"\n    "}
         </Button>
         {"\n    "}
-        <Button variant="ghost" size="shell" className="voce-menu" type="button" id="menu-onboarding">
+        <Button data-involucro="" variant="ghost" size="lg" className="voce-menu" type="button" id="menu-onboarding">
           {"\n      "}
           <Icona nome="sliders-horizontal" dim="20" />
           {"\n      "}
@@ -1229,7 +1227,7 @@ function Impostazioni() {
           {"\n    "}
         </a>
         {"\n    "}
-        <Button variant="ghost" size="shell" className="voce-menu" id="menu-faq">
+        <Button data-involucro="" variant="ghost" size="lg" className="voce-menu" id="menu-faq">
           {"\n      "}
           <Icona nome="circle-help" dim="20" />
           {"\n      "}
@@ -1239,7 +1237,7 @@ function Impostazioni() {
           {"\n    "}
         </Button>
         {"\n    "}
-        <Button variant="ghost" size="shell" className="voce-menu" id="menu-sos">
+        <Button data-involucro="" variant="ghost" size="lg" className="voce-menu" id="menu-sos">
           {"\n      "}
           <Icona nome="triangle-alert" dim="20" />
           {"\n      "}
@@ -1295,7 +1293,7 @@ function Admin() {
             {"Impostazioni tecniche"}
           </h2>
           {"\n      "}
-          <Button variant="ghost" size="shell" className="icona" id="admin-chiudi" aria-label="Chiudi le impostazioni tecniche">
+          <Button data-involucro="" variant="ghost" size="icon" className="icona" id="admin-chiudi" aria-label="Chiudi le impostazioni tecniche">
             {"\n        "}
             <Icona nome="x" dim="20" />
             {"\n      "}
@@ -1320,9 +1318,9 @@ function Admin() {
               {"\n          "}
               <div className="campo-relay">
                 {"\n            "}
-                <Input shell={true} id="input-evita" type="text" inputMode="numeric" maxLength="5" placeholder="Numero di linea" aria-label={"Linea da non proporre più"} />
+                <Input data-involucro="" id="input-evita" type="text" inputMode="numeric" maxLength="5" placeholder="Numero di linea" aria-label={"Linea da non proporre più"} />
                 {"\n            "}
-                <Button variant="ghost" size="shell" className="btn btn-tenue" type="button" data-azione="evita-aggiungi">
+                <Button data-involucro="" variant="secondary" size="default" className="btn btn-tenue" type="button" data-azione="evita-aggiungi">
                   {"Aggiungi"}
                 </Button>
                 {"\n          "}
@@ -1366,15 +1364,15 @@ function Admin() {
               {"\n          "}
               <div className="campo-relay">
                 {"\n            "}
-                <Input shell={true} id="input-proxy" type="url" placeholder="Indirizzo del relay" aria-label="Indirizzo del relay HelloBus" />
+                <Input data-involucro="" id="input-proxy" type="url" placeholder="Indirizzo del relay" aria-label="Indirizzo del relay HelloBus" />
                 {"\n            "}
-                <Button variant="ghost" size="shell" className="btn btn-tenue" type="button" data-azione="salva-proxy">
+                <Button data-involucro="" variant="secondary" size="default" className="btn btn-tenue" type="button" data-azione="salva-proxy">
                   {"Salva"}
                 </Button>
                 {"\n          "}
               </div>
               {"\n          "}
-              <Button variant="ghost" size="shell" className="link-mini" type="button" data-azione="azzera-proxy">
+              <Button data-involucro="" variant="link" size="sm" className="link-mini" type="button" data-azione="azzera-proxy">
                 {"Usa il relay predefinito"}
               </Button>
               {"\n        "}
@@ -1382,7 +1380,7 @@ function Admin() {
             {"\n      "}
           </details>
           {"\n      "}
-          <Button variant="ghost" size="shell" className="voce-menu" id="menu-errori" hidden={true}>
+          <Button data-involucro="" variant="ghost" size="lg" className="voce-menu" id="menu-errori" hidden={true}>
             {"\n        "}
             <Icona nome="triangle-alert" dim="20" />
             {"\n        "}
@@ -1414,13 +1412,13 @@ function Cerca() {
           {"\n      "}
           <span className="cerca-pallino rosso" aria-hidden="true" />
           {"\n      "}
-          <Input shell={true} id="cerca-partenza" type="text" placeholder="Da dove parti?" autoComplete="off" enterKeyHint="search" aria-label="Partenza" />
+          <Input data-involucro="" id="cerca-partenza" type="text" placeholder="Da dove parti?" autoComplete="off" enterKeyHint="search" aria-label="Partenza" />
           {"\n    "}
         </div>
         {"\n    "}
         <div className="cerca-scambia-riga">
           {"\n      "}
-          <Button variant="ghost" size="shell" className="icona cerca-scambia" type="button" id="cerca-scambia" aria-label="Scambia partenza e destinazione">
+          <Button data-involucro="" variant="ghost" size="icon" className="icona cerca-scambia" type="button" id="cerca-scambia" aria-label="Scambia partenza e destinazione">
             {"\n        "}
             <Icona nome="arrow-up-down" dim="18" />
             {"\n      "}
@@ -1432,15 +1430,15 @@ function Cerca() {
           {"\n      "}
           <span className="cerca-pallino nero" aria-hidden="true" />
           {"\n      "}
-          <Input shell={true} id="cerca-input" type="text" placeholder="Dove vai?" autoComplete="off" enterKeyHint="search" aria-label="Destinazione" />
+          <Input data-involucro="" id="cerca-input" type="text" placeholder="Dove vai?" autoComplete="off" enterKeyHint="search" aria-label="Destinazione" />
           {"\n      "}
-          <Button variant="ghost" size="shell" className="icona cerca-pulisci-campo" id="cerca-pulisci" aria-label="Cancella il testo" hidden={true}>
+          <Button data-involucro="" variant="ghost" size="icon" className="icona cerca-pulisci-campo" id="cerca-pulisci" aria-label="Cancella il testo" hidden={true}>
             {"\n        "}
             <Icona nome="x" dim="18" />
             {"\n      "}
           </Button>
           {"\n      "}
-          <Button variant="ghost" size="shell" className="icona" id="cerca-voce" aria-label="Cerca a voce" hidden={true}>
+          <Button data-involucro="" variant="ghost" size="icon" className="icona" id="cerca-voce" aria-label="Cerca a voce" hidden={true}>
             {"\n        "}
             <Icona nome="mic" dim="20" />
             {"\n      "}
@@ -1448,7 +1446,7 @@ function Cerca() {
           {"\n    "}
         </div>
         {"\n    "}
-        <Button variant="ghost" size="shell" className="icona cerca-chiudi" id="cerca-indietro" aria-label="Chiudi la ricerca">
+        <Button data-involucro="" variant="ghost" size="icon" className="icona cerca-chiudi" id="cerca-indietro" aria-label="Chiudi la ricerca">
           {"\n      "}
           <Icona nome="x" dim="20" />
           {"\n    "}
@@ -1458,13 +1456,13 @@ function Cerca() {
       {"\n  "}
       <div className="cerca-preferiti" id="cerca-preferiti" role="group" aria-label="Scorciatoie di ricerca">
         {"\n    "}
-        <Button variant="ghost" size="shell" type="button" data-cerca-pref="casa">
+        <Button data-involucro="" variant="ghost" size="default" type="button" data-cerca-pref="casa">
           {"\n      "}
           <Icona nome="house" dim="17" />
           {"\n      Casa\n    "}
         </Button>
         {"\n    "}
-        <Button variant="ghost" size="shell" type="button" data-cerca-pref="lavoro">
+        <Button data-involucro="" variant="ghost" size="default" type="button" data-cerca-pref="lavoro">
           {"\n      "}
           <Icona nome="briefcase" dim="17" />
           {"\n      Lavoro\n    "}
@@ -1474,7 +1472,7 @@ function Cerca() {
       {"\n  "}
       <div className="cerca-area-riga" id="cerca-area-riga" hidden={true}>
         {"\n    "}
-        <Button variant="ghost" size="shell" className="cerca-area-btn" type="button" id="cerca-area" aria-pressed="false">
+        <Button data-involucro="" variant="ghost" size="default" className="cerca-area-btn" type="button" id="cerca-area" aria-pressed="false">
           {"\n      "}
           <Icona nome="locate-fixed" dim="16" />
           {"\n      "}
@@ -1500,11 +1498,11 @@ function PropostaPush() {
       {"\n  "}
       <div className="proposta-azioni">
         {"\n    "}
-        <Button variant="ghost" size="shell" className="proposta-ok" type="button" id="proposta-push-ok">
+        <Button data-involucro="" variant="ghost" size="default" className="proposta-ok" type="button" id="proposta-push-ok">
           {"Attiva"}
         </Button>
         {"\n    "}
-        <Button variant="ghost" size="shell" className="proposta-no" type="button" id="proposta-push-no">
+        <Button data-involucro="" variant="ghost" size="default" className="proposta-no" type="button" id="proposta-push-no">
           {"Non ora"}
         </Button>
         {"\n  "}
@@ -1532,7 +1530,7 @@ function AvvisoVisivo() {
         {"\n    "}
         <p className="avviso-visivo-nota" id="avviso-visivo-nota" />
         {"\n    "}
-        <Button variant="ghost" size="shell" className="avviso-visivo-ok" type="button" id="avviso-visivo-ok">
+        <Button data-involucro="" variant="ghost" size="default" className="avviso-visivo-ok" type="button" id="avviso-visivo-ok">
           {"Ho capito"}
         </Button>
         {"\n  "}
@@ -1552,15 +1550,15 @@ function FeedbackAvviso() {
       {"\n  "}
       <div className="feedback-avviso-azioni">
         {"\n    "}
-        <Button variant="ghost" size="shell" className="btn btn-tenue" type="button" id="feedback-avviso-si">
+        <Button data-involucro="" variant="secondary" size="default" className="btn btn-tenue" type="button" id="feedback-avviso-si">
           {"Sì, corretto"}
         </Button>
         {"\n    "}
-        <Button variant="ghost" size="shell" className="btn btn-tenue" type="button" id="feedback-avviso-no">
+        <Button data-involucro="" variant="secondary" size="default" className="btn btn-tenue" type="button" id="feedback-avviso-no">
           {"No, sbagliato"}
         </Button>
         {"\n    "}
-        <Button variant="ghost" size="shell" className="icona" type="button" id="feedback-avviso-chiudi" aria-label="Chiudi">
+        <Button data-involucro="" variant="ghost" size="icon" className="icona" type="button" id="feedback-avviso-chiudi" aria-label="Chiudi">
           {"\n      "}
           <Icona nome="x" dim="16" />
           {"\n    "}
@@ -1590,15 +1588,15 @@ function InvitoAvvisi() {
       {"\n  "}
       <div className="invito-avvisi-azioni">
         {"\n    "}
-        <Button variant="ghost" size="shell" className="btn btn-primario" type="button" id="invito-avvisi-attiva">
+        <Button data-involucro="" variant="default" size="default" className="btn btn-primario" type="button" id="invito-avvisi-attiva">
           {"Attiva e prova"}
         </Button>
         {"\n    "}
-        <Button variant="ghost" size="shell" className="btn btn-tenue" type="button" id="invito-avvisi-dopo">
+        <Button data-involucro="" variant="secondary" size="default" className="btn btn-tenue" type="button" id="invito-avvisi-dopo">
           {"Non ora"}
         </Button>
         {"\n    "}
-        <Button variant="ghost" size="shell" className="icona" type="button" id="invito-avvisi-chiudi" aria-label="Chiudi">
+        <Button data-involucro="" variant="ghost" size="icon" className="icona" type="button" id="invito-avvisi-chiudi" aria-label="Chiudi">
           {"\n      "}
           <Icona nome="x" dim="16" />
           {"\n    "}

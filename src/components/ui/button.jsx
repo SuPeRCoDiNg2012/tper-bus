@@ -22,10 +22,7 @@ const buttonVariants = cva(
         default: 'h-10 px-4 py-2 [&_svg]:size-4 [&_svg]:shrink-0',
         sm: 'h-8 rounded-md px-3 text-xs [&_svg]:size-4 [&_svg]:shrink-0',
         lg: 'h-11 rounded-md px-8 [&_svg]:size-4 [&_svg]:shrink-0',
-        icon: 'size-9 [&_svg]:size-4 [&_svg]:shrink-0',
-        /* Involucro dell'app: dimensioni e icone restano quelle delle classi
-         * storiche (.icona, .btn, .voce-menu), senza utility che le cambiano. */
-        shell: ''
+        icon: 'size-9 [&_svg]:size-4 [&_svg]:shrink-0'
       }
     },
     defaultVariants: {
@@ -36,10 +33,9 @@ const buttonVariants = cva(
 );
 
 const Button = React.forwardRef(({ className, variant, size, asChild = false, ...props }, ref) => {
-  /* Le viste dell'involucro (size="shell") hanno già il loro stile nelle
-   * classi storiche (.icona, .btn, .voce-menu, .chip-pref...): teniamo solo
-   * quelle e affidiamo il movimento ad animate-ui. */
-  const classi = size === 'shell' ? cn(className) : cn(buttonVariants({ variant, size, className }));
+  /* Sempre le varianti e le utility shadcn/ui; le classi storiche
+   * dell'involucro (non a livelli) restano prioritarie dove servono. */
+  const classi = cn(buttonVariants({ variant, size, className }));
   if (asChild) {
     return <Slot ref={ref} className={classi || undefined} {...props} />;
   }

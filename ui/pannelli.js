@@ -11220,13 +11220,13 @@ var ln = Qt(cn), un = {
 	]
 };
 un.node;
-var dn = Qt(un), fn = y.forwardRef(({ className: e, type: t, shell: n = !1, ...r }, i) => {
-	let a = n ? Dt(e) : Dt("flex h-10 w-full min-w-0 rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground shadow-xs transition-colors placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50 file:border-0 file:bg-transparent file:text-sm file:font-medium", e);
+var dn = Qt(un), fn = y.forwardRef(({ className: e, type: t, ...n }, r) => {
+	let i = Dt("flex h-10 w-full min-w-0 rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground shadow-xs transition-colors placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50 file:border-0 file:bg-transparent file:text-sm file:font-medium", e);
 	return /* @__PURE__ */ (0, P.jsx)("input", {
-		ref: i,
+		ref: r,
 		type: t,
-		className: a || void 0,
-		...r
+		className: i || void 0,
+		...n
 	});
 });
 fn.displayName = "Input";
@@ -19445,8 +19445,7 @@ var f3 = ee("inline-flex cursor-pointer items-center justify-center gap-2 whites
 			default: "h-10 px-4 py-2 [&_svg]:size-4 [&_svg]:shrink-0",
 			sm: "h-8 rounded-md px-3 text-xs [&_svg]:size-4 [&_svg]:shrink-0",
 			lg: "h-11 rounded-md px-8 [&_svg]:size-4 [&_svg]:shrink-0",
-			icon: "size-9 [&_svg]:size-4 [&_svg]:shrink-0",
-			shell: ""
+			icon: "size-9 [&_svg]:size-4 [&_svg]:shrink-0"
 		}
 	},
 	defaultVariants: {
@@ -19454,7 +19453,7 @@ var f3 = ee("inline-flex cursor-pointer items-center justify-center gap-2 whites
 		size: "default"
 	}
 }), p3 = y.forwardRef(({ className: e, variant: t, size: n, asChild: r = !1, ...i }, a) => {
-	let o = Dt(n === "shell" ? e : f3({
+	let o = Dt(f3({
 		variant: t,
 		size: n,
 		className: e

@@ -18,6 +18,7 @@ function Icona({ nome, dim = 24, classe = '', fill, stroke, strokeWidth, ...rest
       strokeLinecap="round"
       strokeLinejoin="round"
       aria-hidden="true"
+      style={{ '--icona-dim': misura + 'px' }}
       dangerouslySetInnerHTML={{ __html: percorso(nome) }}
       {...rest}
     />

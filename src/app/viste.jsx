@@ -3,6 +3,8 @@ import { createRoot } from 'react-dom/client';
 import { flushSync } from 'react-dom';
 import { Icona } from '../components/icona.jsx';
 import { Button } from '../components/ui/button.jsx';
+import { Input } from '../components/ui/input.jsx';
+import { Select } from '../components/ui/select.jsx';
 import Icone from '../../icone.js';
 
 /* Viste dinamiche dell'app disegnate da React.
@@ -10,9 +12,9 @@ import Icone from '../../icone.js';
  * I componenti usano shadcn/ui (Button) e Icona; gli attributi data-* restano
  * il contratto con il gestore eventi delegati di app.js. */
 
-function Pulsante({ className, children, ...props }) {
+function Pulsante({ className, children, variant = 'ghost', size = 'default', ...props }) {
   return (
-    <Button type="button" variant="ghost" size="shell" className={className} {...props}>
+    <Button type="button" variant={variant} size={size} className={className} data-involucro="" {...props}>
       {children}
     </Button>
   );
@@ -37,7 +39,7 @@ function BannerConfig({ tipo = 'info', etichetta, testo, nota, link }) {
 function BannerAvvisi({ errore, grave, avvisoId, icona, titolo, dettaglio }) {
   if (errore) {
     return (
-      <Pulsante className="avviso-banner avviso-banner-errore" data-azione="avviso-apri">
+      <Pulsante variant="outline" className="avviso-banner avviso-banner-errore" data-azione="avviso-apri">
         <Icona nome="triangle-alert" dim={16} />
         <span>
           <b>Avvisi di servizio non disponibili</b>
@@ -48,6 +50,7 @@ function BannerAvvisi({ errore, grave, avvisoId, icona, titolo, dettaglio }) {
   }
   return (
     <Pulsante
+      variant="outline"
       className={'avviso-banner' + (grave ? ' grave' : '')}
       data-azione="avviso-apri"
       data-avviso-id={avvisoId}
@@ -71,6 +74,8 @@ function ListaEvitate({ linee }) {
       {linee.map((linea) => (
         <Pulsante
           key={linea}
+          variant="secondary"
+          size="sm"
           className="chip-pref"
           data-evita-rimuovi={linea}
           aria-label={'Torna a proporre la linea ' + linea}
@@ -92,6 +97,8 @@ function ListaFermateEvitate({ fermate }) {
       {fermate.map((fermata) => (
         <Pulsante
           key={fermata.id}
+          variant="secondary"
+          size="sm"
           className="chip-pref"
           data-fermata-evita-rimuovi={fermata.id}
           aria-label={'Torna a proporre ' + fermata.nome}
@@ -114,7 +121,11 @@ function ListaViaggi({ viaggi }) {
             <span className="nota">{(voce.modo === 'arrivo' ? 'Arrivo ' : 'Partenza ') + voce.orario}</span>
           </Pulsante>
           <Pulsante
-            className="menu-pref-rimuovi"
+            variant="ghost"
+            size="icon"
+                          variant="ghost"
+              size="icon"
+              className="menu-pref-rimuovi"
             data-rimuovi-viaggio={voce.id}
             aria-label={'Rimuovi ' + voce.etichetta}
           >
@@ -134,6 +145,8 @@ function Preferiti({ voci, modifica, puoAggiungere }) {
           <span className="menu-pref-nome">{voce.etichetta}</span>
           <span className="spazio"></span>
           <Pulsante
+            variant="ghost"
+            size="icon"
             className="menu-pref-icona"
             data-azione="pref-su"
             data-slot={voce.slot}
@@ -143,6 +156,8 @@ function Preferiti({ voci, modifica, puoAggiungere }) {
             <Icona nome="arrow-up" dim={18} />
           </Pulsante>
           <Pulsante
+            variant="ghost"
+            size="icon"
             className="menu-pref-icona"
             data-azione="pref-giu"
             data-slot={voce.slot}
@@ -152,6 +167,8 @@ function Preferiti({ voci, modifica, puoAggiungere }) {
             <Icona nome="arrow-down" dim={18} />
           </Pulsante>
           <Pulsante
+            variant="ghost"
+            size="icon"
             className="menu-pref-icona"
             data-azione="pref-rinomina"
             data-slot={voce.slot}
@@ -161,6 +178,10 @@ function Preferiti({ voci, modifica, puoAggiungere }) {
           </Pulsante>
           {voce.scelto ? (
             <Pulsante
+              variant="ghost"
+            size="icon"
+                          variant="ghost"
+              size="icon"
               className="menu-pref-rimuovi"
               data-azione="pref-rimuovi"
               data-slot={voce.slot}
@@ -186,6 +207,8 @@ function Preferiti({ voci, modifica, puoAggiungere }) {
           {voce.scelto ? (
             <>
               <Pulsante
+                variant="ghost"
+                size="icon"
                 className="menu-pref-modifica"
                 data-azione="pref-scegli"
                 data-slot={voce.slot}
@@ -194,6 +217,8 @@ function Preferiti({ voci, modifica, puoAggiungere }) {
                 <Icona nome="map-pin" dim={18} />
               </Pulsante>
               <Pulsante
+                variant="ghost"
+                size="icon"
                 className={'menu-pref-avviso' + (voce.acceso ? ' acceso' : '')}
                 data-azione="pref-avviso"
                 data-slot={voce.slot}
@@ -203,7 +228,11 @@ function Preferiti({ voci, modifica, puoAggiungere }) {
                 <Icona nome={voce.acceso ? 'bell' : 'bell-off'} dim={18} />
               </Pulsante>
               <Pulsante
-                className="menu-pref-rimuovi"
+                variant="ghost"
+            size="icon"
+                          variant="ghost"
+              size="icon"
+              className="menu-pref-rimuovi"
                 data-azione="pref-rimuovi"
                 data-slot={voce.slot}
                 aria-label={'Rimuovi ' + voce.etichetta}
@@ -226,8 +255,30 @@ function Preferiti({ voci, modifica, puoAggiungere }) {
 
 /* Icona singola in un contenitore che prima usava innerHTML: stesso markup
  * SVG, nome sconosciuto ricondotto a «info» come faceva iconaSicura(). */
-function IconaSola({ nome, dim }) {
-  return <Icona nome={Icone.nomi.includes(nome) ? nome : 'info'} dim={dim} />;
+function IconaSola({ nome, dim, classe, fill, stroke, strokeWidth, ...rest }) {
+  return (
+    <Icona
+      nome={Icone.nomi.includes(nome) ? nome : 'info'}
+      dim={dim}
+      classe={classe}
+      fill={fill}
+      stroke={stroke}
+      strokeWidth={strokeWidth}
+      {...rest}
+    />
+  );
+}
+
+/* Etichetta del pulsante «Quando»: icona, testo e freccia. Si aggiorna senza
+ * ridisegnare tutto il pannello (e senza innerHTML). */
+function EtichettaQuando({ testo }) {
+  return (
+    <>
+      <Icona nome="clock" dim={16} />
+      <span>{testo}</span>
+      <Icona nome="chevron-down" dim={16} />
+    </>
+  );
 }
 
 function RigaStato({ breve }) {
@@ -264,7 +315,7 @@ function PannelloImpostazioni({ titolo }) {
     <>
       <div className="impostazioni-testa">
         <h2>{titolo}</h2>
-        <Pulsante className="icona" aria-label="Chiudi">
+        <Pulsante variant="ghost" size="icon" className="icona" aria-label="Chiudi">
           <Icona nome="x" dim={18} />
         </Pulsante>
       </div>
@@ -281,11 +332,203 @@ const COMPONENTI = {
   ListaViaggi,
   Preferiti,
   Icona: IconaSola,
+  EtichettaQuando,
   RigaStato,
   MenuRecente,
   PuntiOnboarding,
   PannelloImpostazioni
 };
+
+/* ------------------------------------------------------------------ *
+ * HTML delle viste: da stringa a elementi React.
+ * app.js compone ancora l'HTML storico (ID, classi e testi dei test); qui
+ * viene letto con DOMParser e trasformato in componenti React: pulsanti
+ * shadcn/animate-ui, Input, Select e Icona per le icone Lucide. Gli altri
+ * tag restano elementi React nativi con gli stessi attributi. */
+const MAPPA_ATTRIBUTI = {
+  class: 'className',
+  for: 'htmlFor',
+  tabindex: 'tabIndex',
+  accesskey: 'accessKey',
+  contenteditable: 'contentEditable',
+  crossorigin: 'crossOrigin',
+  datetime: 'dateTime',
+  enctype: 'encType',
+  formmethod: 'formMethod',
+  inputmode: 'inputMode',
+  enterkeyhint: 'enterKeyHint',
+  maxlength: 'maxLength',
+  minlength: 'minLength',
+  novalidate: 'noValidate',
+  readonly: 'readOnly',
+  referrerpolicy: 'referrerPolicy',
+  rowspan: 'rowSpan',
+  colspan: 'colSpan',
+  spellcheck: 'spellCheck',
+  srcset: 'srcSet',
+  usemap: 'useMap',
+  autocomplete: 'autoComplete',
+  autofocus: 'autoFocus',
+  autoplay: 'autoPlay',
+  fetchpriority: 'fetchPriority',
+  playsinline: 'playsInline',
+  allowfullscreen: 'allowFullScreen',
+  'stroke-width': 'strokeWidth',
+  'stroke-linecap': 'strokeLinecap',
+  'stroke-linejoin': 'strokeLinejoin',
+  'stroke-dasharray': 'strokeDasharray',
+  'stroke-dashoffset': 'strokeDashOffset',
+  'stroke-opacity': 'strokeOpacity',
+  'fill-rule': 'fillRule',
+  'fill-opacity': 'fillOpacity',
+  'clip-rule': 'clipRule'
+};
+
+const ATTRIBUTI_BOOLEANI = new Set([
+  'hidden', 'disabled', 'required', 'open', 'multiple', 'autofocus',
+  'novalidate', 'inert', 'loop', 'muted', 'controls', 'autoplay', 'default',
+  'reversed', 'ismap', 'nomodule', 'itemscope', 'allowfullscreen', 'playsinline'
+]);
+
+const INPUT_NATIVI = new Set(['checkbox', 'radio', 'file', 'range', 'hidden', 'color', 'image']);
+
+function stileOggetto(testo) {
+  const stile = {};
+  String(testo).split(';').forEach((pezzo) => {
+    const taglio = pezzo.indexOf(':');
+    if (taglio < 0) return;
+    let chiave = pezzo.slice(0, taglio).trim();
+    const valore = pezzo.slice(taglio + 1).trim();
+    if (!chiave || !valore) return;
+    if (chiave.indexOf('--') !== 0) {
+      chiave = chiave.replace(/-([a-z])/g, (tutto, lettera) => lettera.toUpperCase());
+    }
+    stile[chiave] = valore;
+  });
+  return stile;
+}
+
+function attributiReact(elemento, tag) {
+  const props = {};
+  const attributi = Array.from(elemento.attributes || []);
+  attributi.forEach((attr) => {
+    const nome = attr.name;
+    if (nome === 'style') { props.style = stileOggetto(attr.value); return; }
+    if (nome === 'class') { props.className = attr.value; return; }
+    if (nome === 'checked') { props.defaultChecked = attr.value !== 'false'; return; }
+    if (nome === 'selected') return;
+    if (nome === 'value' && (tag === 'input' || tag === 'textarea' || tag === 'select')) {
+      props.defaultValue = attr.value;
+      return;
+    }
+    const chiave = MAPPA_ATTRIBUTI[nome] || nome;
+    if (ATTRIBUTI_BOOLEANI.has(nome)) { props[chiave] = attr.value !== 'false'; return; }
+    props[chiave] = attr.value;
+  });
+  return props;
+}
+
+function iconaDaSvg(elemento) {
+  const classi = String(elemento.getAttribute('class') || '').split(/\s+/).filter(Boolean);
+  const token = classi.find((classe) => classe.indexOf('lucide-') === 0);
+  if (!token) return null;
+  const nome = token.slice('lucide-'.length);
+  const extra = classi.filter((classe) => classe !== 'lucide' && classe !== token).join(' ');
+  const misura = Number(elemento.getAttribute('width')) || 24;
+  const spessore = elemento.getAttribute('stroke-width');
+  return (
+    <Icona
+      nome={Icone.nomi.includes(nome) ? nome : 'info'}
+      dim={misura}
+      classe={extra}
+      fill={elemento.getAttribute('fill') || undefined}
+      stroke={elemento.getAttribute('stroke') || undefined}
+      strokeWidth={spessore ? (Number(spessore) || spessore) : undefined}
+    />
+  );
+}
+
+function convertiFigli(nodo) {
+  const figli = [];
+  Array.from(nodo.childNodes || []).forEach((figlio) => {
+    if (figlio.nodeType === 3) {
+      if (figlio.nodeValue) figli.push(figlio.nodeValue);
+      return;
+    }
+    if (figlio.nodeType !== 1) return;
+    const costruito = convertiNodo(figlio);
+    if (costruito !== null && costruito !== undefined) figli.push(costruito);
+  });
+  return figli;
+}
+
+/* Variante e misura shadcn/ui per i pulsanti creati da app.js: le classi
+ * storiche restano quelle che danno l'aspetto finale nell'involucro. */
+function variantePulsante(classe) {
+  const c = ' ' + (classe || '') + ' ';
+  const ha = (re) => re.test(c);
+  if (ha(/\b(btn-primario|ob-scelta-primaria)\b/)) return { variant: 'default', size: 'default' };
+  if (ha(/\b(btn-tenue|chip-pref|chip-filtro|chip-suggerimento|chip-avviso|stato-dati-riprova|live-azione)\b/)) {
+    return { variant: 'secondary', size: 'sm' };
+  }
+  if (ha(/\b(icona|btn-aggiorna|linea-freccia|menu-pref-icona|menu-pref-rimuovi)\b/)) {
+    return { variant: 'ghost', size: 'icon' };
+  }
+  if (ha(/\b(link-mini|qm-adesso|home-vedi|menu-sezione-azione|linea-tutti-orari|torna-soluzioni)\b/)) {
+    return { variant: 'ghost', size: 'sm' };
+  }
+  if (ha(/\bvoce-menu\b/)) return { variant: 'ghost', size: 'lg' };
+  if (ha(/\bavviso-banner\b/)) return { variant: 'outline', size: 'default' };
+  return { variant: 'ghost', size: 'default' };
+}
+
+function convertiNodo(elemento) {
+  const tag = elemento.tagName.toLowerCase();
+  if (tag === 'svg') {
+    const icona = iconaDaSvg(elemento);
+    if (icona) return icona;
+  }
+  const props = attributiReact(elemento, tag);
+  if (tag === 'button') {
+    const figli = convertiFigli(elemento);
+    const stile = variantePulsante(props.className);
+    return React.createElement(Button, { variant: stile.variant, size: stile.size, ...props, 'data-involucro': '' }, ...figli);
+  }
+  if (tag === 'input') {
+    const tipo = String(props.type || 'text').toLowerCase();
+    if (INPUT_NATIVI.has(tipo)) return React.createElement('input', props);
+    return React.createElement(Input, { ...props, 'data-involucro': '' });
+  }
+  if (tag === 'select') {
+    const figli = convertiFigli(elemento);
+    const scelta = elemento.querySelector('option[selected]');
+    if (scelta && props.defaultValue === undefined) {
+      const valore = scelta.getAttribute('value');
+      if (valore !== null) props.defaultValue = valore;
+    }
+    return React.createElement(Select, { ...props, 'data-involucro': '' }, ...figli);
+  }
+  if (tag === 'textarea') {
+    return React.createElement('textarea', { ...props, defaultValue: elemento.textContent || '' });
+  }
+  const figli = convertiFigli(elemento);
+  return React.createElement(tag, props, ...figli);
+}
+
+function parseHtml(markup) {
+  if (!markup || typeof DOMParser === 'undefined') return [];
+  const documento = new DOMParser().parseFromString(
+    '<div id="radice-html">' + String(markup) + '</div>',
+    'text/html'
+  );
+  const radice = documento.getElementById('radice-html');
+  return radice ? convertiFigli(radice) : [];
+}
+
+function Html({ markup }) {
+  const elementi = React.useMemo(() => parseHtml(markup), [markup]);
+  return React.createElement(React.Fragment, null, ...elementi);
+}
 
 const radici = new WeakMap();
 
@@ -310,14 +553,69 @@ function monta(contenitore, nome, props) {
 }
 
 function smonta(contenitore) {
+  if (!contenitore) return;
   const radice = radici.get(contenitore);
   if (!radice) {
-    if (contenitore) contenitore.replaceChildren();
+    contenitore.replaceChildren();
     return;
   }
-  radice.unmount();
+  try {
+    radice.unmount();
+  } catch (errore) {
+    /* il DOM può essere già stato sostituito dal codice chiamante */
+  }
   radici.delete(contenitore);
   contenitore.replaceChildren();
 }
 
-export { monta, smonta };
+function selettoreFocus(elemento) {
+  if (!elemento || !elemento.getAttribute) return null;
+  if (elemento.id) {
+    return '#' + (window.CSS && CSS.escape ? CSS.escape(elemento.id) : elemento.id);
+  }
+  const attributi = ['data-azione', 'data-linea-verso', 'data-campo', 'data-mini-linea',
+    'data-voce', 'data-fermata', 'data-indirizzo', 'data-posizione'];
+  for (let i = 0; i < attributi.length; i += 1) {
+    const valore = elemento.getAttribute(attributi[i]);
+    if (valore !== null) {
+      const selettore = '[' + attributi[i] + '="' + valore.replace(/"/g, '\\"') + '"]';
+      return selettore;
+    }
+  }
+  return null;
+}
+
+/* Come innerHTML, ma il markup viene disegnato da React. Ogni chiamata crea
+ * un albero nuovo (come faceva innerHTML): così le modifiche dirette di
+ * app.js su nodi figli non lasciano lo stato React vecchio. Se il fuoco era
+ * dentro il contenitore, si riporta sul nodo corrispondente nuovo. */
+function html(contenitore, markup) {
+  if (!contenitore) return;
+  const attivo = document.activeElement && contenitore.contains(document.activeElement)
+    ? document.activeElement : null;
+  const selettore = selettoreFocus(attivo);
+  let indice = 0;
+  if (selettore) {
+    const pari = Array.prototype.slice.call(contenitore.querySelectorAll(selettore));
+    indice = Math.max(0, pari.indexOf(attivo));
+  }
+  smonta(contenitore);
+  const testo = markup === null || markup === undefined ? '' : String(markup);
+  if (!testo) return;
+  const nuova = createRoot(contenitore);
+  radici.set(contenitore, nuova);
+  flushSync(() => nuova.render(<Html markup={testo} />));
+  if (selettore) {
+    const candidati = contenitore.querySelectorAll(selettore);
+    const daFocalizzare = candidati[Math.min(indice, candidati.length - 1)];
+    if (daFocalizzare && document.activeElement !== daFocalizzare) {
+      try {
+        daFocalizzare.focus({ preventScroll: true });
+      } catch (errore) {
+        /* elemento non focalizzabile */
+      }
+    }
+  }
+}
+
+export { monta, smonta, html };

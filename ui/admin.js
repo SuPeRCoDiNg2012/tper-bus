@@ -17865,8 +17865,7 @@ var ty = Ze("inline-flex cursor-pointer items-center justify-center gap-2 whites
 			default: "h-10 px-4 py-2 [&_svg]:size-4 [&_svg]:shrink-0",
 			sm: "h-8 rounded-md px-3 text-xs [&_svg]:size-4 [&_svg]:shrink-0",
 			lg: "h-11 rounded-md px-8 [&_svg]:size-4 [&_svg]:shrink-0",
-			icon: "size-9 [&_svg]:size-4 [&_svg]:shrink-0",
-			shell: ""
+			icon: "size-9 [&_svg]:size-4 [&_svg]:shrink-0"
 		}
 	},
 	defaultVariants: {
@@ -17874,7 +17873,7 @@ var ty = Ze("inline-flex cursor-pointer items-center justify-center gap-2 whites
 		size: "default"
 	}
 }), ny = b.forwardRef(({ className: e, variant: t, size: n, asChild: r = !1, ...i }, a) => {
-	let o = ey(n === "shell" ? e : ty({
+	let o = ey(ty({
 		variant: t,
 		size: n,
 		className: e
@@ -17892,13 +17891,13 @@ var ty = Ze("inline-flex cursor-pointer items-center justify-center gap-2 whites
 });
 ny.displayName = "Button";
 // src/components/ui/input.jsx
-var ry = b.forwardRef(({ className: e, type: t, shell: n = !1, ...r }, i) => {
-	let a = n ? ey(e) : ey("flex h-10 w-full min-w-0 rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground shadow-xs transition-colors placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50 file:border-0 file:bg-transparent file:text-sm file:font-medium", e);
+var ry = b.forwardRef(({ className: e, type: t, ...n }, r) => {
+	let i = ey("flex h-10 w-full min-w-0 rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground shadow-xs transition-colors placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50 file:border-0 file:bg-transparent file:text-sm file:font-medium", e);
 	return /* @__PURE__ */ (0, J.jsx)("input", {
-		ref: i,
+		ref: r,
 		type: t,
-		className: a || void 0,
-		...r
+		className: i || void 0,
+		...n
 	});
 });
 ry.displayName = "Input";
@@ -20772,12 +20771,12 @@ function H6({ quadro: e, problemi: t, notifiche: n, onVai: r, esitoStato: i }) {
 	] });
 }
 // src/components/ui/select.jsx
-var U6 = b.forwardRef(({ className: e, children: t, shell: n = !1, ...r }, i) => {
-	let a = n ? ey(e) : ey("flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground shadow-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50", e);
+var U6 = b.forwardRef(({ className: e, children: t, ...n }, r) => {
+	let i = ey("flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground shadow-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50", e);
 	return /* @__PURE__ */ (0, J.jsx)("select", {
-		ref: i,
-		className: a || void 0,
-		...r,
+		ref: r,
+		className: i || void 0,
+		...n,
 		children: t
 	});
 });
