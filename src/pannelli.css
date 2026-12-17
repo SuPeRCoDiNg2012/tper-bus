@@ -9,14 +9,44 @@
 
 @source "./pannelli/**/*.{js,jsx}";
 @source "./components/**/*.{js,jsx}";
+@source "./app/**/*.{js,jsx}";
 
-/* Stesso reset dei bordi del preflight, senza toccare il resto: così
- * border-b/border valgono 1px e gli altri lati restano a 0. Le regole
- * legacy non a livelli restano comunque prioritarie. */
+/* Stesso reset del preflight, senza toccare il resto: così
+ * border-b/border valgono 1px, il colore predefinito è --border e gli altri
+ * lati restano a 0. I bottoni React partono senza lo sfondo grigio e il
+ * padding del browser (i Button shadcn li impostano con le utility). Le
+ * regole legacy non a livelli restano comunque prioritarie. */
 @layer base {
   *,
   ::after,
   ::before {
     border: 0 solid;
+    border-color: var(--border);
+  }
+
+  button {
+    padding: 0;
+    background-color: transparent;
+    color: inherit;
+  }
+}
+
+/* Ingresso a cascata delle schede dei pannelli. Accordion, Tabs e Button
+ * usano le primitive animate-ui (motion). */
+@keyframes scheda-entra {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .scheda-entra {
+    animation: scheda-entra .26s cubic-bezier(.22, 1, .36, 1) both;
+    animation-delay: var(--ritardo, 0ms);
   }
 }

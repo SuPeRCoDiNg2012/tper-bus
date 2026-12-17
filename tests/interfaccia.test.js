@@ -10,7 +10,7 @@ const path = require('node:path');
 
 const radice = path.join(__dirname, '..');
 const html = fs.readFileSync(path.join(radice, 'index.html'), 'utf8') + '\n' +
-  fs.readFileSync(path.join(radice, 'src', 'app', 'shell.html'), 'utf8');
+  fs.readFileSync(path.join(radice, 'src', 'app', 'Shell.jsx'), 'utf8');
 const app = fs.readFileSync(path.join(radice, 'app.js'), 'utf8');
 
 test('gli ID critici cercati dall’app esistono nell’HTML', () => {

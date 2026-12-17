@@ -1,4 +1,5 @@
 import * as React from 'react';
+import { Button } from '../components/ui/button.jsx';
 import { traduci as t } from './testo.js';
 
 export function StatoApp({ parti, mostraAzione, onControlla }) {
@@ -9,9 +10,9 @@ export function StatoApp({ parti, mostraAzione, onControlla }) {
         <p key={indice} className="stato-dettaglio">{t(testo)}</p>
       ))}
       {mostraAzione ? (
-        <button type="button" className="btn btn-tenue" onClick={onControlla}>
+        <Button type="button" variant="secondary" onClick={onControlla}>
           {t('Controlla i servizi')}
-        </button>
+        </Button>
       ) : null}
     </div>
   );

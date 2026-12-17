@@ -1,4 +1,5 @@
 import * as React from 'react';
+/* Primitive Radix animate da animate-ui: apertura e chiusura con motion. */
 import * as AccordionPrimitive from '@animate-ui/react/primitives/radix-ui/accordion';
 import { ChevronDown } from 'lucide-react';
 import { cn } from '../../lib/utils';

@@ -65,13 +65,13 @@ test('il pin della mappa usa la variante piena Lucide', () => {
   assert.match(html, /fill="#fff"/);
 });
 
-test('l’involucro dell’app non contiene SVG a mano: li rende tutti icone.js', () => {
-  const html = fs.readFileSync(path.join(radice, 'src', 'app', 'shell.html'), 'utf8');
-  assert.doesNotMatch(html, /<svg/i);
-  const segnaposto = [...html.matchAll(/data-icona="([^"]+)"/g)].map((m) => m[1]);
+test('l’involucro React non contiene SVG a mano: li rende tutti il componente Icona', () => {
+  const shell = fs.readFileSync(path.join(radice, 'src', 'app', 'Shell.jsx'), 'utf8');
+  assert.doesNotMatch(shell, /<svg/i);
+  const segnaposto = [...shell.matchAll(/<Icona [^>]*nome="([^"]+)"/g)].map((m) => m[1]);
   assert.equal(segnaposto.length, 80);
   segnaposto.forEach((nome) => {
-    assert.ok(Icone.nomi.includes(nome), 'icona sconosciuta in index.html: ' + nome);
+    assert.ok(Icone.nomi.includes(nome), 'icona sconosciuta in Shell.jsx: ' + nome);
   });
 });
 

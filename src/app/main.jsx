@@ -2,17 +2,17 @@ import * as React from 'react';
 import { createRoot } from 'react-dom/client';
 import { flushSync } from 'react-dom';
 import './app.css';
-import shell from './shell.html?raw';
+import { Shell } from './Shell.jsx';
+import { monta, smonta } from './viste.jsx';
 
-/* Involucro statico dell'app: React monta il markup una volta sola, in modo
- * sincrono, prima che i moduli defer (app.min.js in testa) leggano il DOM.
- * La logica e gli aggiornamenti restano in app.js: React non ridisegna questo
- * albero, quindi le modifiche dirette al DOM fatte dall'app restano valide. */
-function Shell() {
-  return <div id="app-shell" dangerouslySetInnerHTML={{ __html: shell }} />;
-}
+/* Radice dell'app: React disegna l'involucro (Shell) direttamente sotto body,
+ * in modo sincrono e prima che il motore deferito (app.min.js) legga il DOM.
+ * Il motore resta in app.js e usa window.Interfaccia per far disegnare a React
+ * le viste dinamiche (banner, elenchi, menu). */
 
-const radice = document.getElementById('radice-app');
+window.Interfaccia = { monta, smonta };
+
+const radice = document.body;
 if (radice) {
   const root = createRoot(radice);
   flushSync(() => {

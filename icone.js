@@ -91,6 +91,13 @@ const Modulo = (function (globale) {
     'cloud-lightning': '<path d="M6 16.326A7 7 0 1 1 15.71 8h1.79a4.5 4.5 0 0 1 .5 8.973"/><path d="m13 12-3 5h4l-3 5"/>',
   };
 
+  // Contenuto SVG (i tratti) di un'icona, con pathLength="1" per il pattern
+  // «path» di animate-ui. Usato anche dal componente React Icona.
+  function percorso(nome) {
+    if (!PERCORSI[nome]) throw new Error('Icona Lucide sconosciuta: ' + nome);
+    return PERCORSI[nome].replace(/<path /g, '<path pathLength="1" ');
+  }
+
   function svg(nome, dimensione, classe, opzioni) {
     if (!PERCORSI[nome]) throw new Error('Icona Lucide sconosciuta: ' + nome);
     const o = opzioni || {};
@@ -98,7 +105,7 @@ const Modulo = (function (globale) {
     // `pathLength="1"` normalizza la lunghezza dei tratti: il pattern «path»
     // di animate-ui (stroke-dashoffset da 1 a 0) vale per ogni icona senza
     // dover misurare le curve una per una.
-    const forme = PERCORSI[nome].replace(/<path /g, '<path pathLength="1" ');
+    const forme = percorso(nome);
     const classi = 'lucide lucide-' + nome + (classe ? ' ' + classe : '');
     return '<svg class="' + classi + '" width="' + misura + '" height="' + misura +
       '" viewBox="0 0 24 24" fill="' + (o.fill || 'none') + '" stroke="' + (o.stroke || 'currentColor') +
@@ -125,6 +132,7 @@ const Modulo = (function (globale) {
   const API = {
     svg: svg,
     idrata: idrata,
+    percorso: percorso,
     nomi: Object.keys(PERCORSI)
   };
   
@@ -136,3 +144,4 @@ export default Modulo;
 export const svg = Modulo.svg;
 export const idrata = Modulo.idrata;
 export const nomi = Modulo.nomi;
+export const percorso = Modulo.percorso;

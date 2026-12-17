@@ -313,16 +313,11 @@ import LineeTesto from './linee-testo.js';
   function renderFermateEvitate() {
     const box = $('menu-fermate-evitate-lista');
     if (!box) return;
-    const elenco = fermateEvitate();
-    box.innerHTML = elenco.length
-      ? elenco.map((id) => {
-          const fermata = fermataPerId(id);
-          const nome = fermata ? nomeLuogo(fermata) : id;
-          return '<button type="button" class="chip-pref" data-fermata-evita-rimuovi="' + esc(id) +
-            '" aria-label="Torna a proporre ' + esc(nome) + '">' +
-            '<span>' + esc(nome) + '</span>' + Icone.svg('x', 14) + '</button>';
-        }).join('')
-      : '<p class="nota-piccola" style="margin:0">Nessuna fermata esclusa.</p>';
+    const fermate = fermateEvitate().map((id) => {
+      const fermata = fermataPerId(id);
+      return { id, nome: fermata ? nomeLuogo(fermata) : id };
+    });
+    window.Interfaccia.monta(box, 'ListaFermateEvitate', { fermate });
   }
 
   function impostaFermateEvitate(elenco) {
@@ -361,12 +356,7 @@ import LineeTesto from './linee-testo.js';
   function renderEvitate() {
     const box = $('menu-evitate-lista');
     if (!box) return;
-    const elenco = lineeEvitate();
-    box.innerHTML = elenco.length
-      ? elenco.map((linea) => '<button type="button" class="chip-pref" data-evita-rimuovi="' +
-          esc(linea) + '" aria-label="Torna a proporre la linea ' + esc(linea) + '">' +
-          '<span>' + esc(linea) + '</span>' + Icone.svg('x', 14) + '</button>').join('')
-      : '<p class="nota-piccola" style="margin:0">Nessuna linea esclusa.</p>';
+    window.Interfaccia.monta(box, 'ListaEvitate', { linee: lineeEvitate() });
   }
 
   // Una sola porta per la preferenza: salva, ridisegna il menu e ricalcola il
@@ -543,14 +533,11 @@ import LineeTesto from './linee-testo.js';
     }
     if (!testo) {
       box.hidden = true;
-      box.innerHTML = '';
+      window.Interfaccia.smonta(box);
       return;
     }
-    const icona = tipo === 'info' ? ICONA_INFO : Icone.svg('triangle-alert', 18);
     box.className = 'config-banner config-banner-' + tipo;
-    box.innerHTML = icona + '<div class="config-banner-testo"><b>' + esc(etichetta) + '</b><span>' +
-      esc(testo) + '</span>' + (nota ? '<small>' + esc(nota) + '</small>' : '') + '</div>' +
-      (link ? '<a class="config-banner-link" href="' + esc(link) + '" target="_blank" rel="noopener">Apri</a>' : '');
+    window.Interfaccia.monta(box, 'BannerConfig', { tipo, etichetta, testo, nota, link });
     box.hidden = false;
   }
 
@@ -1986,31 +1973,30 @@ import LineeTesto from './linee-testo.js';
     if (!box) return;
     const contesto = contestoAvvisi();
     if (avvisiStato.stato === 'errore' && !avvisiStato.dati) {
-      box.innerHTML = '<button type="button" class="avviso-banner avviso-banner-errore" data-azione="avviso-apri">' +
-        Icone.svg('triangle-alert', 16) +
-        '<span><b>Avvisi di servizio non disponibili</b><small>Nessuna copia salvata: riprova quando torna la rete.</small></span></button>';
+      window.Interfaccia.monta(box, 'BannerAvvisi', { errore: true });
       box.hidden = false;
       return;
     }
     const elenco = avvisiRilevanti();
     if (!elenco.length) {
       box.hidden = true;
-      box.innerHTML = '';
+      window.Interfaccia.smonta(box);
       return;
     }
     const primo = elenco[0];
     const resto = elenco.length - 1;
     const miei = contesto.tipo === 'home'
       ? new Set(avvisiMiei().map((voce) => voce.id)) : new Set();
-    box.innerHTML = '<button type="button" class="avviso-banner' + (primo.gravita === 'alta' ? ' grave' : '') + '"' +
-      ' data-azione="avviso-apri" data-avviso-id="' + esc(primo.id) + '">' +
-      Icone.svg(primo.tipo === 'sciopero' ? 'triangle-alert' : 'info', 18) +
-      '<span class="avviso-banner-testo"><b>' + esc(Avvisi.testoBreve(primo, 92)) + '</b>' +
-      '<small>' + (miei.has(primo.id) ? 'Per te · ' : '') +
-      esc(Avvisi.etichettaValidita(primo)) + ' · ' + esc(primo.fonte) +
-      (Avvisi.daVerificare(primo) ? ' · da verificare' : '') +
-      (resto > 0 ? ' · altri ' + resto : '') + '</small></span>' +
-      Icone.svg('chevron-right', 16) + '</button>';
+    window.Interfaccia.monta(box, 'BannerAvvisi', {
+      grave: primo.gravita === 'alta',
+      avvisoId: primo.id,
+      icona: primo.tipo === 'sciopero' ? 'triangle-alert' : 'info',
+      titolo: Avvisi.testoBreve(primo, 92),
+      dettaglio: (miei.has(primo.id) ? 'Per te · ' : '') +
+        Avvisi.etichettaValidita(primo) + ' · ' + primo.fonte +
+        (Avvisi.daVerificare(primo) ? ' · da verificare' : '') +
+        (resto > 0 ? ' · altri ' + resto : '')
+    });
     box.hidden = false;
   }
 
@@ -2383,12 +2369,10 @@ import LineeTesto from './linee-testo.js';
     const breve = rigaStatoBreve();
     if (!breve) {
       riga.hidden = true;
-      riga.textContent = '';
+      window.Interfaccia.smonta(riga);
       return;
     }
-    riga.innerHTML = Icone.svg('triangle-alert', 16) +
-      '<span class="stato-riga-testo">' + esc(breve) + '</span>' +
-      '<span class="stato-riga-freccia">' + Icone.svg('chevron-right', 16) + '</span>';
+    window.Interfaccia.monta(riga, 'RigaStato', { breve });
     riga.hidden = false;
   }
 
@@ -4354,7 +4338,7 @@ import LineeTesto from './linee-testo.js';
       if (!nav) return;
       nav.setAttribute('aria-pressed', attivo ? 'true' : 'false');
       nav.setAttribute('aria-label', attivo ? 'Disattiva la voce' : 'Attiva la voce');
-      nav.innerHTML = iconaSicura(attivo ? 'volume-2' : 'volume-x', 18);
+      window.Interfaccia.monta(nav, 'Icona', { nome: attivo ? 'volume-2' : 'volume-x', dim: 18 });
     });
     const menu = $('menu-voce');
     if (menu) menu.checked = attivo;
@@ -4552,7 +4536,7 @@ import LineeTesto from './linee-testo.js';
     const nota = $('avviso-visivo-nota');
     if (nota) nota.textContent = opzioni.nota || 'Resta finché non tocchi «Ho capito».';
     const icona = $('avviso-visivo-ico');
-    if (icona) icona.innerHTML = iconaSicura(iconaAvviso(opzioni.tipo), 28);
+    if (icona) window.Interfaccia.monta(icona, 'Icona', { nome: iconaAvviso(opzioni.tipo), dim: 28 });
     overlay.hidden = false;
     overlay.setAttribute('data-tipo', opzioni.tipo || 'info');
     if (navigator.vibrate) {
@@ -5106,7 +5090,7 @@ import LineeTesto from './linee-testo.js';
     const dettaglio = $('nav-reroute-dettaglio');
     if (dettaglio) dettaglio.textContent = proposta.dettaglio;
     const icona = $('nav-reroute-ico');
-    if (icona) icona.innerHTML = iconaSicura('navigation', 20);
+    if (icona) window.Interfaccia.monta(icona, 'Icona', { nome: 'navigation', dim: 20 });
     box.hidden = false;
   }
 
@@ -6535,14 +6519,14 @@ import LineeTesto from './linee-testo.js';
     const elenco = viaggiSalvati();
     const sezione = $('menu-viaggi-sezione');
     if (sezione) sezione.hidden = !elenco.length;
-    box.innerHTML = elenco.length
-      ? elenco.map((voce) => '<div class="menu-pref-riga">' +
-          '<button type="button" class="menu-pref" data-viaggio="' + esc(voce.id) + '">' +
-          '<span class="spazio">' + esc(etichettaViaggio(voce)) + '</span>' +
-          '<span class="nota">' + (voce.modo === 'arrivo' ? 'Arrivo ' : 'Partenza ') + esc(voce.orario) + '</span></button>' +
-          '<button type="button" class="menu-pref-rimuovi" data-rimuovi-viaggio="' + esc(voce.id) +
-          '" aria-label="Rimuovi ' + esc(etichettaViaggio(voce)) + '">' + Icone.svg('x', 15) + '</button></div>').join('')
-      : '';
+    window.Interfaccia.monta(box, 'ListaViaggi', {
+      viaggi: elenco.map((voce) => ({
+        id: voce.id,
+        etichetta: etichettaViaggio(voce),
+        modo: voce.modo,
+        orario: voce.orario
+      }))
+    });
   }
 
   // Ultime tratte A→B: si ricordano da sole quando un percorso è pronto.
@@ -6939,55 +6923,23 @@ import LineeTesto from './linee-testo.js';
     if (riquadro) {
       const validi = preferitiValidi();
       const elenco = elencoPreferiti();
-      const righe = elenco.map((voce, indice) => {
-        const scelto = validi.find((v) => v.slot === voce.slot);
-        const acceso = scelto && avvisoAttivo(voce.slot);
-        if (preferitiModifica) {
-          return '<div class="menu-pref-riga modifica">' +
-            '<span class="menu-pref-nome">' + esc(voce.etichetta) + '</span>' +
-            '<span class="spazio"></span>' +
-            '<button type="button" class="menu-pref-icona" data-azione="pref-su" data-slot="' + esc(voce.slot) +
-            '" aria-label="Sposta su ' + esc(voce.etichetta) + '"' + (indice === 0 ? ' disabled' : '') + '>' +
-            Icone.svg('arrow-up', 18) + '</button>' +
-            '<button type="button" class="menu-pref-icona" data-azione="pref-giu" data-slot="' + esc(voce.slot) +
-            '" aria-label="Sposta giù ' + esc(voce.etichetta) + '"' + (indice === elenco.length - 1 ? ' disabled' : '') + '>' +
-            Icone.svg('arrow-down', 18) + '</button>' +
-            '<button type="button" class="menu-pref-icona" data-azione="pref-rinomina" data-slot="' + esc(voce.slot) +
-            '" aria-label="Rinomina ' + esc(voce.etichetta) + '">' + Icone.svg('pencil', 18) + '</button>' +
-            (scelto
-              ? '<button type="button" class="menu-pref-rimuovi" data-azione="pref-rimuovi" data-slot="' + esc(voce.slot) +
-                '" aria-label="Rimuovi ' + esc(voce.etichetta) + '">' + ICONA_X + '</button>'
-              : '') +
-            '</div>';
-        }
-        // Con un posto impostato la riga porta lì; il segnaposto cambia il posto.
-        return '<div class="menu-pref-riga">' +
-          '<button type="button" class="menu-pref" data-azione="' + (scelto ? 'pref-vai' : 'pref-scegli') +
-          '" data-slot="' + esc(voce.slot) + '">' +
-          Icone.svg(voce.icona, 20) +
-          '<span class="spazio">' + esc(voce.etichetta) + '</span>' +
-          '<span class="nota' + (scelto ? '' : ' vuoto') + '">' +
-          esc(scelto ? nomeBreve(scelto.luogo.nome) : 'Imposta') + '</span>' +
-          '</button>' +
-          (scelto
-            ? '<button type="button" class="menu-pref-modifica" data-azione="pref-scegli" data-slot="' + esc(voce.slot) +
-              '" aria-label="Cambia il posto di ' + esc(voce.etichetta) + '">' + Icone.svg('map-pin', 18) + '</button>' +
-              '<button type="button" class="menu-pref-avviso' + (acceso ? ' acceso' : '') + '" data-azione="pref-avviso" data-slot="' +
-              esc(voce.slot) + '" aria-pressed="' + (acceso ? 'true' : 'false') + '" aria-label="Avvisa quando devo uscire per il bus da ' +
-              esc(voce.etichetta) + '">' + Icone.svg(acceso ? 'bell' : 'bell-off', 18) + '</button>' +
-              '<button type="button" class="menu-pref-rimuovi" data-azione="pref-rimuovi" data-slot="' + esc(voce.slot) +
-              '" aria-label="Rimuovi ' + esc(voce.etichetta) + '">' + ICONA_X + '</button>'
-            : '') +
-          '</div>';
-      }).join('');
       // La modifica si accende dal titolo della sezione: una sola azione,
       // senza una riga di link in fondo all'elenco.
-      const aggiungiHTML = preferitiModifica && elenco.length < PREFERITI_MAX
-        ? '<button type="button" class="menu-pref-aggiungi" data-azione="pref-aggiungi">' +
-          Icone.svg('plus', 20) +
-          '<span>Aggiungi preferito</span></button>'
-        : '';
-      riquadro.innerHTML = righe + aggiungiHTML;
+      window.Interfaccia.monta(riquadro, 'Preferiti', {
+        voci: elenco.map((voce) => {
+          const scelto = validi.find((v) => v.slot === voce.slot);
+          return {
+            slot: voce.slot,
+            etichetta: voce.etichetta,
+            icona: voce.icona,
+            scelto: !!scelto,
+            nomeBreve: scelto ? nomeBreve(scelto.luogo.nome) : '',
+            acceso: !!(scelto && avvisoAttivo(voce.slot))
+          };
+        }),
+        modifica: preferitiModifica,
+        puoAggiungere: elenco.length < PREFERITI_MAX
+      });
     }
     const pulsanteModifica = $('menu-pref-modifica');
     if (pulsanteModifica) {
@@ -8564,10 +8516,7 @@ import LineeTesto from './linee-testo.js';
       pannello.className = 'impostazioni';
       pannello.setAttribute('role', 'dialog');
       pannello.setAttribute('aria-modal', 'true');
-      pannello.innerHTML = '<div class="impostazioni-testa"><h2></h2>' +
-        '<button class="icona" type="button" aria-label="Chiudi">' +
-        Icone.svg('x', 18) +
-        '</button></div><div class="impostazioni-corpo"></div>';
+      window.Interfaccia.monta(pannello, 'PannelloImpostazioni', { titolo });
       document.body.appendChild(pannello);
       pannello.querySelector('button').addEventListener('click', () => {
         pannello.hidden = true;
@@ -9957,8 +9906,7 @@ import LineeTesto from './linee-testo.js';
       if (passiEtichetta) passiEtichetta.textContent = etichettaPassoOnboarding();
       const punti = $('ob-punti');
       if (punti) {
-        punti.innerHTML = passi.map((_, indice) =>
-          '<span class="ob-punto' + (indice === onboarding.passo ? ' attivo' : '') + '"></span>').join('');
+        window.Interfaccia.monta(punti, 'PuntiOnboarding', { totale: passi.length, passo: onboarding.passo });
       }
     }
   }
@@ -17208,8 +17156,10 @@ import LineeTesto from './linee-testo.js';
     if (recente) {
       const aperto = !!(sel.partenza && sel.destinazione);
       if (aperto) {
-        recente.innerHTML = '<span>' + esc(nomeLuogo(sel.partenza)) + ' → ' + esc(nomeLuogo(sel.destinazione)) + '</span>' +
-          '<small>' + esc(quandoEtichetta()) + '</small>';
+        window.Interfaccia.monta(recente, 'MenuRecente', {
+          testo: nomeLuogo(sel.partenza) + ' → ' + nomeLuogo(sel.destinazione),
+          quando: quandoEtichetta()
+        });
       }
       recente.hidden = !aperto;
       if (sezioneRecente) sezioneRecente.hidden = !aperto;

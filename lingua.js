@@ -1558,6 +1558,10 @@ const Modulo = (function (globale) {
 
   
   if (typeof window !== 'undefined') window.Lingua = API;
+  if (typeof document !== 'undefined') {
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', avvia, { once: true });
+    else avvia();
+  }
   return API;
 })(typeof window !== 'undefined' ? window : globalThis);
 

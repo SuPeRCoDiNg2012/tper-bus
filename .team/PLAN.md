@@ -48,3 +48,15 @@
 - T-43 (16/12/2026) — UI shadcn/ui + animate-ui: primitive animate-ui per Tabs admin e Accordion FAQ, stile shadcn/new-york e motion dell'involucro app; build senza chunk separati; test e2e FAQ aggiornati. Verifica: build, 518/518, e2e mirati e PWA.
 
 - T-44 (16/12/2026) — Motore a moduli ES e Vite: 25 moduli root convertiti in ESM (export default + nominati, `window.X` per i moduli tra loro), `app.js` ESM con import espliciti, `vite.engine.config.mjs` produce `app.min.js` (IIFE minificato) via `scripts/minifica.js`; `index.html` carica solo `app.min.js`; service worker e test aggiornati; e2e adattati al bundle unico. Verifica: build, 518/518, e2e mirati, PWA.
+
+- T-45 (17/12/2026) — Rifinitura shadcn/ui + animate-ui su tutta l'app: ripristinate idratazione icone e avvio lingua (regressioni ESM); barra, ricerca, sheet, menu e impostazioni con token/stati new-york e motion animate-ui; pannelli React migrati a Input, Button, Badge, Card, Accordion e Fade animate-ui. Verifica: build, 518/518, e2e mirati, PWA.
+
+- T-46 (17/12/2026) — Pannelli leggeri e build senza avvisi: rimossi animate-ui e motion da ui/pannelli.js (Accordion shadcn locale con transizione CSS, ingresso schede con animazione CSS); config Vite con `codeSplitting: false` al posto di `inlineDynamicImports`, un solo file per bundle offline. Verifica: build senza avvisi, 518/518, e2e mirati, PWA.
+
+- T-47 (17/12/2026) — Build dell'involucro senza cancellazioni: `vite.config.mjs` con `emptyOutDir: false` (ui/ condivisa, ogni passo aggiorna solo i propri file); nuovo `scripts/verifica-bundle-ui.js` + `npm run verifica-bundle`, eseguito in coda a `build:ui`. Verifica: `vite build` da solo conserva app.js/app.css e gli altri bundle, ordine inverso ok, controllo fallisce se manca un file, `build:ui` e 518/518 ok.
+
+- T-48 (17/12/2026) — Involucro senza contenitori: rimossi `div#radice-app` (index.html) e `div#app-shell`; `src/app/main.jsx` converte `shell.html` in elementi React e monta i nodi direttamente sotto `body` con `createRoot(document.body)`. Layout identico (0 differenze di posizione/misure su mobile e desktop), build, 518/518, e2e mirati, accessibilità, PWA.
+
+
+
+- T-49 (17/12/2026) — Migrazione React completa, prima ondata: `src/app/Shell.jsx` sostituisce `src/app/shell.html` e il parser di `main.jsx` (22 componenti React, 80 icone `Icona` dallo stesso set di icone.js, `<Button>`/`<Input>`/`<Select>` shadcn/ui in modalità shell); nuovo bridge `src/app/viste.jsx` (`window.Interfaccia.monta/smonta`, render sincrono con flushSync) che disegna con React banner configurazione e avvisi, elenchi linee/fermate evitate, viaggi salvati, preferiti, icona singola, riga stato, voce recente del menu, punti onboarding e scheletro pannelli; animate-ui (motion) ripristinato in Accordion e Button. 16 dei 54 innerHTML di app.js sostituiti (restano 38). Verifica: build, 518/518, e2e mirati 50/50, accessibilità 6/6, PWA 4/4, confronto DOM/stili 0 differenze. Resta da migrare: viste grandi (percorso, orari, linea, ricerca, onboarding, info, log errori) e marker mappa.

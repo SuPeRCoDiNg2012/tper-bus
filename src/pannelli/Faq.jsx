@@ -1,5 +1,7 @@
 import * as React from 'react';
+import { Search } from 'lucide-react';
 import { Input } from '../components/ui/input.jsx';
+import { Card } from '../components/ui/card.jsx';
 import {
   Accordion, AccordionContent, AccordionItem, AccordionTrigger
 } from '../components/ui/accordion.jsx';
@@ -38,26 +40,35 @@ export function Faq() {
 
   return (
     <div>
-      <Input
-        ref={campo}
-        id="faq-cerca"
-        type="search"
-        value={cerca}
-        onChange={(evento) => setCerca(evento.target.value)}
-        placeholder={traduci('Cerca nelle domande')}
-        aria-label={traduci('Cerca nelle domande frequenti')}
-        className="mb-3 border-solid"
-      />
-      <Accordion type="single" collapsible id="faq-elenco" className="w-full">
-        {voci.map((voce, indice) => (
-          <AccordionItem key={indice} value={'voce-' + indice} hidden={!voce.mostra} data-voce={indice}>
-            <AccordionTrigger>{voce.domanda}</AccordionTrigger>
-            <AccordionContent>
-              <p>{voce.risposta}</p>
-            </AccordionContent>
-          </AccordionItem>
-        ))}
-      </Accordion>
+      <div className="relative mb-3">
+        <Search
+          size={16}
+          className="pointer-events-none absolute left-3 top-1/2 z-10 -translate-y-1/2 text-muted-foreground"
+          aria-hidden="true"
+        />
+        <Input
+          ref={campo}
+          id="faq-cerca"
+          type="search"
+          value={cerca}
+          onChange={(evento) => setCerca(evento.target.value)}
+          placeholder={traduci('Cerca nelle domande')}
+          aria-label={traduci('Cerca nelle domande frequenti')}
+          className="border-solid pl-9"
+        />
+      </div>
+      <Card className="mb-1 px-4">
+        <Accordion type="single" collapsible id="faq-elenco" className="w-full">
+          {voci.map((voce, indice) => (
+            <AccordionItem key={indice} value={'voce-' + indice} hidden={!voce.mostra} data-voce={indice}>
+              <AccordionTrigger>{voce.domanda}</AccordionTrigger>
+              <AccordionContent>
+                <p>{voce.risposta}</p>
+              </AccordionContent>
+            </AccordionItem>
+          ))}
+        </Accordion>
+      </Card>
       <p className="menu-nota-notifiche" id="faq-vuoto" hidden={trovato}>
         {traduci('Nessun risultato.')}
       </p>
