@@ -46,6 +46,23 @@ async function senzaRete(page, opzioni) {
   }));
 }
 
+// Fissa l'orologio del browser a fine 2026: lo stato dei dati deve risultare
+// vecchio senza dipendere dal giorno in cui gira la suite.
+async function datiVecchi(page) {
+  await page.addInitScript(() => {
+    const Originale = Date;
+    const istante = Date.UTC(2026, 11, 31, 10, 0, 0);
+    class Orologio extends Originale {
+      constructor(...argomenti) {
+        if (argomenti.length) super(...argomenti);
+        else super(istante);
+      }
+      static now() { return istante; }
+    }
+    window.Date = Orologio;
+  });
+}
+
 async function chiudiOnboarding(page) {
   const onboarding = page.locator('#onboarding');
   try {
@@ -392,6 +409,7 @@ test('con la lingua inglese percorso e dettaglio sono tradotti @smoke', async ({
 
 test('con la lingua inglese onboarding, home, stato dati e toast sono tradotti', async ({ page }) => {
   await senzaRete(page);
+  await datiVecchi(page);
   await page.addInitScript(() => {
     try {
       if (!sessionStorage.getItem('prova-onboarding-aperto')) {

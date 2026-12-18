@@ -127,6 +127,36 @@ async function senzaRete(page, opzioni) {
   });
 }
 
+// La ricerca delle linee e dei servizi stagionali dipende da due caricamenti
+// in sottofondo: aspetta che siano pronti prima di scrivere nel campo, così
+// il risultato non dipende dalla velocità del disco o della macchina.
+async function attendiLineeRicerca(page) {
+  await page.waitForFunction(() => window.TPERRouting &&
+    typeof window.TPERRouting.disponibile === 'function' &&
+    window.TPERRouting.disponibile(), null, { timeout: 20000 });
+  await page.waitForFunction(() => {
+    try { return !!localStorage.getItem('tperzc_servizi_speciali_v1'); } catch (errore) { return false; }
+  }, null, { timeout: 20000 });
+}
+
+// Fissa l'orologio del browser a fine 2026: i test sullo stato dei dati
+// devono vedere il dataset come «non aggiornato» senza dipendere dal giorno
+// in cui gira la suite.
+async function datiVecchi(page) {
+  await page.addInitScript(() => {
+    const Originale = Date;
+    const istante = Date.UTC(2026, 11, 31, 10, 0, 0);
+    class Orologio extends Originale {
+      constructor(...argomenti) {
+        if (argomenti.length) super(...argomenti);
+        else super(istante);
+      }
+      static now() { return istante; }
+    }
+    window.Date = Orologio;
+  });
+}
+
 // L'onboarding è un dialogo a tutto schermo: se resta aperto intercetta i clic.
 // Il primo test lo lascia comparire di proposito, quindi qui si aspetta che
 // arrivi invece di guardare una volta sola.
@@ -1455,6 +1485,7 @@ test('la Santa Express porta al Polo Nord solo il 25 dicembre a mezzanotte', asy
   // Nelle righe delle fermate l'easter egg non compare: solo nel dettaglio.
   await expect(page.locator('#home-pannello .voce-meta', { hasText: 'SANTA EXPRESS' })).toHaveCount(0);
   await page.locator('#barra-percorso').click();
+  await attendiLineeRicerca(page);
   await page.locator('#cerca-input').fill('babbo natale');
   await expect(page.locator('#overlay-lista .voce[data-linea="SANTA EXPRESS"]')).toBeVisible();
   await expect(page.locator('#overlay-lista .voce[data-voce] .voce-meta', { hasText: 'SANTA EXPRESS' })).toHaveCount(0);
@@ -1472,6 +1503,7 @@ test('la Santa Express non compare fuori dal periodo di Natale', async ({ page }
   await page.goto('/');
   await chiudiOnboarding(page);
   await page.locator('#barra-percorso').click();
+  await attendiLineeRicerca(page);
   await page.locator('#cerca-input').fill('santa');
   await expect(page.locator('#overlay-lista .voce').first()).toBeVisible();
   await expect(page.locator('#overlay-lista .voce[data-linea="SANTA EXPRESS"]')).toHaveCount(0);
@@ -2150,6 +2182,7 @@ test('avvisi e deviazioni compaiono nel percorso scelto con motivo e alternativa
 
 test('lo stato dei dati mostra età e Riprova in home, percorso e fermata', async ({ page }) => {
   await senzaRete(page);
+  await datiVecchi(page);
   await page.goto('/');
   await chiudiOnboarding(page);
   const statoHome = page.locator('.contesto-ricerca .stato-dati-home');

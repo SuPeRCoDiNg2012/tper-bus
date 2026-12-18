@@ -216,9 +216,13 @@ test('la mappa si disegna offline con il renderer e i tasselli in cache', async 
   });
   await context.setOffline(true);
   await page.reload({ waitUntil: 'domcontentloaded' });
+  // Attesa deterministica: il canvas deve esistere e avere una larghezza
+  // prima di leggere lo stato, altrimenti il controllo può correre avanti
+  // mentre MapLibre sta ancora componendo il primo frame.
   await page.waitForFunction(() => {
     const attesa = document.querySelector('#mappa-attesa');
-    return !!(attesa && attesa.hasAttribute('hidden'));
+    const canvas = document.querySelector('#mappa canvas');
+    return !!(attesa && attesa.hasAttribute('hidden')) && !!canvas && canvas.width > 0;
   }, null, { timeout: 15000 });
   const stato = await page.evaluate(() => ({
     renderer: !!window.maplibregl,

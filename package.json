@@ -8,8 +8,9 @@
   },
   "scripts": {
     "bump": "node scripts/bump-cache.js",
-    "build:ui": "vite build && vite build --config vite.legale.config.mjs && vite build --config vite.changelog.config.mjs && vite build --config vite.pannelli.config.mjs && vite build --config vite.app.config.mjs && node scripts/minifica.js && node scripts/verifica-bundle-ui.js",
+    "build:ui": "vite build && vite build --config vite.legale.config.mjs && vite build --config vite.changelog.config.mjs && vite build --config vite.pannelli.config.mjs && vite build --config vite.app.config.mjs && node scripts/minifica.js && node scripts/verifica-bundle-ui.js && node scripts/verifica-budget.js",
     "verifica-bundle": "node scripts/verifica-bundle-ui.js",
+    "budget": "node scripts/verifica-budget.js",
     "build:app": "vite build --config vite.app.config.mjs",
     "build:changelog": "vite build --config vite.changelog.config.mjs",
     "build:pannelli": "vite build --config vite.pannelli.config.mjs",
