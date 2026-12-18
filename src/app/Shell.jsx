@@ -145,9 +145,9 @@ function Pannello({ shell }) {
         <div className="avvisi-banner" id="avvisi-banner" hidden={!shell.bannerAvvisi}>
           {shell.bannerAvvisi ? <BannerAvvisi {...shell.bannerAvvisi} /> : null}
         </div>
-        <div className={'vista' + (shell.conPercorso ? ' con-percorso' : '')} id="vista-percorso" hidden={shell.vista !== 'percorso'} />
-        <div className="vista" id="vista-orari" hidden={shell.vista !== 'orari'} />
-        <div className="vista" id="vista-linea" hidden={shell.vista !== 'linea'} />
+        <div className={'vista' + (shell.conPercorso ? ' con-percorso' : '') + (shell.ingresso.vista === 'percorso' ? ' ingresso' : '')} id="vista-percorso" hidden={shell.vista !== 'percorso'} />
+        <div className={'vista' + (shell.ingresso.vista === 'orari' ? ' ingresso' : '')} id="vista-orari" hidden={shell.vista !== 'orari'} />
+        <div className={'vista' + (shell.ingresso.vista === 'linea' ? ' ingresso' : '')} id="vista-linea" hidden={shell.vista !== 'linea'} />
       </div>
       <p className="riga-stato" id="riga-stato" role="status" aria-live="polite" hidden={!shell.toast.visibile}>{shell.toast.testo}</p>
     </section>
@@ -436,7 +436,7 @@ function MenuLaterale({ aperto, shell }) {
   return (
     <>
     <div className="velo" id="drawer-velo" hidden={!aperto} onClick={() => eseguiAzione('chiudi-menu')} />
-    <aside className={'drawer' + (aperto ? ' aperto' : '')} id="drawer" role="dialog" aria-modal="true" aria-label="Menu" aria-hidden={aperto ? 'false' : 'true'}>
+    <aside className={'drawer' + (aperto ? ' aperto' : '') + (shell.ingresso.menu ? ' ingresso' : '')} id="drawer" role="dialog" aria-modal="true" aria-label="Menu" aria-hidden={aperto ? 'false' : 'true'}>
       {"\n  "}
       <div className="drawer-testa">
         {"\n    "}
@@ -698,7 +698,7 @@ function Impostazioni({ aperta, shell }) {
           {"\n    "}
         </label>
         {"\n    "}
-        <label className={'voce-menu' + (menu.semplice ? ' semplice-nascondi' : '')} htmlFor="menu-schermo">
+        <label className={'voce-menu' + (menu.semplice ? ' semplice-nascondi' : '')} htmlFor="menu-schermo" hidden={!menu.schermoVisibile}>
           {"\n      "}
           <Icona nome="monitor" dim="20" />
           {"\n      "}
@@ -1352,7 +1352,7 @@ function Cerca({ shell }) {
         {"\n  "}
       </div>
       {"\n  "}
-      <div className="cerca-lista" id="overlay-lista" role="listbox" aria-label="Fermate, luoghi e indirizzi suggeriti" aria-live="polite" aria-busy="false" />
+      <div className="cerca-lista" id="overlay-lista" role="listbox" aria-label="Fermate, luoghi e indirizzi suggeriti" aria-live="polite" aria-busy={cerca.caricamento ? 'true' : 'false'} />
       {"\n"}
     </div>
   );
@@ -1471,6 +1471,29 @@ function Shell() {
     classi.toggle('pannello-alto', !!b.pannelloAlto);
     classi.toggle('pannello-animato', !!b.pannelloAnimato);
   }, [shell.bodyClassi]);
+  React.useEffect(() => {
+    const radice = document.documentElement;
+    const a = shell.aspetto;
+    radice.setAttribute('data-tema', a.tema);
+    radice.setAttribute('data-testo', a.testo);
+    radice.setAttribute('data-contrasto', a.contrasto);
+    radice.setAttribute('data-font', a.font);
+    radice.setAttribute('data-semplice', a.semplice);
+    const f = a.funzioni;
+    radice.setAttribute('data-funzione-notizie', f.notizie);
+    radice.setAttribute('data-funzione-deviazioni', f.deviazioni);
+    radice.setAttribute('data-funzione-servizi-speciali', f.serviziSpeciali);
+    radice.setAttribute('data-funzione-zone', f.zone);
+    radice.setAttribute('data-funzione-meteo', f.meteo);
+    radice.setAttribute('data-funzione-voce', f.voce);
+    radice.setAttribute('data-funzione-accessibilita', f.accessibilita);
+    const meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) meta.setAttribute('content', a.tema === 'scuro' ? '#121212' : '#FFFFFF');
+  }, [shell.aspetto]);
+  React.useEffect(() => {
+    if (shell.hSheet == null) return;
+    document.documentElement.style.setProperty('--h-sheet', shell.hSheet);
+  }, [shell.hSheet]);
   return (
     <>
       <Splash shell={shell} />

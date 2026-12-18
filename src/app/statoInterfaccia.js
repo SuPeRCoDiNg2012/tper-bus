@@ -26,6 +26,25 @@ const shellIniziale = {
   },
   vista: 'percorso',
   conPercorso: false,
+  aspetto: {
+    tema: 'chiaro',
+    testo: 'normale',
+    contrasto: 'normale',
+    font: '',
+    semplice: '0',
+    funzioni: {
+      notizie: 'on',
+      deviazioni: 'on',
+      serviziSpeciali: 'on',
+      zone: 'on',
+      meteo: 'on',
+      voce: 'on',
+      accessibilita: 'on'
+    }
+  },
+  hSheet: null,
+  livePercorso: { visibile: false, dati: null },
+  ingresso: { vista: '', menu: false },
   contesto: 'ricerca',
   sheetEtichetta: 'Percorso e orari',
   sheetStato: 'meta',
@@ -58,6 +77,7 @@ const shellIniziale = {
     aggiornaVoce: false,
     installaVoce: false,
     semplice: false,
+    schermoVisibile: true,
     ferialeNota: "Un promemoria al giorno, dal lunedì al venerdì, dal preferito scelto.",
     pendolarismoNota: "Nessun viaggio salvato: calcola la tratta Casa → Lavoro e tocca «Salva come viaggio feriale» nel riepilogo.",
     mappaNota: ''
@@ -85,6 +105,7 @@ const shellIniziale = {
   quando: { aperta: false, modo: 'partenza' },
   cerca: {
     aperta: false,
+    caricamento: false,
     preferiti: true,
     pulisci: false,
     area: false,

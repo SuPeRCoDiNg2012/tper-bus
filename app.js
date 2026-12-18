@@ -553,14 +553,15 @@ import LineeTesto from './linee-testo.js';
 
   function applicaConfigApp() {
     const funzioni = configRemota ? configRemota.funzioni : configAppDefault().funzioni;
-    const radice = document.documentElement;
-    radice.setAttribute('data-funzione-notizie', funzioni.notizie === false ? 'off' : 'on');
-    radice.setAttribute('data-funzione-deviazioni', funzioni.deviazioni === false ? 'off' : 'on');
-    radice.setAttribute('data-funzione-servizi-speciali', funzioni.serviziSpeciali === false ? 'off' : 'on');
-    radice.setAttribute('data-funzione-zone', funzioni.zone === false ? 'off' : 'on');
-    radice.setAttribute('data-funzione-meteo', funzioni.meteo === false ? 'off' : 'on');
-    radice.setAttribute('data-funzione-voce', funzioni.voce === false ? 'off' : 'on');
-    radice.setAttribute('data-funzione-accessibilita', funzioni.accessibilita === false ? 'off' : 'on');
+    aggiornaShell({ aspetto: { funzioni: {
+      notizie: funzioni.notizie === false ? 'off' : 'on',
+      deviazioni: funzioni.deviazioni === false ? 'off' : 'on',
+      serviziSpeciali: funzioni.serviziSpeciali === false ? 'off' : 'on',
+      zone: funzioni.zone === false ? 'off' : 'on',
+      meteo: funzioni.meteo === false ? 'off' : 'on',
+      voce: funzioni.voce === false ? 'off' : 'on',
+      accessibilita: funzioni.accessibilita === false ? 'off' : 'on'
+    } } });
     if (funzioni.voce === false) spegniVoce();
     applicaPredefinitiConfig();
     aggiornaBannerConfig();
@@ -2864,37 +2865,9 @@ import LineeTesto from './linee-testo.js';
   }
 
   // Pillola sotto la barra: dice che zona si sta guardando senza aprire nulla.
-  function aggiornaZonaIndicatore() {
-    const riga = $('zona-indicatore');
-    if (!riga) return;
-    if (!mappa) { riga.hidden = true; window.Interfaccia.smonta(riga); return; }
-    const zona = zonaAlCentro();
-    riga.hidden = false;
-    // Il prezzo serve solo con un percorso attivo: e' la seconda domanda dopo
-    // «quando passa», e cosi' non va cercato dentro il pannello.
-    const r = (routing.stato === 'ok' && sel.partenza && sel.destinazione) ? tariffaCorrente() : null;
-    const prezzo = r && r.prezzo != null
-      ? (r.prezzo === 0 ? 'Abbonamento' : 'Biglietto ' + euro(r.prezzoTotale))
-      : '';
-    if (!zona) {
-      riga.className = 'zona-indicatore extra';
-      riga.dataset.zona = '';
-      window.Interfaccia.monta(riga, 'ZonaIndicatore', { fuori: true, nome: 'Fuori zona' + (prezzo ? ' · ' + prezzo : '') });
-      riga.setAttribute('aria-label', 'Fuori zona' + (prezzo ? ', biglietto ' + prezzo : ''));
-      return;
-    }
-    const famiglia = zona === '500' ? 'urbana' : (Tariffe.isZonaUrbana(zona) ? 'neutra' : 'extraurbana');
-    const nome = nomeZonaPill(zona);
-    riga.className = 'zona-indicatore' + (famiglia === 'urbana' ? '' : ' extra');
-    riga.dataset.zona = zona;
-    window.Interfaccia.monta(riga, 'ZonaIndicatore', { nome, prezzo });
-    riga.setAttribute('aria-label', nome + (prezzo ? ', ' + prezzo : '') +
-      '. Apri i dettagli della zona');
-  }
+  function aggiornaZonaIndicatore() { /* la pillola zona non fa più parte dell'involucro */ }
 
   function mostraZone(attivo) {
-    const legenda = $('legenda-zone');
-    if (legenda) legenda.hidden = !attivo;
     if (!mappa) return;
     // Il controllo su isStyleLoaded() da solo è troppo severo: con una tile
     // lenta la mappa è già disegnata ma l'evento load non arriva mai. Se lo
@@ -3066,7 +3039,6 @@ import LineeTesto from './linee-testo.js';
       aggiornaVisibilitaFermate();
     } catch (errore) {
       mostraToast('Zone non disponibili con questi dati');
-      if (legenda) legenda.hidden = true;
       const voce = $('menu-zone');
       if (voce) voce.checked = false;
     }
@@ -3826,9 +3798,6 @@ import LineeTesto from './linee-testo.js';
     if (sorgenteFermate) sorgenteFermate.setData({ type: 'FeatureCollection', features: fermate });
     const sorgenteNodi = mappa.getSource('percorso-nodi');
     if (sorgenteNodi) sorgenteNodi.setData({ type: 'FeatureCollection', features: nodi });
-    // Il pannello dichiara quando un tratto non ha il tracciato ufficiale.
-    const nota = $('nota-tracciato');
-    if (nota) nota.hidden = senzaTracciato === 0;
     if (!features.length || !sel.partenza || !sel.destinazione) {
       inquadratoPerFermate = null;
       return;
@@ -5235,8 +5204,7 @@ import LineeTesto from './linee-testo.js';
     aggiornaShell({ bodyClassi: { inNavigazione: true } });
     impostaContesto('navigazione');
     // La scheda è nascosta: FAB, sfumatura e attribution seguono il pannello.
-    document.documentElement.style.setProperty('--h-sheet', '128px');
-    aggiornaShell({ nav: { visibile: true, fondo: true } });
+    aggiornaShell({ hSheet: '128px', nav: { visibile: true, fondo: true } });
     aggiornaControlliVoce();
     aggiornaNavFollow();
     disegnaNavigazione();
@@ -5595,7 +5563,7 @@ import LineeTesto from './linee-testo.js';
   function disegnaSuggerimenti() {
     const lista = $('overlay-lista');
     if (!lista) return;
-    lista.setAttribute('aria-busy', suggerimenti.caricamento ? 'true' : 'false');
+    aggiornaShell({ cerca: { caricamento: !!suggerimenti.caricamento } });
     const campo = suggerimenti.campo || 'destinazione';
     const gruppi = suggerimenti.gruppi.map((gruppo) => {
       const recenti = gruppo.titolo === 'Recenti';
@@ -6076,13 +6044,7 @@ import LineeTesto from './linee-testo.js';
 
   // I campi del pannello mostrano il valore scelto: non sono input, quindi
   // nessuna tastiera si apre quando si guarda la tratta.
-  function impostaInput(ruolo) {
-    const valore = $(ruolo === 'partenza' ? 'val-partenza' : 'val-destinazione');
-    if (!valore) return;
-    const f = sel[ruolo];
-    valore.textContent = f ? nomeLuogo(f) : (ruolo === 'partenza' ? 'Da dove parti?' : 'Dove vai?');
-    valore.classList.toggle('vuoto', !f);
-  }
+  function impostaInput(ruolo) { /* i campi della scheda sono resi dai componenti React */ }
 
   function selezionaFermata(ruolo, f) {
     // Una nuova scelta è una nuova ricerca: il riepilogo va riportato a fuoco
@@ -8095,10 +8057,7 @@ import LineeTesto from './linee-testo.js';
   }
 
   function applicaTema(scuro, salva) {
-    document.documentElement.setAttribute('data-tema', scuro ? 'scuro' : 'chiaro');
-    // La barra di sistema segue il tema, altrimenti resta bianca su fondo scuro.
-    const meta = document.querySelector('meta[name="theme-color"]');
-    if (meta) meta.setAttribute('content', scuro ? '#121212' : '#FFFFFF');
+    aggiornaShell({ aspetto: { tema: scuro ? 'scuro' : 'chiaro' } });
     const check = $('menu-tema');
     if (check) check.checked = scuro;
     // La mappa segue il tema: senza questo la scheda resta scura e la mappa
@@ -8125,7 +8084,7 @@ import LineeTesto from './linee-testo.js';
     const livello = grande === true ? 'grande'
       : grande === 'grande' || grande === 'molto-grande' ? grande
       : 'normale';
-    document.documentElement.setAttribute('data-testo', livello);
+    aggiornaShell({ aspetto: { testo: livello } });
     const campo = $('menu-testo-livello');
     if (campo) campo.value = livello;
     if (salva) scrivi(K_TESTO, livello);
@@ -8148,7 +8107,7 @@ import LineeTesto from './linee-testo.js';
     return !!(window.matchMedia && window.matchMedia('(prefers-contrast: more)').matches);
   }
   function applicaContrasto(alto, salva) {
-    document.documentElement.setAttribute('data-contrasto', alto ? 'alto' : 'normale');
+    aggiornaShell({ aspetto: { contrasto: alto ? 'alto' : 'normale' } });
     const check = $('menu-contrasto');
     if (check) check.checked = !!alto;
     if (salva) scrivi(K_CONTRASTO, alto ? 'alto' : 'normale');
@@ -8158,7 +8117,7 @@ import LineeTesto from './linee-testo.js';
    * Caratteri leggibili (dislessia)
    * ------------------------------------------------------------------ */
   function applicaFontLeggibile(attivo, salva) {
-    document.documentElement.setAttribute('data-font', attivo ? 'leggibile' : '');
+    aggiornaShell({ aspetto: { font: attivo ? 'leggibile' : '' } });
     const check = $('menu-dislessia');
     if (check) check.checked = !!attivo;
     if (salva) scrivi(K_FONT_LEGGIBILE, attivo ? 'sì' : 'no');
@@ -8170,10 +8129,9 @@ import LineeTesto from './linee-testo.js';
   // Non è un tema: è una promessa. Chi la accende vede ricerca, mappa e
   // "dove sono", e nient'altro che possa confonderlo.
   function applicaSemplice(attivo, salva) {
-    document.documentElement.setAttribute('data-semplice', attivo ? '1' : '0');
     const check = $('menu-semplice');
     if (check) check.checked = !!attivo;
-    aggiornaShell({ menu: { semplice: !!attivo } });
+    aggiornaShell({ aspetto: { semplice: attivo ? '1' : '0' }, menu: { semplice: !!attivo } });
     if (attivo) applicaTesto('grande', salva);
     if (salva) scrivi(K_SEMPLICE, attivo ? 'sì' : 'no');
   }
@@ -11720,28 +11678,7 @@ import LineeTesto from './linee-testo.js';
     return { icona: 'cloud', nome: 'nuvoloso' };
   }
 
-  function aggiornaChipMeteo() {
-    const chip = $('meteo-chip');
-    if (!chip) return;
-    if (!configFunzione('meteo') || meteo.temperatura == null || meteo.codice == null) {
-      chip.hidden = true;
-      return;
-    }
-    const info = meteoInfo(meteo.codice);
-    if (!info) {
-      chip.hidden = true;
-      return;
-    }
-    const gradi = Math.round(meteo.temperatura);
-    const icona = $('meteo-icona');
-    const temperatura = $('meteo-temp');
-    if (icona) window.Interfaccia.monta(icona, 'Icona', { nome: info.icona, dim: 17 });
-    if (temperatura) temperatura.textContent = gradi + '°';
-    const etichetta = 'Meteo a ' + (meteo.luogo || 'Bologna') + ': ' + gradi + ' gradi, ' + info.nome;
-    chip.setAttribute('aria-label', etichetta);
-    chip.title = etichetta;
-    chip.hidden = false;
-  }
+  function aggiornaChipMeteo() { /* il chip meteo non fa più parte dell'involucro */ }
 
   async function caricaMeteo() {
     if (!configFunzione('meteo')) return;
@@ -12117,7 +12054,6 @@ import LineeTesto from './linee-testo.js';
         scrollPannelloVoluto = scrollPannello;
         bloccoScrollPannello = false;
       }, 30);
-      aggiornaScrim();
       aggiornaZonaIndicatore();
         return;
     }
@@ -12138,7 +12074,6 @@ import LineeTesto from './linee-testo.js';
     caricaLiveTappe();
     avviaTimerPercorso();
     disegnaTracciato();
-    aggiornaScrim();
     aggiornaZonaIndicatore();
     // Il risultato può arrivare dopo l'apertura del pannello (o dopo un
     // aggiornamento dati): si porta una volta sola in vista anche da qui,
@@ -12638,16 +12573,12 @@ import LineeTesto from './linee-testo.js';
   }
 
   function disegnaLivePercorso() {
-    const contenitore = $('live-percorso');
-    if (!contenitore) return;
     const tappa = primaCorsaPercorso();
     if (!tappa) {
-      contenitore.hidden = true;
-      window.Interfaccia.smonta(contenitore);
+      aggiornaShell({ livePercorso: { visibile: false, dati: null } });
       return;
     }
-    window.Interfaccia.monta(contenitore, 'LivePercorso', { dati: livePercorsoDati(tappa) });
-    contenitore.hidden = false;
+    aggiornaShell({ livePercorso: { visibile: true, dati: livePercorsoDati(tappa) } });
     aggiornaBusNav();
   }
 
@@ -14264,8 +14195,7 @@ import LineeTesto from './linee-testo.js';
     const riga = $('menu-schermo');
     if (!riga) return;
     riga.checked = schermoPreferito();
-    const etichetta = riga.closest('.voce-menu');
-    if (etichetta) etichetta.hidden = !(typeof navigator !== 'undefined' && 'wakeLock' in navigator);
+    aggiornaShell({ menu: { schermoVisibile: typeof navigator !== 'undefined' && 'wakeLock' in navigator } });
   }
 
   async function impostaSchermo(attivo) {
@@ -14395,7 +14325,6 @@ import LineeTesto from './linee-testo.js';
       };
     }
     window.Interfaccia.monta(box, 'VistaOrari', { testa, dati });
-    aggiornaScrim();
     if (vistaAttiva === 'orari' && fermata) aggiornaBusMappa(fermata);
     aggiornaBannerAvvisi();
   }
@@ -14495,14 +14424,7 @@ import LineeTesto from './linee-testo.js';
     }
   }
 
-  function aggiornaBtnBusTutti() {
-    const pulsante = $('btn-bus-mappa');
-    if (!pulsante) return;
-    pulsante.classList.toggle('attivo', busMappa.tuttiAttivo);
-    pulsante.setAttribute('aria-pressed', busMappa.tuttiAttivo ? 'true' : 'false');
-    pulsante.setAttribute('aria-label', busMappa.tuttiAttivo
-      ? 'Nascondi i bus in tempo reale' : 'Mostra i bus in tempo reale');
-  }
+  function aggiornaBtnBusTutti() { /* il pulsante bus in mappa non fa più parte dell'involucro */ }
 
   function disegnaBusTutti() {
     if (!mappa || typeof maplibregl === 'undefined') return;
@@ -15464,16 +15386,28 @@ import LineeTesto from './linee-testo.js';
     }
   }
 
-  // Comparsa a cascata dei contenuti: il contenitore riceve `.ingresso`, il CSS
-  // sfalsa le righe di 40 ms. La chiave evita che una vista già composta
-  // (o un aggiornamento del live) rifaccia l'animazione da capo.
+  // Comparsa a cascata dei contenuti: la classe `.ingresso` è resa da React
+  // in base allo stato dell'involucro. La chiave evita che una vista già
+  // composta (o un aggiornamento del live) rifaccia l'animazione da capo.
+  let ingressoVistaChiave = '';
+  let ingressoMenuChiave = '';
   function animaIngresso(el, chiave) {
-    if (!el || !chiave || el.dataset.ingresso === chiave) return;
-    el.dataset.ingresso = chiave;
-    el.classList.remove('ingresso');
-    void el.offsetWidth;
-    el.classList.add('ingresso');
-    setTimeout(() => el.classList.remove('ingresso'), 900);
+    if (!el || !chiave) return;
+    if (el.id === 'drawer') {
+      if (ingressoMenuChiave === chiave) return;
+      ingressoMenuChiave = chiave;
+      aggiornaShell({ ingresso: { menu: true } });
+      clearTimeout(animaIngresso._menu);
+      animaIngresso._menu = setTimeout(() => aggiornaShell({ ingresso: { menu: false } }), 900);
+      return;
+    }
+    if (ingressoVistaChiave === chiave) return;
+    ingressoVistaChiave = chiave;
+    const vista = el.id.indexOf('vista-') === 0 ? el.id.slice(6) : '';
+    if (!vista) return;
+    aggiornaShell({ ingresso: { vista } });
+    clearTimeout(animaIngresso._vista);
+    animaIngresso._vista = setTimeout(() => aggiornaShell({ ingresso: { vista: '' } }), 900);
   }
 
   function mostraVista(nome) {
@@ -15518,7 +15452,6 @@ import LineeTesto from './linee-testo.js';
       // Uscendo dagli arrivi la palina non serve più: lo schermo torna libero.
       if (schermoSempre) rilasciaSchermo();
     }
-    aggiornaScrim();
     aggiornaBarra();
     aggiornaBannerAvvisi();
     // Aggiorna la visibilità delle fermate sulla mappa quando si cambia vista
@@ -15609,9 +15542,8 @@ import LineeTesto from './linee-testo.js';
     const altezza = pannello.offsetHeight || 600;
     const top = window.innerHeight - altezza + traslazionePannello;
     const visibile = Math.max(120, window.innerHeight - top);
-    document.documentElement.style.setProperty('--h-sheet', visibile + 'px');
     // Pannello quasi a tutto schermo: mappa e attribuzione si tolgono di mezzo.
-    aggiornaShell({ bodyClassi: { pannelloAlto: visibile > window.innerHeight * 0.62 } });
+    aggiornaShell({ hSheet: visibile + 'px', bodyClassi: { pannelloAlto: visibile > window.innerHeight * 0.62 } });
     return visibile;
   }
 
@@ -15649,7 +15581,6 @@ import LineeTesto from './linee-testo.js';
   // altezza, quindi non si ricalcolano a ogni frame del dito.
   function aggiornaFisicaPannello() {
     altezzaVisibile();
-    aggiornaScrim();
   }
 
   function applicaTrasformazione(pixel, animato, silenzioso) {
@@ -15679,32 +15610,6 @@ import LineeTesto from './linee-testo.js';
       return;
     }
     aggiornaFisicaPannello();
-  }
-
-  // La sfumatura in basso compare solo se c'è ancora contenuto sotto il bordo
-  // dello schermo: segnala che il pannello continua, senza tagli netti a metà riga.
-  function aggiornaScrim() {
-    const corpo = $('sheet-corpo');
-    const scrim = $('scrim-basso');
-    if (!corpo || !scrim) return;
-    // Nella posizione ridotta il pannello si ferma su un confine netto (sotto i
-    // comandi data/ora), quindi non c'è niente da ammorbidire.
-    if (statoSheet === 'peek' && !trascinando) {
-      scrim.hidden = true;
-      return;
-    }
-    const visibile = Math.max(0, window.innerHeight - corpo.getBoundingClientRect().top);
-    scrim.hidden = corpo.scrollTop + visibile >= corpo.scrollHeight - 4;
-    aggiornaRiepilogoFisso();
-  }
-
-  function aggiornaRiepilogoFisso() {
-    const corpo = $('sheet-corpo');
-    const barra = corpo && corpo.querySelector('.riep-fisso');
-    const titolo = corpo && corpo.querySelector('.riep-titolo');
-    if (!corpo || !barra || !titolo) return;
-    const bordo = corpo.getBoundingClientRect().top + 8;
-    barra.classList.toggle('visibile', titolo.getBoundingClientRect().bottom < bordo);
   }
 
   // In home la scheda è fissa a un quarto dello schermo, tranne quando si
@@ -17126,7 +17031,6 @@ import LineeTesto from './linee-testo.js';
     });
     abilitaTrascinamento($('grab'));
     abilitaScorrimentoSheet();
-    $('sheet-corpo').addEventListener('scroll', aggiornaScrim, { passive: true });
     $('vista-linea').addEventListener('change', (evento) => {
       const verso = evento.target.closest('[data-linea-verso]');
       if (!verso) return;
@@ -17620,8 +17524,6 @@ import LineeTesto from './linee-testo.js';
       mappa.on('mouseleave', 'fermate-punti', () => { mappa.getCanvas().style.cursor = ''; });
     }
 
-    const corpoPannello = $('sheet-corpo');
-    if (corpoPannello) corpoPannello.addEventListener('scroll', aggiornaRiepilogoFisso, { passive: true });
     // La legenda vive nel menu: si apre lì, senza aggiungere un pannello
     // sopra la mappa.
     const btnLegenda = $('btn-legenda');
@@ -17686,7 +17588,6 @@ import LineeTesto from './linee-testo.js';
       if (mappa) mappa.resize();
       adattaAltezzaSheet();
       applicaTrasformazione(traslazionePer(statoSheet), false);
-      aggiornaScrim();
       // La larghezza cambia l'altezza delle righe: a metà pannello la riga delle
       // azioni può tornare sotto il bordo anche senza cambiare l'altezza utile.
       portaAzioniInVista();

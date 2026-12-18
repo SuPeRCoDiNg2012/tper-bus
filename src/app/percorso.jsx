@@ -304,11 +304,35 @@ function ZonePercorso({ zone }) {
 }
 
 function RiepilogoPercorso({ riepilogo }) {
+  const [fissoVisibile, setFissoVisibile] = React.useState(false);
+  React.useEffect(() => {
+    if (!riepilogo) { setFissoVisibile(false); return undefined; }
+    const corpo = document.getElementById('sheet-corpo');
+    if (!corpo) return undefined;
+    let frame = null;
+    const misura = () => {
+      frame = null;
+      const barraEl = corpo.querySelector('.riep-fisso');
+      const titolo = corpo.querySelector('.riep-titolo');
+      if (!barraEl || !titolo) { setFissoVisibile(false); return; }
+      const bordo = corpo.getBoundingClientRect().top + 8;
+      setFissoVisibile(titolo.getBoundingClientRect().bottom < bordo);
+    };
+    const programma = () => { if (frame == null) frame = requestAnimationFrame(misura); };
+    misura();
+    corpo.addEventListener('scroll', programma, { passive: true });
+    window.addEventListener('resize', programma);
+    return () => {
+      corpo.removeEventListener('scroll', programma);
+      window.removeEventListener('resize', programma);
+      if (frame != null) cancelAnimationFrame(frame);
+    };
+  }, [riepilogo]);
   if (!riepilogo) return null;
   const r = riepilogo;
   return (
     <>
-      <div className="riep-fisso" aria-hidden="true">
+      <div className={'riep-fisso' + (fissoVisibile ? ' visibile' : '')} aria-hidden="true">
         <b>{r.durata}</b><span>{r.sintesiFissa}</span>
       </div>
       <div className="riepilogo">
@@ -708,7 +732,7 @@ function StatoPercorso({ stato, errore, piedi, bici, camminata, mostraTornaBus, 
     return (
       <div className="dettaglio">
         <DettaglioPercorso esito={esito} etichetta={etichetta} stileTappa={stileTappa} />
-        <div className="live-percorso" id="live-percorso" hidden></div>
+        <LivePercorsoLive />
       </div>
     );
   }
@@ -971,6 +995,15 @@ export function LivePercorso({ dati }) {
         {d.notaBusOne ? <span className="live-nota">{d.notaBusOne}</span> : null}
       </span>
     </>
+  );
+}
+
+function LivePercorsoLive() {
+  const live = useStatoInterfaccia().shell.livePercorso;
+  return (
+    <div className="live-percorso" id="live-percorso" hidden={!live.visibile}>
+      {live.visibile && live.dati ? <LivePercorso dati={live.dati} /> : null}
+    </div>
   );
 }
 
