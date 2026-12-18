@@ -1,10 +1,16 @@
 import * as React from 'react';
-import { createRoot } from 'react-dom/client';
-import { flushSync } from 'react-dom';
+import { createPortal, flushSync } from 'react-dom';
 import { Icona } from '../components/icona.jsx';
 import { Button } from '../components/ui/button.jsx';
 import { Input } from '../components/ui/input.jsx';
 import { Select } from '../components/ui/select.jsx';
+import { StatoServizio } from '../pannelli/StatoServizio.jsx';
+import { Faq } from '../pannelli/Faq.jsx';
+import { Dati } from '../pannelli/Dati.jsx';
+import { ElencoAvvisi } from '../pannelli/ElencoAvvisi.jsx';
+import { AvvisiServizio } from '../pannelli/AvvisiServizio.jsx';
+import { StatoApp } from '../pannelli/StatoApp.jsx';
+import { Interruzioni } from '../pannelli/Interruzioni.jsx';
 import Icone from '../../icone.js';
 
 /* Viste dinamiche dell'app disegnate da React.
@@ -336,7 +342,14 @@ const COMPONENTI = {
   RigaStato,
   MenuRecente,
   PuntiOnboarding,
-  PannelloImpostazioni
+  PannelloImpostazioni,
+  PannelloStatoServizio: StatoServizio,
+  PannelloFaq: Faq,
+  PannelloDati: Dati,
+  PannelloElencoAvvisi: ElencoAvvisi,
+  PannelloAvvisiServizio: AvvisiServizio,
+  PannelloStatoApp: StatoApp,
+  PannelloInterruzioni: Interruzioni
 };
 
 /* ------------------------------------------------------------------ *
@@ -530,42 +543,134 @@ function Html({ markup }) {
   return React.createElement(React.Fragment, null, ...elementi);
 }
 
-const radici = new WeakMap();
+/* ------------------------------------------------------------------ *
+ * Un solo albero React. Shell.jsx e i contenuti dinamici di app.js
+ * appartengono alla stessa radice (main.jsx): i contenitori vuoti ricevono
+ * il contenuto con un portale della radice, mentre #nav-voce (un Button di
+ * Shell con l'icona iniziale) usa uno slot interno. Nessuna seconda radice
+ * viene creata dentro i contenitori.
+ * ------------------------------------------------------------------ */
+const slot = new Map();
+const ascoltatoriSlot = new Map();
 
-/* Una radice React per contenitore: gli aggiornamenti successivi ridisegnano
- * lo stesso componente senza rimontarlo. La prima volta svuota il contenitore.
- * Il render è sincrono (flushSync): app.js legge subito il DOM aggiornato,
- * come faceva con innerHTML. */
+function iscriviSlot(id, avvisa) {
+  let gruppo = ascoltatoriSlot.get(id);
+  if (!gruppo) {
+    gruppo = new Set();
+    ascoltatoriSlot.set(id, gruppo);
+  }
+  gruppo.add(avvisa);
+  return () => {
+    gruppo.delete(avvisa);
+    if (!gruppo.size) ascoltatoriSlot.delete(id);
+  };
+}
+
+function leggiSlot(id) {
+  return slot.get(id);
+}
+
+function aggiornaSlot(id, contenuto) {
+  if (contenuto === undefined) slot.delete(id);
+  else slot.set(id, contenuto);
+  const gruppo = ascoltatoriSlot.get(id);
+  if (gruppo && gruppo.size) flushSync(() => gruppo.forEach((avvisa) => avvisa()));
+}
+
+/* Slot dentro un componente di Shell: rende il contenuto caricato da
+ * app.js con monta() nello stesso albero React, senza una seconda radice. */
+function SlotInterfaccia({ id, iniziale }) {
+  const contenuto = React.useSyncExternalStore(
+    (avvisa) => iscriviSlot(id, avvisa),
+    () => leggiSlot(id),
+    () => undefined
+  );
+  return contenuto === undefined ? iniziale : contenuto;
+}
+
+const portali = new Map();
+let prossimaChiave = 0;
+let forzaPortali = null;
+
+function scriviPortale(contenitore, contenuto) {
+  const esistente = portali.get(contenitore);
+  if (esistente) {
+    esistente.contenuto = contenuto;
+    esistente.portale = createPortal(contenuto, contenitore, esistente.chiave);
+    return;
+  }
+  const chiave = 'portale-' + (prossimaChiave += 1);
+  portali.set(contenitore, {
+    chiave,
+    contenuto,
+    portale: createPortal(contenuto, contenitore, chiave)
+  });
+}
+
+function eliminaPortaliScollegati(tranne) {
+  portali.forEach((voce, contenitore) => {
+    if (contenitore !== tranne && !contenitore.isConnected) portali.delete(contenitore);
+  });
+}
+
+function eliminaPortaliInterni(contenitore) {
+  portali.forEach((voce, nodo) => {
+    if (nodo !== contenitore && contenitore.contains(nodo)) portali.delete(nodo);
+  });
+}
+
+function aggiornaPortali() {
+  if (!forzaPortali) return;
+  flushSync(() => forzaPortali());
+}
+
+/* Portali della radice principale: ogni contenitore dinamico ha un solo
+ * portale, aggiornato in modo sincrono come faceva innerHTML. */
+function Portali() {
+  const [, setVersione] = React.useState(0);
+  React.useLayoutEffect(() => {
+    forzaPortali = () => setVersione((versione) => versione + 1);
+    return () => { forzaPortali = null; };
+  }, []);
+  const elenco = [];
+  portali.forEach((voce) => elenco.push(voce.portale));
+  return React.createElement(React.Fragment, null, ...elenco);
+}
+
+function idSlot(contenitore) {
+  return contenitore && contenitore.getAttribute
+    ? contenitore.getAttribute('data-slot-interfaccia') : null;
+}
+
+/* Monta un componente nel contenitore: gli aggiornamenti successivi ridisegnano
+ * lo stesso componente senza rimontarlo. Il render è sincrono (flushSync):
+ * app.js legge subito il DOM aggiornato, come faceva con innerHTML. */
 function monta(contenitore, nome, props) {
   if (!contenitore) return;
   const Componente = COMPONENTI[nome];
   if (!Componente) throw new Error('Vista React sconosciuta: ' + nome);
   const elemento = <Componente {...(props || {})} />;
-  const radice = radici.get(contenitore);
-  if (radice) {
-    flushSync(() => radice.render(elemento));
+  const slotId = idSlot(contenitore);
+  if (slotId) {
+    aggiornaSlot(slotId, elemento);
     return;
   }
-  contenitore.replaceChildren();
-  const nuova = createRoot(contenitore);
-  radici.set(contenitore, nuova);
-  flushSync(() => nuova.render(elemento));
+  eliminaPortaliScollegati(contenitore);
+  scriviPortale(contenitore, elemento);
+  aggiornaPortali();
 }
 
 function smonta(contenitore) {
   if (!contenitore) return;
-  const radice = radici.get(contenitore);
-  if (!radice) {
-    contenitore.replaceChildren();
+  const slotId = idSlot(contenitore);
+  if (slotId) {
+    aggiornaSlot(slotId, undefined);
     return;
   }
-  try {
-    radice.unmount();
-  } catch (errore) {
-    /* il DOM può essere già stato sostituito dal codice chiamante */
-  }
-  radici.delete(contenitore);
-  contenitore.replaceChildren();
+  eliminaPortaliScollegati(contenitore);
+  portali.delete(contenitore);
+  eliminaPortaliInterni(contenitore);
+  aggiornaPortali();
 }
 
 function selettoreFocus(elemento) {
@@ -585,10 +690,12 @@ function selettoreFocus(elemento) {
   return null;
 }
 
-/* Come innerHTML, ma il markup viene disegnato da React. Ogni chiamata crea
- * un albero nuovo (come faceva innerHTML): così le modifiche dirette di
- * app.js su nodi figli non lasciano lo stato React vecchio. Se il fuoco era
- * dentro il contenitore, si riporta sul nodo corrispondente nuovo. */
+/* Come innerHTML, ma il markup viene disegnato da React nello stesso albero.
+ * Ogni chiamata rimonta un albero nuovo (come faceva innerHTML): così le
+ * modifiche dirette di app.js su nodi figli non lasciano lo stato React
+ * vecchio. I portali dei contenitori interni vengono rimossi prima, perché
+ * il nuovo markup li sostituisce. Se il fuoco era dentro il contenitore,
+ * si riporta sul nodo corrispondente nuovo. */
 function html(contenitore, markup) {
   if (!contenitore) return;
   const attivo = document.activeElement && contenitore.contains(document.activeElement)
@@ -599,12 +706,17 @@ function html(contenitore, markup) {
     const pari = Array.prototype.slice.call(contenitore.querySelectorAll(selettore));
     indice = Math.max(0, pari.indexOf(attivo));
   }
-  smonta(contenitore);
+  eliminaPortaliScollegati(contenitore);
+  eliminaPortaliInterni(contenitore);
   const testo = markup === null || markup === undefined ? '' : String(markup);
-  if (!testo) return;
-  const nuova = createRoot(contenitore);
-  radici.set(contenitore, nuova);
-  flushSync(() => nuova.render(<Html markup={testo} />));
+  if (!testo) {
+    portali.delete(contenitore);
+    aggiornaPortali();
+    return;
+  }
+  const chiave = 'html-' + (prossimaChiave += 1);
+  scriviPortale(contenitore, <Html key={chiave} markup={testo} />);
+  aggiornaPortali();
   if (selettore) {
     const candidati = contenitore.querySelectorAll(selettore);
     const daFocalizzare = candidati[Math.min(indice, candidati.length - 1)];
@@ -618,4 +730,4 @@ function html(contenitore, markup) {
   }
 }
 
-export { monta, smonta, html };
+export { SlotInterfaccia, Portali, monta, smonta, html };

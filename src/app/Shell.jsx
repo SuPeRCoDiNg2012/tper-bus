@@ -3,6 +3,7 @@ import { Icona } from '../components/icona.jsx';
 import { Button } from '../components/ui/button.jsx';
 import { Input } from '../components/ui/input.jsx';
 import { Select } from '../components/ui/select.jsx';
+import { SlotInterfaccia } from './viste.jsx';
 
 /* Involucro dell'app in componenti React (ex src/app/shell.html).
  * I nodi restano gli stessi: ID, classi, ruoli e attributi data-* sono il
@@ -406,9 +407,9 @@ function NavigazioneFondo() {
         {"\n  "}
       </Button>
       {"\n  "}
-      <Button data-involucro="" variant="secondary" size="default" className="btn btn-tenue btn-icona" type="button" id="nav-voce" data-funzione="voce" data-azione="voce-navigazione" aria-label="Attiva la voce" aria-pressed="false">
+      <Button data-involucro="" data-slot-interfaccia="nav-voce" variant="secondary" size="default" className="btn btn-tenue btn-icona" type="button" id="nav-voce" data-funzione="voce" data-azione="voce-navigazione" aria-label="Attiva la voce" aria-pressed="false">
         {"\n    "}
-        <Icona nome="volume-x" dim="18" />
+        <SlotInterfaccia id="nav-voce" iniziale={<Icona nome="volume-x" dim="18" />} />
         {"\n  "}
       </Button>
       {"\n  "}
