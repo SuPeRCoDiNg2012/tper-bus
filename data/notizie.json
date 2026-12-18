@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "aggiornato": "2026-12-14",
+  "aggiornato": "2026-12-18",
   "fonti": [
     {
       "id": "prima-pagina",
@@ -8,7 +8,7 @@
       "url": "https://www.tper.it/rss.xml",
       "ok": true,
       "errore": "",
-      "notizie": 34
+      "notizie": 33
     },
     {
       "id": "bologna",
@@ -24,7 +24,7 @@
       "url": "https://www.tper.it/taxonomy/term/34/all/rss.xml",
       "ok": true,
       "errore": "",
-      "notizie": 1
+      "notizie": 2
     },
     {
       "id": "ferrovia",
@@ -36,6 +36,15 @@
     }
   ],
   "notizie": [
+    {
+      "id": "tper-60bdf415d808",
+      "titolo": "Chiusura punto Tper – Ferrara Stazione",
+      "link": "https://www.tper.it/news/chiusura-punto-tper-ferrara",
+      "data": "2026-12-17",
+      "fonte": "Ferrara",
+      "fonteId": "ferrara",
+      "sommario": "Si informa che il Punto Tper di Ferrara , situato alla Stazione, resterà chiuso al pubblico il 25 dicembre 2026 . Il servizio riprenderà regolarmente dal primo giorno utile successivo , secondo i consueti orari di…"
+    },
     {
       "id": "tper-c9913a44faa4",
       "titolo": "Boost e MiMuovo: ricarichi e viaggi subito",
@@ -383,18 +392,9 @@
       "titolo": "Chiusura punto Tper – Silla",
       "link": "https://www.tper.it/news/chiusura-punto-tper-silla",
       "data": "2026-02-16",
-      "fonte": "Prima pagina",
-      "fonteId": "prima-pagina",
-      "sommario": "Redazione TPER Si informa che il Punto Tper di Silla , nel Comune di Castel di Casio, resterà chiuso al pubblico dal 16 al 20 novembre e nella giornata del 26 novembre 2026 . Il servizio riprenderà regolarmente dal…"
-    },
-    {
-      "id": "tper-29af7268e5b2",
-      "titolo": "Ecoticket gratuito per caregiver familiari a Bologna",
-      "link": "https://www.tper.it/content/ecoticket-gratuito-caregiver-familiari-bologna",
-      "data": "2026-02-06",
       "fonte": "Bologna",
       "fonteId": "bologna",
-      "sommario": "Il Comune di Bologna offre ai caregiver familiari registrati un Ecoticket gratuito per viaggiare sui mezzi urbani Tper. Il titolo, caricato su tessera \"Mi Muovo\", copre 20 giorni di viaggio entro 10 mesi. Possono…"
+      "sommario": "Si informa che il Punto Tper di Silla , nel Comune di Castel di Casio, resterà chiuso al pubblico il 18 dicembre 2026 . Il servizio riprenderà regolarmente dal primo giorno utile successivo , secondo i consueti orari di…"
     }
   ]
 }
