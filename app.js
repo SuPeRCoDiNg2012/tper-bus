@@ -9977,7 +9977,7 @@ import LineeTesto from './linee-testo.js';
         arrivo: hhmm(arrivo),
         durataSoluzione,
         etichetta: etichettaOpzione,
-        mostraMinuti: !scelta,
+        mostraMinuti: true,
         riga: rigaPercorsoDati(e),
         altre: scelta ? altreCorse(e) : [],
         margine,
@@ -15612,15 +15612,16 @@ import LineeTesto from './linee-testo.js';
     aggiornaFisicaPannello();
   }
 
-  // In home la scheda è fissa a un quarto dello schermo, tranne quando si
-  // sceglie «Vedi tutte»; negli altri contesti arriva quasi in fondo,
-  // lasciando sempre un pezzo di mappa.
+  // In home la scheda lascia intravedere la mappa ma mostra subito linguette,
+  // stato dati e prime fermate; con «Vedi tutte» si allarga quasi a tutto
+  // schermo. Negli altri contesti arriva quasi in fondo, lasciando un pezzo
+  // di mappa.
   function adattaAltezzaSheet() {
     const sheet = $('sheet');
     if (!sheet) return;
     const ricercaCompatta = contestoSheet === 'ricerca' && !homeTutte;
     const altezza = ricercaCompatta
-      ? Math.max(120, Math.round(window.innerHeight * 0.25))
+      ? Math.max(120, Math.round(window.innerHeight * 0.42))
       : Math.max(280, Math.min(760, Math.round(window.innerHeight * 0.85)));
     if (Math.abs((sheet.offsetHeight || 0) - altezza) <= 1) return;
     sheet.style.height = altezza + 'px';

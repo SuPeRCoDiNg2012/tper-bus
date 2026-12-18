@@ -85,7 +85,7 @@ function AlternativePercorso({ modello }) {
       {righe.map((riga) => (
         <Pulsante
           key={riga.indice}
-          className={'opzione-riga' + (riga.scelta ? ' senza-minuti' : '')}
+          className="opzione-riga"
           data-opzione={riga.indice}
           aria-label={riga.etichetta}
           aria-current={riga.scelta ? 'true' : 'false'}
