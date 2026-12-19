@@ -19,6 +19,7 @@ import Push from './push.js';
 import StatoServizi from './stato-servizi.js';
 import MappaCache from './mappa-cache.js';
 import TreniLive from './treni-live.js';
+import TreniStazione from './treni-stazione.js';
 import Lingua from './lingua.js';
 import ServiziSpeciali from './servizi-speciali.js';
 import Deviazioni from './deviazioni.js';
@@ -13403,7 +13404,21 @@ import LineeTesto from './linee-testo.js';
     live.ts = cache.ts;
   }
 
+  // Tabellone dei treni alla stazione: ViaggiaTreno (tramite Worker) solo per
+  // oggi. Senza risposta restano gli orari programmati del dataset.
+  function caricaTreniStazione(fermata) {
+    if (!fermata || giornoMappa() !== oggiISO()) return;
+    if (typeof TreniStazione === 'undefined' || typeof TreniStazione.perFermata !== 'function') return;
+    TreniStazione.perFermata(fermata.id).then((treni) => {
+      if (!treni) return;
+      if (vistaAttiva !== 'orari' || !fermataLive()) return;
+      if (String(fermataLive().id) !== String(fermata.id)) return;
+      renderLive();
+    }).catch(() => { /* restano gli orari programmati */ });
+  }
+
   async function caricaLive(forza) {
+    caricaTreniStazione(fermataLive());
     const fermata = fermataLive();
     // Gli orari servono a sapere quali linee passano davvero: senza, una
     // fermata usa il solo dataset ufficiale e può perdere una linea attiva
@@ -13635,7 +13650,17 @@ import LineeTesto from './linee-testo.js';
     const adesso = new Date();
     const adessoMinuti = adesso.getHours() * 60 + adesso.getMinutes();
     if (typeof VistaPercorso.arriviUniti === 'function') {
-      return VistaPercorso.arriviUniti(live.items || [], programmati, adessoMinuti);
+      const tabellone = f && giornoMappa() === oggiISO() && typeof TreniStazione !== 'undefined' &&
+        typeof TreniStazione.unisci === 'function' && typeof TreniStazione.dati === 'function'
+        ? TreniStazione.dati(f.id) : null;
+      if (!tabellone || !tabellone.length) {
+        return VistaPercorso.arriviUniti(live.items || [], programmati, adessoMinuti);
+      }
+      const esitoTreni = TreniStazione.unisci(programmati, tabellone, adessoMinuti);
+      const uniti = VistaPercorso.arriviUniti(live.items || [], esitoTreni.programmati, adessoMinuti);
+      return typeof TreniStazione.combina === 'function'
+        ? TreniStazione.combina(uniti, esitoTreni.treni)
+        : uniti.concat(esitoTreni.treni).sort((a, b) => a.minuti - b.minuti);
     }
     // Modulo vecchio ancora in cache (deploy a metà): si mostra solo il tempo
     // reale, come prima, invece di una schermata vuota.

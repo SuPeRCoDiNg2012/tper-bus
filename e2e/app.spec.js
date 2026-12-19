@@ -35,6 +35,7 @@ async function senzaRete(page, opzioni) {
   const conHellobus = !!(opzioni && (opzioni.hellobus || opzioni.hellobusRisposta));
   const conMex = !!(opzioni && opzioni.mex);
   const conTreni = !!(opzioni && opzioni.treni);
+  const conTreniStazione = !!(opzioni && opzioni.treniStazione);
   await page.route('**/*', async (route) => {
     const url = route.request().url();
     if (opzioni && opzioni.pushStub && url.endsWith('/app.min.js')) {
@@ -83,6 +84,20 @@ async function senzaRete(page, opzioni) {
               ]
             }
           }]
+        })
+      });
+    }
+    if (conTreniStazione && url.includes('/treni-stazione')) {
+      return route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          ok: true,
+          stazione: 'S05043',
+          treni: [
+            { categoria: 'FR', destinazione: 'ROMA TERMINI', orario: Date.now() + 10 * 60000, ritardo: 5, cancellato: false },
+            { categoria: 'REG', destinazione: 'MILANO CENTRALE', orario: Date.now() + 20 * 60000, ritardo: 0, cancellato: false }
+          ]
         })
       });
     }
@@ -1807,6 +1822,15 @@ test('il ritardo del treno arriva in scheda e pesa su tutto il viaggio', async (
   await expect(live).toContainText('5 min di ritardo', { timeout: 20000 });
   // Il ritardo non resta sulla riga del treno: entra nel verdetto del viaggio.
   await expect(page.locator('.riep-meta')).toContainText('qualche ritardo');
+});
+
+test('alla stazione gli orari dei treni arrivano da ViaggiaTreno', async ({ page }) => {
+  await senzaRete(page, { treniStazione: true });
+  await page.goto('/?fermata=TRN001');
+  const live = page.locator('.arrivo[data-live="1"]');
+  await expect(live.filter({ hasText: 'Roma Termini' })).toHaveCount(1, { timeout: 20000 });
+  await expect(live.filter({ hasText: 'Milano Centrale' })).toHaveCount(1);
+  await expect(page.locator('.arrivo[data-linea-arrivo="FR"]')).toHaveCount(1);
 });
 
 test('senza risposta live il ritardo arriva dallo storico ed è dichiarato stimato', async ({ page }) => {

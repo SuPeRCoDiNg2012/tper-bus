@@ -115,6 +115,12 @@ const LIMITE_RICHIESTE = 60;
 const FINESTRA_LIMITE = 60000;
 const contatori = new Map();
 const cacheEsterne = new Map();
+// Tabellone treni alla stazione: ViaggiaTreno risponde solo in HTTP e senza
+// CORS, quindi lo chiede il Worker. La cache è per isolate, un minuto basta.
+const VIAGGIATRENO_PARTENZE = 'http://www.viaggiatreno.it/infomobilita/resteasy/viaggiatreno/partenze';
+const VIAGGIATRENO_UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36';
+const TRENI_CACHE_MS = 30000;
+const cacheTreni = new Map();
 
 function origineConsentita(env, richiesta) {
   const consentite = String(env.ORIGIN || '')
@@ -793,8 +799,69 @@ async function feedConCache(url, durata) {
   return dati;
 }
 
+function testoBreve(valore, massimo) {
+  const pulito = String(valore == null ? '' : valore).replace(/\s+/g, ' ').trim();
+  return pulito ? pulito.slice(0, massimo) : '';
+}
+
+/** Una partenza ViaggiaTreno ridotta ai soli campi che l'app mostra. */
+function normalizzaTrenoViaggiaTreno(voce) {
+  if (!voce || typeof voce !== 'object') return null;
+  const orario = Number(voce.orarioPartenza);
+  if (!Number.isFinite(orario) || orario <= 0) return null;
+  const destinazione = testoBreve(voce.destinazione, 80);
+  if (!destinazione) return null;
+  const ritardo = Number(voce.ritardo);
+  let categoria = testoBreve(voce.categoria, 12) || testoBreve(voce.categoriaDescrizione, 12);
+  if (!categoria) {
+    const sigla = testoBreve(voce.compNumeroTreno, 16).split(' ')[0] || '';
+    categoria = /^[A-Za-z]+$/.test(sigla) ? sigla : 'Treno';
+  }
+  return {
+    categoria: categoria.toUpperCase(),
+    destinazione: destinazione,
+    orario: Math.round(orario),
+    ritardo: Number.isFinite(ritardo) && ritardo > 0 ? Math.min(600, Math.round(ritardo)) : 0,
+    cancellato: Number(voce.provvedimento) === 1
+  };
+}
+
+async function treniStazioneViaggiaTreno(codice) {
+  const adesso = Date.now();
+  const salvato = cacheTreni.get(codice);
+  if (salvato && adesso - salvato.ts < TRENI_CACHE_MS) return { treni: salvato.treni };
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 8000);
+  try {
+    // La data nel formato di Java ("Sat Dec 19 2026 ... GMT+0000 (...)") è
+    // quella che ViaggiaTreno accetta; l'epoch in millisecondi dà 400.
+    const url = VIAGGIATRENO_PARTENZE + '/' + codice + '/' +
+      encodeURIComponent(new Date(adesso).toString());
+    const risposta = await fetch(url, {
+      signal: controller.signal,
+      headers: { 'user-agent': VIAGGIATRENO_UA, 'accept': 'application/json, text/plain, */*' }
+    });
+    if (risposta.status === 204) {
+      cacheTreni.set(codice, { ts: adesso, treni: [] });
+      return { treni: [] };
+    }
+    if (!risposta.ok) return null;
+    const dati = await risposta.json();
+    if (!Array.isArray(dati)) return null;
+    const treni = dati.map(normalizzaTrenoViaggiaTreno).filter(Boolean);
+    if (cacheTreni.size > 200) cacheTreni.clear();
+    cacheTreni.set(codice, { ts: adesso, treni: treni });
+    return { treni: treni };
+  } catch (errore) {
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 function svuotaCache() {
   cacheEsterne.clear();
+  cacheTreni.clear();
 }
 
 function chiaveLinea(nome) {
@@ -1748,6 +1815,17 @@ export default {
     }
     // Override dei servizi speciali pubblicato dalla pagina admin. È pubblico
     // e non contiene dati personali: l'app lo usa al posto del file incluso.
+    // Tabellone treni alla stazione (ViaggiaTreno): lettura pubblica, solo
+    // codici stazione Sxxxxx. La richiesta al sito Trenitalia parte da qui:
+    // il browser non può (HTTP da pagina HTTPS, nessun CORS).
+    if (url.pathname === '/treni-stazione') {
+      if (richiesta.method !== 'GET') return json({ errore: 'metodo' }, 405, env);
+      const stazione = String(url.searchParams.get('stazione') || '').trim();
+      if (!/^S\d{5}$/.test(stazione)) return json({ errore: 'stazione' }, 400, env);
+      const esito = await treniStazioneViaggiaTreno(stazione);
+      if (!esito) return json({ errore: 'viaggiatreno' }, 502, env);
+      return json({ ok: true, stazione: stazione, treni: esito.treni }, 200, env);
+    }
     if (url.pathname === '/servizi') {
       if (richiesta.method !== 'GET') return json({ errore: 'metodo' }, 405, env);
       const salvato = await env.PUSH_KV.get(SERVIZI_KEY, 'json');

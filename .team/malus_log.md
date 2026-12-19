@@ -1,0 +1,5 @@
+# Log malus (append-only)
+
+| Data | Agente | Delta | Motivo | Evidenza | Gate violato |
+|---|---|---|---|---|---|
+| 19/12/2026 | — | 0 | Nessun malus nella sessione T-62 | — | — |
