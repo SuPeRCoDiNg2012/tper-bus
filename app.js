@@ -2181,13 +2181,11 @@ import LineeTesto from './linee-testo.js';
    * Mappa
    * ------------------------------------------------------------------ */
   function creaPin(ruolo) {
-    const elemento = document.createElement('div');
-    window.Interfaccia.monta(elemento, 'MarkerPin', {
+    return window.Interfaccia.ospite('MarkerPin', {
       ruolo,
       scuro: temaScuro(),
       onApri: () => { if (sel[ruolo]) apriMini(sel[ruolo]); }
     });
-    return elemento;
   }
 
   /* ------------------------------------------------------------------ *
@@ -3069,8 +3067,7 @@ import LineeTesto from './linee-testo.js';
     if (zonaScelta !== zona) spegniZonaScelta();
     zonaScelta = zona;
     evidenziaZona(zona);
-    const nodo = document.createElement('div');
-    window.Interfaccia.monta(nodo, 'ZonaScheda', {
+    const nodo = window.Interfaccia.ospite('ZonaScheda', {
       titolo: proprieta.titolo || ('Zona ' + zona),
       nota: proprieta.nota || ''
     });
@@ -4025,8 +4022,7 @@ import LineeTesto from './linee-testo.js';
   function creaMarkerUtente() {
     if (!mappa || !window.maplibregl) return null;
     if (markerUtente) return markerUtente;
-    const elemento = document.createElement('div');
-    window.Interfaccia.monta(elemento, 'PinUtente');
+    const elemento = window.Interfaccia.ospite('PinUtente');
     markerUtente = new maplibregl.Marker({ element: elemento, anchor: 'center' });
     return markerUtente;
   }
@@ -4081,8 +4077,7 @@ import LineeTesto from './linee-testo.js';
     const lat = latlng.lat;
     const lon = latlng.lng;
     const vicina = fermateVicine(lat, lon, 1)[0];
-    const nodo = document.createElement('div');
-    window.Interfaccia.monta(nodo, 'MenuPunto', {
+    const nodo = window.Interfaccia.ospite('MenuPunto', {
       onScegli: (ruolo) => {
         if (popupPunto) { popupPunto.remove(); popupPunto = null; }
         selezionaFermata(ruolo, {
@@ -6436,6 +6431,8 @@ import LineeTesto from './linee-testo.js';
   }
 
   let qmModo = 'partenza';
+  let qmData = '';
+  let qmOra = '';
   let quandoFocusPrecedente = null;
 
   function aggiornaQmTabs() {
@@ -6449,11 +6446,9 @@ import LineeTesto from './linee-testo.js';
       quandoFocusPrecedente = attivo && attivo !== document.body ? attivo : null;
     }
     qmModo = routing.modo === 'arrivo' ? 'arrivo' : 'partenza';
-    const data = $('qm-data');
-    const ora = $('qm-ora');
-    if (data) data.value = routing.giorno || oggiISO();
-    if (ora) ora.value = routing.orario || oraAdesso();
-    aggiornaShell({ quando: { aperta: true, modo: qmModo } });
+    qmData = routing.giorno || oggiISO();
+    qmOra = routing.orario || oraAdesso();
+    aggiornaShell({ quando: { aperta: true, modo: qmModo, data: qmData, ora: qmOra } });
     setTimeout(() => {
       const chiudi = $('qm-chiudi');
       if (chiudi && !$('quando-modale').hidden) chiudi.focus();
@@ -6468,11 +6463,8 @@ import LineeTesto from './linee-testo.js';
   }
 
   function applicaSelettoreQuando() {
-    const data = $('qm-data');
-    const ora = $('qm-ora');
-    if (!data || !ora) return;
-    const giorno = data.value || oggiISO();
-    const orario = ora.value || oraAdesso();
+    const giorno = qmData || oggiISO();
+    const orario = qmOra || oraAdesso();
     chiudiSelettoreQuando();
     routing.modo = qmModo;
     routing.adesso = false;
@@ -6481,13 +6473,12 @@ import LineeTesto from './linee-testo.js';
   }
 
   function spostaGiornoQm(delta) {
-    const campo = $('qm-data');
-    if (!campo) return;
-    const base = dataDaGiorno(campo.value) || new Date();
+    const base = dataDaGiorno(qmData) || new Date();
     base.setDate(base.getDate() + delta);
     const oggi = dataDaGiorno(oggiISO());
     if (oggi && base < oggi) base.setTime(oggi.getTime());
-    campo.value = isoDi(base);
+    qmData = isoDi(base);
+    aggiornaShell({ quando: { data: qmData } });
   }
 
   /* --- Preferiti ----------------------------------------------------- */
@@ -7428,8 +7419,7 @@ import LineeTesto from './linee-testo.js';
         const fermata = fermataPerId(id);
         if (!fermata || fermata.lat == null || fermata.lon == null) return;
         viste.add(id);
-        const nodo = document.createElement('div');
-        window.Interfaccia.monta(nodo, 'MarkerInterruzione', {
+        const nodo = window.Interfaccia.ospite('MarkerInterruzione', {
           etichetta: 'Interruzione a ' + nomeBreve(fermata.nome),
           onApri: () => mostraInterruzioni()
         });
@@ -9411,23 +9401,21 @@ import LineeTesto from './linee-testo.js';
       slide: id,
       piede: id !== 'benvenuto',
       avanti: id === 'riepilogo' ? 'Inizia' : 'Avanti',
-      passi: id === 'benvenuto' ? '' : etichettaPassoOnboarding()
-    } });
-    window.Interfaccia.monta(contenuto, 'SlideOnboarding', {
-      id: id,
-      passo: id === 'benvenuto' ? '' : etichettaPassoOnboarding(),
-      scelte: onboarding.scelte,
-      scelti: onboarding.bisogni,
+      passi: id === 'benvenuto' ? '' : etichettaPassoOnboarding(),
+      passo: onboarding.passo,
+      totale: passi.length,
+      scelte: { ...onboarding.scelte },
+      scelti: onboarding.bisogni.slice(),
       catalogo: BISOGNI_ONBOARDING,
       supportaVoce: !!window.speechSynthesis
-    });
-    contenuto.scrollTop = 0;
-    if (id !== 'benvenuto') {
-      const punti = $('ob-punti');
-      if (punti) {
-        window.Interfaccia.monta(punti, 'PuntiOnboarding', { totale: passi.length, passo: onboarding.passo });
-      }
-    }
+    } });
+  }
+
+  function aggiornaStatoOnboarding() {
+    aggiornaShell({ onboarding: {
+      scelte: { ...onboarding.scelte },
+      scelti: onboarding.bisogni.slice()
+    } });
   }
 
   // Il profilo classico non accende nulla: niente filtro accessibilità,
@@ -9688,15 +9676,12 @@ import LineeTesto from './linee-testo.js';
     if (scrollCorpo) bloccoScrollPannello = true;
     impostaContesto(tratta ? 'viaggio' : 'ricerca');
     if (tratta) {
+      aggiornaShell({ quando: { etichetta: quandoEtichetta() } });
       window.Interfaccia.monta(vista, 'ControlliPercorso', {
         pannello: quandoAperto ? pannelloQuandoProps() : null
       });
     } else {
       window.Interfaccia.monta(vista, 'ContestoRicerca', contestoRicercaProps());
-    }
-    if (tratta) {
-      const etichetta = $('btn-quando');
-      if (etichetta) window.Interfaccia.monta(etichetta, 'EtichettaQuando', { testo: quandoEtichetta() });
     }
     // Il parziale viene sostituito a ogni aggiornamento: conservare la
     // posizione evita che il pannello torni in cima mentre si leggono le
@@ -11093,27 +11078,6 @@ import LineeTesto from './linee-testo.js';
     if (!routing.orario) routing.orario = oraAdesso();
   }
 
-  // Unico punto di modifica di giorno/ora: stato, campi visibili, cache del
-  // risultato e ricalcolo. Prima era ripetuto in quattro gestori diversi.
-  // Il segmento e l'aria-label del campo ora possono cambiare senza che il
-  // pannello venga ricostruito: li allineiamo allo stato anche quando la
-  // modalità è cambiata dentro un gestore (inversione, prima corsa, ritardo).
-  function sincronizzaControlliQuando() {
-    const arrivo = routing.modo === 'arrivo';
-    const partenza = document.querySelector('[data-azione="modo-partenza"]');
-    const arrivoBtn = document.querySelector('[data-azione="modo-arrivo"]');
-    if (partenza) {
-      partenza.classList.toggle('attivo', !arrivo);
-      partenza.setAttribute('aria-pressed', arrivo ? 'false' : 'true');
-    }
-    if (arrivoBtn) {
-      arrivoBtn.classList.toggle('attivo', arrivo);
-      arrivoBtn.setAttribute('aria-pressed', arrivo ? 'true' : 'false');
-    }
-    const campoOra = $('input-ora');
-    if (campoOra) campoOra.setAttribute('aria-label', arrivo ? 'Ora di arrivo' : 'Ora di partenza');
-  }
-
   function aggiornaQuando(giorno, orario, adesso) {
     routing.giorno = giorno || oggiISO();
     routing.orario = orario || oraAdesso();
@@ -11121,45 +11085,9 @@ import LineeTesto from './linee-testo.js';
     routing.adesso = adesso === true && routing.modo !== 'arrivo';
     routing.chiave = null;
     salvaQuando();
-    const campoData = $('input-data');
-    const campoOra = $('input-ora');
-    if (campoData) campoData.value = routing.giorno;
-    if (campoOra) campoOra.value = routing.orario;
-    sincronizzaControlliQuando();
-    // La riga «Quando» è fuori dal risultato: senza questo aggiornamento
-    // resterebbe all'orario precedente dopo un cambio o un ritorno.
-    const etichetta = $('btn-quando');
-    if (etichetta) {
-      window.Interfaccia.monta(etichetta, 'EtichettaQuando', { testo: quandoEtichetta() });
-    }
-    calcolaPercorso();
-  }
-
-  // Cambio tra "parti alle" e "arriva entro": in arrivo l'orario diventa una
-  // scadenza e, se prima seguiva l'adesso, si parte da un'ora sensata.
-  function impostaModo(modo) {
-    if (modo === routing.modo) return;
-    routing.modo = modo;
-    routing.chiave = null;
-    if (modo === 'arrivo') {
-      // Se l'ora salvata era una partenza ormai passata non ha senso usarla
-      // come scadenza: si propone tra un'ora, arrotondata ai 5 minuti.
-      const base = dataDaGiornoEOra(routing.giorno, routing.orario);
-      if (routing.adesso || !routing.orario || base.getTime() <= Date.now() + 5 * 60000) {
-        const d = new Date(Date.now() + 60 * 60000);
-        d.setMinutes(Math.ceil(d.getMinutes() / 5) * 5, 0, 0);
-        routing.giorno = isoDi(d);
-        routing.orario = due(d.getHours()) + ':' + due(d.getMinutes());
-        routing.adesso = false;
-      }
-    } else if (!routing.orario) {
-      routing.orario = oraAdesso();
-      routing.adesso = true;
-    }
-    salvaQuando();
-    // Non basta ridisegnare il risultato: con il pannello data/ora aperto
-    // resterebbero visibili il segmento e l'etichetta della modalità vecchia.
-    renderPercorso();
+    // La riga «Quando» legge l'etichetta dallo stato React: senza questo
+    // aggiornamento resterebbe all'orario precedente dopo un cambio o un ritorno.
+    aggiornaShell({ quando: { etichetta: quandoEtichetta() } });
     calcolaPercorso();
   }
 
@@ -12657,8 +12585,7 @@ import LineeTesto from './linee-testo.js';
     aggiornaShell({ nav: { conBus: true, bus: { visibile: true, testo } } });
     if (bus.lat == null || bus.lon == null || !mappa) return;
     if (!busNavMarker) {
-      const nodo = document.createElement('div');
-      window.Interfaccia.monta(nodo, 'BusNavMarker', { linea: tappa.linea });
+      const nodo = window.Interfaccia.ospite('BusNavMarker', { linea: tappa.linea });
       busNavMarker = new maplibregl.Marker({ element: nodo, anchor: 'center' });
     }
     busNavMarker.setLngLat([bus.lon, bus.lat]).addTo(mappa);
@@ -14399,8 +14326,7 @@ import LineeTesto from './linee-testo.js';
     const zoom = typeof mappa.getZoom === 'function' ? mappa.getZoom() : 14;
     visibili.forEach((veicolo) => {
       const colore = coloreTracciato(veicolo.linea) || '#C1121F';
-      const elemento = document.createElement('div');
-      window.Interfaccia.monta(elemento, 'MarkerBusTutti', {
+      const elemento = window.Interfaccia.ospite('MarkerBusTutti', {
         linea: veicolo.linea,
         zoomBasso: zoom < 15,
         colore,
@@ -14633,7 +14559,6 @@ import LineeTesto from './linee-testo.js';
     const etaDato = live.ts ? Date.now() - live.ts : null;
     const vecchio = etaDato != null && etaDato > 90000;
     trovati.forEach((voce) => {
-      const elemento = document.createElement('div');
       const eGps = !!voce.gps;
       const vecchioMarker = vecchio && !eGps;
       const linea = voce.arrivo.linea;
@@ -14653,7 +14578,7 @@ import LineeTesto from './linee-testo.js';
         testoColore: Utilita.testoSuColore(colore, '#FFFFFF'),
         onApri: () => apriArrivoDaBus(voce.arrivo)
       };
-      window.Interfaccia.monta(elemento, 'MarkerBus', props);
+      const elemento = window.Interfaccia.ospite('MarkerBus', props);
       const marker = new maplibregl.Marker({ element: elemento, anchor: 'center', offset: [-15, -15] })
         .setLngLat([voce.punto.lon, voce.punto.lat]).addTo(mappa);
       busMappa.marker.push(marker);
@@ -16266,24 +16191,22 @@ import LineeTesto from './linee-testo.js';
       });
     }
     // ---- Prima apertura e tasto indietro ----
-    $('ob-avanti').addEventListener('click', () => {
+    window.Interfaccia.registra('onboarding-avanti', () => {
       if (!onboarding.personalizza) { avviaProfiloPredefinito(); return; }
       const passi = passiOnboarding();
       if (onboarding.passo >= passi.length - 1) { applicaScelteOnboarding(); return; }
       onboarding.passo += 1;
       aggiornaOnboarding();
     });
-    $('ob-indietro').addEventListener('click', () => {
+    window.Interfaccia.registra('onboarding-indietro', () => {
       if (onboarding.passo > 0) {
         onboarding.passo -= 1;
         aggiornaOnboarding();
       }
     });
-    $('ob-chiudi').addEventListener('click', chiudiConfigurazioneRiaperta);
-    $('ob-contenuto').addEventListener('click', (evento) => {
-      const bottone = evento.target.closest('[data-ob-profilo]');
-      if (!bottone) return;
-      if (bottone.getAttribute('data-ob-profilo') === 'personalizza') {
+    window.Interfaccia.registra('onboarding-chiudi', chiudiConfigurazioneRiaperta);
+    window.Interfaccia.registra('onboarding-profilo', (profilo) => {
+      if (profilo === 'personalizza') {
         onboarding.personalizza = true;
         onboarding.passo = 1;
         aggiornaOnboarding();
@@ -16291,20 +16214,17 @@ import LineeTesto from './linee-testo.js';
         avviaProfiloPredefinito();
       }
     });
-    $('ob-contenuto').addEventListener('change', (evento) => {
-      const campo = evento.target;
-      if (campo.matches('[data-ob-bisogno]')) {
-        const id = campo.getAttribute('data-ob-bisogno');
-        const posizione = onboarding.bisogni.indexOf(id);
-        if (campo.checked && posizione === -1) onboarding.bisogni.push(id);
-        else if (!campo.checked && posizione !== -1) onboarding.bisogni.splice(posizione, 1);
-        const riga = campo.closest('.ob-bisogno');
-        if (riga) riga.classList.toggle('scelto', campo.checked);
-        return;
-      }
-      const nome = campo.getAttribute('data-ob-campo');
-      if (!nome) return;
-      onboarding.scelte[nome] = campo.type === 'checkbox' ? campo.checked : campo.value;
+    window.Interfaccia.registra('onboarding-bisogno', (dettaglio) => {
+      if (!dettaglio || !dettaglio.id) return;
+      const posizione = onboarding.bisogni.indexOf(dettaglio.id);
+      if (dettaglio.scelto && posizione === -1) onboarding.bisogni.push(dettaglio.id);
+      else if (!dettaglio.scelto && posizione !== -1) onboarding.bisogni.splice(posizione, 1);
+      aggiornaStatoOnboarding();
+    });
+    window.Interfaccia.registra('onboarding-campo', (dettaglio) => {
+      if (!dettaglio || !dettaglio.nome) return;
+      onboarding.scelte[dettaglio.nome] = dettaglio.valore;
+      aggiornaStatoOnboarding();
     });
     window.addEventListener('popstate', indietroBrowser);
     $('menu-errori').addEventListener('click', () => {
@@ -16416,37 +16336,28 @@ import LineeTesto from './linee-testo.js';
     });
 
     // ---- Finestra data e ora ----
-    const qmChiudi = $('qm-chiudi');
-    if (qmChiudi) qmChiudi.addEventListener('click', chiudiSelettoreQuando);
-    const qmVelo = $('quando-velo');
-    if (qmVelo) qmVelo.addEventListener('click', chiudiSelettoreQuando);
-    const qmAnnulla = $('qm-annulla');
-    if (qmAnnulla) qmAnnulla.addEventListener('click', chiudiSelettoreQuando);
-    const qmImposta = $('qm-imposta');
-    if (qmImposta) qmImposta.addEventListener('click', applicaSelettoreQuando);
-    const qmOggi = $('qm-oggi');
-    if (qmOggi) qmOggi.addEventListener('click', () => {
-      const data = $('qm-data');
-      if (data) data.value = oggiISO();
+    window.Interfaccia.registra('chiudi-quando', chiudiSelettoreQuando);
+    window.Interfaccia.registra('applica-quando', applicaSelettoreQuando);
+    window.Interfaccia.registra('quando-oggi', () => {
+      qmData = oggiISO();
+      aggiornaShell({ quando: { data: qmData } });
     });
-    const qmAdesso = $('qm-adesso');
-    if (qmAdesso) qmAdesso.addEventListener('click', () => {
+    window.Interfaccia.registra('quando-adesso', () => {
       qmModo = 'partenza';
-      aggiornaQmTabs();
-      const data = $('qm-data');
-      const ora = $('qm-ora');
-      if (data) data.value = oggiISO();
-      if (ora) ora.value = oraAdesso();
+      qmData = oggiISO();
+      qmOra = oraAdesso();
+      aggiornaShell({ quando: { modo: qmModo, data: qmData, ora: qmOra } });
     });
-    const qmPrima = $('qm-prima');
-    if (qmPrima) qmPrima.addEventListener('click', () => spostaGiornoQm(-1));
-    const qmDopo = $('qm-dopo');
-    if (qmDopo) qmDopo.addEventListener('click', () => spostaGiornoQm(1));
-    document.querySelectorAll('[data-qm-modo]').forEach((bottone) => {
-      bottone.addEventListener('click', () => {
-        qmModo = bottone.getAttribute('data-qm-modo') === 'arrivo' ? 'arrivo' : 'partenza';
-        aggiornaQmTabs();
-      });
+    window.Interfaccia.registra('quando-giorno', (delta) => spostaGiornoQm(delta));
+    window.Interfaccia.registra('quando-modo', (modo) => {
+      qmModo = modo === 'arrivo' ? 'arrivo' : 'partenza';
+      aggiornaQmTabs();
+    });
+    window.Interfaccia.registra('quando-campo', (dettaglio) => {
+      if (!dettaglio || !dettaglio.campo) return;
+      if (dettaglio.campo === 'data') qmData = dettaglio.valore || '';
+      else if (dettaglio.campo === 'ora') qmOra = dettaglio.valore || '';
+      aggiornaShell({ quando: { [dettaglio.campo]: dettaglio.valore || '' } });
     });
 
     // ---- Menu laterale ----
@@ -16499,10 +16410,8 @@ import LineeTesto from './linee-testo.js';
     });
     const invitoDopo = $('invito-avvisi-dopo');
     if (invitoDopo) invitoDopo.addEventListener('click', () => chiudiInvitoAvvisi(true));
-    const riprendiBtn = $('riprendi-nav-avvia');
-    if (riprendiBtn) riprendiBtn.addEventListener('click', riprendiNavigazione);
-    const riprendiChiudi = $('riprendi-nav-chiudi');
-    if (riprendiChiudi) riprendiChiudi.addEventListener('click', () => {
+    window.Interfaccia.registra('riprendi-navigazione', riprendiNavigazione);
+    window.Interfaccia.registra('riprendi-nav-chiudi', () => {
       aggiornaShell({ riprendiNav: false });
       try { localStorage.removeItem(K_NAV); } catch (errore) { /* storage negato */ }
     });
@@ -17369,8 +17278,6 @@ import LineeTesto from './linee-testo.js';
           }
         }
         if (azione === 'avvia-navigazione') avviaNavigazione();
-        if (azione === 'modo-partenza') impostaModo('partenza');
-        if (azione === 'modo-arrivo') impostaModo('arrivo');
         if (azione === 'riprova-percorso') {
           routing.chiave = null;
           calcolaPercorso();
@@ -17475,8 +17382,8 @@ import LineeTesto from './linee-testo.js';
           else impostaSheet('meta');
         }
       });
-      mappa.on('mouseenter', 'fermate-punti', () => { mappa.getCanvas().style.cursor = 'pointer'; });
-      mappa.on('mouseleave', 'fermate-punti', () => { mappa.getCanvas().style.cursor = ''; });
+      mappa.on('mouseenter', 'fermate-punti', () => aggiornaShell({ mappa: { suFermata: true } }));
+      mappa.on('mouseleave', 'fermate-punti', () => aggiornaShell({ mappa: { suFermata: false } }));
     }
 
     // La legenda vive nel menu: si apre lì, senza aggiungere un pannello
@@ -17489,32 +17396,17 @@ import LineeTesto from './linee-testo.js';
       });
     }
 
-    $('nav-chiudi').addEventListener('click', () => fermaNavigazione());
-    $('nav-volume').addEventListener('click', () => impostaVoce(!vocePreferita()));
-    $('nav-fondo').addEventListener('click', (evento) => {
-      const pulsante = evento.target.closest('[data-azione]');
-      if (!pulsante) return;
-      const azione = pulsante.getAttribute('data-azione');
-      if (azione === 'ferma-navigazione') fermaNavigazione();
-      if (azione === 'perso-bus') {
-        fermaNavigazione(true);
-        routing.adesso = true;
-        cercaProssimaCorsa();
-      }
-      if (azione === 'centra-navigazione') centraNavigazione();
-      if (azione === 'voce-navigazione') impostaVoce(!vocePreferita());
-      if (azione === 'condividi-eta') condividiEta();
+    window.Interfaccia.registra('ferma-navigazione', () => fermaNavigazione());
+    window.Interfaccia.registra('voce-navigazione', () => impostaVoce(!vocePreferita()));
+    window.Interfaccia.registra('centra-navigazione', centraNavigazione);
+    window.Interfaccia.registra('condividi-eta', condividiEta);
+    window.Interfaccia.registra('perso-bus', () => {
+      fermaNavigazione(true);
+      routing.adesso = true;
+      void cercaProssimaCorsa();
     });
-    const rerouteBox = $('nav-reroute');
-    if (rerouteBox) {
-      rerouteBox.addEventListener('click', (evento) => {
-        const pulsante = evento.target.closest('[data-azione]');
-        if (!pulsante) return;
-        const azione = pulsante.getAttribute('data-azione');
-        if (azione === 'reroute-accetta') accettaReroute();
-        if (azione === 'reroute-ignora') ignoraReroute();
-      });
-    }
+    window.Interfaccia.registra('reroute-accetta', accettaReroute);
+    window.Interfaccia.registra('reroute-ignora', ignoraReroute);
 
     // La tastiera virtuale cambia solo l'altezza: il pannello non va riallineato,
     // altrimenti scorre fino alle azioni e copre il campo che si sta scrivendo.

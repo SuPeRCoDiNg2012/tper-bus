@@ -62,6 +62,7 @@ const shellIniziale = {
     bussola: false,
     rotazione: 0,
     treD: false,
+    suFermata: false,
     interruzioni: false,
     interruzioniBadge: ''
   },
@@ -100,7 +101,7 @@ const shellIniziale = {
   statoNota: { visibile: false, testo: '' },
   badgeNotizie: { visibile: false, testo: '' },
   badgeDeviazioni: { visibile: false, testo: '' },
-  quando: { aperta: false, modo: 'partenza' },
+  quando: { aperta: false, modo: 'partenza', data: '', ora: '', etichetta: '' },
   cerca: {
     aperta: false,
     caricamento: false,
@@ -120,7 +121,13 @@ const shellIniziale = {
     chiudi: false,
     piede: false,
     passi: '',
-    avanti: 'Avanti'
+    avanti: 'Avanti',
+    passo: 0,
+    totale: 0,
+    scelte: {},
+    scelti: [],
+    catalogo: [],
+    supportaVoce: false
   },
   propostaPush: null,
   avvisoVisivo: null,

@@ -4,7 +4,7 @@ import { flushSync } from 'react-dom';
 import './app.css';
 import { Shell } from './Shell.jsx';
 import { ErrorBoundary } from './ErrorBoundary.jsx';
-import { Portali, monta, smonta } from './viste.jsx';
+import { Portali, monta, smonta, creaOspite } from './viste.jsx';
 import { aggiornaStatoInterfaccia, aggiornaShell, aggiornaPannello } from './statoInterfaccia.js';
 import { registraAzione, eseguiAzione } from './azioni.js';
 
@@ -17,6 +17,7 @@ import { registraAzione, eseguiAzione } from './azioni.js';
 window.Interfaccia = {
   monta,
   smonta,
+  ospite: creaOspite,
   stato: aggiornaStatoInterfaccia,
   shell: aggiornaShell,
   pannello: aggiornaPannello,

@@ -1,5 +1,6 @@
 # DECISIONS
 
+- [assunta] Migrazione React (19/12/2026): onboarding, navigazione, selettore data/ora, convenienza e timer vivono nello stato `shell`; i componenti chiamano `eseguiAzione` e `app.js` resta il motore. I marker mappa passano da `window.Interfaccia.ospite(nomeComponente, props)` e il cursore hover da `shell.mappa.suFermata` con classe `#mappa.su-fermata`. `data-azione` resta per test e CSS.
 - [assunta] L’app serve a vedere fermate, orari e percorso; i controlli di modo e la navigazione sociale non servono.
 - [assunta] Le alternative a piedi e in bici restano selezionabili dal risultato, senza schede dedicate.
 - [assunta] Il menù a panino contiene solo ciò che serve a un viaggio: posizione, percorso attuale, viaggi salvati, preferiti. Il resto sta in Impostazioni.

@@ -1,5 +1,12 @@
 # Changelog team — T-63
 
+## 19/12/2026 — Migrazione React: navigazione, marker mappa, onboarding, percorso
+- Onboarding in React puro: `SlideOnboarding` e `PuntiOnboarding` resi da `Shell.jsx` con stato `shell.onboarding`; rimossi listener `ob-*`, mount e `classList.toggle('scelto')`.
+- Navigazione: pulsanti nav/reroute/riprendi collegati al registro azioni React; rimossi i listener DOM dedicati.
+- Marker mappa: `creaOspite` (`Interfaccia.ospite`) monta `MarkerPin`, `PinUtente`, `MenuPunto`, `ZonaScheda`, `MarkerInterruzione`, `BusNavMarker`, `MarkerBus`, `MarkerBusTutti`; cursore hover fermate da `shell.mappa.suFermata`.
+- Percorso: convenienza biglietto controllata con `useState`; selettore data/ora con stato `shell.quando` e input controllati; rimossi `EtichettaQuando`, `sincronizzaControlliQuando`, `impostaModo` e i rami modo.
+- Verifica: `npm test` 532/532; `npm run build:ui` ok con budget (ui/app.js 187.660/190.000 B gzip, app.min.js 171.314/195.000); e2e mirati 30/30 (desktop+telefono) + verifica temporanea convenienza/timer; cache v526 → v527.
+
 ## 19/12/2026 — T-63 Prossimi miglioramenti UI/UX dai 15 rilievi QA
 - Onboarding: `.ob-scelta*` con colore leggibile, altezza automatica e testo che va a capo (QA-01/02).
 - Testo molto grande: arrivi a due livelli con destinazione, tempo e pedana senza sovrapposizioni, `min-height: 78px`; home-tabs, chips linea e righe linea a capo senza overflow orizzontale (QA-04).

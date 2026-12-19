@@ -3,7 +3,8 @@ import { Icona } from '../components/icona.jsx';
 import { Button } from '../components/ui/button.jsx';
 import { Input } from '../components/ui/input.jsx';
 import { Select } from '../components/ui/select.jsx';
-import { BannerConfig, BannerAvvisi, RigaStato, MenuRecente } from './viste.jsx';
+import { BannerConfig, BannerAvvisi, RigaStato, MenuRecente, PuntiOnboarding } from './viste.jsx';
+import { SlideOnboarding } from './restanti.jsx';
 import { useStatoInterfaccia } from './statoInterfaccia.js';
 import { eseguiAzione } from './azioni.js';
 
@@ -25,8 +26,10 @@ function Splash({ shell }) {
 }
 
 function Mappa({ shell }) {
+  const classi = [shell.mappa.senzaMappa ? 'senza-mappa' : '', shell.mappa.suFermata ? 'su-fermata' : '']
+    .filter(Boolean).join(' ');
   return (
-    <div id="mappa" className={shell.mappa.senzaMappa ? 'senza-mappa' : undefined} role="region" aria-label="Mappa delle fermate" />
+    <div id="mappa" className={classi || undefined} role="region" aria-label="Mappa delle fermate" />
   );
 }
 
@@ -158,32 +161,32 @@ function SelettoreQuando({ shell }) {
   const quando = shell.quando;
   return (
     <>
-    <div className="velo quando-velo" id="quando-velo" hidden={!quando.aperta} />
+    <div className="velo quando-velo" id="quando-velo" hidden={!quando.aperta} onClick={() => eseguiAzione('chiudi-quando')} />
     <section className="quando-modale" id="quando-modale" hidden={!quando.aperta} role="dialog" aria-modal="true" aria-labelledby="qm-titolo">
       <div className="qm-testa">
         <h2 id="qm-titolo">Data e ora</h2>
-        <Button variant="ghost" size="icon" className="gm-tondo" type="button" id="qm-chiudi" aria-label="Chiudi data e ora">
+        <Button variant="ghost" size="icon" className="gm-tondo" type="button" id="qm-chiudi" aria-label="Chiudi data e ora" onClick={() => eseguiAzione('chiudi-quando')}>
           <Icona nome="x" dim="18" />
         </Button>
       </div>
       <div className="qm-tabs" role="tablist" aria-label="Tipo di orario">
-        <Button variant="ghost" size="sm" className={quando.modo === 'partenza' ? 'attivo' : undefined} type="button" role="tab" data-qm-modo="partenza" aria-selected={quando.modo === 'partenza' ? 'true' : 'false'}>Partenza</Button>
-        <Button variant="ghost" size="sm" className={quando.modo === 'arrivo' ? 'attivo' : undefined} type="button" role="tab" data-qm-modo="arrivo" aria-selected={quando.modo === 'arrivo' ? 'true' : 'false'}>Arrivo</Button>
+        <Button variant="ghost" size="sm" className={quando.modo === 'partenza' ? 'attivo' : undefined} type="button" role="tab" data-qm-modo="partenza" aria-selected={quando.modo === 'partenza' ? 'true' : 'false'} onClick={() => eseguiAzione('quando-modo', 'partenza')}>Partenza</Button>
+        <Button variant="ghost" size="sm" className={quando.modo === 'arrivo' ? 'attivo' : undefined} type="button" role="tab" data-qm-modo="arrivo" aria-selected={quando.modo === 'arrivo' ? 'true' : 'false'} onClick={() => eseguiAzione('quando-modo', 'arrivo')}>Arrivo</Button>
       </div>
       {"\n  "}
       <div className="qm-data-riga">
         {"\n    "}
-        <Button variant="ghost" size="icon" className="qm-freccia" type="button" id="qm-prima" aria-label="Giorno precedente">
+        <Button variant="ghost" size="icon" className="qm-freccia" type="button" id="qm-prima" aria-label="Giorno precedente" onClick={() => eseguiAzione('quando-giorno', -1)}>
           {"\n      "}
           <Icona nome="chevron-left" dim="20" />
           {"\n    "}
         </Button>
         {"\n    "}
-        <Button variant="ghost" size="sm" className="qm-oggi" type="button" id="qm-oggi">
+        <Button variant="ghost" size="sm" className="qm-oggi" type="button" id="qm-oggi" onClick={() => eseguiAzione('quando-oggi')}>
           {"Oggi"}
         </Button>
         {"\n    "}
-        <Button variant="ghost" size="icon" className="qm-freccia" type="button" id="qm-dopo" aria-label="Giorno successivo">
+        <Button variant="ghost" size="icon" className="qm-freccia" type="button" id="qm-dopo" aria-label="Giorno successivo" onClick={() => eseguiAzione('quando-giorno', 1)}>
           {"\n      "}
           <Icona nome="chevron-right" dim="20" />
           {"\n    "}
@@ -195,27 +198,27 @@ function SelettoreQuando({ shell }) {
         <span>
           {"Data"}
         </span>
-        <Input id="qm-data" type="date" />
+        <Input id="qm-data" type="date" value={quando.data} onChange={(evento) => eseguiAzione('quando-campo', { campo: 'data', valore: evento.currentTarget.value })} />
       </label>
       {"\n  "}
       <label className="qm-campo qm-campo-ora" htmlFor="qm-ora">
         <span>
           {"Ora"}
         </span>
-        <Input id="qm-ora" type="time" step="300" />
+        <Input id="qm-ora" type="time" step="300" value={quando.ora} onChange={(evento) => eseguiAzione('quando-campo', { campo: 'ora', valore: evento.currentTarget.value })} />
       </label>
       {"\n  "}
-      <Button variant="link" size="sm" className="qm-adesso" type="button" id="qm-adesso">
+      <Button variant="link" size="sm" className="qm-adesso" type="button" id="qm-adesso" onClick={() => eseguiAzione('quando-adesso')}>
         {"Ripristina ora attuale"}
       </Button>
       {"\n  "}
       <div className="qm-azioni">
         {"\n    "}
-        <Button variant="secondary" size="default" className="btn btn-tenue" type="button" id="qm-annulla">
+        <Button variant="secondary" size="default" className="btn btn-tenue" type="button" id="qm-annulla" onClick={() => eseguiAzione('chiudi-quando')}>
           {"Annulla"}
         </Button>
         {"\n    "}
-        <Button variant="default" size="default" className="btn btn-primario" type="button" id="qm-imposta">
+        <Button variant="default" size="default" className="btn btn-primario" type="button" id="qm-imposta" onClick={() => eseguiAzione('applica-quando')}>
           {"Imposta"}
         </Button>
         {"\n  "}
@@ -233,7 +236,7 @@ function Navigazione({ shell }) {
     <>
     <div className={'nav' + (nav.conBus ? ' con-bus' : '')} id="nav" hidden={!nav.visibile} role="status" aria-live="polite">
       {"\n  "}
-      <Button variant="ghost" size="icon" className="nav-chiudi" type="button" id="nav-chiudi" aria-label="Termina la navigazione">
+      <Button variant="ghost" size="icon" className="nav-chiudi" type="button" id="nav-chiudi" aria-label="Termina la navigazione" onClick={() => eseguiAzione('ferma-navigazione')}>
         {"\n    "}
         <Icona nome="x" dim="18" />
         {"\n  "}
@@ -255,7 +258,7 @@ function Navigazione({ shell }) {
         {"\n  "}
       </div>
       {"\n  "}
-      <Button variant="ghost" size="icon" className="nav-chiudi nav-volume" type="button" id="nav-volume" aria-label={voce.attivo ? 'Disattiva la voce' : 'Attiva la voce'} aria-pressed={voce.attivo ? 'true' : 'false'}>
+      <Button variant="ghost" size="icon" className="nav-chiudi nav-volume" type="button" id="nav-volume" aria-label={voce.attivo ? 'Disattiva la voce' : 'Attiva la voce'} aria-pressed={voce.attivo ? 'true' : 'false'} onClick={() => eseguiAzione('voce-navigazione')}>
         <Icona nome={voce.icona} dim={18} />
       </Button>
       {"\n  "}
@@ -292,11 +295,11 @@ function Navigazione({ shell }) {
       {"\n  "}
       <div className="riprendi-nav-azioni">
         {"\n    "}
-        <Button variant="default" size="default" className="btn btn-primario" type="button" id="riprendi-nav-avvia">
+        <Button variant="default" size="default" className="btn btn-primario" type="button" id="riprendi-nav-avvia" onClick={() => eseguiAzione('riprendi-navigazione')}>
           {"Riprendi"}
         </Button>
         {"\n    "}
-        <Button variant="ghost" size="icon" className="icona" type="button" id="riprendi-nav-chiudi" aria-label="Non ora">
+        <Button variant="ghost" size="icon" className="icona" type="button" id="riprendi-nav-chiudi" aria-label="Non ora" onClick={() => eseguiAzione('riprendi-nav-chiudi')}>
           {"\n      "}
           <Icona nome="x" dim="16" />
           {"\n    "}
@@ -327,29 +330,29 @@ function NavigazioneFondo({ shell }) {
         {"\n  "}
       </div>
       {"\n  "}
-      <Button variant="secondary" size="default" className="btn btn-tenue btn-icona" type="button" id="nav-centra" data-azione="centra-navigazione" aria-label="Centra la mappa sulla tua posizione" hidden={!nav.centra}>
+      <Button variant="secondary" size="default" className="btn btn-tenue btn-icona" type="button" id="nav-centra" data-azione="centra-navigazione" aria-label="Centra la mappa sulla tua posizione" hidden={!nav.centra} onClick={() => eseguiAzione('centra-navigazione')}>
         {"\n    "}
         <Icona nome="locate-fixed" dim="18" />
         {"\n  "}
       </Button>
       {"\n  "}
-      <Button variant="secondary" size="default" className="btn btn-tenue btn-icona" type="button" id="nav-voce" data-funzione="voce" data-azione="voce-navigazione" aria-label={voce.attivo ? 'Disattiva la voce' : 'Attiva la voce'} aria-pressed={voce.attivo ? 'true' : 'false'}>
+      <Button variant="secondary" size="default" className="btn btn-tenue btn-icona" type="button" id="nav-voce" data-funzione="voce" data-azione="voce-navigazione" aria-label={voce.attivo ? 'Disattiva la voce' : 'Attiva la voce'} aria-pressed={voce.attivo ? 'true' : 'false'} onClick={() => eseguiAzione('voce-navigazione')}>
         {"\n    "}
         <Icona nome={voce.icona} dim={18} />
         {"\n  "}
       </Button>
       {"\n  "}
-      <Button variant="secondary" size="default" className="btn btn-tenue btn-icona" type="button" id="nav-condividi" data-azione="condividi-eta" aria-label="Condividi arrivo previsto, data e ora">
+      <Button variant="secondary" size="default" className="btn btn-tenue btn-icona" type="button" id="nav-condividi" data-azione="condividi-eta" aria-label="Condividi arrivo previsto, data e ora" onClick={() => eseguiAzione('condividi-eta')}>
         {"\n    "}
         <Icona nome="share-2" dim="18" />
         {"\n  "}
       </Button>
       {"\n  "}
-      <Button variant="secondary" size="default" className="btn btn-tenue" type="button" data-azione="perso-bus">
+      <Button variant="secondary" size="default" className="btn btn-tenue" type="button" data-azione="perso-bus" onClick={() => eseguiAzione('perso-bus')}>
         {"Ho perso il bus"}
       </Button>
       {"\n  "}
-      <Button variant="secondary" size="default" className="btn btn-tenue" type="button" data-azione="ferma-navigazione">
+      <Button variant="secondary" size="default" className="btn btn-tenue" type="button" data-azione="ferma-navigazione" onClick={() => eseguiAzione('ferma-navigazione')}>
         {"Termina"}
       </Button>
       {"\n"}
@@ -382,11 +385,11 @@ function NavigazioneReroute({ shell }) {
       {"\n  "}
       <div className="nav-reroute-azioni">
         {"\n    "}
-        <Button variant="default" size="default" className="btn btn-primario" type="button" data-azione="reroute-accetta">
+        <Button variant="default" size="default" className="btn btn-primario" type="button" data-azione="reroute-accetta" onClick={() => eseguiAzione('reroute-accetta')}>
           {"Accetta"}
         </Button>
         {"\n    "}
-        <Button variant="secondary" size="default" className="btn btn-tenue" type="button" data-azione="reroute-ignora">
+        <Button variant="secondary" size="default" className="btn btn-tenue" type="button" data-azione="reroute-ignora" onClick={() => eseguiAzione('reroute-ignora')}>
           {"Ignora"}
         </Button>
         {"\n  "}
@@ -398,6 +401,10 @@ function NavigazioneReroute({ shell }) {
 
 function Onboarding({ shell }) {
   const ob = shell.onboarding;
+  const contenuto = React.useRef(null);
+  React.useEffect(() => {
+    if (contenuto.current) contenuto.current.scrollTop = 0;
+  }, [ob.slide, ob.aperta]);
   return (
     <div className="onboarding" id="onboarding" hidden={!ob.aperta} role="dialog" aria-modal="true" aria-labelledby="ob-titolo">
       {"\n  "}
@@ -408,22 +415,37 @@ function Onboarding({ shell }) {
         </span>
       </div>
       {"\n  "}
-      <Button variant="ghost" size="icon" className="icona ob-chiudi" type="button" id="ob-chiudi" aria-label="Chiudi la configurazione" hidden={!ob.chiudi}>
+      <Button variant="ghost" size="icon" className="icona ob-chiudi" type="button" id="ob-chiudi" aria-label="Chiudi la configurazione" hidden={!ob.chiudi} onClick={() => eseguiAzione('onboarding-chiudi')}>
         <Icona nome="x" dim="18" />
       </Button>
-      <div className={'ob-slide' + (ob.slide !== 'benvenuto' ? ' ob-lungo' : '')} id="ob-contenuto" />
+      <div className={'ob-slide' + (ob.slide !== 'benvenuto' ? ' ob-lungo' : '')} id="ob-contenuto" ref={contenuto}>
+        {ob.aperta ? (
+          <SlideOnboarding
+            id={ob.slide}
+            passo={ob.passi}
+            scelte={ob.scelte}
+            scelti={ob.scelti}
+            catalogo={ob.catalogo}
+            supportaVoce={ob.supportaVoce}
+          />
+        ) : null}
+      </div>
       <div className="onboarding-piede" id="ob-piede" hidden={!ob.piede}>
         {"\n    "}
-        <Button variant="secondary" size="default" className="btn btn-tenue" type="button" id="ob-indietro">
+        <Button variant="secondary" size="default" className="btn btn-tenue" type="button" id="ob-indietro" onClick={() => eseguiAzione('onboarding-indietro')}>
           {"Indietro"}
         </Button>
         {"\n    "}
         <div className="ob-progresso">
           {"\n      "}
           <span className="ob-passi" id="ob-passi">{ob.passi}</span>
-          <span className="ob-punti" id="ob-punti" aria-hidden="true" />
+          <span className="ob-punti" id="ob-punti" aria-hidden="true">
+            {ob.aperta && ob.slide !== 'benvenuto' && ob.totale > 0 ? (
+              <PuntiOnboarding totale={ob.totale} passo={ob.passo} />
+            ) : null}
+          </span>
         </div>
-        <Button variant="default" size="default" className="btn btn-primario" type="button" id="ob-avanti">{ob.avanti}</Button>
+        <Button variant="default" size="default" className="btn btn-primario" type="button" id="ob-avanti" onClick={() => eseguiAzione('onboarding-avanti')}>{ob.avanti}</Button>
         {"\n  "}
       </div>
       {"\n"}

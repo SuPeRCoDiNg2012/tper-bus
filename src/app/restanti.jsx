@@ -1,5 +1,6 @@
 import * as React from 'react';
 import { Icona, Pulsante, Select } from './base.jsx';
+import { eseguiAzione } from './azioni.js';
 
 /* Viste rimaste fuori dai primi blocchi: onboarding, info, log errori,
  * indicatori della mappa e del menu. Stessi ID, classi e testi dei test. */
@@ -225,7 +226,16 @@ function Interruttore({ campo, titolo, testo, attivo, disabilitato }) {
         {testo ? <small>{testo}</small> : null}
       </span>
       <span className="interruttore">
-        <input type="checkbox" data-ob-campo={campo} defaultChecked={!!attivo} disabled={!!disabilitato} />
+        <input
+          type="checkbox"
+          data-ob-campo={campo}
+          checked={!!attivo}
+          disabled={!!disabilitato}
+          onChange={(evento) => eseguiAzione('onboarding-campo', {
+            nome: campo,
+            valore: evento.currentTarget.checked
+          })}
+        />
         <span className="binario"></span>
       </span>
     </label>
@@ -241,14 +251,14 @@ export function SlideOnboarding({ id, passo, scelte, scelti, catalogo, supportaV
         <h2 className="ob-titolo" id="ob-titolo">Come vuoi iniziare?</h2>
         <p className="ob-testo">Scegli come partire: potrai cambiare tutto più tardi dalle Impostazioni.</p>
         <div className="ob-scelte">
-          <Pulsante className="ob-scelta" data-ob-profilo="diretto">
+          <Pulsante className="ob-scelta" data-ob-profilo="diretto" onClick={() => eseguiAzione('onboarding-profilo', 'diretto')}>
             <span className="ob-scelta-testo">
               <strong>Inizia subito</strong>
               <small>Profilo essenziale: potrai attivare tutto dopo.</small>
             </span>
             <span className="ob-scelta-freccia"><Icona nome="chevron-right" dim={18} /></span>
           </Pulsante>
-          <Pulsante className="ob-scelta ob-scelta-primaria" data-ob-profilo="personalizza">
+          <Pulsante className="ob-scelta ob-scelta-primaria" data-ob-profilo="personalizza" onClick={() => eseguiAzione('onboarding-profilo', 'personalizza')}>
             <span className="ob-consigliato">Consigliato</span>
             <span className="ob-scelta-testo">
               <strong>Personalizza</strong>
@@ -273,7 +283,15 @@ export function SlideOnboarding({ id, passo, scelte, scelti, catalogo, supportaV
             const scelto = scelti.indexOf(bisogno.id) !== -1;
             return (
               <label key={bisogno.id} className={'ob-bisogno' + (scelto ? ' scelto' : '')}>
-                <input type="checkbox" data-ob-bisogno={bisogno.id} defaultChecked={scelto} />
+                <input
+                  type="checkbox"
+                  data-ob-bisogno={bisogno.id}
+                  checked={scelto}
+                  onChange={(evento) => eseguiAzione('onboarding-bisogno', {
+                    id: bisogno.id,
+                    scelto: evento.currentTarget.checked
+                  })}
+                />
                 <span className="ob-bisogno-ico" aria-hidden="true"><Icona nome={bisogno.icona} dim={18} /></span>
                 <span className="ob-bisogno-testo">
                   <strong>{bisogno.titolo}</strong>
@@ -300,7 +318,15 @@ export function SlideOnboarding({ id, passo, scelte, scelti, catalogo, supportaV
               <strong>Dimensione del testo</strong>
               <small>Ingrandisce il contenuto del pannello e del menu.</small>
             </span>
-            <Select data-ob-campo="testo" aria-label="Dimensione del testo" defaultValue={scelte.testo}>
+            <Select
+              data-ob-campo="testo"
+              aria-label="Dimensione del testo"
+              value={scelte.testo || 'normale'}
+              onChange={(evento) => eseguiAzione('onboarding-campo', {
+                nome: 'testo',
+                valore: evento.currentTarget.value
+              })}
+            >
               <option value="normale">Normale</option>
               <option value="grande">Grande</option>
               <option value="molto-grande">Molto grande</option>

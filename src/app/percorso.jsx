@@ -210,14 +210,12 @@ function TimerBigliettoLive() {
 
 function Biglietto({ biglietto }) {
   const [esito, setEsito] = React.useState('');
-  const corseRef = React.useRef(null);
-  const prezzoRef = React.useRef(null);
+  const [corse, setCorse] = React.useState('10');
+  const [prezzo, setPrezzo] = React.useState('');
   if (!biglietto) return null;
-  const aggiornaConvenienza = () => {
+  const aggiornaConvenienza = (nuoveCorse, nuovoPrezzo) => {
     if (!biglietto.convenienza) return;
-    const corse = corseRef.current ? Number(corseRef.current.value) : NaN;
-    const prezzo = prezzoRef.current ? Number(prezzoRef.current.value) : NaN;
-    setEsito(biglietto.convenienza(corse, prezzo));
+    setEsito(biglietto.convenienza(Number(nuoveCorse), Number(nuovoPrezzo)));
   };
   return (
     <details className="biglietto">
@@ -255,16 +253,42 @@ function Biglietto({ biglietto }) {
           </span>
         </div>
         {biglietto.prezzo > 0 ? (
-          <details className="conviene" data-prezzo={String(biglietto.prezzo)} onToggle={(evento) => { if (evento.currentTarget.open) aggiornaConvenienza(); }}>
+          <details className="conviene" data-prezzo={String(biglietto.prezzo)} onToggle={(evento) => { if (evento.currentTarget.open) aggiornaConvenienza(corse, prezzo); }}>
             <summary>Ti conviene l'abbonamento?</summary>
             <div className="conviene-corpo">
               <label className="conviene-riga">
                 <span>Corse a settimana</span>
-                <input ref={corseRef} type="number" id="conviene-corse" inputMode="numeric" min="1" max="60" step="1" defaultValue="10" onInput={aggiornaConvenienza} />
+                <input
+                  type="number"
+                  id="conviene-corse"
+                  inputMode="numeric"
+                  min="1"
+                  max="60"
+                  step="1"
+                  value={corse}
+                  onChange={(evento) => {
+                    const valore = evento.currentTarget.value;
+                    setCorse(valore);
+                    aggiornaConvenienza(valore, prezzo);
+                  }}
+                />
               </label>
               <label className="conviene-riga">
                 <span>Abbonamento al mese (€)</span>
-                <input ref={prezzoRef} type="number" id="conviene-prezzo" inputMode="decimal" min="0" step="0.10" placeholder="39,00" onInput={aggiornaConvenienza} />
+                <input
+                  type="number"
+                  id="conviene-prezzo"
+                  inputMode="decimal"
+                  min="0"
+                  step="0.10"
+                  placeholder="39,00"
+                  value={prezzo}
+                  onChange={(evento) => {
+                    const valore = evento.currentTarget.value;
+                    setPrezzo(valore);
+                    aggiornaConvenienza(corse, valore);
+                  }}
+                />
               </label>
               <p className="conviene-esito" id="conviene-esito" role="status">{esito}</p>
             </div>
@@ -802,10 +826,15 @@ function PannelloQuando({ etichetta, camminata, maxCambi, menoCammino, affidabil
 }
 
 export function ControlliPercorso({ pannello }) {
+  const etichetta = useStatoInterfaccia().shell.quando.etichetta;
   return (
     <>
       <div className="viaggio-quando">
-        <Pulsante className="quando-btn" id="btn-quando" aria-haspopup="dialog" data-azione="apri-quando"></Pulsante>
+        <Pulsante className="quando-btn" id="btn-quando" aria-haspopup="dialog" data-azione="apri-quando">
+          <Icona nome="clock" dim={16} />
+          <span>{etichetta}</span>
+          <Icona nome="chevron-down" dim={16} />
+        </Pulsante>
         <Pulsante className="icona" data-azione="filtri-viaggio" aria-label="Opzioni di viaggio">
           <Icona nome="sliders-horizontal" dim={18} />
         </Pulsante>

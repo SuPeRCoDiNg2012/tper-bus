@@ -289,18 +289,6 @@ function IconaSola({ nome, dim, classe, fill, stroke, strokeWidth, ...rest }) {
   );
 }
 
-/* Etichetta del pulsante «Quando»: icona, testo e freccia. Si aggiorna senza
- * ridisegnare tutto il pannello (e senza innerHTML). */
-function EtichettaQuando({ testo }) {
-  return (
-    <>
-      <Icona nome="clock" dim={16} />
-      <span>{testo}</span>
-      <Icona nome="chevron-down" dim={16} />
-    </>
-  );
-}
-
 function RigaStato({ breve }) {
   return (
     <>
@@ -320,7 +308,7 @@ function MenuRecente({ testo, quando }) {
   );
 }
 
-function PuntiOnboarding({ totale, passo }) {
+export function PuntiOnboarding({ totale, passo }) {
   return (
     <>
       {Array.from({ length: totale }, (_, indice) => (
@@ -352,7 +340,6 @@ const COMPONENTI = {
   ListaViaggi,
   Preferiti,
   Icona: IconaSola,
-  EtichettaQuando,
   SuggerimentiRicerca,
   ContestoRicerca,
   ControlliPercorso,
@@ -577,4 +564,12 @@ function smonta(contenitore) {
   aggiornaPortali();
 }
 
-export { SlotInterfaccia, Portali, PannelliFlottanti, BannerConfig, BannerAvvisi, RigaStato, MenuRecente, monta, smonta };
+/* Nodo ospite per MapLibre: il contenuto resta nel portale React della radice
+ * unica, mentre il nodo vuoto viene passato a new maplibregl.Marker/Popup. */
+function creaOspite(nome, props) {
+  const contenitore = document.createElement('div');
+  monta(contenitore, nome, props);
+  return contenitore;
+}
+
+export { SlotInterfaccia, Portali, PannelliFlottanti, BannerConfig, BannerAvvisi, RigaStato, MenuRecente, monta, smonta, creaOspite };

@@ -66,9 +66,13 @@ test('le azioni statiche dell’HTML hanno un ramo nell’app', () => {
   const ramo = /azione === '([a-z0-9-]+)'/g;
   while ((trovata = ramo.exec(app))) gestite.add(trovata[1]);
   // I preferiti sono instradati da azionePreferito, che non ripete un if per
-  // ogni voce; le azioni della navigazione hanno un gestore dedicato.
+  // ogni voce; le azioni della navigazione hanno un gestore dedicato nel
+  // registro azioni React (window.Interfaccia.registra).
   const prefissi = ['pref-'];
-  const eccezioni = new Set(['avvia-navigazione', 'ferma-navigazione', 'centra-navigazione', 'modifica-recenti']);
+  const eccezioni = new Set([
+    'avvia-navigazione', 'ferma-navigazione', 'centra-navigazione', 'modifica-recenti',
+    'voce-navigazione', 'perso-bus', 'reroute-accetta', 'reroute-ignora'
+  ]);
   const mancanti = [...azioni].filter((azione) =>
     !gestite.has(azione) &&
     !eccezioni.has(azione) &&

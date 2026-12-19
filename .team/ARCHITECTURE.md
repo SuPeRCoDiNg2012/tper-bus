@@ -1,5 +1,11 @@
 # Architettura — T-63 (miglioramenti UI/UX dai rilievi QA)
 
+## Migrazione React (19/12/2026)
+- `Shell.jsx`: onboarding (`SlideOnboarding`, `PuntiOnboarding`), navigazione/reroute/riprendi e selettore data/ora controllati da `shell`; classe `su-fermata` su `#mappa`; input `#qm-data`/`#qm-ora` con `aggiornaShell`.
+- `percorso.jsx`: `Biglietto` con `useState` per corse e prezzo; `ControlliPercorso` legge l'etichetta da `shell.quando.etichetta`.
+- `restanti.jsx`: `Interruttore`, profili, bisogni e select onboarding collegati a `eseguiAzione`; `viste.jsx`/`main.jsx`: `creaOspite` esposto come `Interfaccia.ospite` per i marker mappa.
+- `app.js`: rimossi listener e mutazioni DOM per onboarding, navigazione, selettore data/ora e hover mappa; restano azioni registrate e calcolo.
+
 ## Dialoghi, focus e inert
 - `app.js`: `dialogoVisibile(el)` usa `!hidden && getClientRects().length > 0`; `dialogoModaleAperto()` copre avviso visivo, onboarding, data/ora, admin, `.impostazioni` (drawer incluso quando aperto) e proposta push; `intrappolaFocus` esclude `[hidden]` e `[inert]`.
 - `app.js`: `riportaFocus(el)` riprova con `setTimeout(…, 0)` dopo la rimozione di `inert`; `pannelloFocusPrecedente` e `quandoFocusPrecedente` memorizzano chi ha aperto il dialogo; `chiudi-pannello`, chiusura data/ora e avviso visivo riportano il focus (fallback `#btn-menu`).

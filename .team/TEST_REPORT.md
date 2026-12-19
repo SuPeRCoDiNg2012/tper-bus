@@ -1,5 +1,7 @@
 # TEST REPORT
 
+- Migrazione React (19/12/2026): `npm test` 532/532; `npm run build:ui` ok (budget: `ui/app.js` 187.660/190.000 B gzip, `ui/app.css` 30.176/32.000, `app.min.js` 171.314/195.000, JS avvio 359.224/365.000); e2e mirati desktop+telefono 30/30 (onboarding, wizard, data/ora, navigazione GPS/offline, interruzioni, percorso in inglese, accessibilità, radice React); verifica temporanea convenienza/timer biglietto ok; cache v527; `test-results/` e file temporaneo rimossi.
+
 - Home con pannello: 3 fermate recenti in cima, poi «Fermate vicine» con il tasto «Usa la posizione per trovarle». Con posizione simulata compaiono 3 fermate vicine con la distanza. Toccando una fermata recente si aprono i suoi orari.
 - Rimossi meteo, zona tariffaria, bus sulla mappa e inquadratura.
 - Menù: solo posizione, percorso, viaggi salvati, preferiti, Impostazioni e footer compatto.

@@ -1,6 +1,11 @@
 # STATUS
 
 ## Fatto
+- Migrazione React di navigazione, marker mappa, onboarding e viste percorso (19/12/2026, cache v526 → v527):
+  - Onboarding in React puro con `shell.onboarding` e azioni `onboarding-*`; rimossi listener `ob-*` e mutazioni di classe.
+  - Pulsanti navigazione/reroute/riprendi con `eseguiAzione`; selettore data/ora con `shell.quando` e input controllati; convenienza biglietto con `useState`; rimossi `EtichettaQuando`, `sincronizzaControlliQuando`, `impostaModo`.
+  - Marker mappa montati con `Interfaccia.ospite` (`creaOspite`); cursore hover fermate da `shell.mappa.suFermata`.
+  - Verifica: `npm test` 532/532; `npm run build:ui` ok con budget (ui/app.js 187.660/190.000 B gzip); e2e mirati 30/30 desktop+telefono; convenienza/timer verificati con test temporaneo rimosso; `qa-report/` non modificato.
 - Miglioramenti UI/UX dai 15 rilievi QA (19/12/2026, cache v525 → v526):
   - Onboarding leggibile e senza overflow (QA-01/02); testo molto grande senza overflow né sovrapposizioni su home, arrivi, chips e righe linea (QA-04).
   - Focus trap e sfondo `inert` per i dialoghi modali con focus riportato, drawer chiuso `inert`, Escape dei pannelli flottanti anche dai portali (QA-05/06); badge linea e testi secondari con contrasto ≥4.5:1, canvas mappa con `aria-label` localizzato (QA-07/15).
