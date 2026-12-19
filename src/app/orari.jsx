@@ -104,7 +104,6 @@ function RigaArrivo({ riga, fermataId }) {
         <span className="badge-linea" style={a.stileBadge || undefined}>{a.linea}</span>
         <span className="arrivo-dest">
           <span className="arrivo-meta" title={a.metaTitle || undefined}>{a.destinazioneMostrata}</span>
-          {a.nota ? <span className="arrivo-nota">{a.nota}</span> : null}
         </span>
         {a.pedana ? (
           <span className="arrivo-pedana" title="Pedana presente sul mezzo">
@@ -168,11 +167,6 @@ function Arrivi({ arrivi, fermataId }) {
             ? <> Prima corsa domani alle <b>{arrivi.fineServizio.prima.orario}</b> · linea {arrivi.fineServizio.prima.linea}.</>
             : ' Domani non ci sono corse.'}
         </div>
-      ) : null}
-      {arrivi.lineeSpeciali && arrivi.lineeSpeciali.length ? (
-        <p className="linee-speciali">
-          Linee senza orari: <b>{arrivi.lineeSpeciali.join(' · ')}</b>
-        </p>
       ) : null}
     </>
   );
@@ -303,30 +297,10 @@ export function VistaOrari({ testa, dati }) {
       ) : (
         <>
           <div className="pannello-fermata" id="pannello-fermata-orari">
-            {dati.soloProgrammati ? (
-              <>
-                <div className="box">Solo orari programmati.</div>
-                <FonteDati fonte={dati.fonte} />
-                <Arrivi arrivi={dati.arrivi} fermataId={testa.id} />
-              </>
-            ) : (
-              <>
-                <FonteDati fonte={dati.fonte} />
-                {dati.boxGiorno ? <div className="box">{dati.boxGiorno}</div> : null}
-                {dati.avvisoAttivo ? <div className="avviso-attivo">{dati.avvisoAttivo}</div> : null}
-                {dati.offline ? (
-                  <>
-                    <div className="box box-offline" role="status">{dati.offline}</div>
-                    <Pulsante className="stato-dati-riprova box-riprova" data-azione="riprova-dati" data-riprova="live">
-                      Riprova
-                    </Pulsante>
-                  </>
-                ) : null}
-                {dati.arrivi.tipo === 'nulla'
-                  ? <div className="box">Nessun passaggio.</div>
-                  : <Arrivi arrivi={dati.arrivi} fermataId={testa.id} />}
-              </>
-            )}
+            {dati.avvisoAttivo ? <div className="avviso-attivo">{dati.avvisoAttivo}</div> : null}
+            {dati.arrivi.tipo === 'nulla'
+              ? <div className="box">Nessun passaggio.</div>
+              : <Arrivi arrivi={dati.arrivi} fermataId={testa.id} />}
             <AccessibilitaFermata accessibilita={dati.accessibilita} />
           </div>
           <div className="pannello-fermata" id="pannello-fermata-linee">
@@ -335,32 +309,6 @@ export function VistaOrari({ testa, dati }) {
         </>
       )}
     </>
-  );
-}
-
-function FonteDati({ fonte }) {
-  return (
-    <p
-      className={'fonte-riga stato-dati-live' + (fonte.attenzione ? ' attenzione' : '')}
-      role="note"
-      title="Se BusOne non riconosce la variante, resta la linea base."
-    >
-      <span className="fonte-legenda">
-        <b>In tempo reale</b>: posizione del bus · <b>Previsto</b>: orario di tabella
-      </span>
-      <span className="fonte-meta">
-        <span className="fonte-eta">{'Ultimo dato: ' + (fonte.etaUltimo || 'nessuno') + '.'}</span>
-        {fonte.dataDati ? ' Dati del ' + fonte.dataDati + '.' : ''}{fonte.statoNota}
-      </span>
-      <Pulsante
-        className="stato-dati-riprova"
-        data-azione="riprova-dati"
-        data-riprova="live"
-        aria-label="Riprova ad aggiornare gli arrivi"
-      >
-        Riprova
-      </Pulsante>
-    </p>
   );
 }
 

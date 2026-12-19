@@ -514,7 +514,6 @@ function MenuLaterale({ aperto, shell }) {
             {"Privacy e note legali"}
           </a>
           {"\n      "}
-          <span id="drawer-aggiornato" className={menu.piedeVecchio ? 'dati-vecchi' : undefined}>{menu.piede}</span>
           {"\n    "}
         </div>
         {"\n  "}

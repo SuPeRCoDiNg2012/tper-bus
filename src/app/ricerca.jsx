@@ -241,7 +241,7 @@ function RigaTrattaHome({ tratta }) {
 
 export function ContestoRicerca({
   tutte, conTratte, tratte, recenti, vicine, haRecenti, linguetta, recentiAttiva,
-  vicineVannoMostrate, notaVicine, gpsAttivo
+  vicineVannoMostrate, gpsAttivo
 }) {
   const recentiHTML = haRecenti ? (
     <>
@@ -267,7 +267,6 @@ export function ContestoRicerca({
   const vicineHTML = vicineVannoMostrate ? (
     <>
       {tutte ? <h3 className="home-sotto-titolo">Fermate vicine</h3> : null}
-      {notaVicine ? <p className="home-vicine-nota">{notaVicine}</p> : null}
       {vicine.length ? (
         <div className="home-lista home-lista-vicine">
           {vicine.map((voce) => <RigaFermataHome key={voce.id} voce={voce} />)}
@@ -321,7 +320,6 @@ export function ContestoRicerca({
             <Icona nome={tutte ? 'chevron-down' : 'chevron-right'} dim={15} />
           </Pulsante>
         </div>
-        <div data-stato-dati-home="" style={{ display: 'contents' }}></div>
         <div
           className="home-pannello"
           id="home-pannello"

@@ -1,6 +1,5 @@
 import * as React from 'react';
 import { Pulsante, Icona, Select } from './base.jsx';
-import { GiudizioAffidabilita } from './percorso.jsx';
 
 /* Vista linea: intestazione, stato servizio e avvisi, direzione, orari della
  * corsa, timeline delle fermate e tempo reale MEX. Anche i servizi speciali
@@ -181,7 +180,6 @@ function TimelineContesto({ contesto }) {
               >
                 <span className="linea-testo">
                   <span className="linea-stop">{fermata.nome}</span>
-                  <span className="linea-meta">Secondo l'orario previsto</span>
                 </span>
                 {fermata.orario ? <span className="linea-ora">{fermata.orario}</span> : null}
               </Pulsante>
@@ -216,15 +214,8 @@ export function VistaLinea(props) {
           ) : (
             t.frequenza ? <p className="linea-frequenza">{t.frequenza}</p> : null
           )}
-          {t.affidabilita ? (
-            <div className="linea-affidabilita">
-              <Icona nome="clock" dim={14} />
-              <span>Affidabilità</span> <GiudizioAffidabilita giudizio={t.affidabilita} />
-            </div>
-          ) : null}
         </div>
       </div>
-      <div className="linea-stato-dati"></div>
       {!t.contesto && t.peopleMover ? (
         <div className="linea-live" id="mex-live" aria-live="polite"></div>
       ) : null}

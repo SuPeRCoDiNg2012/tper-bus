@@ -310,15 +310,10 @@ test('con la lingua inglese fermata e linea sono tradotte @smoke', async ({ page
   await expect(orari).toBeVisible();
   await expect(orari).toContainText('Piazza Maggiore');
   await expect(orari).toContainText('Directions');
-  await expect(orari).toContainText('Live');
-  await expect(orari).toContainText(': bus position ·');
-  await expect(orari).toContainText('Scheduled');
-  await expect(orari).toContainText(': timetable time');
-  await expect(orari).toContainText('Last update:');
-  await expect(orari).toContainText('Lines without times:');
   await expect(orari).toContainText('Stop accessibility');
   await expect(orari).toContainText('No verified accessibility data for this stop.');
   await expect(orari).toContainText('Community reports are not verified by the operator');
+  await expect(orari.locator('.fonte-riga, .linee-speciali')).toHaveCount(0);
 
   // Etichette ARIA delle righe e dei comandi della fermata.
   const riga25 = orari.locator('.arrivo-item .arrivo[aria-label^="Line 25,"]').first();
@@ -326,7 +321,8 @@ test('con la lingua inglese fermata e linea sono tradotte @smoke', async ({ page
   await expect(riga25).toHaveAttribute('aria-label', /^Line 25, .*live/);
   await expect(orari.locator('[aria-label="Filter by line"]').first()).toBeVisible();
   await expect(orari.locator('[aria-label^="Notify me 2 minutes before for line "]').first()).toBeVisible();
-  await expect(orari.locator('p.fonte-riga[title="If BusOne does not recognise the variant, the base line remains."]')).toBeVisible();
+  await expect(orari).not.toContainText('Last update');
+  await expect(orari).not.toContainText('Lines without times');
 
   for (const italiano of ['In tempo reale', 'Orario previsto', 'Ultimo dato', 'Linee senza orari', 'Accessibilità della fermata']) {
     await expect(orari).not.toContainText(italiano);
@@ -342,14 +338,12 @@ test('con la lingua inglese fermata e linea sono tradotte @smoke', async ({ page
   await page.goto('/?linea=30');
   const linea = page.locator('#vista-linea');
   await expect(linea).toBeVisible({ timeout: 20000 });
-  await expect(linea).toContainText('Reliability');
-  await expect(linea).toContainText('History still short: timetable times');
-  await expect(linea).toContainText('Every 10–15 min');
+  await expect(linea).toContainText(/Every \d+–\d+ min/);
   await expect(linea).toContainText(/Service running today · last bus \d{2}:\d{2}/);
   await expect(linea).toContainText('Show on map');
   await expect(linea).toContainText('Times');
   await expect(linea.locator('[aria-label="Line direction"]')).toBeVisible();
-  await expect(linea.locator('[title="At least 5 observations per bus are needed. History is local and covers the last 30 days."]').first()).toBeVisible();
+  await expect(linea.locator('.linea-affidabilita, .linea-stato-dati')).toHaveCount(0);
   for (const italiano of ['Affidabilità', 'Storico ancora breve', 'Servizio attivo oggi']) {
     await expect(linea).not.toContainText(italiano);
   }
@@ -407,9 +401,8 @@ test('con la lingua inglese percorso e dettaglio sono tradotti @smoke', async ({
   }
 });
 
-test('con la lingua inglese onboarding, home, stato dati e toast sono tradotti', async ({ page }) => {
+test('con la lingua inglese onboarding, home e toast sono tradotti', async ({ page }) => {
   await senzaRete(page);
-  await datiVecchi(page);
   await page.addInitScript(() => {
     try {
       if (!sessionStorage.getItem('prova-onboarding-aperto')) {
@@ -473,32 +466,23 @@ test('con la lingua inglese onboarding, home, stato dati e toast sono tradotti',
   expect(await attivaDopo.getAttribute('id')).not.toBe(idIniziale);
   await expect(sheet.locator('#home-pannello')).toHaveAttribute(
     'aria-labelledby', await attivaDopo.getAttribute('id'));
+  await expect(sheet).not.toContainText('Data as of');
+  await expect(sheet).not.toContainText('Try again');
 
-  const statoHome = sheet.locator('.stato-dati-home');
-  await expect(statoHome).toContainText('Data as of');
-  await expect(statoHome).toContainText('data out of date');
-  await expect(statoHome.getByRole('button', { name: /Try again/ })).toBeVisible();
+  // Senza rete la pillola in barra resta tradotta.
   await page.context().setOffline(true);
   await page.evaluate(() => window.dispatchEvent(new Event('offline')));
-  await expect(statoHome).toContainText('Offline');
-  await expect(statoHome.getByRole('button', { name: /Try again/ })).toBeVisible();
-  await statoHome.getByRole('button', { name: /Try again/ }).click();
-  await expect(page.locator('#riga-stato')).toContainText('Still offline');
+  await expect(page.locator('#pill-offline')).toHaveText('Offline');
   await page.context().setOffline(false);
   await page.evaluate(() => window.dispatchEvent(new Event('online')));
 
-  // Fermata senza rete: età, stato e Riprova tradotti.
+  // Fermata senza rete: nessuna età o data dei dati in inglese.
   await page.goto('/?fermata=100');
   const orari = page.locator('#vista-orari');
   await expect(orari).toBeVisible({ timeout: 20000 });
-  const fonte = orari.locator('.fonte-riga.stato-dati-live');
-  await expect(fonte).toContainText('Last update:');
-  await expect(fonte).toContainText('Data from');
-  await expect(fonte).toContainText('data out of date');
-  const riprova = fonte.getByRole('button', { name: /Try again/ });
-  await expect(riprova).toBeVisible();
-  await riprova.click();
-  await expect(page.locator('#riga-stato')).toContainText(/Tried updating data again|Still offline/);
+  await expect(orari.locator('.fonte-riga')).toHaveCount(0);
+  await expect(orari).not.toContainText('Last update');
+  await expect(orari).not.toContainText('Data from');
 });
 
 test('con la lingua inglese la proposta push e il changelog sono tradotti', async ({ page }) => {

@@ -107,8 +107,6 @@ test('tastiera e screen reader: ricerca e fermata hanno ruoli ed etichette', asy
   await expect(page.locator('#mappa')).toHaveAttribute('aria-label', 'Mappa delle fermate');
   await expect(page.locator('#riga-stato')).toHaveAttribute('role', 'status');
   await expect(page.locator('#riga-stato')).toHaveAttribute('aria-live', 'polite');
-  await expect(page.locator('.stato-dati-home')).toHaveAttribute('role', 'status');
-  await expect(page.locator('.stato-dati-home')).toContainText('Dati al');
 
   // Apri la ricerca dalla barra: il focus entra nel campo e il Tab resta dentro.
   await page.locator('#barra-percorso').click();
@@ -127,16 +125,14 @@ test('tastiera e screen reader: ricerca e fermata hanno ruoli ed etichette', asy
   await page.keyboard.press('Escape');
   await expect(cerca).toBeHidden();
 
-  // Fermata: arrivi con etichette accessibili, fonte e stato dati leggibili.
-  await page.goto('/?fermata=100');
+  // Fermata: arrivi con etichette accessibili e pannelli leggibili.
+  await page.goto('/?fermata=2');
   const orari = page.locator('#vista-orari');
   await expect(orari).toBeVisible({ timeout: 20000 });
   const arrivo = orari.locator('.arrivo-item .arrivo').first();
   await expect(arrivo).toBeVisible({ timeout: 15000 });
   await expect(arrivo).toHaveAttribute('aria-label', /^Linea \S/);
-  const fonte = orari.locator('.fonte-riga.stato-dati-live');
-  await expect(fonte).toHaveAttribute('role', 'note');
-  await expect(fonte.locator('.stato-dati-riprova')).toHaveAttribute('aria-label', 'Riprova ad aggiornare gli arrivi');
+  await expect(orari.locator('.fonte-riga')).toHaveCount(0);
   await expect(orari.locator('#pannello-fermata-orari')).toBeVisible();
   await expect(orari.locator('#pannello-fermata-linee')).toBeVisible();
 });

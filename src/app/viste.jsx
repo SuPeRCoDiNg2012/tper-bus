@@ -299,29 +299,6 @@ function EtichettaQuando({ testo }) {
   );
 }
 
-function StatoDati({ testo, attenzione, classe, mostraRiprova, riprovaLive }) {
-  return (
-    <div className={'stato-dati' + (attenzione ? ' attenzione' : '') + (classe ? ' ' + classe : '')} role="status">
-      <span className="stato-dati-ico" aria-hidden="true">
-        <Icona nome={attenzione ? 'triangle-alert' : 'clock'} dim={13} />
-      </span>
-      <span className="stato-dati-testo">{testo}</span>
-      {mostraRiprova === false ? null : (
-        <Pulsante
-          variant="secondary"
-          size="sm"
-          className="stato-dati-riprova"
-          data-azione="riprova-dati"
-          {...(riprovaLive ? { 'data-riprova': 'live' } : {})}
-          aria-label="Riprova ad aggiornare i dati"
-        >
-          Riprova
-        </Pulsante>
-      )}
-    </div>
-  );
-}
-
 function RigaStato({ breve }) {
   return (
     <>
@@ -386,7 +363,6 @@ const COMPONENTI = {
   VistaLinea,
   MexLive,
   RigaStato,
-  StatoDati,
   MenuRecente,
   PuntiOnboarding,
   PannelloImpostazioni,

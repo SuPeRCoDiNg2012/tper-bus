@@ -37,17 +37,6 @@ function statoSegno(valore) {
   return (valore > 0 ? '+' : '−') + Math.abs(Math.round(valore / 60));
 }
 
-export function GiudizioAffidabilita({ giudizio, soloDati }) {
-  if (!giudizio) return null;
-  if (soloDati && giudizio.classe === 'insufficiente') return null;
-  const testo = giudizio.classe === 'insufficiente'
-    ? 'Storico ancora breve: orari da tabella'
-    : giudizio.testo + (giudizio.parziale
-      ? ' · dati per ' + giudizio.coperte + ' di ' + giudizio.totale + ' corse'
-      : '');
-  return <span className={'affidabilita ' + giudizio.classe} title={giudizio.dettaglio}>{testo}</span>;
-}
-
 function RigaPercorso({ pezzi }) {
   return (
     <>
@@ -119,7 +108,6 @@ function AlternativePercorso({ modello }) {
                 {riga.piediStimati ? <span className="piedi-stimati">tempi a piedi stimati</span> : null}
               </span>
             ) : null}
-            <GiudizioAffidabilita giudizio={riga.giudizio} soloDati />
           </span>
         </Pulsante>
       ))}
@@ -365,7 +353,6 @@ function RiepilogoPercorso({ riepilogo }) {
         </div>
         <ZonePercorso zone={r.zone} />
         {r.meta ? <div className="riep-meta">{r.meta}</div> : null}
-        <div className="riep-stato-dati"></div>
         <AvvisiPercorso items={r.avvisi} />
         <AlternativePercorso modello={r.alternative} />
         {r.accessibilita ? (
@@ -435,18 +422,6 @@ function Pedana({ tappa }) {
   if (tappa.pedana === false) return <span className="pedana-assente">senza pedana</span>;
   if (tappa.pedana === null) return <span className="pedana-ignota">pedana non dichiarata</span>;
   return null;
-}
-
-function AffidabilitaTratta({ tappa }) {
-  const valore = Number(tappa && tappa.affidabilitaStorica);
-  if (!Number.isFinite(valore)) return null;
-  const classe = valore >= 0.75 ? 'buona' : valore >= 0.5 ? 'media' : 'scarsa';
-  const testo = valore >= 0.75 ? 'affidabile' : valore >= 0.5 ? 'qualche ritardo' : 'ritardi frequenti';
-  return (
-    <span className={'affidabilita ' + classe} title="Storico della linea">
-      linea {testo} {Math.round(valore * 100)}%
-    </span>
-  );
 }
 
 const ETICHETTE_ACCESS = {
@@ -588,8 +563,6 @@ export function DettaglioPercorso({ esito, etichetta, stileTappa }) {
         const mezzo = peopleMover ? 'People mover' : treno ? 'Treno'
           : tappa.fermate + ' ' + (tappa.fermate === 1 ? 'fermata' : 'fermate');
         const extra = [];
-        const affid = Number(tappa.affidabilitaStorica);
-        if (Number.isFinite(affid)) extra.push(<AffidabilitaTratta key="affid" tappa={tappa} />);
         if (!treno && tappa.pedana !== undefined) extra.push(<Pedana key="pedana" tappa={tappa} />);
         const mostraAccess = tappa.accessibilita && (tappa.accessibilita.da || tappa.accessibilita.a ||
           (tappa.accessibilita.liveDa && tappa.accessibilita.liveDa.stepFree === false) ||

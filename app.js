@@ -5056,10 +5056,6 @@ import LineeTesto from './linee-testo.js';
   async   function aggiornaStatoRete() {
     const offline = typeof navigator.onLine === 'boolean' && !navigator.onLine;
     aggiornaShell({ navOffline: offline && navigazione.attiva, barra: { mostraPillola: offline } });
-    if (ultimoStatoOffline !== offline) {
-      ultimoStatoOffline = offline;
-      if (typeof aggiornaStatiDatiVisibili === 'function') aggiornaStatiDatiVisibili();
-    }
   }
 
   async function controllaReroute() {
@@ -9611,11 +9607,6 @@ import LineeTesto from './linee-testo.js';
     const vicine = listaVicine.map((f) => riga(f, 'a ' + metriTesto(distanzaMetri(puntoVicine, f))));
     const haRecenti = conTratte || vociRecenti.length > 0;
     const vicineVannoMostrate = vicine.length > 0 || !posizioneUtente;
-    const notaVicine = puntoVicine.origine === 'mappa'
-      ? 'Posizione non attiva: mostro le fermate vicine al centro della mappa.'
-      : (puntoVicine.origine === 'ultima'
-        ? 'Posizione non aggiornata: uso l\'ultima posizione nota.'
-        : '');
     const linguetta = homeLinguetta || (haRecenti ? 'recenti' : 'vicine');
     return {
       tutte,
@@ -9627,7 +9618,6 @@ import LineeTesto from './linee-testo.js';
       linguetta,
       recentiAttiva: linguetta === 'recenti',
       vicineVannoMostrate,
-      notaVicine,
       gpsAttivo
     };
   }
@@ -9658,8 +9648,6 @@ import LineeTesto from './linee-testo.js';
     if (tratta) {
       const etichetta = $('btn-quando');
       if (etichetta) window.Interfaccia.monta(etichetta, 'EtichettaQuando', { testo: quandoEtichetta() });
-    } else {
-      aggiornaStatoDatiHome();
     }
     // Il parziale viene sostituito a ogni aggiornamento: conservare la
     // posizione evita che il pannello torni in cima mentre si leggono le
@@ -10359,16 +10347,6 @@ import LineeTesto from './linee-testo.js';
     const primo = conPercorso ? 'Da ' + nomeLuogo(sel.partenza) : 'Dove vuoi andare?';
     const secondo = conPercorso ? 'a ' + nomeLuogo(sel.destinazione) : '';
     const nomi = { percorso: 'Percorso', orari: 'Fermata', linea: 'Linea' };
-    const [anno, mese, giorno] = String(aggiornato || '').split('-');
-    const passati = giorniDa(aggiornato);
-    const vecchi = passati != null && passati > GIORNI_DATI_VECCHI;
-    const offline = typeof navigator.onLine === 'boolean' && !navigator.onLine;
-    const eta = passati != null ? (passati > 0 ? ' · ' + passati + ' g fa' : ' · oggi') : '';
-    // Il «non ufficiale» resta nelle informazioni: qui ci sono la data,
-    // l'età del dato, lo stato offline e un avviso quando sono vecchi.
-    const piede = (offline ? 'Offline · ' : '') +
-      (anno ? 'Dati al ' + giorno + '/' + mese + '/' + anno + eta : 'Dati locali') +
-      (vecchi ? ' · dati non aggiornati' : '');
     aggiornaShell({
       barra: {
         stato: dettaglio ? 'dettaglio' : 'normale',
@@ -10379,8 +10357,7 @@ import LineeTesto from './linee-testo.js';
         mostraSecondo: !!secondo,
         titolo: dettaglio ? (nomi[vistaAttiva] || 'Dettaglio') : '',
         mostraTitolo: dettaglio
-      },
-      menu: { piede: piede, piedeVecchio: !!vecchi || offline }
+      }
     });
     // Il titolo si compone solo con entrambi i capi scelti: aprendo gli orari
     // di una fermata senza percorso il vecchio codice leggeva null.nome.
@@ -12063,7 +12040,6 @@ import LineeTesto from './linee-testo.js';
     preparaProposteTratte();
     const r = tariffaCorrente();
     window.Interfaccia.monta(box, 'RisultatoPercorso', risultatoPercorsoProps(r));
-    aggiornaStatoDatiRiepilogo();
     aggiornaBigliettoUI();
     if (pannelloCorpo && scrollPannello) setTimeout(() => {
       if (pannelloCorpo.isConnected) pannelloCorpo.scrollTop = scrollPannello;
@@ -13730,8 +13706,8 @@ import LineeTesto from './linee-testo.js';
     };
   }
 
-  // Età leggibile dell'ultimo dato live: minuti per i dati freschi, ore o
-  // giorni quando il feed è fermo da troppo tempo.
+  // Età leggibile di un istante (per esempio «letto 3 min fa» nei pannelli):
+  // minuti per i dati freschi, ore o giorni quando è passato più tempo.
   function etaDato(ts) {
     const istante = Number(ts);
     if (!Number.isFinite(istante) || istante <= 0) return '';
@@ -13741,38 +13717,6 @@ import LineeTesto from './linee-testo.js';
     const ore = Math.floor(minuti / 60);
     if (ore < 24) return ore + ' h fa';
     return Math.floor(ore / 24) + ' g fa';
-  }
-
-  // Un unico stato dei dati per home, percorso, linea e fermata: età del dato,
-  // offline e «Riprova» restano riconoscibili ovunque senza inventare date.
-  // Il disegno è nel componente React StatoDati (viste.jsx); qui si preparano
-  // solo testo e stato, senza comporre markup HTML.
-  function statoDatiProps(opzioni) {
-    const o = opzioni || {};
-    const offline = typeof navigator.onLine === 'boolean' && !navigator.onLine;
-    const passati = giorniDa(aggiornato);
-    const vecchi = passati != null && passati > GIORNI_DATI_VECCHI;
-    const parti = [];
-    if (offline) parti.push('Offline');
-    if (aggiornato) {
-      const eta = passati != null && passati > 0 ? passati + ' g fa' : '';
-      parti.push('Dati al ' + dataEstesa(aggiornato) + (eta ? ' · ' + eta : ''));
-    } else {
-      parti.push('Dati locali');
-    }
-    if (vecchi) parti.push('dati non aggiornati');
-    if (o.liveTs) {
-      const etaLive = etaDato(o.liveTs);
-      parti.push('Ultimo dato: ' + (etaLive || 'nessuno'));
-    }
-    if (o.extra) parti.push(o.extra);
-    return {
-      testo: parti.join(' · '),
-      attenzione: offline || vecchi || !!o.attenzione,
-      classe: o.classe || '',
-      mostraRiprova: o.riprova !== false,
-      riprovaLive: !!o.riprovaLive
-    };
   }
 
   // «Riprova» delle schermate che dipendono dalla rete: rifà le richieste e
@@ -13814,35 +13758,6 @@ import LineeTesto from './linee-testo.js';
     }
     const offline = typeof navigator.onLine === 'boolean' && !navigator.onLine;
     mostraToast(offline ? 'Ancora offline: riprovo appena torna la rete' : 'Ho riprovato ad aggiornare i dati');
-  }
-
-  // Quando la rete cambia, lo stato dei dati visibile si aggiorna subito
-  // (home, riepilogo percorso, linea e fermata) senza aspettare un tocco.
-  let ultimoStatoOffline = null;
-  function aggiornaStatoDatiHome() {
-    const host = document.querySelector('.contesto-ricerca [data-stato-dati-home]');
-    if (host) window.Interfaccia.monta(host, 'StatoDati', statoDatiProps({ classe: 'stato-dati-home' }));
-  }
-  function aggiornaStatoDatiRiepilogo() {
-    const host = document.querySelector('.riep-stato-dati');
-    if (host) window.Interfaccia.monta(host, 'StatoDati', statoDatiProps());
-  }
-  function aggiornaStatoDatiLinea() {
-    const host = document.querySelector('.linea-stato-dati');
-    if (host) window.Interfaccia.monta(host, 'StatoDati', statoDatiProps({
-      attenzione: avvisiStato && avvisiStato.stato === 'errore'
-    }));
-  }
-  function aggiornaStatiDatiVisibili() {
-    aggiornaStatoDatiHome();
-    aggiornaStatoDatiRiepilogo();
-    aggiornaStatoDatiLinea();
-    const vistaOrari = $('vista-orari');
-    if (vistaAttiva === 'orari' && vistaOrari && !vistaOrari.hidden) renderLive();
-    else {
-      const vistaLinea = $('vista-linea');
-      if (vistaAttiva === 'linea' && vistaLinea && !vistaLinea.hidden) renderLinea();
-    }
   }
 
   function arriviDati() {
@@ -13901,17 +13816,16 @@ import LineeTesto from './linee-testo.js';
       pedanaAttiva: !!orariGiorno.pedana,
       linea: orariGiorno.linea || ''
     };
-    const specialiArrivi = lineeSpeciali(fermata);
     if (!uniti.length && (live.caricamento || live.stato === 'idle')) {
       return { tipo: 'loading', filtro };
     }
     if (!uniti.length) {
       if (orariGiorno.pedana) return { tipo: 'vuotoPedana', filtro };
       const fine = orariGiorno.linea ? null : fineServizioDati(fermata);
-      if (!filtro.chips && !filtro.mostraPedana && !filtro.linea && !fine && !specialiArrivi.length) {
+      if (!filtro.chips && !filtro.mostraPedana && !filtro.linea && !fine) {
         return { tipo: 'nulla', filtro };
       }
-      return { tipo: 'vuoto', filtro, fineServizio: fine, lineeSpeciali: specialiArrivi };
+      return { tipo: 'vuoto', filtro, fineServizio: fine };
     }
     const oggi = giornoMappa() === oggiISO();
     const dataVista = dataDaGiorno(giornoMappa()) || new Date();
@@ -13944,7 +13858,6 @@ import LineeTesto from './linee-testo.js';
     };
     // Un solo elenco: la prima riga è già il prossimo bus, senza una card
     // che ripete gli stessi dati.
-    const etaUltimo = etaDato(live.ts);
     const righe = uniti.map((arrivo, indiceRiga) => {
       // Relativo solo per le corse vicine e solo se si guarda oggi: «tra 50
       // min» riferito a un altro giorno non vuol dire niente.
@@ -13983,10 +13896,6 @@ import LineeTesto from './linee-testo.js';
           : 'tra ' + finestra[0] + ' e ' + finestra[1] +
             (finestra[1] === 1 ? ' minuto' : ' minuti'))
         : quandoBase) + (nonVisto ? ', non ancora visto' : '');
-      const nota = nonVisto ? 'Previsto · non ancora visto'
-        : (arrivo.tipo === 'live'
-          ? 'In tempo reale' + (etaUltimo ? ' · ' + etaUltimo : '')
-          : 'Previsto');
       const pedana = arrivo.pedana === true;
       const infoBase = perBase.get(base);
       const direzioni = infoBase && infoBase.direzioni ? infoBase.direzioni : [];
@@ -14013,7 +13922,6 @@ import LineeTesto from './linee-testo.js';
         source: arrivo.source,
         metaTitle: arrivo.destinazione || '',
         destinazioneMostrata: meta,
-        nota,
         ariaLabel: 'Linea ' + arrivo.linea + ', ' + quando +
           ', ' + (arrivo.tipo === 'live' ? 'tempo reale' : 'orario previsto') +
           (meta ? ', direzione ' + meta : '') +
@@ -14025,7 +13933,7 @@ import LineeTesto from './linee-testo.js';
           : null
       };
     });
-    return { tipo: 'lista', filtro, righe, lineeSpeciali: specialiArrivi };
+    return { tipo: 'lista', filtro, righe };
   }
 
   /* ------------------------------------------------------------------ *
@@ -14278,47 +14186,16 @@ import LineeTesto from './linee-testo.js';
     };
     let dati = null;
     if (fermata) {
-      const etaUltimo = etaDato(live.ts);
-      const offlineOra = typeof navigator.onLine === 'boolean' && !navigator.onLine;
-      const passatiDati = giorniDa(aggiornato);
-      const datiVecchi = passatiDati != null && passatiDati > GIORNI_DATI_VECCHI;
-      const statoNota = (offlineOra ? ' · Offline' : '') + (datiVecchi ? ' · dati non aggiornati' : '');
-      const fonte = {
-        etaUltimo,
-        dataDati: aggiornato ? dataEstesa(aggiornato) : '',
-        statoNota,
-        attenzione: !!(offlineOra || datiVecchi || live.stato === 'errore')
-      };
-      const soloProgrammati = live.stato === 'senza-linee' || live.stato === 'non-gestita';
-      let boxGiorno = null;
       let avvisoAttivo = null;
-      let offline = null;
-      if (!soloProgrammati) {
-        if (!mappaAdesso()) {
-          boxGiorno = 'Orari programmati per ' +
-            (giornoMappa() === oggiISO() ? 'oggi' : dataEstesa(giornoMappa())) +
-            ' alle ' + oraMappa() + '.';
-        }
-        if (live.avvisa) {
-          const vicino = live.items.filter((a) => a.linea === live.avvisa.linea && a.ora === live.avvisa.ora)[0];
-          const quanti = vicino ? minutiA(vicino.ora) : null;
-          avvisoAttivo = quanti != null && quanti <= 2
-            ? 'Bus ' + live.avvisa.linea + ' a ' + Math.max(0, quanti) + ' min'
-            : 'Avviso: ' + live.avvisa.linea + ' alle ' + live.avvisa.ora;
-        }
-        if (live.stato === 'errore') {
-          offline = live.ts && live.items.length
-            ? 'HelloBus non risponde: mostro l\'ultimo dato salvato alle ' +
-              hhmmDaSecondi(secondiDelGiorno(new Date(live.ts))) + '.'
-            : 'HelloBus non risponde: mostro solo gli orari programmati.';
-        }
+      if (live.avvisa) {
+        const vicino = live.items.filter((a) => a.linea === live.avvisa.linea && a.ora === live.avvisa.ora)[0];
+        const quanti = vicino ? minutiA(vicino.ora) : null;
+        avvisoAttivo = quanti != null && quanti <= 2
+          ? 'Bus ' + live.avvisa.linea + ' a ' + Math.max(0, quanti) + ' min'
+          : 'Avviso: ' + live.avvisa.linea + ' alle ' + live.avvisa.ora;
       }
       dati = {
-        soloProgrammati,
-        fonte,
-        boxGiorno,
         avvisoAttivo,
-        offline,
         arrivi: arriviDati(),
         accessibilita: accessibilitaFermataDati(fermata),
         linee: lineeFermataDati(fermata)
@@ -15270,7 +15147,6 @@ import LineeTesto from './linee-testo.js';
         coloreTimeline: coloreLineaVista ? coloreLineaVista[0] : 'var(--rosso-testo)'
       }
     });
-    aggiornaStatoDatiLinea();
     if (peopleMover) {
       const nodoMex = $('mex-live');
       if (nodoMex) {

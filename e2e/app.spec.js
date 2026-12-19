@@ -1383,9 +1383,9 @@ test('la home contestuale mostra i recenti e le fermate vicine, senza prezzi', a
   await tabVicine.click();
   await expect(tabVicine).toHaveAttribute('aria-selected', 'true');
   await expect(sheet.getByRole('button', { name: 'Attiva il GPS' })).toBeVisible();
-  // Senza GPS le fermate vicine non spariscono: si usa il centro della mappa
-  // e la sezione lo dichiara.
-  await expect(sheet.locator('.home-vicine-nota')).toContainText('centro della mappa');
+  // Senza GPS le fermate vicine non spariscono: si usa il centro della mappa,
+  // senza note tecniche in cima all'elenco.
+  await expect(sheet.locator('.home-vicine-nota')).toHaveCount(0);
   await expect(sheet.locator('#home-pannello [data-azione="home-fermata"]')).toHaveCount(3);
   // «Vedi tutte» espande la scheda e «Riduci» la riporta al quarto.
   const altezzaQuarto = await sheet.evaluate((el) => el.getBoundingClientRect().height);
@@ -2180,18 +2180,15 @@ test('avvisi e deviazioni compaiono nel percorso scelto con motivo e alternativa
   await expect(page.locator('.dettaglio .tratta-avviso-alt').first()).toBeVisible();
 });
 
-test('lo stato dei dati mostra età e Riprova in home, percorso e fermata', async ({ page }) => {
+test('niente età dei dati né Riprova: in home resta solo la pillola offline', async ({ page }) => {
   await senzaRete(page);
   await datiVecchi(page);
   await page.goto('/');
   await chiudiOnboarding(page);
-  const statoHome = page.locator('.contesto-ricerca .stato-dati-home');
-  await expect(statoHome).toContainText('Dati al');
-  await expect(statoHome).toContainText('dati non aggiornati');
-  const riprovaHome = statoHome.getByRole('button', { name: 'Riprova' });
-  await expect(riprovaHome).toBeVisible();
-  await riprovaHome.click();
-  await expect(page.locator('#riga-stato')).toContainText(/riprovato|offline/i);
+  const pannello = page.locator('#home-pannello');
+  await expect(pannello).not.toContainText('Dati al');
+  await expect(pannello).not.toContainText('Riprova');
+  await expect(page.locator('.contesto-ricerca .stato-dati-home')).toHaveCount(0);
 
   // La pillola offline resta «Offline» ma è anche un tasto Riprova.
   await page.context().setOffline(true);
@@ -2199,20 +2196,17 @@ test('lo stato dei dati mostra età e Riprova in home, percorso e fermata', asyn
   const pillola = page.locator('#pill-offline');
   await expect(pillola).toHaveText('Offline');
   await expect(pillola).toHaveAttribute('role', 'button');
-  await expect(statoHome).toContainText('Offline');
-  await expect(statoHome).toContainText('dati non aggiornati');
   await pillola.click();
   await expect(page.locator('#riga-stato')).toContainText(/offline/i);
   await page.context().setOffline(false);
   await page.evaluate(() => window.dispatchEvent(new Event('online')));
-  await expect(statoHome).not.toContainText('Offline');
 
-  // Fermata: età dell'ultimo dato e Riprova accanto ai passaggi.
+  // Fermata: nessuna legenda, età o data dei dati accanto ai passaggi.
   await page.goto('/?fermata=10002');
   await expect(page.locator('#vista-orari')).toBeVisible({ timeout: 20000 });
-  const fonte = page.locator('.fonte-riga.stato-dati-live');
-  await expect(fonte).toContainText('Ultimo dato:');
-  await expect(fonte).toContainText('Dati del');
-  await expect(fonte).toContainText('dati non aggiornati');
-  await expect(fonte.getByRole('button', { name: 'Riprova' })).toBeVisible();
+  const orari = page.locator('#vista-orari');
+  await expect(orari.locator('.fonte-riga')).toHaveCount(0);
+  await expect(orari).not.toContainText('Ultimo dato');
+  await expect(orari).not.toContainText('Dati del');
+  await expect(orari).not.toContainText('Riprova');
 });
