@@ -1,19 +1,19 @@
-# Scoreboard — sessione T-62
+# Scoreboard — sessione T-63
 
 | Agente | Score | Status | Ultimo delta | Nota |
 |---|---|---|---|---|
-| Boss / Direttore Qualità | 100 | Standard | — | Gate verificati su T-62 |
-| Coordinator | 100 | Standard | — | Brief, assunzioni e NEXT PROMPT tracciati |
+| Boss / Direttore Qualità | 100 | Standard | — | Gate verificati su T-63 |
+| Coordinator | 100 | Standard | — | Brief, priorità e NEXT PROMPT tracciati |
 | Prompt Writer / Dispatcher | 100 | Standard | — | queue.md e next_prompt.md aggiornati |
-| Idea Maker | 100 | Standard | — | Scope MVP; idee rinviate in IDEAS.md |
-| UI Designer | 100 | Standard | — | Nessun nuovo componente o testo |
-| Architect | 100 | Standard | — | Flusso Worker + modulo + fallback documentato |
-| Coder | 110 | Affidabile | +10 | Consegna pulita al primo colpo, zero rimbalzi |
+| Idea Maker | 100 | Standard | — | 15 rilievi QA ordinati per valore |
+| UI Designer | 100 | Standard | — | Token, layout testo grande, target e gerarchia |
+| Architect | 100 | Standard | — | Inert/focus, Escape portali, contrasto dinamico |
+| Coder | 100 | Standard | — | Fix applicati; due giri di test mirati e correzioni |
 | Code Reviewer | 100 | Standard | — | Diff rivisto: nessun blocco |
-| Tester | 105 | Standard | +5 | 531/531 unitari e 2/2 e2e al primo run |
-| Security & Privacy | 100 | Standard | — | Validazione codice stazione, nessun dato personale |
-| Performance Optimizer | 100 | Standard | — | Payload ridotto, budget rispettato |
-| Docs Writer | 100 | Standard | — | CHANGELOG e documenti .team aggiornati |
-| DevOps / Deployer | 100 | Standard | — | Fermo: deploy in attesa di autorizzazione CEO |
+| Tester | 100 | Standard | — | 532/532 unitari e 222/222 e2e dopo i fix |
+| Security & Privacy | 100 | Standard | — | Nessun nuovo flusso dati o endpoint |
+| Performance Optimizer | 100 | Standard | — | Budget bundle rispettato |
+| Docs Writer | 100 | Standard | — | Documenti .team e CHANGELOG aggiornati |
+| DevOps / Deployer | 100 | Standard | — | Fermo: deploy D-01 in attesa del CEO |
 
 Nessun malus nella sessione.

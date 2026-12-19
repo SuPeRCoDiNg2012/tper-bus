@@ -1,6 +1,12 @@
 # STATUS
 
 ## Fatto
+- Miglioramenti UI/UX dai 15 rilievi QA (19/12/2026, cache v525 → v526):
+  - Onboarding leggibile e senza overflow (QA-01/02); testo molto grande senza overflow né sovrapposizioni su home, arrivi, chips e righe linea (QA-04).
+  - Focus trap e sfondo `inert` per i dialoghi modali con focus riportato, drawer chiuso `inert`, Escape dei pannelli flottanti anche dai portali (QA-05/06); badge linea e testi secondari con contrasto ≥4.5:1, canvas mappa con `aria-label` localizzato (QA-07/15).
+  - Preferiti del drawer a due livelli, target touch 24/32/44 px, toast con `pointer-events: none` (QA-03/08/11); controlli mappa sotto il banner e nascosti a scheda piena (QA-09/10).
+  - Admin: barre di salvataggio in flusso, Salva disabilitato senza modifiche, «1 linea senza corse» (QA-12/13/14).
+  - Verifica: `npm test` 532/532; suite e2e completa 222/222 in 9,5 min (desktop 109, telefono 109, PWA 4); `npm run build:ui` ok con budget (11 bundle); `qa-report/` non modificato. Deploy Worker D-01 resta in attesa del CEO.
 - Flusso fermata→orari (15/12/2026, cache v493):
   - Aprire gli orari di una fermata la salva nei recenti della home (senza toccare la partenza).
   - Mini-card mappa: «Orari» è il pulsante primario e i prossimi passaggi sono pulsanti per linea che aprono gli orari già filtrati su quella linea.

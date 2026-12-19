@@ -1130,6 +1130,10 @@ test('le pagine legali seguono la lingua scelta', async ({ page }) => {
     await expect(page.locator('.en')).toBeVisible();
     // L'italiano non deve restare visibile accanto all'inglese.
     await expect(page.locator('.it')).toBeHidden();
+    // I link del piede sono bersagli da almeno 24 px di altezza.
+    const altezze = await page.locator('footer a').evaluateAll((link) => link.map((el) => el.getBoundingClientRect().height));
+    expect(altezze.length).toBeGreaterThan(0);
+    expect(altezze.every((altezza) => altezza >= 24)).toBe(true);
   }
 
   // L'interruttore sulla pagina stessa riporta all'italiano.
@@ -1222,6 +1226,13 @@ test('cambiare modalità nella finestra data e ora aggiorna linguetta ed etichet
   await page.locator('#btn-quando').click();
   const modale = page.locator('#quando-modale');
   await expect(modale).toBeVisible();
+  // Il Tab resta nella finestra data e ora, e la pagina sotto è inerte.
+  await expect(page.locator('#barra')).toHaveJSProperty('inert', true);
+  for (let i = 0; i < 12; i += 1) {
+    await page.keyboard.press('Tab');
+    expect(await page.evaluate(() =>
+      document.getElementById('quando-modale').contains(document.activeElement))).toBe(true);
+  }
 
   await page.locator('[data-qm-modo="arrivo"]').click();
   await expect(page.locator('[data-qm-modo="arrivo"]')).toHaveAttribute('aria-selected', 'true');
@@ -1241,6 +1252,13 @@ test('cambiare modalità nella finestra data e ora aggiorna linguetta ed etichet
   await page.locator('#qm-imposta').click();
   await expect(modale).toBeHidden();
   await expect(page.locator('#btn-quando')).toContainText('Partenza');
+
+  // Alla chiusura con Escape il focus torna al pulsante che ha aperto la finestra.
+  await page.locator('#btn-quando').click();
+  await expect(modale).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(modale).toBeHidden();
+  await expect(page.locator('#btn-quando')).toBeFocused();
 });
 
 test('a 320 px la finestra data e ora resta nello schermo e lascia in vista il campo ora', async ({ page }) => {

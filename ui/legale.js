@@ -10152,7 +10152,7 @@ function E({ lingua: e, pagina: t }) {
 		termini: n ? "Last updated: 26 November 2026" : "Ultimo aggiornamento: 26 novembre 2026",
 		cookie: n ? "Last updated: 10 December 2026" : "Ultimo aggiornamento: 10 dicembre 2026",
 		"note-legali": n ? "Last updated: 26 November 2026" : "Ultimo aggiornamento: 26 novembre 2026"
-	}, a = "font-medium text-muted-foreground no-underline hover:text-foreground hover:underline";
+	}, a = "inline-flex min-h-8 items-center font-medium text-muted-foreground no-underline hover:text-foreground hover:underline";
 	return /* @__PURE__ */ (0, b.jsxs)("footer", {
 		className: "mt-8 flex flex-wrap gap-x-4 gap-y-2.5 border-t pt-4 text-[13px] text-muted-foreground",
 		children: [

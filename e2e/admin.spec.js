@@ -157,9 +157,11 @@ test('salva i servizi speciali modificati', async ({ page }) => {
   await page.getByRole('tab', { name: 'Servizi speciali' }).click();
   const riga = page.locator('#servizi-lista .servizio').first();
   await expect(riga).toBeVisible();
+  await expect(page.locator('#servizi-salva')).toBeDisabled();
   await riga.locator('summary').first().click();
   await riga.locator('[data-campo="name"]').fill('PROVA CAMBIATA');
   await riga.locator('[data-campo="enabled"]').check();
+  await expect(page.locator('#servizi-salva')).toBeEnabled();
   await page.locator('#servizi-salva').click();
   await expect(page.locator('#servizi-esito')).toContainText('Salvato');
   expect(chiamate.salvataggi.length).toBe(1);
@@ -218,7 +220,7 @@ test('il centro di controllo mostra priorità, anteprime e filtri', async ({ pag
   await fintaWorker(page);
   await entra(page);
   await expect(page.locator('#stato-generale')).toHaveText('Attenzione');
-  await expect(page.locator('#da-controllare')).toContainText('linee senza corse');
+  await expect(page.locator('#da-controllare')).toContainText('1 linea senza corse');
   await expect(page.locator('#stato-nuovi30')).toHaveText('3');
 
   await page.getByRole('tab', { name: 'Notifica a tutti' }).click();
@@ -229,7 +231,11 @@ test('il centro di controllo mostra priorità, anteprime e filtri', async ({ pag
   await expect(page.locator('#notifica-titolo-conteggio')).toHaveText('15/120');
 
   await page.getByRole('tab', { name: 'Configurazione' }).click();
+  // Senza modifiche Salva è disattivato e la barra azioni non è sticky.
+  await expect(page.locator('#config-salva')).toBeDisabled();
+  expect(await page.locator('#scheda-config .barra-salva').evaluate((el) => getComputedStyle(el).position)).not.toBe('sticky');
   await page.locator('#config-banner-attivo').check();
+  await expect(page.locator('#config-salva')).toBeEnabled();
   await page.locator('#config-banner-testo').fill('Messaggio di prova');
   await expect(page.locator('#config-anteprima-testo')).toHaveText('Messaggio di prova');
   await expect(page.locator('#config-modifiche')).toHaveText('Modifiche non salvate');
@@ -239,6 +245,7 @@ test('il centro di controllo mostra priorità, anteprime e filtri', async ({ pag
   await expect(page.locator('#config-modifiche')).toHaveText('Nessuna modifica');
 
   await page.getByRole('tab', { name: 'Servizi speciali' }).click();
+  await expect(page.locator('#servizi-salva')).toBeDisabled();
   await expect(page.locator('#servizi-conteggio')).toContainText('1 servizi');
   await page.locator('#servizi-cerca').fill('zzz');
   await expect(page.locator('#servizi-lista .servizio').first()).toBeHidden();

@@ -459,7 +459,7 @@ export default function AdminApp() {
               MB
             </a>
             <div className="min-w-0">
-              <a className="marchio-app block text-xs font-semibold text-muted-foreground no-underline hover:text-foreground" href="./">
+              <a className="marchio-app inline-flex min-h-6 items-center text-xs font-semibold text-muted-foreground no-underline hover:text-foreground" href="./">
                 Muovi Bologna
               </a>
               <h1 className="mt-0.5 text-[19px] font-semibold leading-tight tracking-tight">Centro di controllo</h1>
@@ -570,7 +570,7 @@ export default function AdminApp() {
                   </TabsList>
                   <div className="laterale-piede mt-4 hidden border-t pt-3 md:block">
                     <span className="block text-[11px] text-muted-foreground">Accesso rapido</span>
-                    <a href="./" target="_blank" rel="noopener" className="text-[12.5px] font-medium text-rosso">
+                    <a href="./" target="_blank" rel="noopener" className="inline-flex min-h-8 items-center text-[12.5px] font-medium text-rosso">
                       Apri l'app ↗
                     </a>
                   </div>

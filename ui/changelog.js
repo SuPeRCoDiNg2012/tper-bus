@@ -10120,7 +10120,7 @@ function re({ href: e, onClick: t, children: n }) {
 		})
 	});
 }
-var C = "font-medium text-muted-foreground no-underline hover:text-foreground hover:underline";
+var C = "inline-flex min-h-8 items-center font-medium text-muted-foreground no-underline hover:text-foreground hover:underline";
 function ie({ en: e }) {
 	return /* @__PURE__ */ (0, x.jsxs)("footer", {
 		className: `${e ? "en" : "it"} mt-8 flex flex-wrap gap-x-4 gap-y-2.5 border-t pt-4 text-[13px] text-muted-foreground`,

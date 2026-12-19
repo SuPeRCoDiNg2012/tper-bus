@@ -2346,6 +2346,10 @@ import LineeTesto from './linee-testo.js';
       dragRotate: false,
       pitchWithRotate: false
     });
+    // MapLibre crea il canvas con il nome inglese «Map»: lo localizziamo per
+    // chi usa uno screen reader e arriva sulla mappa con il Tab.
+    const telaMappa = elemento.querySelector('canvas.maplibregl-canvas');
+    if (telaMappa) telaMappa.setAttribute('aria-label', testoUI('Mappa delle fermate', 'Stops map'));
     let mappaPronta = false;
     // Un errore di una tessera mentre lo stile sta ancora arrivando non
     // significa che la mappa non si disegnerà: aspettiamo il load o un timeout.
@@ -4408,24 +4412,27 @@ import LineeTesto from './linee-testo.js';
     const focus = avvisoVisivoStato.focus;
     avvisoVisivoStato.corrente = null;
     avvisoVisivoStato.tag = null;
-    if (focus && typeof focus.focus === 'function') {
-      try { focus.focus(); } catch (errore) { /* il nodo può essere sparito */ }
-    }
+    avvisoVisivoStato.focus = null;
     const prossimo = avvisoVisivoStato.coda.shift();
     if (prossimo) setTimeout(() => mostraAvvisoVisivo(prossimo), 150);
+    else riportaFocus(elementoFocusabile(focus) ? focus : $('btn-menu'));
   }
 
   function chiudiAvvisoVisivo(tutto) {
     chiudiNotificaAvviso(avvisoVisivoStato.tag);
     aggiornaShell({ avvisoVisivo: null });
+    const focus = avvisoVisivoStato.focus;
     avvisoVisivoStato.corrente = null;
     avvisoVisivoStato.tag = null;
+    avvisoVisivoStato.focus = null;
     if (tutto) {
       avvisoVisivoStato.coda = [];
+      riportaFocus(elementoFocusabile(focus) ? focus : $('btn-menu'));
       return;
     }
     const prossimo = avvisoVisivoStato.coda.shift();
     if (prossimo) setTimeout(() => mostraAvvisoVisivo(prossimo), 150);
+    else riportaFocus(elementoFocusabile(focus) ? focus : $('btn-menu'));
   }
 
   function annunciaNavigazione(passo, allaSalita, arrivato) {
@@ -6429,6 +6436,7 @@ import LineeTesto from './linee-testo.js';
   }
 
   let qmModo = 'partenza';
+  let quandoFocusPrecedente = null;
 
   function aggiornaQmTabs() {
     aggiornaShell({ quando: { modo: qmModo } });
@@ -6436,6 +6444,10 @@ import LineeTesto from './linee-testo.js';
 
   function apriSelettoreQuando() {
     if (!$('quando-modale') || !$('quando-velo') || !sel.partenza || !sel.destinazione) return;
+    if ($('quando-modale').hidden) {
+      const attivo = document.activeElement;
+      quandoFocusPrecedente = attivo && attivo !== document.body ? attivo : null;
+    }
     qmModo = routing.modo === 'arrivo' ? 'arrivo' : 'partenza';
     const data = $('qm-data');
     const ora = $('qm-ora');
@@ -6450,6 +6462,9 @@ import LineeTesto from './linee-testo.js';
 
   function chiudiSelettoreQuando() {
     aggiornaShell({ quando: { aperta: false } });
+    const focus = quandoFocusPrecedente;
+    quandoFocusPrecedente = null;
+    riportaFocus(elementoFocusabile(focus) ? focus : $('btn-quando') || $('barra-percorso'));
   }
 
   function applicaSelettoreQuando() {
@@ -8140,23 +8155,50 @@ import LineeTesto from './linee-testo.js';
   // delle impostazioni, così tastiera, screen reader e chiusura si comportano
   // come il resto dell'app senza altri stili da tenere allineati.
   // Focus trap per i dialoghi modali: il Tab non esce nella pagina sotto.
+  function dialogoVisibile(el) {
+    return !!el && !el.hidden && el.getClientRects().length > 0;
+  }
+
+  function elementoFocusabile(el) {
+    return !!el && el.isConnected && !el.closest('[inert]') && !el.closest('[hidden]') &&
+      el.getClientRects().length > 0 && typeof el.focus === 'function';
+  }
+
+  // Ripristina il focus all'elemento che ha aperto il dialogo. Riprova al
+  // prossimo giro: React toglie inert con un effetto dopo il cambio di stato.
+  function riportaFocus(el) {
+    if (!el || typeof el.focus !== 'function') return;
+    const prova = () => {
+      if (!elementoFocusabile(el)) return;
+      try { el.focus(); } catch (errore) { /* niente */ }
+    };
+    prova();
+    setTimeout(prova, 0);
+  }
+
   function dialogoModaleAperto() {
+    const avviso = $('avviso-visivo');
+    if (dialogoVisibile(avviso)) return avviso;
     const schermo = $('onboarding');
-    if (schermo && !schermo.hidden) return schermo;
+    if (dialogoVisibile(schermo)) return schermo;
+    const quando = $('quando-modale');
+    if (dialogoVisibile(quando)) return quando;
+    const admin = $('admin');
+    if (dialogoVisibile(admin)) return admin.querySelector('.admin-foglio') || admin;
     const pannelli = Array.from(document.querySelectorAll('.impostazioni'))
-      .filter((el) => !el.hidden && el.offsetParent !== null);
+      .filter((el) => dialogoVisibile(el));
     if (pannelli.length) return pannelli[pannelli.length - 1];
     const drawer = $('drawer');
     if (drawer && menuAperto) return drawer;
     const proposta = $('proposta-push');
-    if (proposta && !proposta.hidden) return proposta;
+    if (dialogoVisibile(proposta)) return proposta;
     return null;
   }
 
   function intrappolaFocus(evento, contenitore) {
     const elementi = Array.prototype.filter.call(
       contenitore.querySelectorAll('a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'),
-      (el) => !el.hidden && el.getClientRects().length > 0
+      (el) => !el.hidden && !el.closest('[hidden]') && !el.closest('[inert]') && el.getClientRects().length > 0
     );
     if (!elementi.length) return;
     const primo = elementi[0];
@@ -8174,9 +8216,15 @@ import LineeTesto from './linee-testo.js';
     }
   }
 
+  let pannelloFocusPrecedente = null;
+
   function apriPannello(id, titolo) {
     // Le voci che aprono un pannello stanno nel menu o nelle impostazioni:
     // chiudi quello che c'è sotto, o il pannello resta coperto.
+    const attivo = document.activeElement;
+    if (attivo && attivo !== document.body && typeof attivo.focus === 'function') {
+      pannelloFocusPrecedente = { id: id, el: attivo };
+    }
     chiudiMenu();
     if ($('impostazioni') && !$('impostazioni').hidden) chiudiImpostazioni();
     // La scheda del pannello vive nello stato React (PannelliFlottanti in
@@ -15081,7 +15129,7 @@ import LineeTesto from './linee-testo.js';
       : '';
     const coloreLineaVista = coloreLinea(linea.nome);
     const stileLineaVista = coloreLineaVista
-      ? { background: coloreLineaVista[0], color: coloreLineaVista[1] || '#fff' }
+      ? { background: coloreLineaVista[0], color: Utilita.testoSuColore(coloreLineaVista[0], coloreLineaVista[1] || '#FFFFFF') }
       : null;
     const contesto = lineaContesto();
     const capolineaBase = nomeFermataBreve(nomeFermata(lineaVista.capolinea), (fermataPerId(lineaVista.capolinea) || {}).tipo);
@@ -16180,7 +16228,12 @@ import LineeTesto from './linee-testo.js';
       window.Interfaccia.registra('chiudi-impostazioni', chiudiImpostazioni);
       window.Interfaccia.registra('torna-indietro', tornaIndietro);
       window.Interfaccia.registra('chiudi-pannello', (id) => {
-        if (id) window.Interfaccia.pannello(id, null, false);
+        if (!id) return;
+        const focus = pannelloFocusPrecedente && pannelloFocusPrecedente.id === id
+          ? pannelloFocusPrecedente.el : null;
+        if (pannelloFocusPrecedente && pannelloFocusPrecedente.id === id) pannelloFocusPrecedente = null;
+        window.Interfaccia.pannello(id, null, false);
+        riportaFocus(elementoFocusabile(focus) ? focus : $('btn-menu'));
       });
       window.Interfaccia.registra('interruzione-alternativa', (dettaglio) => {
         if (!dettaglio) return;

@@ -34,8 +34,6 @@ test('traduce Impostazioni, pannelli e testi dinamici', () => {
   assert.equal(Lingua.traduci('Tempo reale'), 'Real time');
   assert.equal(Lingua.traduci('Dati'), 'Data');
   assert.equal(Lingua.traduci('Data'), 'Date');
-  assert.equal(Lingua.traduci('Dati locali'), 'Local data');
-  assert.equal(Lingua.traduci('Dati al 27/11/2026 · dati non aggiornati'), 'Data as of 27/11/2026 · data out of date');
   assert.equal(Lingua.traduci('Fermate aggiornate al 5 nov 2026. Prezzi indicativi: verifica su tper.it.'),
     'Stops updated on 5 Nov 2026. Fares are indicative: check tper.it.');
   assert.equal(Lingua.traduci('Aggiornate al 10 dic 2026'), 'Updated on 10 Dec 2026');
@@ -57,16 +55,11 @@ test('traduce i testi dinamici di fermata, linea e percorso', () => {
     'Option 1: from 09:05 to 09:26, 22 minutes, line 25, then line 27, 1 change, recommended');
   assert.equal(Lingua.traduci('Linea A, tra 1 minuto, orario previsto, direzione Poliambulatorio Rizzoli'),
     'Line A, in 1 minute, scheduled, towards Poliambulatorio Rizzoli');
-  assert.equal(Lingua.traduci('Ultimo dato: 3 min fa.'), 'Last update: 3 min ago.');
   assert.equal(Lingua.traduci('Orario previsto: 09:05 da Piazza Maggiore'), 'Scheduled: 09:05 from Piazza Maggiore');
   assert.equal(Lingua.traduci('Nessun altro bus oggi. Prima corsa domani alle 05:10 · linea 20.'),
     'No more buses today. First bus tomorrow at 05:10 · line 20.');
   assert.equal(Lingua.traduci('Servizio attivo oggi · ultima corsa 20:00'), 'Service running today · last bus 20:00');
-  assert.equal(Lingua.traduci('Storico ancora breve: orari da tabella'), 'History still short: timetable times');
   assert.equal(Lingua.traduci('1 corsa su 6 con dati in tempo reale'), '1 of 6 buses with live data');
-  assert.equal(Lingua.traduci('linea affidabile 80%'), 'reliable line 80%');
-  assert.equal(Lingua.traduci('linea qualche ritardo 60%'), 'some delays on line 60%');
-  assert.equal(Lingua.traduci('linea ritardi frequenti 40%'), 'frequent delays on line 40%');
   assert.equal(Lingua.traduci('Fermate: salita Accessibile · discesa Non accessibile'),
     'Stops: boarding Accessible · alighting Not accessible');
   assert.equal(Lingua.traduci('Fonte salita: Comune · discesa: TPER'), 'Source boarding: Comune · discesa: TPER');

@@ -1,21 +1,18 @@
-# Architettura — T-62 (ViaggiaTreno per stazione)
+# Architettura — T-63 (miglioramenti UI/UX dai rilievi QA)
 
-## Flusso
-1. `app.js` importa `treni-stazione.js`. Su `?fermata=TRNxxx` (solo oggi) `caricaLive()` chiama `caricaTreniStazione(fermata)`.
-2. `treni-stazione.js` carica `data/treni-rt.json` (mappa fermata → RF), ricava il codice ViaggiaTreno `S` + RF e chiama `GET https://muovi-bologna-push.zeno-astolfi12.workers.dev/treni-stazione?stazione=Sxxxxx` (cache client 45 s, riuso offline 10 min).
-3. `push/worker.js` valida `^S\d{5}$`, chiama `http://www.viaggiatreno.it/infomobilita/resteasy/viaggiatreno/partenze/{codice}/{data Java}` con User-Agent browser, timeout 8 s, cache per isolate 30 s e restituisce solo `{ categoria, destinazione, orario, ritardo, cancellato }`.
-4. `arriviUniti(fermata)` in `app.js`: se ci sono dati VT, `TreniStazione.unisci()` toglie i programmati REG/RV dentro la finestra del tabellone (~2 h), tiene MEX/bus e le corse fuori finestra; `VistaPercorso.arriviUniti()` fa la deduplica abituale; `TreniStazione.combina()` aggiunge le righe VT live ordinate per attesa.
-5. Senza Worker/rete/rotta: `dati()` è null e resta il solo GTFS, senza messaggi d'errore.
+## Dialoghi, focus e inert
+- `app.js`: `dialogoVisibile(el)` usa `!hidden && getClientRects().length > 0`; `dialogoModaleAperto()` copre avviso visivo, onboarding, data/ora, admin, `.impostazioni` (drawer incluso quando aperto) e proposta push; `intrappolaFocus` esclude `[hidden]` e `[inert]`.
+- `app.js`: `riportaFocus(el)` riprova con `setTimeout(…, 0)` dopo la rimozione di `inert`; `pannelloFocusPrecedente` e `quandoFocusPrecedente` memorizzano chi ha aperto il dialogo; `chiudi-pannello`, chiusura data/ora e avviso visivo riportano il focus (fallback `#btn-menu`).
+- `Shell.jsx`: un effetto rende `inert` i figli diretti di `body` tranne il dialogo attivo, i veli e `#drawer`; il drawer chiuso è `inert` via prop React.
+- `viste.jsx` (`PannelliFlottanti`): il contenuto dei pannelli vive in portali fratelli della sezione, quindi Escape è ascoltato sul documento finché un pannello è visibile; il listener React della sezione resta per il pulsante Chiudi.
 
-## Regole di unione
-- Corse VT `provvedimento === 1` (cancellate): escluse dalle righe ma contano nella finestra.
-- Ritardo > 0: l'orario mostrato è quello effettivo (programmato + ritardo); ritardo <= 0 o assente: orario programmato.
-- Destinazioni VT in maiuscolo formattate in Title Case (`MILANO CENTRALE` → `Milano Centrale`), parole minori italiane in minuscolo.
-- Categorie VT (`REG`, `RV`, `FR`, `EC`, `IC`, …) diventano il badge della riga; più corse della stessa categoria nello stesso minuto restano distinte.
+## CSS e contrasto
+- Token `--muted-foreground`/`--testo-2` = `#68686F` in `src/app/app.css`, `src/tokens.css`, `legale.css`.
+- `utilita.js`: `testoSuColore` sceglie `#000000` se bianco e `#1A1A1A` restano sotto 4.5; usato anche per i badge linea in `app.js`.
+- Regole finali in `src/app/app.css` per testo grande (arrivi a due livelli, `min-height: 78px`, wrap di tab home, chips e righe linea), drawer preferiti a due livelli, target touch, banner vs controlli mappa, strumenti mappa con `pannelloAlto`, `.riga-stato` non intercettabile.
 
-## File
-- `treni-stazione.js` (nuovo modulo ESM, incluso nel bundle `app.min.js` via Vite).
-- `app.js` (import, `caricaTreniStazione`, unione in `arriviUniti`).
-- `push/worker.js` (rotta `/treni-stazione`, normalizzazione, cache).
-- `tests/treni-stazione.test.js`, `e2e/app.spec.js` (mock `treniStazione` + test).
-- `sw.js` (cache v525), `app.min.js` rigenerato.
+## Altro
+- `app.js`: `aria-label` localizzato su `canvas.maplibregl-canvas` dopo `new maplibregl.Map`.
+- Admin: barre di salvataggio in flusso in `Configurazione.jsx` e `Servizi.jsx`; Salva disabilitato senza modifiche; `lib.js` usa `plurale`.
+- `Legale.jsx`/`Changelog.jsx`: link del footer con `inline-flex min-h-8`.
+- Bundle `ui/*` e `app.min.js` rigenerati; `sw.js` cache v526; `qa-report/` non modificato.

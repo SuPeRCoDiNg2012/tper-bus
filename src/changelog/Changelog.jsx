@@ -28,7 +28,7 @@ function Linguaggio({ href, onClick, children }) {
   );
 }
 
-const linkPiede = 'font-medium text-muted-foreground no-underline hover:text-foreground hover:underline';
+const linkPiede = 'inline-flex min-h-8 items-center font-medium text-muted-foreground no-underline hover:text-foreground hover:underline';
 
 function PiedePagina({ en }) {
   return (

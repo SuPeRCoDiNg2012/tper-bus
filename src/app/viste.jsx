@@ -217,9 +217,11 @@ function Preferiti({ voci, modifica, puoAggiungere }) {
             data-slot={voce.slot}
           >
             <Icona nome={voce.icona} dim={20} />
-            <span className="spazio">{voce.etichetta}</span>
-            <span className={'nota' + (voce.scelto ? '' : ' vuoto')}>
-              {voce.scelto ? voce.nomeBreve : 'Imposta'}
+            <span className="menu-pref-testo">
+              <span className="spazio">{voce.etichetta}</span>
+              <span className={'nota' + (voce.scelto ? '' : ' vuoto')}>
+                {voce.scelto ? voce.nomeBreve : 'Imposta'}
+              </span>
             </span>
           </Pulsante>
           {voce.scelto ? (
@@ -477,6 +479,18 @@ function aggiornaPortali() {
  * chiudi) nasce qui; il contenuto resta montato nei portali della stessa radice. */
 function PannelliFlottanti() {
   const stato = useStatoInterfaccia();
+  // Il contenuto dei pannelli vive in portali fratelli della sezione: Escape
+  // va ascoltato sul documento per funzionare anche dai campi e dai controlli interni.
+  React.useEffect(() => {
+    const visibile = [...stato.pannelli].reverse().find((pannello) => pannello.visibile);
+    if (!visibile) return undefined;
+    const suTasto = (evento) => {
+      if (evento.key !== 'Escape' || evento.defaultPrevented) return;
+      eseguiAzione('chiudi-pannello', visibile.id);
+    };
+    document.addEventListener('keydown', suTasto);
+    return () => document.removeEventListener('keydown', suTasto);
+  }, [stato.pannelli]);
   return stato.pannelli.map((pannello) => (
     <section
       key={pannello.id}

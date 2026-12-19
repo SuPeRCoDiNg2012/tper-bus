@@ -245,7 +245,7 @@ export function Configurazione({ config, setConfig, modificata, salvando, esito,
         </div>
       </Card>
 
-      <div className="barra-salva sticky bottom-3 z-10 mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-card px-4 py-3 shadow-md">
+      <div className="barra-salva mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-card px-4 py-3 shadow-md">
         <span
           id="config-stato-modifiche"
           className={cn('text-sm', modificata ? 'modificato font-medium text-att' : 'text-muted-foreground')}
@@ -256,7 +256,7 @@ export function Configurazione({ config, setConfig, modificata, salvando, esito,
           <Button type="button" variant="secondary" id="config-annulla" onClick={onAnnulla}>
             Annulla
           </Button>
-          <Button type="button" id="config-salva" disabled={salvando} onClick={onSalva}>
+          <Button type="button" id="config-salva" disabled={salvando || !modificata} onClick={onSalva}>
             Salva configurazione
           </Button>
         </span>

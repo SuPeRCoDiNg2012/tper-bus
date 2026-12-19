@@ -71,8 +71,6 @@ const shellIniziale = {
     viaggiVisibile: false,
     errori: { visibile: false, conteggio: '' },
     preferitiModifica: false,
-    piede: '',
-    piedeVecchio: false,
     legenda: false,
     aggiornaVoce: false,
     installaVoce: false,
@@ -192,10 +190,6 @@ let stato = Object.freeze({
   shell: unisci(undefined, shellIniziale)
 });
 const ascoltatori = new Set();
-
-export function leggiStatoInterfaccia() {
-  return stato;
-}
 
 export function aggiornaStatoInterfaccia(patch) {
   if (!patch || typeof patch !== 'object') return;

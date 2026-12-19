@@ -44,14 +44,20 @@ const Modulo = (function (globale) {
   /**
    * Testo leggibile sopra un badge colorato: si sceglie fra bianco e nero il
    * colore con il contrasto migliore, così un giallo o un verde chiaro non
-   * restano con testo bianco illeggibile.
+   * restano con testo bianco illeggibile. Se bianco e nero tenue restano
+   * sotto 4.5:1 si prova il nero pieno.
    */
   function testoSuColore(sfondo, preferito) {
     if (contrasto(sfondo, '#FFFFFF') == null) return preferito || '#FFFFFF';
     const bianco = contrasto(sfondo, '#FFFFFF');
-    const nero = contrasto(sfondo, '#1A1A1A');
-    if (bianco >= 4.5 || nero >= 4.5) return bianco >= nero ? '#FFFFFF' : '#1A1A1A';
-    return bianco >= nero ? '#FFFFFF' : '#1A1A1A';
+    const neroTenue = contrasto(sfondo, '#1A1A1A');
+    if (bianco >= 4.5 || neroTenue >= 4.5) return bianco >= neroTenue ? '#FFFFFF' : '#1A1A1A';
+    // Rosso acceso come #ea3330: né il bianco né il nero tenue arrivano a
+    // 4.5:1, mentre il nero pieno sì. Meglio un nero più deciso che un
+    // contrasto insufficiente.
+    const neroPieno = contrasto(sfondo, '#000000');
+    if (neroPieno != null && neroPieno >= 4.5) return '#000000';
+    return bianco >= neroTenue ? '#FFFFFF' : '#1A1A1A';
   }
 
   /**

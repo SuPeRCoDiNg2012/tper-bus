@@ -390,12 +390,12 @@ export function Servizi({
         </div>
       </Card>
 
-      <div className="barra-salva sticky bottom-3 z-10 mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-card px-4 py-3 shadow-md">
+      <div className="barra-salva mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-card px-4 py-3 shadow-md">
         <span id="servizi-modifiche" className={cn('text-sm', modificati ? 'modificato font-medium text-att' : 'text-muted-foreground')}>
           {modificati ? 'Ci sono modifiche da salvare' : 'Nessuna modifica da salvare'}
         </span>
         <span className="barra-salva-azioni flex flex-wrap items-center gap-2">
-          <Button type="button" id="servizi-salva" disabled={salvando} onClick={onSalva}>
+          <Button type="button" id="servizi-salva" disabled={salvando || !modificati} onClick={onSalva}>
             Salva servizi
           </Button>
         </span>

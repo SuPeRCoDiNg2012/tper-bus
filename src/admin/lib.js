@@ -376,7 +376,8 @@ export function problemiQuadro(q) {
     problemi.push({ livello: 'attenzione', titolo: 'Dataset non aggiornato da ' + numero(dati.giorni) + ' giorni', testo: 'Il prossimo aggiornamento dovrebbe arrivare a breve.', azione: 'dati' });
   }
   if (numero(salute.lineeSenzaCorse) > 0) {
-    problemi.push({ livello: 'attenzione', titolo: numero(salute.lineeSenzaCorse) + ' linee senza corse', testo: 'Il report segnala linee presenti senza corse collegate.', azione: 'dati' });
+    const senzaCorse = numero(salute.lineeSenzaCorse);
+    problemi.push({ livello: 'attenzione', titolo: senzaCorse + ' ' + plurale(senzaCorse, 'linea senza corse', 'linee senza corse'), testo: 'Il report segnala linee presenti senza corse collegate.', azione: 'dati' });
   }
   if (numero(salute.lineeGtfsAssenti) > 0) {
     problemi.push({ livello: 'attenzione', titolo: numero(salute.lineeGtfsAssenti) + ' linee GTFS assenti', testo: 'Alcune linee del dataset non hanno una corrispondenza GTFS.', azione: 'dati' });

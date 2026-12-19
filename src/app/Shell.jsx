@@ -80,7 +80,7 @@ function BarraSuperiore({ menuAperto, shell }) {
 function StrumentiMappa({ shell }) {
   const mappa = shell.mappa;
   return (
-    <div className="mappa-strumenti" id="mappa-strumenti" role="group" aria-label="Controlli della mappa" hidden={!mappa.strumenti}>
+    <div className="mappa-strumenti" id="mappa-strumenti" role="group" aria-label="Controlli della mappa" hidden={!mappa.strumenti || shell.bodyClassi.pannelloAlto}>
       <Button variant="ghost" size="icon" className="mappa-btn" id="btn-zoom-piu" aria-label="Ingrandisci la mappa">
         <Icona nome="plus" dim="18" />
       </Button>
@@ -436,7 +436,7 @@ function MenuLaterale({ aperto, shell }) {
   return (
     <>
     <div className="velo" id="drawer-velo" hidden={!aperto} onClick={() => eseguiAzione('chiudi-menu')} />
-    <aside className={'drawer' + (aperto ? ' aperto' : '') + (shell.ingresso.menu ? ' ingresso' : '')} id="drawer" role="dialog" aria-modal="true" aria-label="Menu" aria-hidden={aperto ? 'false' : 'true'}>
+    <aside className={'drawer' + (aperto ? ' aperto' : '') + (shell.ingresso.menu ? ' ingresso' : '')} id="drawer" role="dialog" aria-modal="true" aria-label="Menu" aria-hidden={aperto ? 'false' : 'true'} inert={aperto ? undefined : true}>
       {"\n  "}
       <div className="drawer-testa">
         {"\n    "}
@@ -1493,6 +1493,35 @@ function Shell() {
     if (shell.hSheet == null) return;
     document.documentElement.style.setProperty('--h-sheet', shell.hSheet);
   }, [shell.hSheet]);
+  /* Con un dialogo modale aperto il resto della pagina diventa inerte: il
+     Tab e i clic non arrivano più ai controlli sotto. I veli restano attivi
+     perché servono a chiudere il dialogo con un tocco. */
+  React.useEffect(() => {
+    const figli = Array.from(document.body.children);
+    let attivo = null;
+    if (shell.avvisoVisivo) attivo = document.getElementById('avviso-visivo');
+    else if (shell.onboarding.aperta) attivo = document.getElementById('onboarding');
+    else if (shell.admin) attivo = document.getElementById('admin');
+    else if (shell.quando.aperta) attivo = document.getElementById('quando-modale');
+    else if (stato.pannelli.some((pannello) => pannello.visibile)) {
+      const visibili = stato.pannelli.filter((pannello) => pannello.visibile)
+        .map((pannello) => document.getElementById(pannello.id)).filter(Boolean);
+      attivo = visibili[visibili.length - 1] || null;
+    } else if (stato.impostazioniAperte) attivo = document.getElementById('impostazioni');
+    else if (shell.cerca.aperta) attivo = document.getElementById('cerca');
+    else if (stato.menuAperto) attivo = document.getElementById('drawer');
+    if (!attivo) return undefined;
+    let esente = attivo;
+    while (esente.parentElement && esente.parentElement !== document.body) esente = esente.parentElement;
+    const inertiti = [];
+    figli.forEach((el) => {
+      if (el === esente || el.id === 'drawer') return;
+      if (el.classList.contains('velo')) return;
+      if (el.tagName === 'SCRIPT' || el.tagName === 'STYLE' || el.tagName === 'LINK') return;
+      if (!el.inert) { el.inert = true; inertiti.push(el); }
+    });
+    return () => { inertiti.forEach((el) => { el.inert = false; }); };
+  }, [stato.menuAperto, stato.impostazioniAperte, stato.pannelli, shell.avvisoVisivo, shell.onboarding.aperta, shell.quando.aperta, shell.admin, shell.cerca.aperta]);
   return (
     <>
       <Splash shell={shell} />

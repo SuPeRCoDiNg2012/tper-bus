@@ -80,7 +80,7 @@ function PiedePagina({ lingua, pagina }) {
     cookie: en ? 'Last updated: 10 December 2026' : 'Ultimo aggiornamento: 10 dicembre 2026',
     'note-legali': en ? 'Last updated: 26 November 2026' : 'Ultimo aggiornamento: 26 novembre 2026'
   };
-  const link = 'font-medium text-muted-foreground no-underline hover:text-foreground hover:underline';
+  const link = 'inline-flex min-h-8 items-center font-medium text-muted-foreground no-underline hover:text-foreground hover:underline';
   return (
     <footer className="mt-8 flex flex-wrap gap-x-4 gap-y-2.5 border-t pt-4 text-[13px] text-muted-foreground">
       <a href="./" className={link}>App</a>

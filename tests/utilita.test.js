@@ -1,5 +1,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
 const Utilita = require('../utilita');
 
 test('la segnalazione porta con sé fermata, linea, ora, giorno e dati', () => {
@@ -181,14 +183,27 @@ test('il testo del badge resta leggibile su ogni colore di linea', () => {
   assert.equal(Utilita.testoSuColore('#FFD400'), '#1A1A1A');
   // Blu scuro: il bianco è l'unica scelta sensata.
   assert.equal(Utilita.testoSuColore('#0B3D91'), '#FFFFFF');
+  // Rosso acceso: bianco e nero tenue restano sotto 4.5:1, serve il nero pieno.
+  assert.equal(Utilita.testoSuColore('#ea3330'), '#000000');
+  assert.equal(Utilita.testoSuColore('#ea3330', '#FFFFFF'), '#000000');
   // Colore mancante: si tiene quello del GTFS.
   assert.equal(Utilita.testoSuColore('', '#FFFFFF'), '#FFFFFF');
 });
 
 test('ogni scelta di testo su colore supera 4.5:1', () => {
-  ['#C1121F', '#FFD400', '#7BC96F', '#0B3D91', '#8E44AD', '#E67E22', '#95A5A6'].forEach((colore) => {
+  ['#C1121F', '#FFD400', '#7BC96F', '#0B3D91', '#8E44AD', '#E67E22', '#95A5A6', '#ea3330', '#7170a8', '#ff99cc'].forEach((colore) => {
     const testo = Utilita.testoSuColore(colore);
     assert.ok(Utilita.contrasto(colore, testo) >= 4.5, colore + ' con ' + testo);
+  });
+});
+
+test('tutti i colori ufficiali delle linee hanno testo leggibile', () => {
+  const dati = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'data', 'linee-colori.json'), 'utf8'));
+  const linee = dati.linee || {};
+  Object.keys(linee).forEach((linea) => {
+    const colori = linee[linea];
+    const testo = Utilita.testoSuColore(colori[0], colori[1]);
+    assert.ok(Utilita.contrasto(colori[0], testo) >= 4.5, linea + ': ' + colori[0] + ' con ' + testo);
   });
 });
 

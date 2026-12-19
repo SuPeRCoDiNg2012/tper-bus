@@ -1,13 +1,14 @@
-# Prestazioni — T-62
+# Prestazioni — T-63
 
 ## Bundle (dopo `npm run build:ui`)
-- `app.min.js`: 172.243 B gzip / 195.000 B budget (prima 170.820; +1.423 B per `treni-stazione.js`).
-- `ui/app.js`: 186.677 / 190.000 B gzip (invariato).
-- `ui/app.css`: 30.293 / 32.000 B gzip (invariato).
-- JS di avvio: 359.170 / 365.000 B gzip (prima 357.747).
+- `app.min.js`: 171.875 B gzip / 195.000 B budget.
+- `ui/app.js`: 187.197 / 190.000 B gzip (da 187.077; +120 B per il listener Escape dei pannelli).
+- `ui/app.css`: 30.163 / 32.000 B gzip.
+- `ui/pannelli.js`: 250 / 2.048 B gzip; `ui/pannelli.css`: 7.965 / 10.000 B gzip.
+- JS di avvio: 359.322 / 365.000 B gzip.
+- 11 bundle presenti, budget ok.
 
 ## Rete e CPU
-- Risposta upstream ViaggiaTreno completa: ~15–77 KB per stazione (48 corse a Bologna); il Worker restituisce solo i 5 campi utili (~4 KB).
-- Richiesta solo aprendo una fermata treno mappata e solo per oggi; cache client 45 s (riuso offline 10 min), cache Worker 30 s, una richiesta al minuto per fermata aperta (~60/ora).
-- Timeout upstream 8 s, nessuna richiesta se la fermata non ha codice RF.
-- Nessun nuovo asset da precache: il modulo è dentro `app.min.js`.
+- Nessuna nuova richiesta di rete o asset: solo CSS, stato React e listener tastiera sul documento mentre un pannello è aperto.
+- Cache service worker v525 → v526.
+- Nessun impatto misurabile su avvio o mappa; le regole CSS aggiunte sono in coda e solo per stati testo grande/pannello alto/banner visibile.

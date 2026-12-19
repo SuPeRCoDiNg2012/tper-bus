@@ -139,8 +139,6 @@ const Modulo = (function (globale) {
     'Fermate vicine': 'Nearby stops',
     'Usa la posizione per trovarle': 'Use your location to find them',
     'Attiva il GPS': 'Turn on GPS',
-    "Posizione non attiva: mostro le fermate vicine al centro della mappa.": 'Location is off: showing nearby stops around the map center.',
-    "Posizione non aggiornata: uso l'ultima posizione nota.": 'Location is out of date: using your last known location.',
     "Posizione non disponibile: restano le fermate vicine.": 'Location unavailable: nearby stops are still shown.',
     'Fermate': 'Stops',
     'Nessun risultato.': 'No results.',
@@ -534,13 +532,8 @@ const Modulo = (function (globale) {
     'Imposta come destinazione': 'Set as destination',
     'Indicazioni': 'Directions',
     'Aggiorna gli arrivi': 'Refresh arrivals',
-    'Se BusOne non riconosce la variante, resta la linea base.':
-      'If BusOne does not recognise the variant, the base line remains.',
-    'In tempo reale': 'Live',
-    'Previsto': 'Scheduled',
     'Filtra per linea': 'Filter by line',
     'Tutte': 'All',
-    'Linee senza orari:': 'Lines without times:',
     'Linee:': 'Lines:',
     'Fermate:': 'Stops:',
     'Accessibilità della fermata': 'Stop accessibility',
@@ -568,18 +561,12 @@ const Modulo = (function (globale) {
     'Caricamento arrivi': 'Loading arrivals',
     'Nessuna corsa con pedana confermata. Le altre corse non dicono se la pedana c’è: togli il filtro per vederle.':
       'No buses with a confirmed wheelchair ramp. Other buses do not say whether there is a ramp: turn off the filter to see them.',
-    'Solo orari programmati.': 'Timetable times only.',
     'Nessun altro bus oggi.': 'No more buses today.',
     'Domani non ci sono corse.': 'There are no buses tomorrow.',
     'Scegli una fermata.': 'Choose a stop.',
     'Scegli una fermata': 'Choose a stop',
     'orario non disponibile': 'time unavailable',
-    'Affidabilità': 'Reliability',
-    'Storico ancora breve: orari da tabella': 'History still short: timetable times',
-    'Servono almeno 5 osservazioni per corsa. Lo storico è locale e copre gli ultimi 30 giorni.':
-      'At least 5 observations per bus are needed. History is local and covers the last 30 days.',
     'Mostra fermate precedenti': 'Show earlier stops',
-    "Secondo l'orario previsto": 'According to the timetable',
     'Orario precedente': 'Previous time',
     'Orario successivo': 'Next time',
     'Direzione della linea': 'Line direction',
@@ -646,10 +633,7 @@ const Modulo = (function (globale) {
     'senza pedana': 'without wheelchair ramp',
     'pedana non dichiarata': 'wheelchair ramp not declared',
     'pedana': 'wheelchair ramp',
-    'affidabile': 'reliable',
     'qualche ritardo': 'some delays',
-    'ritardi frequenti': 'frequent delays',
-    'Storico della linea': 'Line history',
     'accessibile': 'accessible',
     'parziale': 'partly accessible',
     'non-accessibile': 'not accessible',
@@ -763,10 +747,7 @@ const Modulo = (function (globale) {
     'Fermata': 'Stop',
     'Prossimi passaggi': 'Next departures',
     'Condividi la fermata': 'Share stop',
-    ': posizione del bus ·': ': bus position ·',
-    ': orario di tabella': ': timetable time',
     'Numero di linea': 'Line number',
-    'Dati locali': 'Local data',
     'Dove vuoi andare?': 'Where do you want to go?',
     'Cerca dove vuoi andare': 'Search where you want to go',
     'delle': 'at',
@@ -832,10 +813,6 @@ const Modulo = (function (globale) {
     'Dati aggiornati': 'Data updated',
     'non aggiornato ora': 'not updated now',
     'Riprova ad aggiornare i dati': 'Try again to update data',
-    'Riprova ad aggiornare gli arrivi': 'Try again to update arrivals',
-    'Riprova ad aggiornare': 'Try again to update',
-    'HelloBus non risponde: mostro solo gli orari programmati.':
-      'HelloBus is not responding: showing timetable times only.',
     '— il percorso salvato resta, ma ritardi e alternative non si aggiornano. Riprovo appena torna la rete.':
       '— the saved route remains, but delays and alternatives do not update. I will try again when the network returns.',
 
@@ -1015,11 +992,6 @@ const Modulo = (function (globale) {
     [/(\d+) min a piedi/g, '$1 min on foot'],
     [/(\d+) min · valido a ogni cambio/g, '$1 min · validate at every change'],
     [/^Altre soluzioni \((\d+)\)$/, 'Other options ($1)'],
-    [/^linea (affidabile|qualche ritardo|ritardi frequenti) (\d+)%$/, function (tutto, stato, pct) {
-      if (stato === 'affidabile') return 'reliable line ' + pct + '%';
-      if (stato === 'qualche ritardo') return 'some delays on line ' + pct + '%';
-      return 'frequent delays on line ' + pct + '%';
-    }],
 
     // Date brevi italiane («14 dic 2026», «25 dicembre · mezzanotte»).
     // Solo le date intere: i titoli delle notizie TPER non si traducono.
@@ -1073,10 +1045,7 @@ const Modulo = (function (globale) {
     [/^Parti alle$/, 'Leave at'],
 
     // Tempo reale, previsioni e arrivi.
-    [/^In tempo reale · ora$/, 'Live · now'],
-    [/\bIn tempo reale\b/g, 'Live'],
     [/\btempo reale\b/g, 'live'],
-    [/^Previsto · non ancora visto$/, 'Scheduled · not seen yet'],
     [/\bnon ancora visto\b/g, 'not seen yet'],
     [/^(\d{2}:\d{2}) da (.+)$/, function (tutto, ora, luogo) { return ora + ' from ' + luogo; }],
     [/^Orario previsto: (.+)$/, function (tutto, q) { return 'Scheduled: ' + traduci(q); }],
@@ -1084,16 +1053,8 @@ const Modulo = (function (globale) {
     [/\bAnche orario previsto:/g, 'Also scheduled:'],
     [/\bOrario previsto:/g, 'Scheduled:'],
     [/\borario previsto\b/g, 'scheduled'],
-    [/\bPrevisto\b/g, 'Scheduled'],
     [/\bprevisto\b/g, 'scheduled'],
     [/\bdirezione ([^,]+)(?=,|$)/g, 'towards $1'],
-    [/^Ultimo dato: ora\.$/, 'Last update: now.'],
-    [/^Ultimo dato: (.+)\.$/, function (tutto, q) {
-      const valore = q === 'nessuno' ? 'none' : traduci(q);
-      return 'Last update: ' + valore + '.';
-    }],
-    [/^Dati del (.+)\.$/, function (tutto, data) { return 'Data from ' + data + '.'; }],
-    [/\bDati del /g, 'Data from '],
     [/^(\d+) min fa$/, '$1 min ago'],
     [/^(\d+) h fa$/, '$1 h ago'],
     [/^(\d+) g fa$/, '$1 d ago'],
@@ -1145,11 +1106,6 @@ const Modulo = (function (globale) {
     [/^· aggiornato (.+)$/, function (tutto, q) { return '· updated ' + traduci(q); }],
     [/ · fonte /g, ' · source '],
     [/ · aggiornato /g, ' · updated '],
-    [/^Dati al (.+) · dati non aggiornati$/, 'Data as of $1 · data out of date'],
-    [/^Dati al (.+)$/, 'Data as of $1'],
-    [/\bDati al /g, 'Data as of '],
-    [/ · oggi\b/g, ' · today'],
-    [/\bdati non aggiornati\b/g, 'data out of date'],
     [/^letto (.+)$/, function (tutto, q) { return 'read ' + traduci(q); }],
     [/\bAvviso grave · /g, 'Severe alert · '],
     [/\bDeviazione · /g, 'Diversion · '],
@@ -1206,13 +1162,6 @@ const Modulo = (function (globale) {
       function (tutto, nome, data, ora, da) {
         return 'Only connection: ' + nome + ', on ' + traduci(data) + ' at ' + ora + ' from ' + da + '.';
       }],
-    [/^Linee senza orari:$/, 'Lines without times:'],
-    [/^Solo orari programmati\.$/, 'Timetable times only.'],
-    [/^Orari programmati per (.+) alle (.+)\.$/, function (tutto, g, ora) {
-      return 'Timetable times for ' + traduci(g) + ' at ' + ora + '.';
-    }],
-    [/^HelloBus non risponde: mostro l'ultimo dato salvato alle (.+)\.$/,
-      'HelloBus is not responding: showing the last saved data from $1.'],
     [/^Nessun altro bus oggi\.$/, 'No more buses today.'],
     [/^Nessun altro bus oggi\. Prima corsa domani alle (.+) · linea (.+)\.$/,
       'No more buses today. First bus tomorrow at $1 · line $2.'],
@@ -1234,7 +1183,6 @@ const Modulo = (function (globale) {
     [/^Aspetta (\d+) secondi prima di un'altra prova$/, 'Wait $1 seconds before another test'],
     [/^Spazio esaurito: salvati (\d+) file\. Libera spazio e riprova\.$/, 'Storage full: $1 files saved. Free some space and try again.'],
     [/^Unico collegamento: /, 'Only connection: '],
-    [/^Linee senza orari: /, 'Lines without times: '],
 
     // Vista percorso: righe delle soluzioni, dettaglio e biglietto.
     [/^Soluzione (\d+): /g, 'Option $1: '],
@@ -1273,9 +1221,6 @@ const Modulo = (function (globale) {
     [/^Cambio · (\d+) min · a rischio: (.+)$/, 'Change · $1 min · at risk: $2'],
     [/^Cambio · a rischio: (.+)$/, 'Change · at risk: $1'],
     [/^ultima corsa$/, 'last bus'],
-    [/^linea affidabile /g, 'reliable line '],
-    [/^linea qualche ritardo /g, 'some delays on line '],
-    [/^linea ritardi frequenti /g, 'frequent delays on line '],
     [/\bascensore o accesso guasto alla salita\b/g, 'broken lift or access at boarding'],
     [/\bascensore o accesso guasto alla discesa\b/g, 'broken lift or access at alighting'],
     [/^La pedana è del mezzo, non della fermata: «non dichiarata» non significa assente\.$/,
@@ -1317,11 +1262,6 @@ const Modulo = (function (globale) {
     [/^Fonte (.+)$/, function (tutto, q) { return 'Source ' + traduci(q); }],
     [/^salita: (.+)$/, function (tutto, q) { return 'boarding: ' + q; }],
     [/^discesa: (.+)$/, function (tutto, q) { return 'alighting: ' + q; }],
-    [/^linea (affidabile|qualche ritardo|ritardi frequenti) (\d+)%$/, function (tutto, stato, pct) {
-      if (stato === 'affidabile') return 'reliable line ' + pct + '%';
-      if (stato === 'qualche ritardo') return 'some delays on line ' + pct + '%';
-      return 'frequent delays on line ' + pct + '%';
-    }],
     [/^([+−]\d+) min stimati$/, '$1 min estimated'],
     [/^(\d+) min stimati$/, '$1 min estimated'],
     [/^(\d+) min di ritardo$/, '$1 min late'],

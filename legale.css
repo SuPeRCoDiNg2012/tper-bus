@@ -16,7 +16,7 @@
   --secondary:#F4F4F5;            /* zinc-100 */
   --secondary-foreground:#18181B;
   --muted:#F4F4F5;
-  --muted-foreground:#71717A;     /* zinc-500, 4.6:1 su bianco */
+  --muted-foreground:#68686F;     /* 5.0:1 su #f4f4f5, 5.5:1 su bianco */
   --accent:#F4F4F5;
   --accent-foreground:#18181B;
   --destructive:#DC2626;

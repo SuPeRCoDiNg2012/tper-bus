@@ -24,6 +24,19 @@ async function conOnboardingVisto(page) {
   });
 }
 
+async function conPreferiti(page) {
+  await page.addInitScript(() => {
+    try {
+      if (localStorage.getItem('tperzc_preferiti_v1')) return;
+      localStorage.setItem('tperzc_preferiti_v1', JSON.stringify({
+        casa: { id: '100', nome: 'Piazza Maggiore', indirizzo: '', lat: 44.4937, lon: 11.343, zona: '500', tipo: 'fermata', genere: 'fermata', categoria: '' },
+        lavoro: { id: '200', nome: 'Stazione Centrale', indirizzo: '', lat: 44.5055, lon: 11.3432, zona: '500', tipo: 'fermata', genere: 'fermata', categoria: '' },
+        _meta: { nomi: {}, ordine: ['lavoro', 'casa'], extra: [] }
+      }));
+    } catch (errore) { /* nulla */ }
+  });
+}
+
 test('tastiera: onboarding e menu tengono il focus dentro il dialogo', async ({ page }) => {
   await reteLocale(page);
   await page.goto('/');
@@ -31,6 +44,34 @@ test('tastiera: onboarding e menu tengono il focus dentro il dialogo', async ({ 
   await expect(onboarding).toBeVisible();
   await expect(onboarding).toHaveAttribute('role', 'dialog');
   await expect(onboarding).toHaveAttribute('aria-modal', 'true');
+  // L'etichetta «Personalizza» si legge sul bianco e il testo va a capo
+  // senza overflow orizzontale.
+  const onboardingMisure = await page.evaluate(() => {
+    const scelta = document.querySelector('#ob-contenuto .ob-scelta-primaria');
+    const strong = scelta && scelta.querySelector('strong');
+    const contenuto = document.getElementById('ob-contenuto');
+    if (!scelta || !strong || !contenuto) return null;
+    const fg = getComputedStyle(strong).color.match(/\d+/g).map(Number);
+    const bg = getComputedStyle(scelta).backgroundColor.match(/\d+/g).map(Number);
+    const lum = (c) => {
+      const v = c.slice(0, 3).map((n) => {
+        const s = n / 255;
+        return s <= 0.03928 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4);
+      });
+      return 0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2];
+    };
+    const l1 = lum(fg), l2 = lum(bg);
+    return {
+      ratio: (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05),
+      scrollW: contenuto.scrollWidth,
+      clientW: contenuto.clientWidth
+    };
+  });
+  expect(onboardingMisure).not.toBeNull();
+  expect(onboardingMisure.ratio).toBeGreaterThanOrEqual(4.5);
+  expect(onboardingMisure.scrollW).toBeLessThanOrEqual(onboardingMisure.clientW + 1);
+  // Con l'onboarding aperto la pagina sotto è inerte.
+  await expect(page.locator('#mappa')).toHaveJSProperty('inert', true);
   await expect.poll(() => page.evaluate(() =>
     document.getElementById('onboarding').contains(document.activeElement))).toBe(true);
   for (let i = 0; i < 6; i += 1) {
@@ -48,6 +89,14 @@ test('tastiera: onboarding e menu tengono il focus dentro il dialogo', async ({ 
   await page.keyboard.press('Enter');
   await expect(onboarding).toBeHidden();
   await expect(page.locator('#riga-stato')).toHaveAttribute('role', 'status');
+  // Il drawer chiuso è inerte e non si può focalizzare.
+  await expect(page.locator('#drawer')).toHaveJSProperty('inert', true);
+  expect(await page.evaluate(() => {
+    const bottone = document.getElementById('drawer-chiudi');
+    if (!bottone) return true;
+    bottone.focus();
+    return document.activeElement !== bottone;
+  })).toBe(true);
 
   await page.locator('#btn-menu').click();
   const drawer = page.locator('#drawer');
@@ -61,6 +110,134 @@ test('tastiera: onboarding e menu tengono il focus dentro il dialogo', async ({ 
   }
   await page.keyboard.press('Escape');
   await expect(drawer).toHaveAttribute('aria-hidden', 'true');
+  await expect(drawer).toHaveJSProperty('inert', true);
+});
+
+test('preferiti leggibili, drawer chiuso inerte e controlli mappa coerenti', async ({ page }) => {
+  await reteLocale(page);
+  await conOnboardingVisto(page);
+  await conPreferiti(page);
+  await page.goto('/');
+  // Il canvas MapLibre ha un nome italiano, non «Map».
+  await expect(page.locator('#mappa canvas')).toHaveAttribute('aria-label', 'Mappa delle fermate');
+  // Con il banner di stato in alto i controlli mappa scendono sotto: nessuna sovrapposizione.
+  const avvisoMappa = page.locator('#mappa-avviso');
+  await expect(avvisoMappa).toBeVisible({ timeout: 6000 });
+  const boxAvviso = await avvisoMappa.boundingBox();
+  const boxZoom = await page.locator('#btn-zoom-piu').boundingBox();
+  expect(boxAvviso).not.toBeNull();
+  expect(boxZoom).not.toBeNull();
+  expect(boxZoom.y).toBeGreaterThanOrEqual(boxAvviso.y + boxAvviso.height);
+  const drawer = page.locator('#drawer');
+  await expect(drawer).toHaveJSProperty('inert', true);
+
+  await page.locator('#btn-menu').click();
+  await expect(drawer).toHaveAttribute('aria-hidden', 'false');
+  await expect(drawer).toHaveJSProperty('inert', false);
+  const preferiti = await page.evaluate(() => Array.from(document.querySelectorAll('#menu-preferiti .menu-pref-riga')).slice(0, 2).map((riga) => {
+    const nome = riga.querySelector('.spazio');
+    const nota = riga.querySelector('.nota');
+    return {
+      nome: nome ? nome.textContent : '',
+      nota: nota ? nota.textContent : '',
+      nomeVisibile: !nome || nome.scrollWidth <= nome.clientWidth + 1
+    };
+  }));
+  expect(preferiti.map((voce) => voce.nome).join(' ')).toContain('Lavoro');
+  expect(preferiti.map((voce) => voce.nome).join(' ')).toContain('Casa');
+  expect(preferiti.every((voce) => voce.nomeVisibile)).toBe(true);
+  expect(preferiti.some((voce) => voce.nota.indexOf('Stazione') !== -1)).toBe(true);
+  await page.keyboard.press('Escape');
+  await expect(drawer).toHaveJSProperty('inert', true);
+
+  // Home espansa: i controlli coperti dalla scheda spariscono e non sono più nel tab order.
+  const vedi = page.locator('#sheet').getByRole('button', { name: /Vedi tutte/ });
+  await expect(vedi).toBeVisible();
+  await vedi.click();
+  await expect(page.locator('#sheet')).toHaveAttribute('data-stato', 'piena');
+  await expect(page.locator('#mappa-strumenti')).toBeHidden();
+  await expect(page.locator('#btn-zoom-piu')).toBeHidden();
+});
+
+test('dialoghi modali: focus intrappolato, sfondo inerte e focus ripristinato', async ({ page }) => {
+  await reteLocale(page);
+  await conOnboardingVisto(page);
+  await page.goto('/');
+  await page.locator('#btn-menu').click();
+  await page.locator('#menu-impostazioni').click();
+  await expect(page.locator('#impostazioni')).toBeVisible();
+  await page.locator('#menu-faq').click();
+  const pannello = page.locator('#pannello-faq');
+  await expect(pannello).toBeVisible();
+  await expect(page.locator('#barra')).toHaveJSProperty('inert', true);
+  expect(await page.evaluate(() =>
+    document.getElementById('pannello-faq').contains(document.activeElement))).toBe(true);
+  for (let i = 0; i < 14; i += 1) {
+    await page.keyboard.press('Tab');
+    expect(await page.evaluate(() =>
+      document.getElementById('pannello-faq').contains(document.activeElement))).toBe(true);
+  }
+  await page.keyboard.press('Escape');
+  await expect(pannello).toBeHidden();
+  await expect(page.locator('#btn-menu')).toBeFocused();
+
+  // Avviso visivo: un solo pulsante, il Tab resta dentro e il focus torna a chi lo ha aperto.
+  await page.locator('#btn-menu').click();
+  await page.locator('#menu-impostazioni').click();
+  await expect(page.locator('#impostazioni')).toBeVisible();
+  const prova = page.locator('#menu-avvisi-prova');
+  await prova.scrollIntoViewIfNeeded();
+  await prova.click();
+  const avviso = page.locator('#avviso-visivo');
+  await expect(avviso).toBeVisible();
+  await expect(page.locator('#avviso-visivo-ok')).toBeFocused();
+  await expect(page.locator('#impostazioni')).toHaveJSProperty('inert', true);
+  await page.keyboard.press('Tab');
+  await expect(page.locator('#avviso-visivo-ok')).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(avviso).toBeHidden();
+  await expect(prova).toBeFocused();
+});
+
+test('testo molto grande: home e arrivi senza overflow né sovrapposizioni', async ({ page }) => {
+  await reteLocale(page);
+  await conOnboardingVisto(page);
+  await page.addInitScript(() => {
+    try { localStorage.setItem('tperzc_testo_v1', 'molto-grande'); } catch (errore) { /* nulla */ }
+  });
+  await page.goto('/');
+  await expect(page.locator('html')).toHaveAttribute('data-testo', 'molto-grande');
+  await expect.poll(() => page.evaluate(() => {
+    const corpo = document.querySelector('#sheet-corpo');
+    return !!corpo && corpo.scrollWidth <= corpo.clientWidth + 1;
+  })).toBe(true);
+  await page.goto('/?fermata=2');
+  const orari = page.locator('#vista-orari');
+  await expect(orari).toBeVisible({ timeout: 20000 });
+  await expect(orari.locator('.arrivo-item .arrivo').first()).toBeVisible({ timeout: 15000 });
+  const misure = await page.evaluate(() => {
+    const corpo = document.querySelector('#sheet-corpo');
+    const righe = Array.from(document.querySelectorAll('.arrivo-item .arrivo'));
+    const sovrapposte = righe.filter((riga) => {
+      const dest = riga.querySelector('.arrivo-dest');
+      const tempo = riga.querySelector('.arrivo-tempo');
+      if (!dest || !tempo) return false;
+      const d = dest.getBoundingClientRect();
+      const t = tempo.getBoundingClientRect();
+      return d.left < t.right && d.right > t.left && d.top < t.bottom && d.bottom > t.top;
+    }).length;
+    const chips = document.querySelector('#vista-orari .chips-linea');
+    return {
+      scrollW: corpo.scrollWidth,
+      clientW: corpo.clientWidth,
+      sovrapposte,
+      chipsScrollW: chips ? chips.scrollWidth : 0,
+      chipsClientW: chips ? chips.clientWidth : 0
+    };
+  });
+  expect(misure.scrollW).toBeLessThanOrEqual(misure.clientW + 1);
+  expect(misure.sovrapposte).toBe(0);
+  if (misure.chipsClientW) expect(misure.chipsScrollW).toBeLessThanOrEqual(misure.chipsClientW + 1);
 });
 
 test('tastiera: le linguette della home si cambiano con le frecce', async ({ page }) => {
