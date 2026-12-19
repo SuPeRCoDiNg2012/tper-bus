@@ -292,6 +292,7 @@ export function VistaOrari({ testa, dati }) {
         </div>
       </div>
       {testa.santaNota ? <p className="santa-nota">{testa.santaNota}</p> : null}
+      {testa.orologioNota ? <p className="santa-nota" role="status">{testa.orologioNota}</p> : null}
       {!testa.fermata ? (
         <div className="box">Scegli una fermata.</div>
       ) : (

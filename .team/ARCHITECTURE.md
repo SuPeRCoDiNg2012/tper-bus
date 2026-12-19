@@ -1,4 +1,12 @@
-# Architettura — T-63 (miglioramenti UI/UX dai rilievi QA)
+# Architettura — T-65 (tempi reali e identità corsa)
+
+## Moduli puri del tempo reale (19/12/2026)
+- `tempo.js`: unica sorgente dell'ora in Europe/Rome via `Intl.DateTimeFormat`, ora legale gestita dal fuso, giornata di servizio con cutoff 03:00, orari 24:xx, orologio ancorato a `performance.now` e sincronizzato da header HTTP o feed; `scartoDispositivoMs` e avviso oltre 2 minuti.
+- `rete.js`: `fetchConTimeout` aggiorna l'orologio dalla risposta; `creaSospensione` apre una pausa dopo 3 errori.
+- `realtime.js` e `valutazione.js`: stime con fonte/TTL/confidenza e metriche di replay; non entrano nel bundle di avvio.
+- `busone.js`, `treni-live.js`, `treni-stazione.js`: matching su tabella/numero/fermate, `corsaId`, ambiguità rifiutata, cancellazioni trip-level conservate, timeout e sospensione.
+- `intelligenza.js`: `probabilitaCambio` su distribuzione osservata (Laplace), margine accessibilità, percentili ponderati, storico a livelli con limiti per linea e totali, `propagaRitardi` con recupero; `utilita.js` propaga il ritardo alla discesa; `posizioni.js` proietta il GPS sul tracciato e stima l'ETA.
+- `app.js`: cache HelloBus v2 legata a palina/giorno di servizio/versione, priorità linee vicine, pubblicazione progressiva e timer adattivo; `arriviUniti` conserva metadati; `ricalcolaAlternativeLive` applica isteresi; MEX con filtro direzione/età e sospensione; BusOne su tutte le tappe bus con stima GPS; JSX mostra orologio, fonte/confidenza/età e distingue soppressa da dato mancante.
 
 ## QA automatica T-64 (19/12/2026)
 - `e2e/accessibilita-helper.js`: `verificaAccessibilita(page, contesto)` esegue in `page.evaluate` controlli DOM equivalenti ad axe-core (nomi accessibili, label, alt, id duplicati, ARIA, `aria-hidden-focus`, dialoghi, intestazioni, `lang`/titolo, contrasto WCAG AA, overflow, copertura, dialoghi fuori viewport) e fallisce con l'elenco delle violazioni.

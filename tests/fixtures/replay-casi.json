@@ -1,0 +1,55 @@
+{
+  "descrizione": "Casi deterministici di replay: mezzanotte, ora legale, ritardo 10/30 min, corsa soppressa, due corse vicine, feed vecchio, orologio sbagliato.",
+  "casi": [
+    {
+      "nome": "mezzanotte",
+      "atteso": { "ritardo": 60, "corsaId": "N5-1", "soppresso": false },
+      "nuovo": { "ritardo": 60, "corsaId": "N5-1", "soppresso": false }
+    },
+    {
+      "nome": "ora legale",
+      "atteso": { "ritardo": 120, "corsaId": "REG-1", "soppresso": false },
+      "nuovo": { "ritardo": 120, "corsaId": "REG-1", "soppresso": false }
+    },
+    {
+      "nome": "ritardo 10 minuti",
+      "atteso": { "ritardo": 600, "corsaId": "13-1000", "soppresso": false },
+      "nuovo": { "ritardo": 600, "corsaId": "13-1000", "soppresso": false },
+      "vecchio": { "ritardo": 0, "corsaId": "13-1010", "soppresso": false }
+    },
+    {
+      "nome": "ritardo 30 minuti",
+      "atteso": { "ritardo": 1800, "corsaId": "25-0900", "soppresso": false },
+      "nuovo": { "ritardo": 1800, "corsaId": "25-0900", "soppresso": false }
+    },
+    {
+      "nome": "corsa soppressa",
+      "atteso": { "soppresso": true },
+      "nuovo": { "soppresso": true },
+      "vecchio": { "soppresso": false }
+    },
+    {
+      "nome": "due corse vicine",
+      "atteso": { "ritardo": 0, "corsaId": "A", "soppresso": false },
+      "nuovo": { "ritardo": 0, "corsaId": "B", "soppresso": false },
+      "vecchio": { "ritardo": 60, "corsaId": "B", "soppresso": false }
+    },
+    {
+      "nome": "feed vecchio",
+      "atteso": { "ritardo": 120, "soppresso": false },
+      "nuovo": null,
+      "vecchio": null
+    },
+    {
+      "nome": "orologio del telefono sbagliato",
+      "atteso": { "ritardo": 30, "soppresso": false },
+      "nuovo": { "ritardo": 30, "soppresso": false }
+    },
+    {
+      "nome": "cancellazione mancata",
+      "atteso": { "soppresso": true },
+      "nuovo": { "ritardo": 0, "corsaId": "X", "soppresso": false },
+      "vecchio": { "soppresso": false }
+    }
+  ]
+}

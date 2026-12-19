@@ -1,17 +1,12 @@
-/* Muovi Bologna — tabellone dei treni alla stazione (ViaggiaTreno)
- * Chiede al Worker il tabellone delle partenze di oggi per le stazioni con
- * codice RF in data/treni-rt.json (codice ViaggiaTreno = 'S' + RF). Le corse
- * regionali nella finestra del tabellone sostituiscono quelle GTFS; il resto
- * della giornata resta l'orario programmato. Senza rete o senza Worker la
- * risposta è null e l'app continua a mostrare il solo GTFS.
- */
-const Modulo = (function () {
-  'use strict';
-
-  const URL_MAPPA = 'data/treni-rt.json';
+import Tempo from './tempo.js';
+import Rete from './rete.js';
+const URL_MAPPA = 'data/treni-rt.json';
   const BASE_WORKER = 'https://muovi-bologna-push.zeno-astolfi12.workers.dev';
   const DURATA_CACHE = 45000;      // nuova richiesta al massimo ogni 45 s
   const DURATA_USO = 10 * 60000;   // offline: si riusa l'ultimo tabellone 10 min
+  const FRESCHEZZA_MS = 120000;    // oltre, non vale come dato live
+  const TIMEOUT_MS = 8000;
+  const TOLLERANZA_MINUTI = 20;    // scarto massimo fra GTFS e ViaggiaTreno
   const RITARDO_MASSIMO = 600;     // minuti: un valore oltre è un dato rotto
   const MINUSCOLE = new Set([
     'a', 'al', 'alla', 'alle', 'agli', 'ai', 'allo', 'con', 'da', 'dal', 'dalla',
@@ -24,8 +19,9 @@ const Modulo = (function () {
   let mappa = null;
   let mappaInCorso = null;
   let urlMappa = URL_MAPPA;
-  const cache = new Map();      // id fermata -> { ts, giorno, treni }
+  const cache = new Map();      // id fermata -> { ts, lettoIl, giorno, treni }
   const richieste = new Map();  // id fermata -> promessa in corso
+  const sospensione = Rete.creaSospensione({ soglia: 3, pausaMs: 60000 });
 
   function numero(valore) {
     if (valore == null || valore === '') return null;
@@ -43,15 +39,14 @@ const Modulo = (function () {
   }
 
   function oggi() {
-    const d = new Date();
-    return d.getFullYear() + '-' + due(d.getMonth() + 1) + '-' + due(d.getDate());
+    return Tempo.iso();
   }
 
   function prepara(url) {
     if (url) urlMappa = url;
     if (mappa) return Promise.resolve(mappa);
     if (mappaInCorso) return mappaInCorso;
-    mappaInCorso = fetch(urlMappa, { cache: 'default' })
+    mappaInCorso = Rete.fetchConTimeout(urlMappa, { cache: 'default' }, TIMEOUT_MS)
       .then((risposta) => {
         if (!risposta.ok) throw new Error('Mappa treni ' + risposta.status);
         return risposta.json();
@@ -99,16 +94,21 @@ const Modulo = (function () {
     const codiceStazione = codice(chiave);
     if (!codiceStazione) return null;
     const giorno = oggi();
-    const adesso = Date.now();
+    const adesso = Tempo.adesso();
     const salvato = cache.get(chiave);
-    if (salvato && salvato.giorno === giorno && adesso - salvato.ts < DURATA_CACHE) {
+    if (salvato && salvato.giorno === giorno && adesso - salvato.ts < DURATA_CACHE &&
+        adesso >= salvato.ts) {
       return salvato.treni;
     }
     if (richieste.has(chiave)) return richieste.get(chiave);
-    const richiesta = fetch(BASE_WORKER + '/treni-stazione?stazione=' + encodeURIComponent(codiceStazione), {
+    if (!sospensione.ammessa(adesso)) {
+      if (salvato && salvato.giorno === giorno && adesso - salvato.ts < DURATA_USO) return salvato.treni;
+      return null;
+    }
+    const richiesta = Rete.fetchConTimeout(BASE_WORKER + '/treni-stazione?stazione=' + encodeURIComponent(codiceStazione), {
       cache: 'no-store',
       credentials: 'omit'
-    })
+    }, TIMEOUT_MS)
       .then((risposta) => {
         if (!risposta.ok) throw new Error('Treni stazione ' + risposta.status);
         return risposta.json();
@@ -116,12 +116,17 @@ const Modulo = (function () {
       .then((dati) => {
         const treni = normalizzaElenco(dati && dati.treni);
         if (!treni) throw new Error('Tabellone treni non valido');
-        cache.set(chiave, { ts: Date.now(), giorno: giorno, treni: treni });
+        const lettoIl = Tempo.adesso();
+        treni.lettoIl = lettoIl;
+        treni.giorno = giorno;
+        cache.set(chiave, { ts: lettoIl, lettoIl: lettoIl, giorno: giorno, treni: treni });
+        sospensione.riuscita();
         return treni;
       })
       .catch(() => {
+        sospensione.fallita();
         const vecchio = cache.get(chiave);
-        if (vecchio && vecchio.giorno === giorno && Date.now() - vecchio.ts < DURATA_USO) {
+        if (vecchio && vecchio.giorno === giorno && Tempo.adesso() - vecchio.ts < DURATA_USO) {
           return vecchio.treni;
         }
         return null;
@@ -131,13 +136,14 @@ const Modulo = (function () {
     return richiesta;
   }
 
-  /** Ultimo tabellone non scaduto per la fermata, senza rete. */
+  /** Ultimo tabellone fresco per la fermata. Oltre la scadenza non è live. */
   function dati(id) {
     if (!id || !mappa) return null;
     if (!codice(id)) return null;
     const salvato = cache.get(String(id));
     if (!salvato || salvato.giorno !== oggi()) return null;
-    if (Date.now() - salvato.ts > DURATA_USO) return null;
+    const adesso = Tempo.adesso();
+    if (adesso - salvato.ts > FRESCHEZZA_MS || adesso < salvato.ts) return null;
     return salvato.treni;
   }
 
@@ -145,7 +151,7 @@ const Modulo = (function () {
     const d = new Date(ms);
     const tempo = d.getTime();
     if (!Number.isFinite(tempo)) return null;
-    return d.getHours() * 60 + d.getMinutes();
+    return Tempo.minutiGiorno(tempo);
   }
 
   function minutiDiOra(ora) {
@@ -181,42 +187,60 @@ const Modulo = (function () {
     }).join(' ');
   }
 
+  function paroleDestinazione(valore) {
+    return String(valore || '').toLowerCase()
+      .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+      .replace(/[^a-z0-9]+/g, ' ')
+      .split(/\s+/)
+      .filter((p) => p.length >= 3 && !['porta', 'nuova', 'centrale', 'stazione', 's', 'san', 'santa'].includes(p));
+  }
+
+  function destinazioniCompatibili(a, b) {
+    const pa = paroleDestinazione(a);
+    const pb = paroleDestinazione(b);
+    if (!pa.length || !pb.length) return true;
+    return pa.some((p) => pb.includes(p));
+  }
+
+  function categoriaCompatibile(programmato, categoria) {
+    const base = String(programmato && programmato.linea || '').trim().toUpperCase();
+    const cat = String(categoria || '').trim().toUpperCase();
+    if (base !== 'REG' && base !== 'RV') return false;
+    if (cat === base) return true;
+    return (base === 'REG' || base === 'RV') && (cat === 'REG' || cat === 'RV');
+  }
+
   /**
    * Unisce il tabellone ViaggiaTreno agli orari GTFS della fermata.
-   * Restituisce i programmati senza le corse regionali nella finestra coperta
-   * dal tabellone (MEX e bus restano) e le righe live dei treni VT, con
-   * l'orario spostato del ritardo. Le corse cancellate non diventano righe.
+   * Ogni corsa del tabellone prende il posto della corsa programmata che
+   * corrisponde per categoria, orario e destinazione. Le corse programmate
+   * non riconosciute restano; le cancellate diventano righe «soppresso».
    */
-  function unisci(programmati, treniVT, adessoMinuti) {
-    const base = Array.isArray(programmati) ? programmati : [];
+  function unisci(programmati, treniVT, adessoMinuti, opzioni) {
+    const base = Array.isArray(programmati) ? programmati.slice() : [];
     if (!Array.isArray(treniVT) || !treniVT.length) return { programmati: base, treni: [] };
     const validi = treniVT.map(normalizzaVoce).filter(Boolean);
     if (!validi.length) return { programmati: base, treni: [] };
-    let primo = Infinity;
-    let ultimo = -Infinity;
-    validi.forEach((voce) => {
-      const minuti = minutiDiData(voce.orario);
-      if (minuti == null) return;
-      if (minuti < primo) primo = minuti;
-      if (minuti > ultimo) ultimo = minuti;
-    });
-    if (!Number.isFinite(primo) || !Number.isFinite(ultimo)) return { programmati: base, treni: [] };
-    const inFinestra = (minuti) => primo <= ultimo
-      ? (minuti >= primo && minuti <= ultimo)
-      : (minuti >= primo || minuti <= ultimo);
-    const restanti = base.filter((voce) => {
-      const linea = String(voce && voce.linea || '').trim().toUpperCase();
-      if (linea !== 'REG' && linea !== 'RV') return true;
-      const minuti = minutiDiOra(voce && voce.ora);
-      if (minuti == null) return true;
-      return !inFinestra(minuti);
-    });
+    const usati = new Set();
     const treni = [];
     validi.forEach((voce) => {
-      if (voce.cancellato) return;
-      const partenza = minutiDiData(voce.orario);
-      if (partenza == null) return;
-      const ora = orarioDiMinuti(partenza + voce.ritardo);
+      const minutiVT = minutiDiData(voce.orario);
+      if (minutiVT == null) return;
+      let migliore = -1;
+      let scartoMigliore = Infinity;
+      base.forEach((p, indice) => {
+        if (usati.has(indice)) return;
+        if (!categoriaCompatibile(p, voce.categoria)) return;
+        const minutiP = minutiDiOra(p && p.ora);
+        if (minutiP == null) return;
+        const scarto = Math.abs(((minutiP - minutiVT + 720 + 1440) % 1440) - 720);
+        if (scarto > TOLLERANZA_MINUTI) return;
+        if (!destinazioniCompatibili(p.destinazione, voce.destinazione)) return;
+        if (scarto < scartoMigliore) { scartoMigliore = scarto; migliore = indice; }
+      });
+      if (migliore >= 0) usati.add(migliore);
+      const partenza = voce.cancellato ? minutiVT : minutiVT + voce.ritardo;
+      const ora = orarioDiMinuti(partenza);
       const minuti = minutiVerso(ora, adessoMinuti);
       if (minuti < -1) return;
       treni.push({
@@ -227,9 +251,14 @@ const Modulo = (function () {
         pedana: null,
         destinazione: nomeDestinazione(voce.destinazione),
         minuti: minuti,
-        ritardo: voce.ritardo
+        ritardo: voce.cancellato ? 0 : voce.ritardo,
+        cancellato: voce.cancellato,
+        stato: voce.cancellato ? 'soppresso' : 'live',
+        fonte: 'viaggiatreno',
+        lettoIl: opzioni && opzioni.lettoIl ? opzioni.lettoIl : null
       });
     });
+    const restanti = base.filter((voce, indice) => !usati.has(indice));
     return { programmati: restanti, treni: treni };
   }
 
@@ -248,29 +277,11 @@ const Modulo = (function () {
     mappa = null;
     mappaInCorso = null;
     urlMappa = URL_MAPPA;
+    sospensione.dimentica();
   }
 
-  const API = {
-    prepara: prepara,
-    codice: codice,
-    dati: dati,
-    perFermata: perFermata,
-    normalizzaVoce: normalizzaVoce,
-    nomeDestinazione: nomeDestinazione,
-    unisci: unisci,
-    combina: combina,
-    dimentica: dimentica
-  };
-  return API;
-})();
-
-export default Modulo;
-export const prepara = Modulo.prepara;
-export const codice = Modulo.codice;
-export const dati = Modulo.dati;
-export const perFermata = Modulo.perFermata;
-export const normalizzaVoce = Modulo.normalizzaVoce;
-export const nomeDestinazione = Modulo.nomeDestinazione;
-export const unisci = Modulo.unisci;
-export const combina = Modulo.combina;
-export const dimentica = Modulo.dimentica;
+  
+const API = { dati, perFermata, unisci, combina };
+if (typeof window !== 'undefined') window.Trenistazione = API;
+export default API;
+export { prepara, codice, dati, perFermata, normalizzaVoce, nomeDestinazione, unisci, combina, dimentica };

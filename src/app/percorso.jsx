@@ -426,7 +426,7 @@ function Piedi({ children }) {
 
 function statoTratta(e, indice, tappa) {
   if (tappa && tappa.cancellataLive) return { classe: 'cancellata', testo: 'Cancellata' };
-  if (tappa && tappa.mancanteLive) return { classe: 'cancellata', testo: 'Non disponibile' };
+  if (tappa && tappa.mancanteLive) return { classe: 'cancellata', testo: 'Dato mancante' };
   const live = e && e.ritardi ? e.ritardi[indice] : null;
   const liveValido = live != null && !!tappa && tappa.datoLive === true;
   const stima = liveValido ? null : (e && e.ritardiStimati ? e.ritardiStimati[indice] : null);
@@ -615,6 +615,13 @@ export function DettaglioPercorso({ esito, etichetta, stileTappa }) {
                     {' · '}{mezzo} · {durataTesto(durata)}
                     {tappa.ultimaCorsa ? <> · <b className="ultima-corsa">ultima corsa</b></> : null}
                   </div>
+                  {tappa.fonteStima ? (
+                    <div className="corsa-info-extra">
+                      {tappa.fonteStima === 'storico' ? 'Stima storica' : (tappa.fonteStima === 'programmato' ? 'Orario programmato' : 'Live')}
+                      {tappa.confidenzaStima != null ? ' · conf. ' + Math.round(tappa.confidenzaStima * 100) + '%' : ''}
+                      {tappa.etaStima != null ? ' · età ' + tappa.etaStima + ' s' : ''}
+                    </div>
+                  ) : null}
                   {extra.length ? (
                     <div className="corsa-info-extra">
                       {extra.map((nodo, i) => (
@@ -627,7 +634,10 @@ export function DettaglioPercorso({ esito, etichetta, stileTappa }) {
                 <SegnalazioniTratta tappa={tappa} />
                 {mostraAccess ? <AccessibilitaTratta tappa={tappa} /> : null}
                 <div className="corsa-riga">
-                  <span className="corsa-ora">{hhmm(tappa.arrivo)}</span>
+                  <span className="corsa-ora">
+                    {hhmm(tappa.arrivoStimato != null ? tappa.arrivoStimato : tappa.arrivo)}
+                    {tappa.arrivoStimato != null && tappa.arrivoStimato !== tappa.arrivo ? ' stimato' : null}
+                  </span>
                   <span className="corsa-fermata">{etichetta(tappa.a)}</span>
                 </div>
               </div>
@@ -979,13 +989,15 @@ export function LivePercorso({ dati }) {
         {corsaNonDisponibile ? (
           <>
             <span>
-              <b>Corsa non disponibile:</b> la {corsaNonDisponibile.linea} delle {corsaNonDisponibile.partenza}
-              {' '}non risulta più in servizio.
-              {corsaNonDisponibile.dopo
-                ? ' La prossima ' + corsaNonDisponibile.dopo.nome +
-                  (corsaNonDisponibile.dopo.capolinea ? ' per ' + corsaNonDisponibile.dopo.capolinea : '') +
-                  ' passa alle ' + corsaNonDisponibile.dopo.orario + '.'
-                : ' Non ci sono altre corse oggi.'}
+              {corsaNonDisponibile.mancante
+                ? <><b>Dato mancante:</b> per la {corsaNonDisponibile.linea} delle {corsaNonDisponibile.partenza} il feed non dichiara la corsa.</>
+                : <><b>Corsa soppressa:</b> la {corsaNonDisponibile.linea} delle {corsaNonDisponibile.partenza}
+                  {' '}non risulta più in servizio.
+                  {corsaNonDisponibile.dopo
+                    ? ' La prossima ' + corsaNonDisponibile.dopo.nome +
+                      (corsaNonDisponibile.dopo.capolinea ? ' per ' + corsaNonDisponibile.dopo.capolinea : '') +
+                      ' passa alle ' + corsaNonDisponibile.dopo.orario + '.'
+                    : ' Non ci sono altre corse oggi.'}</>}
             </span>
             {corsaNonDisponibile.dopo && corsaNonDisponibile.chiave ? (
               <Pulsante className="live-azione" data-azione="corsa-successiva" data-corsa={corsaNonDisponibile.chiave}>

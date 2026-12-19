@@ -1,15 +1,7 @@
-/* Muovi Bologna — scheda del percorso
- * Solo HTML: nessuno stato e nessun accesso ai dati dell'app. app.js passa uno
- * snapshot ({ stato, esito, opzioni, modo, ... }) e la funzione che risolve i
- * nomi delle fermate, così il rendering resta isolato e verificabile a parte.
- */
 import Icone from './icone.js';
 import Utilita from './utilita.js';
-
-const Modulo = (function (globale) {
-  'use strict';
-
-  // Le impronte a 16px si leggono come due puntini: una figura intera è
+const globale = typeof window !== 'undefined' ? window : globalThis;
+// Le impronte a 16px si leggono come due puntini: una figura intera è
   // riconoscibile anche a questa dimensione.
   const ICONA_PEDANA = Icone.svg('person-standing', 18);
 
@@ -152,7 +144,7 @@ const Modulo = (function (globale) {
       if (!nomiVarianti.has(chiave)) nomiVarianti.set(chiave, nome);
     };
     (realtime || []).forEach((arrivo) => {
-      if (arrivo.tipo !== 'live') ricordaVariante(arrivo.linea, arrivo.ora);
+      if (arrivo.tipo !== 'live' || arrivo.stato === 'stantio') ricordaVariante(arrivo.linea, arrivo.ora);
     });
     (programmati || []).forEach((p) => ricordaVariante(p.linea, p.ora));
     const nomeConVariante = (linea, ora) => {
@@ -166,7 +158,7 @@ const Modulo = (function (globale) {
     // Corse viste dal satellite e corse programmate (HelloBus «Previsto» e GTFS),
     // ridotte a una voce per linea e orario: le due fonti dicono la stessa cosa.
     const vivi = (realtime || [])
-      .filter((arrivo) => arrivo.tipo === 'live')
+      .filter((arrivo) => arrivo.tipo === 'live' && arrivo.stato !== 'stantio' && !arrivo.cancellato)
       .map((arrivo) => {
         const nome = nomeConVariante(arrivo.linea, arrivo.ora);
         return {
@@ -202,7 +194,7 @@ const Modulo = (function (globale) {
       });
     };
     (realtime || []).forEach((arrivo) => {
-      if (arrivo.tipo === 'live') return;
+      if (arrivo.tipo === 'live' && arrivo.stato !== 'stantio') return;
       aggiungiCandidata(arrivo.linea, arrivo.ora);
     });
     (programmati || []).forEach((p) => aggiungiCandidata(p.linea, p.ora));
@@ -272,18 +264,24 @@ const Modulo = (function (globale) {
     (realtime || []).forEach((arrivo) => {
       // HelloBus elenca anche i passaggi «Previsto» accanto a quelli reali:
       // quando il bus è localizzato resta solo la riga con il GPS.
-      if (arrivo.tipo !== 'live' &&
-        nascoste.has(chiaveLinea(arrivo.linea) + '|' + arrivo.ora)) return;
-      aggiungi({
+      const vivo = arrivo.tipo === 'live' && arrivo.stato !== 'stantio' && !arrivo.cancellato;
+      if (!vivo && nascoste.has(chiaveLinea(arrivo.linea) + '|' + arrivo.ora)) return;
+      const extra = {};
+      if (arrivo.stato) extra.stato = arrivo.stato;
+      if (arrivo.fonte) extra.fonte = arrivo.fonte;
+      if (arrivo.lettoIl != null) extra.lettoIl = arrivo.lettoIl;
+      if (arrivo.confidenza != null) extra.confidenza = arrivo.confidenza;
+      if (arrivo.cancellato) { extra.cancellato = true; extra.stato = 'soppresso'; }
+      aggiungi(Object.assign({
         linea: String(arrivo.linea),
         ora: arrivo.ora,
-        tipo: arrivo.tipo === 'live' ? 'live' : 'orario',
+        tipo: vivo ? 'live' : 'orario',
         bus: arrivo.bus || null,
         // Tre stati: true solo se HelloBus dice «CON PEDANA», false solo se
         // dice esplicitamente «senza», null quando il dato non c'è.
         pedana: arrivo.pedana === true ? true : (arrivo.pedana === false ? false : null),
         destinazione: arrivo.destinazione || ''
-      });
+      }, extra));
     });
     // Il capolinea si prende dal GTFS anche per le corse che restano fuori
     // dalla finestra: una riga live senza direzione non dice dove va il bus.
@@ -720,39 +718,9 @@ const Modulo = (function (globale) {
     return html;
   }
 
-  const API = {
-    controlli: controlli,
-    esito: esito,
-    dettaglio: dettaglioHTML,
-    arriviUniti: arriviUniti,
-    chiaveLinea: chiaveLinea,
-    lineeElenco: lineeElenco,
-    filtraLinea: filtraLinea,
-    filtraPedana: filtraPedana,
-    prossimaCorsaStessaLinea: prossimaCorsaStessaLinea,
-    preparaProposteTratte: preparaProposteTratte,
-    chiaviDaSaltare: chiaviDaSaltare,
-    minutiA: minutiA,
-    accessibilitaTrattaHTML: accessibilitaTrattaHTML,
-    ICONA_PEDANA: ICONA_PEDANA
-  };
   
-  if (typeof window !== 'undefined') window.VistaPercorso = API;
-  return API;
-})(typeof window !== 'undefined' ? window : globalThis);
-
-export default Modulo;
-export const controlli = Modulo.controlli;
-export const esito = Modulo.esito;
-export const dettaglio = Modulo.dettaglio;
-export const arriviUniti = Modulo.arriviUniti;
-export const chiaveLinea = Modulo.chiaveLinea;
-export const lineeElenco = Modulo.lineeElenco;
-export const filtraLinea = Modulo.filtraLinea;
-export const filtraPedana = Modulo.filtraPedana;
-export const prossimaCorsaStessaLinea = Modulo.prossimaCorsaStessaLinea;
-export const preparaProposteTratte = Modulo.preparaProposteTratte;
-export const chiaviDaSaltare = Modulo.chiaviDaSaltare;
-export const minutiA = Modulo.minutiA;
-export const accessibilitaTrattaHTML = Modulo.accessibilitaTrattaHTML;
-export const ICONA_PEDANA = Modulo.ICONA_PEDANA;
+const API = { arriviUniti, chiaveLinea, lineeElenco, filtraLinea, filtraPedana, prossimaCorsaStessaLinea, preparaProposteTratte, chiaviDaSaltare, minutiA };
+if (typeof window !== 'undefined') window.VistaPercorso = API;
+export default API;
+const dettaglio = dettaglioHTML;
+export { controlli, esito, dettaglio, arriviUniti, chiaveLinea, lineeElenco, filtraLinea, filtraPedana, prossimaCorsaStessaLinea, preparaProposteTratte, chiaviDaSaltare, minutiA, accessibilitaTrattaHTML, ICONA_PEDANA };

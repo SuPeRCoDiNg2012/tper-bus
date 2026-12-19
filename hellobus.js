@@ -1,16 +1,5 @@
-/* Muovi Bologna — parser di HelloBus.
- *
- * Vive fuori da app.js perché è una regola sui dati, non sulla schermata:
- * `CON PEDANA` è l'unica cosa che TPER dichiara. Se la risposta non lo dice,
- * il valore resta `null` (non disponibile): non è un «no».
- *
- * Esempio:
- *   TperHellobus: 20 DaSatellite 08:12 (Bus 4412 CON PEDANA), ...
- */
-const Modulo = (function (globale) {
-  'use strict';
-
-  function minutiA(ora, adessoMinuti) {
+const globale = typeof window !== 'undefined' ? window : globalThis;
+function minutiA(ora, adessoMinuti) {
     const parti = String(ora || '').split(':');
     const ore = parseInt(parti[0], 10);
     const minuti = parseInt(parti[1], 10);
@@ -18,8 +7,7 @@ const Modulo = (function (globale) {
     const target = ((ore % 24) * 60 + minuti) % 1440;
     let adesso = Number(adessoMinuti);
     if (!Number.isFinite(adesso)) {
-      const oraLocale = new Date();
-      adesso = oraLocale.getHours() * 60 + oraLocale.getMinutes();
+      adesso = Tempo.minutiGiorno();
     }
     adesso = ((adesso % 1440) + 1440) % 1440;
     return ((target - adesso + 720 + 1440) % 1440) - 720;
@@ -59,14 +47,8 @@ const Modulo = (function (globale) {
     return arrivi;
   }
 
-  const API = { parse: parse, minutiA: minutiA };
-  // Vedi avvisi.js: in Electron `module` può esistere nella pagina, quindi
-  // l'export per Node si fa solo fuori dal browser.
   
-  if (typeof window !== 'undefined') window.Hellobus = API;
-  return API;
-})(typeof window !== 'undefined' ? window : globalThis);
-
-export default Modulo;
-export const parse = Modulo.parse;
-export const minutiA = Modulo.minutiA;
+const API = { parse };
+if (typeof window !== 'undefined') window.Hellobus = API;
+export default API;
+export { parse, minutiA };

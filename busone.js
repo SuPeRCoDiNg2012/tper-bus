@@ -1,15 +1,7 @@
-/* Muovi Bologna — bus in tempo reale da BusOne
- * BusOne pubblica per TPER due feed GTFS-RT aperti (CORS, nessuna chiave):
- * le posizioni dei veicoli e gli aggiornamenti per fermata. Qui si leggono
- * tutti i veicoli e tutte le corse, si traducono i route_id interni nei nomi
- * di linea TPER e si cerca la stessa corsa che l'app conosce da HelloBus.
- * L'incrocio usa fermata, linea, orario previsto e capolinea: se non basta,
- * meglio nessun GPS che il GPS di un altro bus.
- */
-const Modulo = (function (globale) {
-  'use strict';
-
-  const URL_VEICOLI = 'https://proxy.busone.app/tper/gtfs-rt/vehicle-positions.json';
+import Tempo from './tempo.js';
+import Rete from './rete.js';
+const globale = typeof window !== 'undefined' ? window : globalThis;
+const URL_VEICOLI = 'https://proxy.busone.app/tper/gtfs-rt/vehicle-positions.json';
   const URL_CORSE = 'https://proxy.busone.app/tper/gtfs-rt/trip-updates.json';
   const URL_LINEE = 'data/busone-linee.json';
   const DURATA_VEICOLI = 25000;  // le posizioni cambiano in pochi secondi
@@ -23,15 +15,20 @@ const Modulo = (function (globale) {
   const TOLLERANZA_VARIANTE = 120;
   // Due varianti dentro la stessa finestra non si distinguono: resta la base.
   const AMBIGUITA_VARIANTE = TOLLERANZA_VARIANTE;
+  const FRESCHEZZA_MS = 120000;
 
   let mappaLinee = null;
   let mappaInCorso = null;
   let veicoli = [];
   let veicoliTs = 0;
+  let veicoliLettoIl = 0;
   let veicoliInCorso = null;
   let corse = [];
   let corseTs = 0;
+  let corseLettoIl = 0;
   let corseInCorso = null;
+  const sospensioneVeicoli = Rete.creaSospensione({ soglia: 3, pausaMs: 60000 });
+  const sospensioneCorse = Rete.creaSospensione({ soglia: 3, pausaMs: 60000 });
 
   function numero(valore) {
     if (valore == null || valore === '') return null;
@@ -39,14 +36,13 @@ const Modulo = (function (globale) {
     return Number.isFinite(n) ? n : null;
   }
 
-  // Secondi della giornata locale. I timestamp GTFS-RT sono epoch: per
-  // confrontarli con l'orario di HelloBus serve l'ora del telefono.
+  // Secondi della giornata locale di Roma. I timestamp GTFS-RT sono epoch:
+  // usarli con l'ora del telefono sbaglierebbe con un fuso diverso.
   function seconda(valore) {
     const n = numero(valore);
     if (n == null) return null;
     if (n > 86400 * 2) {
-      const data = new Date(n * 1000);
-      return data.getHours() * 3600 + data.getMinutes() * 60 + data.getSeconds();
+      return Tempo.secondiGiorno(n * 1000);
     }
     return ((Math.round(n) % 86400) + 86400) % 86400;
   }
@@ -124,28 +120,34 @@ const Modulo = (function (globale) {
       const partenza = stop.departure || null;
       const arrivoSec = seconda(arrivo && arrivo.time);
       const partenzaSec = seconda(partenza && partenza.time);
+      const ritardoArrivo = numero(arrivo && arrivo.delay);
+      const ritardoPartenza = numero(partenza && partenza.delay);
       return {
         id: normalizzaFermata(stop.stop_id),
         seq: numero(stop.stop_sequence),
         arrivoSec: arrivoSec != null ? arrivoSec : partenzaSec,
         partenzaSec: partenzaSec != null ? partenzaSec : arrivoSec,
-        ritardo: numero(arrivo && arrivo.delay) != null
-          ? numero(arrivo && arrivo.delay)
-          : (numero(partenza && partenza.delay) != null
-            ? numero(partenza && partenza.delay)
-            : numero(aggiornamento.delay)),
+        ritardo: ritardoArrivo != null ? ritardoArrivo
+          : (ritardoPartenza != null ? ritardoPartenza : numero(aggiornamento.delay)),
+        ritardoArrivo: ritardoArrivo,
+        ritardoPartenza: ritardoPartenza,
         cancellata: stop.schedule_relationship === 'CANCELED' ||
-          stop.schedule_relationship === 'SKIPPED'
+          stop.schedule_relationship === 'SKIPPED' ||
+          stop.scheduleRelationship === 'CANCELED' ||
+          stop.scheduleRelationship === 'SKIPPED'
       };
     }).filter((stop) => stop.id && (stop.arrivoSec != null || stop.partenzaSec != null));
     if (fermate.length < 2) return null;
+    const relazione = trip.schedule_relationship || trip.scheduleRelationship ||
+      aggiornamento.schedule_relationship || aggiornamento.scheduleRelationship;
     return {
       id: trip.trip_id == null ? String((entita && entita.id) || '') : String(trip.trip_id),
       linea: lineaDaRoute(trip.route_id, linee),
-      cancellata: trip.schedule_relationship === 'CANCELED',
+      cancellata: relazione === 'CANCELED' || relazione === 'Canceled' || relazione === 'CANCELLED',
       fermate: fermate,
       capolinea: fermate[fermate.length - 1].id,
-      ritardo: numero(aggiornamento.delay)
+      ritardo: numero(aggiornamento.delay),
+      lettoIl: Tempo.adesso()
     };
   }
 
@@ -159,10 +161,47 @@ const Modulo = (function (globale) {
   }
 
   /**
+   * Ritardo a una fermata della corsa. Se il feed non lo dichiara lì, si
+   * interpola tra la fermata nota prima e quella dopo; senza punti noti si
+   * usa il ritardo generale della corsa, dichiarandolo stimato.
+   */
+  function ritardoFermata(corsa, indice) {
+    if (!corsa || !Array.isArray(corsa.fermate) || indice < 0 || indice >= corsa.fermate.length) return null;
+    const fermata = corsa.fermate[indice];
+    if (fermata.ritardo != null) {
+      return { ritardo: Math.round(fermata.ritardo), stimato: false, fermata: fermata.id };
+    }
+    let prima = -1;
+    let dopo = -1;
+    for (let i = indice - 1; i >= 0; i -= 1) {
+      if (corsa.fermate[i].ritardo != null) { prima = i; break; }
+    }
+    for (let i = indice + 1; i < corsa.fermate.length; i += 1) {
+      if (corsa.fermate[i].ritardo != null) { dopo = i; break; }
+    }
+    let valore = null;
+    if (prima >= 0 && dopo >= 0) {
+      const a = corsa.fermate[prima].ritardo;
+      const b = corsa.fermate[dopo].ritardo;
+      const frazione = (indice - prima) / (dopo - prima);
+      valore = a + (b - a) * frazione;
+    } else if (prima >= 0) {
+      valore = corsa.fermate[prima].ritardo;
+    } else if (dopo >= 0) {
+      valore = corsa.fermate[dopo].ritardo;
+    } else if (corsa.ritardo != null) {
+      valore = corsa.ritardo;
+    }
+    if (valore == null) return null;
+    return { ritardo: Math.round(valore), stimato: true, fermata: fermata.id };
+  }
+
+  /**
    * Trova la corsa BusOne che corrisponde a un arrivo TPER.
-   * `targetSec` è l'ora prevista dall'app in secondi della giornata.
-   * Il capolinea è obbligatorio: senza, la stessa linea nel senso opposto
-   * passerebbe dalla stessa fermata e il GPS sarebbe quello di un altro bus.
+   * `targetSec` è l'ora di tabella in secondi della giornata.
+   * Il confronto usa l'orario di tabella (previsto meno ritardo), così una
+   * corsa in ritardo di 10 minuti resta quella giusta. Il capolinea è
+   * obbligatorio per non prendere il bus del verso opposto.
    */
   function incrociaDati(elencoVeicoli, elencoCorse, query) {
     const q = query || {};
@@ -171,43 +210,86 @@ const Modulo = (function (globale) {
     const target = numero(q.targetSec);
     const capolinea = q.capolineaId ? normalizzaFermata(q.capolineaId) : null;
     if (!linea || !fermata || target == null || !capolinea) return null;
-    const adesso = numero(q.adessoMs) != null ? numero(q.adessoMs) : Date.now();
+    const adesso = numero(q.adessoMs) != null ? numero(q.adessoMs) : Tempo.adesso();
+    const codiceCorsa = q.corsaId != null && q.corsaId !== '' ? String(q.corsaId)
+      : (q.codiceCorsa != null && q.codiceCorsa !== '' ? String(q.codiceCorsa) : null);
 
     const candidati = [];
     (elencoCorse || []).forEach((corsa) => {
-      if (!corsa || corsa.cancellata || chiaveLinea(corsa.linea) !== linea) return;
+      if (!corsa || chiaveLinea(corsa.linea) !== linea) return;
       if (corsa.capolinea !== capolinea) return;
       corsa.fermate.forEach((stop, indice) => {
-        if (stop.id !== fermata || stop.cancellata) return;
+        if (stop.id !== fermata) return;
+        if (stop.cancellata && !corsa.cancellata) return;
         const quando = stop.arrivoSec != null ? stop.arrivoSec : stop.partenzaSec;
         if (quando == null) return;
-        const scarto = distanzaOraria(quando, target);
-        if (scarto <= TOLLERANZA) candidati.push({ corsa: corsa, indice: indice, scarto: scarto });
+        const ritardoStop = stop.ritardo != null ? stop.ritardo : corsa.ritardo;
+        const tabella = orarioTabella(quando, ritardoStop);
+        const scarto = distanzaOraria(tabella, target);
+        if (scarto > TOLLERANZA) return;
+        candidati.push({
+          corsa: corsa, indice: indice, scarto: scarto, tabella: tabella,
+          scartoPredetto: distanzaOraria(quando, target)
+        });
       });
     });
     if (!candidati.length) return null;
-    // L'ora più vicina vince; a pari orario la fermata prima nella corsa.
-    candidati.sort((a, b) => a.scarto - b.scarto || a.indice - b.indice);
-    const migliore = candidati[0];
+    // Il codice corsa, quando combacia, vince anche se l'orario è un po' diverso.
+    let ammessi = candidati;
+    if (codiceCorsa) {
+      const esatti = candidati.filter((c) => String(c.corsa.id) === codiceCorsa);
+      if (esatti.length === 1) ammessi = esatti;
+    }
+    ammessi.sort((a, b) => a.scarto - b.scarto || a.indice - b.indice);
+    const migliore = ammessi[0];
 
     // Due corse diverse nella stessa finestra: l'ora non basta a dire quale
-    // sia, quindi niente GPS e niente ritardo dell'altra corsa.
-    const ambiguo = candidati.some((c) =>
+    // sia, quindi niente dato dell'altra corsa.
+    const ambiguo = ammessi.some((c) =>
       c.corsa.id !== migliore.corsa.id && c.scarto <= migliore.scarto + AMBIGUITA);
     if (ambiguo) return null;
 
     const stop = migliore.corsa.fermate[migliore.indice];
+    const datiSalita = ritardoFermata(migliore.corsa, migliore.indice);
+    const ritardo = datiSalita ? datiSalita.ritardo
+      : (stop.ritardo != null ? stop.ritardo : migliore.corsa.ritardo);
     // Il veicolo deve essere quello della corsa scelta e avere una posizione
     // recente: un'assegnazione vecchia non è la posizione del bus adesso.
     const veicolo = (elencoVeicoli || []).find((voce) => voce && voce.tripId &&
       voce.tripId === migliore.corsa.id && voce.ts != null &&
       Math.abs(adesso / 1000 - voce.ts) <= ETA_MASSIMA_VEICOLO) || null;
+
+    // Fermata di discesa della tappa, se richiesta: il ritardo può cambiare
+    // lungo il percorso. Senza una fermata successiva nel feed resta null.
+    const fermataArrivo = q.fermataArrivoId || q.arrivoId || null;
+    let datiArrivo = null;
+    let indiceArrivo = -1;
+    if (fermataArrivo != null && fermataArrivo !== '') {
+      const cercata = normalizzaFermata(fermataArrivo);
+      for (let i = migliore.indice + 1; i < migliore.corsa.fermate.length; i += 1) {
+        if (migliore.corsa.fermate[i].id === cercata) { indiceArrivo = i; break; }
+      }
+      if (indiceArrivo >= 0) datiArrivo = ritardoFermata(migliore.corsa, indiceArrivo);
+    }
+
     return {
       corsa: migliore.corsa.id,
       veicolo: veicolo,
-      scarto: migliore.scarto,
-      ritardo: stop.ritardo != null ? stop.ritardo : migliore.corsa.ritardo,
-      gps: !!veicolo
+      // `scarto` resta la distanza dall'orario previsto (compatibilità con i
+      // chiamanti esistenti); l'incrocio usa `scartoOrario`, calcolato
+      // sull'orario di tabella.
+      scarto: migliore.scartoPredetto,
+      scartoOrario: migliore.scarto,
+      tabellaSec: migliore.tabella,
+      ritardo: migliore.corsa.cancellata ? null : (ritardo != null ? Math.round(ritardo) : null),
+      ritardoStimato: !!(datiSalita && datiSalita.stimato),
+      fermataArrivo: fermataArrivo == null ? null : normalizzaFermata(fermataArrivo),
+      ritardoArrivo: migliore.corsa.cancellata ? null : (datiArrivo ? datiArrivo.ritardo : null),
+      ritardoArrivoStimato: !!(datiArrivo && datiArrivo.stimato),
+      indiceArrivo: indiceArrivo,
+      cancellata: !!(migliore.corsa && migliore.corsa.cancellata),
+      gps: !!veicolo,
+      lettoIl: corseLettoIl || Tempo.adesso()
     };
   }
 
@@ -238,11 +320,7 @@ const Modulo = (function (globale) {
   }
 
   function chiedi(url, opzioni) {
-    const controllore = typeof AbortController !== 'undefined' ? new AbortController() : null;
-    const timer = controllore ? setTimeout(() => controllore.abort(), 8000) : null;
-    return fetch(url, Object.assign({}, opzioni || {}, {
-      signal: controllore ? controllore.signal : undefined
-    })).finally(() => { if (timer) clearTimeout(timer); });
+    return Rete.fetchConTimeout(url, opzioni, 8000);
   }
 
   function preparaLinee() {
@@ -262,8 +340,14 @@ const Modulo = (function (globale) {
   }
 
   function caricaVeicoli(linee) {
-    if (veicoliTs && Date.now() - veicoliTs < DURATA_VEICOLI) return Promise.resolve(veicoli);
+    const adesso = Tempo.adesso();
+    if (veicoliTs && adesso - veicoliTs < DURATA_VEICOLI && adesso >= veicoliTs) {
+      return Promise.resolve(veicoli);
+    }
     if (veicoliInCorso) return veicoliInCorso;
+    if (!sospensioneVeicoli.ammessa(adesso)) {
+      return veicoliTs ? Promise.resolve(veicoli) : Promise.reject(new Error('BusOne veicoli sospeso'));
+    }
     veicoliInCorso = chiedi(URL_VEICOLI, {
       cache: 'no-store',
       credentials: 'omit',
@@ -275,12 +359,16 @@ const Modulo = (function (globale) {
       })
       .then((dati) => {
         veicoli = indiceVeicoli(dati, linee);
-        veicoliTs = Date.now();
+        veicoliTs = Tempo.adesso();
+        veicoliLettoIl = veicoliTs;
+        sospensioneVeicoli.riuscita();
         return veicoli;
       })
       .catch((errore) => {
-        // Il feed è già stato letto: meglio una posizione di mezzo minuto fa
-        // che tornare tutti alla stima dall'orario. L'età resta dichiarata.
+        sospensioneVeicoli.fallita();
+        // Il feed è già stato letto: meglio una posizione vecchia, purché
+        // dichiarata, che tornare tutti alla stima dall'orario. Il chiamante
+        // vede `fresco: false` e non la usa come live.
         if (veicoliTs) return veicoli;
         throw errore;
       })
@@ -289,8 +377,14 @@ const Modulo = (function (globale) {
   }
 
   function caricaCorse(linee) {
-    if (corseTs && Date.now() - corseTs < DURATA_CORSE) return Promise.resolve(corse);
+    const adesso = Tempo.adesso();
+    if (corseTs && adesso - corseTs < DURATA_CORSE && adesso >= corseTs) {
+      return Promise.resolve(corse);
+    }
     if (corseInCorso) return corseInCorso;
+    if (!sospensioneCorse.ammessa(adesso)) {
+      return corseTs ? Promise.resolve(corse) : Promise.reject(new Error('BusOne corse sospeso'));
+    }
     corseInCorso = chiedi(URL_CORSE, {
       cache: 'no-store',
       credentials: 'omit',
@@ -301,11 +395,15 @@ const Modulo = (function (globale) {
         return risposta.json();
       })
       .then((dati) => {
+        Tempo.aggiornaDaFeed(dati && dati.header && dati.header.timestamp, 'busone');
         corse = indiceCorse(dati, linee);
-        corseTs = Date.now();
+        corseTs = Tempo.adesso();
+        corseLettoIl = corseTs;
+        sospensioneCorse.riuscita();
         return corse;
       })
       .catch((errore) => {
+        sospensioneCorse.fallita();
         if (corseTs) return corse;
         throw errore;
       })
@@ -320,11 +418,12 @@ const Modulo = (function (globale) {
     } catch (errore) {
       linee = null;   // senza i nomi delle linee non si può incrociare nulla
     }
-    if (!linee) return { veicoli: [], corse: [], fresco: false };
+    if (!linee) return { veicoli: [], corse: [], fresco: false, lettoIl: null };
     const esiti = await Promise.all([
       caricaVeicoli(linee).catch(() => veicoli),
       caricaCorse(linee).catch(() => corse)
     ]);
+    const adesso = Tempo.adesso();
     return {
       veicoli: esiti[0] || [],
       corse: esiti[1] || [],
@@ -332,33 +431,31 @@ const Modulo = (function (globale) {
       // spostare un marker, si torna alla stima dichiarata dall'app. Anche le
       // corse devono essere fresche, altrimenti l'incrocio userebbe orari vecchi.
       fresco: !!veicoliTs && !!corseTs &&
-        Date.now() - veicoliTs < 120000 && Date.now() - corseTs < 120000
+        adesso - veicoliTs < FRESCHEZZA_MS && adesso - corseTs < FRESCHEZZA_MS &&
+        adesso >= veicoliTs && adesso >= corseTs,
+      lettoIl: veicoliLettoIl && corseLettoIl ? Math.min(veicoliLettoIl, corseLettoIl) : null,
+      etaVeicoli: veicoliLettoIl ? Math.max(0, Math.round((adesso - veicoliLettoIl) / 1000)) : null,
+      etaCorse: corseLettoIl ? Math.max(0, Math.round((adesso - corseLettoIl) / 1000)) : null
     };
   }
 
-  const API = {
-    prepara: prepara,
-    incrociaDati: incrociaDati,
-    orarioTabella: orarioTabella,
-    varianteAllaFermata: varianteAllaFermata,
-    indiceVeicoli: indiceVeicoli,
-    indiceCorse: indiceCorse,
-    chiaveLinea: chiaveLinea,
-    normalizzaFermata: normalizzaFermata,
-    seconda: seconda
-  };
-  
-  if (typeof window !== 'undefined') window.BusOne = API;
-  return API;
-})(typeof window !== 'undefined' ? window : globalThis);
+  function dimentica() {
+    mappaLinee = null;
+    mappaInCorso = null;
+    veicoli = [];
+    veicoliTs = 0;
+    veicoliLettoIl = 0;
+    veicoliInCorso = null;
+    corse = [];
+    corseTs = 0;
+    corseLettoIl = 0;
+    corseInCorso = null;
+    sospensioneVeicoli.dimentica();
+    sospensioneCorse.dimentica();
+  }
 
-export default Modulo;
-export const prepara = Modulo.prepara;
-export const incrociaDati = Modulo.incrociaDati;
-export const orarioTabella = Modulo.orarioTabella;
-export const varianteAllaFermata = Modulo.varianteAllaFermata;
-export const indiceVeicoli = Modulo.indiceVeicoli;
-export const indiceCorse = Modulo.indiceCorse;
-export const chiaveLinea = Modulo.chiaveLinea;
-export const normalizzaFermata = Modulo.normalizzaFermata;
-export const seconda = Modulo.seconda;
+  
+const API = { prepara, incrociaDati, orarioTabella, varianteAllaFermata };
+if (typeof window !== 'undefined') window.BusOne = API;
+export default API;
+export { prepara, incrociaDati, orarioTabella, ritardoFermata, varianteAllaFermata, indiceVeicoli, indiceCorse, chiaveLinea, normalizzaFermata, seconda, dimentica };

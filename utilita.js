@@ -1,10 +1,5 @@
-/* Muovi Bologna — rifiniture trasversali
- * Logica pura, senza DOM: la usa l'app e la verifica tests/utilita.test.js.
- */
-const Modulo = (function (globale) {
-  'use strict';
-
-  /* Timeout per tipo di chiamata: un file di orari da 280 KB non può avere lo
+const globale = typeof window !== 'undefined' ? window : globalThis;
+/* Timeout per tipo di chiamata: un file di orari da 280 KB non può avere lo
    * stesso tempo di un elenco di fermate, e Nominatim va lasciato libero. */
   const TIMEOUT = {
     fermate: 10000,
@@ -391,38 +386,66 @@ const Modulo = (function (globale) {
    * Effetto dei ritardi sulle tappe: un ritardo su una corsa intermedia può
    * far perdere il cambio. `cambioDa` è la fermata da cui ripartire.
    */
-  function analizzaRitardi(tappe, valori) {
+  function analizzaRitardi(tappe, valori, opzioni) {
     const corsa = Array.isArray(tappe) ? tappe : [];
     const scarti = Array.isArray(valori) ? valori : [];
+    const o = opzioni && typeof opzioni === 'object' ? opzioni : {};
+    const arrivi = Array.isArray(o.ritardiArrivo) ? o.ritardiArrivo : [];
     let noti = 0;
     let ultimo = 0;
     let cambioRischioso = false;
     let cambioPerso = false;
     let lineaPersa = '';
     let cambioDa = '';
+    const aggiornate = corsa.map((tappa, indice) => {
+      const scarto = scarti[indice];
+      const scartoArrivo = arrivi[indice] != null ? arrivi[indice]
+        : (tappa && tappa.ritardoArrivo != null ? tappa.ritardoArrivo : scarto);
+      const partenza = scarto == null ? 0 : Math.max(0, Number(scarto) || 0);
+      const arrivo = scartoArrivo == null ? 0 : Math.max(0, Number(scartoArrivo) || 0);
+      const recupero = Math.min(30, Math.round(partenza * 0.05));
+      const arrivoPropagato = scartoArrivo != null ? arrivo : Math.max(0, partenza - recupero);
+      return {
+        ritardoPartenza: partenza,
+        ritardoArrivo: arrivoPropagato,
+        partenzaStimata: Math.round(Number(tappa && tappa.partenza) || 0) + partenza,
+        arrivoStimato: Math.round(Number(tappa && tappa.arrivo) || 0) + arrivoPropagato
+      };
+    });
     corsa.forEach((tappa, indice) => {
       const scarto = scarti[indice];
-      if (scarto == null) return;
+      const propagato = aggiornate[indice];
+      const noto = scarto != null || arrivi[indice] != null || (tappa && tappa.ritardoArrivo != null);
+      if (!noto) return;
       noti += 1;
       const successiva = corsa[indice + 1];
       if (successiva) {
-        const margine = successiva.partenza - tappa.arrivo;
-        if (scarto > margine) {
+        const ritardoArrivo = propagato.ritardoArrivo;
+        const ritardoProssima = aggiornate[indice + 1]
+          ? aggiornate[indice + 1].ritardoPartenza : 0;
+        const margine = successiva.partenza + ritardoProssima - tappa.arrivo - margineAccessibilita(tappa);
+        if (ritardoArrivo > margine) {
           cambioPerso = true;
           lineaPersa = successiva.linea;
           cambioDa = successiva.da || '';
-        } else if (margine - scarto < 120) {
+        } else if (margine - ritardoArrivo < 120) {
           cambioRischioso = true;
         }
-      } else if (scarto > 0) {
-        ultimo = scarto;
+      } else if (propagato.ritardoArrivo > 0) {
+        ultimo = propagato.ritardoArrivo;
       }
     });
     return {
       noti: noti, totale: corsa.length, ultimo: ultimo,
       cambioRischioso: cambioRischioso, cambioPerso: cambioPerso,
-      lineaPersa: lineaPersa, cambioDa: cambioDa
+      lineaPersa: lineaPersa, cambioDa: cambioDa,
+      tappe: aggiornate,
+      arrivoStimato: aggiornate.length ? aggiornate[aggiornate.length - 1].arrivoStimato : null
     };
+  }
+
+  function margineAccessibilita(tappa) {
+    return Math.max(0, Number(tappa && tappa.margineAccessibilita) || 0);
   }
 
   /** Da dove ripartire dopo un cambio perso: posizione, cambio, poi partenza. */
@@ -788,68 +811,8 @@ const Modulo = (function (globale) {
     return esito;
   }
 
-  const API = {
-    TIMEOUT: TIMEOUT,
-    disponiBus: disponiBus,
-    direzioneCompatta: direzioneCompatta,
-    esportaDati: esportaDati,
-    applicaDati: applicaDati,
-    NON_DA_BACKUP: NON_DA_BACKUP,
-    urlSegnalazione: urlSegnalazione,
-    espandi: espandi,
-    distanzaEdit: distanzaEdit,
-    vicina: vicina,
-    CACHE_RIGENERABILI: CACHE_RIGENERABILI,
-    SOGLIA_CACHE: SOGLIA_CACHE,
-    luminanza: luminanza,
-    contrasto: contrasto,
-    testoSuColore: testoSuColore,
-    cacheDaSvuotare: cacheDaSvuotare,
-    deveMostrareInvito: deveMostrareInvito,
-    timeoutPer: timeoutPer,
-    durata: durata,
-    semplifica: semplifica,
-    coordinateCondivise: coordinateCondivise,
-    testoCondiviso: testoCondiviso,
-    analizzaRitardi: analizzaRitardi,
-    scegliOrigineRitardo: scegliOrigineRitardo,
-    involucro: involucro,
-    raggruppa: raggruppa,
-    centroide: centroide,
-    cerchio: cerchio
-  };
-
   
-  if (typeof window !== 'undefined') window.Utilita = API;
-  return API;
-})(typeof window !== 'undefined' ? window : globalThis);
-
-export default Modulo;
-export const TIMEOUT = Modulo.TIMEOUT;
-export const disponiBus = Modulo.disponiBus;
-export const direzioneCompatta = Modulo.direzioneCompatta;
-export const esportaDati = Modulo.esportaDati;
-export const applicaDati = Modulo.applicaDati;
-export const NON_DA_BACKUP = Modulo.NON_DA_BACKUP;
-export const urlSegnalazione = Modulo.urlSegnalazione;
-export const espandi = Modulo.espandi;
-export const distanzaEdit = Modulo.distanzaEdit;
-export const vicina = Modulo.vicina;
-export const CACHE_RIGENERABILI = Modulo.CACHE_RIGENERABILI;
-export const SOGLIA_CACHE = Modulo.SOGLIA_CACHE;
-export const luminanza = Modulo.luminanza;
-export const contrasto = Modulo.contrasto;
-export const testoSuColore = Modulo.testoSuColore;
-export const cacheDaSvuotare = Modulo.cacheDaSvuotare;
-export const deveMostrareInvito = Modulo.deveMostrareInvito;
-export const timeoutPer = Modulo.timeoutPer;
-export const durata = Modulo.durata;
-export const semplifica = Modulo.semplifica;
-export const coordinateCondivise = Modulo.coordinateCondivise;
-export const testoCondiviso = Modulo.testoCondiviso;
-export const analizzaRitardi = Modulo.analizzaRitardi;
-export const scegliOrigineRitardo = Modulo.scegliOrigineRitardo;
-export const involucro = Modulo.involucro;
-export const raggruppa = Modulo.raggruppa;
-export const centroide = Modulo.centroide;
-export const cerchio = Modulo.cerchio;
+const API = { disponiBus, direzioneCompatta, esportaDati, applicaDati, urlSegnalazione, espandi, vicina, SOGLIA_CACHE, testoSuColore, cacheDaSvuotare, coordinateCondivise, durata, centroide, cerchio, analizzaRitardi, testoCondiviso };
+if (typeof window !== 'undefined') window.Utilita = API;
+export default API;
+export { TIMEOUT, disponiBus, direzioneCompatta, esportaDati, applicaDati, NON_DA_BACKUP, urlSegnalazione, espandi, distanzaEdit, vicina, CACHE_RIGENERABILI, SOGLIA_CACHE, luminanza, contrasto, testoSuColore, cacheDaSvuotare, deveMostrareInvito, timeoutPer, durata, semplifica, coordinateCondivise, testoCondiviso, analizzaRitardi, scegliOrigineRitardo, involucro, raggruppa, centroide, cerchio };

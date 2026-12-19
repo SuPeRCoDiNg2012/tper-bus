@@ -24,6 +24,7 @@ import Lingua from './lingua.js';
 import ServiziSpeciali from './servizi-speciali.js';
 import Deviazioni from './deviazioni.js';
 import LineeTesto from './linee-testo.js';
+import Tempo from './tempo.js';
 
 /* Muovi Bologna — logica dell'app
    Dati fermate: open data TPER/Regione Emilia-Romagna
@@ -651,7 +652,7 @@ import LineeTesto from './linee-testo.js';
   let ripristinandoStoria = false;
   let lineeInCaricamento = false;
 
-  const live = { items: [], ts: 0, stato: 'idle', caricamento: false, errore: null, stopId: null, avviso: '', fermata: null, avvisa: null };
+  const live = { items: [], ts: 0, lettoIl: 0, fonte: '', stantio: false, parziale: false, stato: 'idle', caricamento: false, errore: null, stopId: null, avviso: '', fermata: null, avvisa: null };
   // Varianti BusOne per la fermata aperta: gli orari GTFS hanno solo la linea
   // base, il feed delle corse dice anche 19C, 94/ e così via.
   const variantiBusOne = { chiave: null, ts: 0, perFermata: new Map(), token: 0 };
@@ -813,8 +814,7 @@ import LineeTesto from './linee-testo.js';
   }
 
   function secondiAdesso() {
-    const ora = new Date();
-    return ora.getHours() * 3600 + ora.getMinutes() * 60 + ora.getSeconds();
+    return Tempo.secondiGiorno();
   }
 
   // La fermata mostra sempre il giorno e l'ora reali: niente macchina del tempo.
@@ -1043,6 +1043,7 @@ import LineeTesto from './linee-testo.js';
           cache: o.cache || 'no-cache',
           method: o.method || 'GET'
         });
+        Tempo.aggiornaDaRisposta(risposta);
         // 4xx non si ritenta: è la richiesta a essere sbagliata.
         if (!risposta.ok && risposta.status >= 500 && i + 1 < tentativi) {
           throw new Error('HTTP ' + risposta.status);
@@ -10608,15 +10609,14 @@ import LineeTesto from './linee-testo.js';
   };
 
   function oraAdesso() {
-    const d = new Date();
-    return hhmm(d.getHours() * 3600 + d.getMinutes() * 60);
+    return Tempo.roma().oraHHMM;
   }
 
   function isoDi(d) {
     return d.getFullYear() + '-' + due(d.getMonth() + 1) + '-' + due(d.getDate());
   }
 
-  function oggiISO() { return isoDi(new Date()); }
+  function oggiISO() { return Tempo.iso(); }
 
   /* ------------------------------------------------------------------ *
    * Viaggio condivisibile: lo stato nei parametri dell'URL
@@ -11092,7 +11092,8 @@ import LineeTesto from './linee-testo.js';
   }
 
   function secondiDelGiorno(d) {
-    return d.getHours() * 3600 + d.getMinutes() * 60;
+    if (d && typeof d.getTime === 'function') return Tempo.secondiGiorno(d.getTime());
+    return Tempo.secondiGiorno();
   }
 
   // Firma del percorso: linee usate e orari di partenza. Con i soli modi due
@@ -12283,7 +12284,7 @@ import LineeTesto from './linee-testo.js';
   // seconda gamba sposta l'arrivo o fa perdere il cambio, e la scheda deve
   // dirlo. `valori` è allineato a `routing.esito.tappe` (secondi, null = ignoto).
   const liveTappe = {
-    chiave: null, ts: 0, valori: [], caricamento: false, esito: null,
+    chiave: null, ts: 0, valori: [], ritardiArrivo: [], caricamento: false, esito: null,
     // Per i bus non esiste una cancellazione esplicita: si ricorda quali
     // corse erano state viste, così una sparizione può essere distinta da
     // un dato che non è mai arrivato.
@@ -12337,17 +12338,37 @@ import LineeTesto from './linee-testo.js';
     if (!id || capolineaId == null) return null;
     const dati = await BusOne.prepara().catch(() => null);
     if (!dati || !dati.fresco) return null;
+    const fermataArrivoId = fermataIdDi(tappa.a);
     const trovato = BusOne.incrociaDati(dati.veicoli, dati.corse, {
       linea: tappa.linea,
       fermataId: id,
       targetSec: tappa.partenza,
-      capolineaId: capolineaId
+      capolineaId: capolineaId,
+      corsaId: tappa.corsaId,
+      fermataArrivoId: fermataArrivoId,
+      adessoMs: Tempo.adesso()
     });
     if (!trovato) return null;
     const fermata = fermataDi(tappa.da);
     const veicolo = trovato.gps ? trovato.veicolo : null;
+    const corsaOggetto = (dati.corse || []).filter((c) => c && String(c.id) === String(trovato.corsa))[0] || null;
+    const fermateCorsa = corsaOggetto && Array.isArray(corsaOggetto.fermate)
+      ? corsaOggetto.fermate.map((s) => s.id) : null;
+    const orariCorsa = corsaOggetto && Array.isArray(corsaOggetto.fermate)
+      ? corsaOggetto.fermate.map((s) => (s.arrivoSec != null ? s.arrivoSec : s.partenzaSec)) : null;
     return {
       ritardo: trovato.ritardo,
+      ritardoArrivo: trovato.ritardoArrivo,
+      ritardoStimato: !!trovato.ritardoStimato,
+      ritardoArrivoStimato: !!trovato.ritardoArrivoStimato,
+      corsaId: trovato.corsa,
+      cancellata: !!trovato.cancellata,
+      fermataArrivo: trovato.fermataArrivo,
+      lettoIl: trovato.lettoIl || Tempo.adesso(),
+      scartoOrario: trovato.scartoOrario,
+      tabellaSec: trovato.tabellaSec,
+      fermateCorsa: fermateCorsa,
+      orariCorsa: orariCorsa,
       gps: !!veicolo,
       distanza: veicolo && fermata && fermata.lat != null && fermata.lon != null
         ? distanzaMetri(veicolo, fermata)
@@ -12356,6 +12377,28 @@ import LineeTesto from './linee-testo.js';
       lon: veicolo && Number.isFinite(Number(veicolo.lon)) ? Number(veicolo.lon) : null,
       ts: veicolo && Number(veicolo.ts) ? Number(veicolo.ts) : null
     };
+  }
+
+  // Stima l'arrivo alla fermata di discesa dalla posizione GPS del bus,
+  // proiettata sul tracciato della linea. Restituisce null se manca il
+  // tracciato o la posizione: in quel caso resta il dato BusOne/HelloBus.
+  function stimaGpsBusOne(tappa, busOne) {
+    if (!tappa || !busOne || !busOne.gps || busOne.lat == null || busOne.lon == null) return null;
+    if (tappa.forma == null || tappa.forma < 0) return null;
+    if (!busOne.fermateCorsa || !busOne.orariCorsa || busOne.fermateCorsa.length < 2) return null;
+    if (typeof Posizioni === 'undefined' || typeof Posizioni.stimaArrivoDaPosizione !== 'function') return null;
+    if (typeof TPERRouting === 'undefined' || typeof TPERRouting.formaDettaglio !== 'function') return null;
+    const geometria = TPERRouting.formaDettaglio(tappa.forma);
+    if (!geometria || !geometria.punti) return null;
+    return Posizioni.stimaArrivoDaPosizione({
+      punti: geometria.punti,
+      posizioni: geometria.posizioni,
+      fermate: busOne.fermateCorsa,
+      orari: busOne.orariCorsa,
+      veicolo: { lat: busOne.lat, lon: busOne.lon, ts: busOne.ts },
+      targetFermata: fermataIdDi(tappa.a),
+      adessoMs: Tempo.adesso()
+    });
   }
 
   function distanzaBreve(metri) {
@@ -12372,8 +12415,7 @@ import LineeTesto from './linee-testo.js';
 
   /** Distanza in secondi tra un orario del giorno e adesso, in -43200..43200. */
   function minutiDaAdesso(secondi) {
-    const ora = new Date();
-    const adesso = ora.getHours() * 3600 + ora.getMinutes() * 60 + ora.getSeconds();
+    const adesso = Tempo.secondiGiorno();
     return ((secondi - adesso + 43200 + 86400) % 86400) - 43200;
   }
 
@@ -12383,15 +12425,18 @@ import LineeTesto from './linee-testo.js';
    * "la nostra" produceva avvisi tipo "24 min di anticipo" su un bus diverso.
    */
   function arrivoDellaCorsa(arrivi, tappa) {
-    const lineaCorsa = String(tappa.linea).toUpperCase();
-    const dellaLinea = arrivi.filter((arrivo) => arrivo.linea === lineaCorsa);
-    const candidati = dellaLinea.length ? dellaLinea : arrivi;
+    const lineaCorsa = lineaBase(tappa.linea);
+    // Se la linea giusta non c'è, non si prende quella di un'altra linea: il
+    // dato manca e basta. Il confronto è sulla linea base (13 e 13A insieme).
+    const candidati = (arrivi || []).filter((arrivo) => arrivo && lineaBase(arrivo.linea) === lineaCorsa);
+    if (!candidati.length) return null;
     const pianificato = minutiDaAdesso(tappa.partenza);
     let migliore = null;
     let scarto = Infinity;
     candidati.forEach((arrivo) => {
       const delta = minutiA(arrivo.ora) * 60 - pianificato;
-      if (Math.abs(delta) > 12 * 60) return;
+      // Oltre 20 minuti è un'altra corsa, non un ritardo di questa.
+      if (Math.abs(delta) > 20 * 60) return;
       if (Math.abs(delta) < Math.abs(scarto)) {
         migliore = arrivo;
         scarto = delta;
@@ -12450,7 +12495,9 @@ import LineeTesto from './linee-testo.js';
       }
     } else if (treno) {
       scenario = 'treno';
-      dati.stima = stimaRitardo(tappa.linea, tappa.partenza, new Date().getDay());
+      dati.stima = stimaRitardo(tappa.linea, tappa.partenza, Tempo.giornoSettimana(), {
+        direzione: direzioneTappa(tappa), fermata: fermataIdDi(tappa.da)
+      });
     } else if (livePercorso.caricamento) {
       scenario = 'bus-caricamento';
     } else if (livePercorso.stato === 'ok' && corsa) {
@@ -12487,12 +12534,14 @@ import LineeTesto from './linee-testo.js';
       const salta = routing.esito.tappe.filter((t) =>
         t && (t.cancellataLive || t.mancanteLive))[0];
       if (salta) {
-        const dopo = salta.prossimaCorsa || prossimaCorsaStessaLinea(salta);
+        const mancante = !salta.cancellataLive;
+        const dopo = mancante ? null : (salta.prossimaCorsa || prossimaCorsaStessaLinea(salta));
         const nomeDopo = dopo && (dopo.nome || varianteOrario(dopo) || dopo.linea);
         corsaNonDisponibile = {
           linea: salta.linea,
           partenza: hhmm(salta.partenza),
           chiave: salta.chiave || '',
+          mancante: mancante,
           dopo: dopo ? {
             nome: nomeDopo,
             capolinea: dopo.capolinea || '',
@@ -12507,6 +12556,15 @@ import LineeTesto from './linee-testo.js';
     if (!peopleMover && busOne) {
       if (busOne.gps && busOne.distanza != null) {
         notaBusOne.push('GPS a ' + distanzaBreve(busOne.distanza));
+      }
+      if (tappa.gpsEta != null) {
+        notaBusOne.push('arrivo stimato tra ' + Math.max(0, Math.round(tappa.gpsEta / 60)) +
+          ' min' + (tappa.gpsConfidenza != null ? ' (confidenza ' + Math.round(tappa.gpsConfidenza * 100) + '%)' : ''));
+        tagLive = true;
+      } else if (tappa.gpsSuperata) {
+        notaBusOne.push('il bus ha già superato questa fermata');
+      } else if (tappa.gpsFuoriPercorso) {
+        notaBusOne.push('GPS fuori dal percorso: incrocio da verificare');
       }
       if (!vivoHello && !ritardoGiaInScheda && busOne.ritardo != null && Math.abs(busOne.ritardo) >= 120) {
         notaBusOne.push(Math.round(Math.abs(busOne.ritardo) / 60) + ' min di ' +
@@ -12625,7 +12683,7 @@ import LineeTesto from './linee-testo.js';
       livePercorso.busOne = null;
       disegnaLivePercorso();
       try {
-        const attese = await caricaTempoRealeMex();
+        const attese = await caricaTempoRealeMex(tappa);
         const secondi = attesaMexAllaPartenza(tappa, attese);
         livePercorso.mex = secondi;
         livePercorso.stato = secondi == null ? 'nessuna-corsa' : 'mex';
@@ -12770,7 +12828,7 @@ import LineeTesto from './linee-testo.js';
     return Array.isArray(dati) ? dati : [];
   }
 
-  function registraRitardo(linea, scarto, partenza) {
+  function registraRitardo(linea, scarto, partenza, extra) {
     if (!linea || scarto == null || Math.abs(scarto) > 1800) return;
     if (!routing.ritardiVisti) routing.ritardiVisti = {};
     // La stessa corsa viene interrogata due volte (prima tappa, poi tutte):
@@ -12779,23 +12837,22 @@ import LineeTesto from './linee-testo.js';
     if (routing.ritardiVisti[chiave]) return;
     if (Object.keys(routing.ritardiVisti).length > 400) routing.ritardiVisti = {};
     routing.ritardiVisti[chiave] = 1;
-    const oggi = dataDaGiorno(oggiISO());
-    const elenco = Intelligenza.registraOsservazione(storicoRitardi(), {
-      linea: linea,
-      giorno: oggi ? oggi.getDay() : new Date().getDay(),
-      ora: Math.floor(partenza / 3600) % 24,
-      ritardo: scarto
-    });
+    const dati = { linea: linea, giorno: Tempo.giornoSettimana(),
+      ora: Math.floor(partenza / 3600) % 24, ritardo: scarto };
+    if (extra && extra.direzione != null && extra.direzione !== '') dati.direzione = String(extra.direzione);
+    if (extra && extra.fermata != null && extra.fermata !== '') dati.fermata = String(extra.fermata);
+    if (extra && extra.fonte) dati.fonte = String(extra.fonte);
+    const elenco = Intelligenza.registraOsservazione(storicoRitardi(), dati, Tempo.adesso());
     try { scrivi(K_STORICO, JSON.stringify(elenco)); } catch (errore) { /* pieno */ }
-    diagnostica.storico = { linea: linea, scarto: Math.round(scarto), ts: Date.now() };
+    diagnostica.storico = { linea: linea, scarto: Math.round(scarto), ts: Tempo.adesso() };
   }
 
   // Quando HelloBus non risponde, il ritardo tipico della linea alla stessa
   // ora è l'unica cosa che possiamo dire: si dichiara stimato, mai live.
-  function stimaRitardo(linea, partenza, giorno) {
+  function stimaRitardo(linea, partenza, giorno, extra) {
     if (!linea) return null;
     const stats = Intelligenza.statisticheLinea(storicoRitardi(), linea, giorno,
-      Math.floor(partenza / 3600) % 24);
+      Math.floor(partenza / 3600) % 24, extra);
     if (!stats || stats.n < Intelligenza.SOGLIE.OSSERVAZIONI_MINIME || stats.mediana == null) return null;
     // Sotto i due minuti non è informazione: è rumore.
     return Math.abs(stats.mediana) >= 120 ? Math.round(stats.mediana) : null;
@@ -12876,7 +12933,7 @@ import LineeTesto from './linee-testo.js';
     // I valori sono allineati alle tappe di un esito preciso: cambiando
     // soluzione non valgono più.
     if (!tappe.length || !valori.length || liveTappe.esito !== esito) return null;
-    return Utilita.analizzaRitardi(tappe, valori);
+    return Utilita.analizzaRitardi(tappe, valori, { ritardiArrivo: liveTappe.ritardiArrivo || [] });
   }
 
   // Un cambio perso non cambia il percorso da solo: si mostra l'alternativa
@@ -13004,14 +13061,16 @@ import LineeTesto from './linee-testo.js';
       if (liveTappeAbort) liveTappeAbort.abort();
       liveTappe.chiave = null;
       liveTappe.valori = [];
+      liveTappe.ritardiArrivo = [];
       return;
     }
     const chiave = tappe.map((tappa) => [tappa.da, tappa.linea, tappa.partenza].join('|')).join(';');
     if (liveTappe.chiave !== chiave) {
       liveTappe.visto = [];
       liveTappe.mancanteDa = [];
+      liveTappe.ritardiArrivo = [];
     }
-    if (!forza && liveTappe.chiave === chiave && Date.now() - liveTappe.ts < 60000) {
+    if (!forza && liveTappe.chiave === chiave && Tempo.adesso() - liveTappe.ts < 60000) {
       disegnaLivePercorso();
       return;
     }
@@ -13020,9 +13079,15 @@ import LineeTesto from './linee-testo.js';
     const segnale = liveTappeAbort.signal;
     liveTappe.chiave = chiave;
     liveTappe.caricamento = true;
-    // La prima corsa bus chiede anche il ritardo BusOne: parte in parallelo e
-    // riempie solo il buco lasciato da HelloBus, senza sovrascrivere il live.
-    const busOnePrima = busOnePrimaCorsa(tappe[0]).catch(() => null);
+    // BusOne per tutte le tappe bus, non solo la prima: dà il ritardo alla
+    // fermata di discesa (interpolato se manca), l'eventuale cancellazione e
+    // il GPS per la stima lungo il tracciato.
+    const attesaBusOne = new Promise((risolvi) => setTimeout(() => risolvi(null), 2500));
+    const busOneLista = await Promise.all(tappe.map((tappa) => {
+      if (tappa.tipo === 1 || tappa.tipo === 2) return Promise.resolve(null);
+      return Promise.race([busOnePrimaCorsa(tappa).catch(() => null), attesaBusOne]);
+    }));
+    if (segnale.aborted || routing.esito !== esito) return;
 
     // I treni si chiedono al GTFS-RT nazionale. Il modulo mette in cache il
     // feed per un minuto, quindi cinque tappe non sono cinque download.
@@ -13049,13 +13114,14 @@ import LineeTesto from './linee-testo.js';
       testi.set(voce[0], await voce[1]);
     }));
     if (segnale.aborted || routing.esito !== esito) return;
-    const busOneDato = await Promise.race([
-      busOnePrima,
-      new Promise((risolvi) => setTimeout(() => risolvi(null), 2500))
-    ]);
     if (segnale.aborted || routing.esito !== esito) return;
-
+    const ritardiArrivo = tappe.map(() => null);
     const valori = tappe.map((tappa, indice) => {
+      const busOne = busOneLista[indice];
+      if (busOne) {
+        if (busOne.corsaId) tappa.corsaId = String(busOne.corsaId);
+        tappa.lettoIl = busOne.lettoIl || null;
+      }
       if (tappa.tipo === 1 || tappa.tipo === 2) {
         const trovato = treniTrovati.get(indice);
         // Solo il feed dei treni dichiara una cancellazione con certezza.
@@ -13063,27 +13129,55 @@ import LineeTesto from './linee-testo.js';
         tappa.cancellataLive = !!(trovato && trovato.cancellata);
         tappa.mancanteLive = false;
         tappa.datoLive = !!(trovato && !trovato.cancellata);
+        tappa.fonteTappa = trovato ? 'treni-live' : null;
+        if (trovato && trovato.corsa) tappa.corsaId = String(trovato.corsa);
         if (!trovato || trovato.cancellata) return null;
-        const scarto = trovato.arrivo != null ? trovato.arrivo : trovato.partenza;
+        if (trovato.arrivo != null) ritardiArrivo[indice] = Math.round(trovato.arrivo);
+        const scarto = trovato.partenza != null ? trovato.partenza : trovato.arrivo;
         return scarto == null ? null : Math.round(scarto);
       }
-      delete tappa.cancellataLive;
+      tappa.cancellataLive = !!(busOne && busOne.cancellata);
       tappa.datoLive = false;
+      const gpsStima = stimaGpsBusOne(tappa, busOne);
+      tappa.gpsEta = gpsStima && gpsStima.etaSecondi != null ? gpsStima.etaSecondi : null;
+      tappa.gpsSuperata = !!(gpsStima && gpsStima.superata);
+      tappa.gpsFuoriPercorso = !!(gpsStima && gpsStima.fuoriPercorso);
+      tappa.gpsVecchio = !!(gpsStima && gpsStima.gpsVecchio);
+      tappa.gpsConfidenza = gpsStima ? gpsStima.confidenza : null;
+      tappa.gpsDistanza = gpsStima && gpsStima.distanzaFermata != null ? gpsStima.distanzaFermata : null;
       const testo = testi.get(tappa.da + '|' + tappa.linea);
       tappa.lettoLive = !!(testo && !/NON GESTITA/i.test(testo));
-      if (!tappa.lettoLive) {
-        tappa.pedana = null;
+      if (tappa.cancellataLive) {
         tappa.mancanteLive = false;
+        tappa.pedana = null;
         return null;
       }
-      const trovato = arrivoDellaCorsa(parseHellobus(testo), tappa);
+      const trovato = tappa.lettoLive ? arrivoDellaCorsa(parseHellobus(testo), tappa) : null;
       // La pedana è del mezzo: si annota sulla tappa, non sulla fermata.
       tappa.pedana = trovato && trovato.corsa ? trovato.corsa.pedana : null;
-      if (!trovato) return null;
-      // «Previsto» è l'orario di tabella, non un arrivo osservato: non vale
-      // come dato live per lo stato «In orario».
-      tappa.datoLive = trovato.corsa.tipo === 'live';
-      return Math.round(trovato.scarto);
+      const liveHello = !!(trovato && trovato.corsa.tipo === 'live');
+      const ritardoBusOne = busOne && !busOne.cancellata && busOne.ritardo != null
+        ? Math.round(busOne.ritardo) : null;
+      // BusOne vale più di HelloBus «Previsto»: quello è l'orario, non un
+      // ritardo. Solo un arrivo DaSatellite già live resta.
+      const usaBusOne = !liveHello && ritardoBusOne != null;
+      if (usaBusOne) {
+        tappa.datoLive = true;
+        tappa.fonteTappa = 'busone';
+      } else if (liveHello) {
+        tappa.datoLive = true;
+        tappa.fonteTappa = 'hellobus';
+      } else if (trovato) {
+        tappa.fonteTappa = 'hellobus-previsto';
+      } else {
+        tappa.fonteTappa = null;
+      }
+      if (!liveHello && busOne && !busOne.cancellata && busOne.ritardoArrivo != null) {
+        ritardiArrivo[indice] = Math.round(busOne.ritardoArrivo);
+      }
+      if (usaBusOne) return ritardoBusOne;
+      if (trovato) return Math.round(trovato.scarto);
+      return null;
     });
     // Una corsa bus già vista che sparisce dal feed per almeno 45 secondi è
     // un indizio, non una sentenza. Se invece il feed non ha risposto, non si
@@ -13101,60 +13195,85 @@ import LineeTesto from './linee-testo.js';
         tappa.mancanteLive = false;
       }
     });
-    // Sulla prima corsa il dato BusOne vale più di HelloBus «Previsto»: quello
-    // è l'orario, non un ritardo. Solo un arrivo DaSatellite già live resta.
-    if (busOneDato && busOneDato.ritardo != null && tappe[0] &&
-        tappe[0].tipo !== 1 && tappe[0].tipo !== 2) {
-      const testoPrima = testi.get(tappe[0].da + '|' + tappe[0].linea);
-      const trovatoPrima = testoPrima && !/NON GESTITA/i.test(testoPrima)
-        ? arrivoDellaCorsa(parseHellobus(testoPrima), tappe[0]) : null;
-      const livePrima = !!(trovatoPrima && trovatoPrima.corsa.tipo === 'live');
-      if (!livePrima) {
-        valori[0] = Math.round(busOneDato.ritardo);
-        tappe[0].datoLive = true;
-      }
-    }
-    liveTappe.valori = valori;
     diagnostica.corse = richieste.size;
     diagnostica.treniLive = treniTrovati.size;
     diagnostica.tappe = tappe.length;
     diagnostica.conRitardo = valori.filter((valore) => valore != null).length;
-    diagnostica.ts = Date.now();
+    diagnostica.ts = Tempo.adesso();
     liveTappe.esito = esito;
-    liveTappe.ts = Date.now();
+    liveTappe.ts = Tempo.adesso();
     liveTappe.caricamento = false;
     esito.ritardi = valori;
-    // Ogni risposta live (bus o treno) diventa un'osservazione dello storico.
-    valori.forEach((scarto, indice) => {
-      const tappa = tappe[indice];
-      if (tappa && scarto != null) registraRitardo(tappa.linea, scarto, tappa.partenza);
-    });
+    esito.ritardiArrivo = ritardiArrivo;
     // Dove il feed non ha risposto, la stima viene dallo storico e resta
     // separata dai ritardi live: non entra nei conti di copertura live.
     const giornoViaggio = (() => {
       const data = dataDaGiorno(routing.giorno);
-      return data ? data.getDay() : new Date().getDay();
+      return data ? Tempo.giornoSettimana(data.getTime()) : Tempo.giornoSettimana();
     })();
     esito.ritardiStimati = tappe.map((tappa, indice) => {
-      if (valori[indice] != null) return null;
-      // Una corsa cancellata non ha un ritardo da stimare: lo dice la scheda,
-      // non lo si copre con la mediana delle corse che hanno viaggiato.
-      const treno = treniTrovati.get(indice);
-      if (treno && treno.cancellata) return null;
-      return stimaRitardo(tappa.linea, tappa.partenza, giornoViaggio);
+      if (valori[indice] != null || tappa.cancellataLive) return null;
+      return stimaRitardo(tappa.linea, tappa.partenza, giornoViaggio, {
+        direzione: direzioneTappa(tappa), fermata: fermataIdDi(tappa.da)
+      });
     });
     esito.stimaStorico = esito.ritardiStimati.some((stima) => stima != null);
+    // Ritardo propagato a ogni tappa: alla discesa vale il dato misurato se
+    // c'è, altrimenti la partenza meno il recupero tipico. Le soste restano
+    // negli orari di tabella; il margine live di accessibilità si somma qui.
+    const propaga = Intelligenza.propagaRitardi(tappe, valori, { ritardiArrivo: ritardiArrivo });
+    tappe.forEach((tappa, indice) => {
+      const p = propaga[indice];
+      if (p) {
+        tappa.ritardoPartenza = p.ritardoPartenza;
+        tappa.ritardoArrivo = p.ritardoArrivo;
+        tappa.partenzaStimata = p.partenzaStimata;
+        tappa.arrivoStimato = p.arrivoStimato;
+        tappa.statoStima = p.stato;
+        tappa.fonteStima = tappa.fonteTappa || p.fonte;
+        tappa.confidenzaStima = p.confidenza;
+        tappa.etaStima = tappa.lettoIl ? Math.max(0, Math.round((Tempo.adesso() - tappa.lettoIl) / 1000)) : null;
+      }
+      tappa.margineAccessibilita = margineAccessibilitaTappa(tappa);
+    });
+    // Ogni risposta live (bus, BusOne o treno) diventa un'osservazione dello
+    // storico, con direzione, fermata e fonte per il ripiego a più livelli.
+    valori.forEach((scarto, indice) => {
+      const tappa = tappe[indice];
+      if (!tappa || scarto == null) return;
+      registraRitardo(tappa.linea, scarto, tappa.partenza, {
+        direzione: direzioneTappa(tappa), fermata: fermataIdDi(tappa.da),
+        fonte: tappa.fonteTappa || 'live'
+      });
+    });
     // I conti dei cambi a rischio e dell'affidabilità li fa il motore:
-    // qui si passano solo i ritardi appena letti, allineati alle tappe.
-    const conRitardo = (esito.tappe || []).map((tappa, indice) => ({
-      tipo: tappa.tipo,
-      arrivo: tappa.arrivo,
-      partenza: tappa.partenza,
-      ritardoLive: valori[indice],
-      // Il cambio a rischio può nascere anche dalla mediana storica: il
-      // rischio lo dichiara con `stima`, non lo spaccia per live.
-      ritardoPrevisto: tappa.ritardoPrevisto
-    }));
+    // qui si passano ritardi di salita e discesa, distribuzione osservata,
+    // margine di accessibilità live e tipo di cambio.
+    const conRitardo = (esito.tappe || []).map((tappa, indice) => {
+      const direzione = direzioneTappa(tappa);
+      const stats = typeof Intelligenza.statisticheLinea === 'function'
+        ? Intelligenza.statisticheLinea(storicoRitardi(), tappa.linea, giornoViaggio,
+          Math.floor(tappa.partenza / 3600) % 24, { direzione: direzione, fermata: fermataIdDi(tappa.da) })
+        : null;
+      return {
+        tipo: tappa.tipo,
+        linea: tappa.linea,
+        da: tappa.da,
+        a: tappa.a,
+        arrivo: tappa.arrivo,
+        partenza: tappa.partenza,
+        ritardoLive: valori[indice],
+        ritardoArrivo: ritardiArrivo[indice] != null ? ritardiArrivo[indice] : tappa.ritardoArrivo,
+        ritardoPartenza: tappa.ritardoPartenza,
+        direzione: direzione,
+        // Il cambio a rischio può nascere anche dalla mediana storica: il
+        // rischio lo dichiara con `stima`, non lo spaccia per live.
+        ritardoPrevisto: tappa.ritardoPrevisto,
+        margineAccessibilita: tappa.margineAccessibilita,
+        statistiche: stats,
+        distribuzione: distribuzioneTappa(tappa, giornoViaggio)
+      };
+    });
     esito.rischi = Intelligenza.rischioCambi(conRitardo);
     // Una parola sull'affidabilità solo se il feed ha risposto per tutte le
     // corse. Con un dato parziale la parola sarebbe una promessa che non
@@ -13168,10 +13287,6 @@ import LineeTesto from './linee-testo.js';
     tappe.forEach((tappa, indice) => {
       if (valori[indice] != null) tappa.ritardoLive = valori[indice];
       else delete tappa.ritardoLive;
-      // Il trip_id live permette al Worker di riconoscere anche una
-      // cancellazione Trenitalia che il feed pubblica senza fermate.
-      const treno = treniTrovati.get(indice);
-      if (treno && treno.corsa) tappa.corsaId = String(treno.corsa);
     });
     if (routing.esito === esito) {
       salvaGuardia();
@@ -13179,6 +13294,11 @@ import LineeTesto from './linee-testo.js';
     }
     esito.punteggio = null;
     if (typeof TPERRouting.punteggio === 'function') TPERRouting.punteggio(esito);
+    // Ricalcolo dinamico delle alternative con gli stessi ritardi noti: si
+    // cambia proposta solo oltre una soglia, così due opzioni quasi uguali
+    // non si alternano a ogni aggiornamento.
+    if (routing.esito === esito && !navigazione.attiva &&
+        ricalcolaAlternativeLive(esito, giornoViaggio, conRitardo)) return;
     if (scartaCorsaInRitardo()) return;
     // Il dettaglio è stato disegnato prima che i ritardi arrivassero: senza un
     // ridisegno la riga arancione del cambio resterebbe calcolata ma invisibile.
@@ -13186,6 +13306,96 @@ import LineeTesto from './linee-testo.js';
     // scritta, quindi `caricaLiveTappe` esce subito e non si crea un ciclo.
     if (vistaAttiva === 'percorso' && routing.esito === esito) disegnaPercorso();
     disegnaLivePercorso();
+  }
+
+  function direzioneTappa(t) {
+    if (!t) return '';
+    if (t.capolineaId != null && t.capolineaId !== '') return String(t.capolineaId);
+    return t.destinazione ? String(t.destinazione) : '';
+  }
+  function distribuzioneTappa(t, giorno) {
+    if (!t) return [];
+    const linea = String(t.linea), dir = direzioneTappa(t);
+    const fascia = Math.floor(Number(t.partenza || 0) / 3600) % 24;
+    const della = storicoRitardi().filter((o) => o && String(o.linea) === linea);
+    let s = della.filter((o) => Number(o.giorno) === Number(giorno) && Number(o.ora) === fascia);
+    if (dir) {
+      const d = s.filter((o) => o.direzione != null && String(o.direzione) === dir);
+      if (d.length >= Intelligenza.SOGLIE.OSSERVAZIONI_MINIME) s = d;
+    }
+    if (s.length < Intelligenza.SOGLIE.OSSERVAZIONI_MINIME) s = della;
+    return s.map((o) => Number(o.ritardo)).filter(Number.isFinite);
+  }
+  function margineAccessibilitaTappa(t) {
+    if (!t) return 0;
+    const l = accessibilitaLiveFermata(t.a), d = accessibilitaLiveFermata(t.da);
+    if ((l && l.stepFree === false) || (d && d.stepFree === false)) return 240;
+    const ids = [fermataIdDi(t.a), fermataIdDi(t.da)].filter(Boolean);
+    try {
+      if (fermateLiveNonStepFree().some((x) => ids.indexOf(x) >= 0)) return 240;
+    } catch (errore) { /* nessun dato live */ }
+    return 0;
+  }
+  // Ricalcola punteggi e rischi di tutte le alternative con i ritardi noti:
+  // cambia proposta solo se il vantaggio supera una soglia minima.
+  function ricalcolaAlternativeLive(esito, giorno) {
+    const opzioni = Array.isArray(routing.opzioni) ? routing.opzioni : [];
+    if (opzioni.length < 2 || !TPERRouting || typeof TPERRouting.graduatoria !== 'function') return false;
+    const mappa = new Map();
+    (esito.tappe || []).forEach((t, i) => {
+      const v = liveTappe.valori[i];
+      const a = liveTappe.ritardiArrivo[i] != null ? liveTappe.ritardiArrivo[i] : t.ritardoArrivo;
+      if (v != null || a != null || t.cancellataLive) {
+        mappa.set([t.da, t.linea, t.partenza].join('|'), [v, a, !!t.cancellataLive]);
+      }
+    });
+    if (!mappa.size) return false;
+    opzioni.forEach((opt) => {
+      if (!opt || !Array.isArray(opt.tappe)) return;
+      const lista = opt.tappe.map((t) => {
+        if (!t) return t;
+        const d = opt === esito ? null : mappa.get([t.da, t.linea, t.partenza].join('|'));
+        if (d) {
+          if (d[0] != null) t.ritardoLive = d[0];
+          if (d[1] != null) t.ritardoArrivo = d[1];
+          if (d[2]) t.cancellataLive = true;
+        }
+        if (t.margineAccessibilita == null) t.margineAccessibilita = margineAccessibilitaTappa(t);
+        return { tipo: t.tipo, linea: t.linea, da: t.da, a: t.a, arrivo: t.arrivo, partenza: t.partenza,
+          ritardoLive: t.ritardoLive, ritardoArrivo: t.ritardoArrivo, ritardoPartenza: t.ritardoPartenza,
+          ritardoPrevisto: t.ritardoPrevisto, margineAccessibilita: t.margineAccessibilita,
+          distribuzione: distribuzioneTappa(t, giorno) };
+      });
+      opt.rischi = Intelligenza.rischioCambi(lista);
+      opt.punteggio = null;
+      if (typeof TPERRouting.punteggio === 'function') TPERRouting.punteggio(opt);
+    });
+    const nuova = TPERRouting.graduatoria(opzioni, { criterio: criterioPercorso() })[0];
+    const attuale = routing.esito;
+    if (!nuova || nuova === attuale || routing.avvisoRitardo) return false;
+    const P = (e) => (e && e.punteggio) || {};
+    const costo = (p) => Number.isFinite(Number(p.costoCombinato)) ? Number(p.costoCombinato)
+      : (Number.isFinite(Number(p.tempoTotale)) ? Number(p.tempoTotale) : Infinity);
+    const ca = costo(P(attuale)), cn = costo(P(nuova));
+    const ta = Number(P(attuale).tempoTotale) || 0, tn = Number(P(nuova).tempoTotale) || 0;
+    const soglia = Math.max(45, Math.min(180, ta * 0.03));
+    const piuVeloce = ta > 0 && tn > 0 && ta - tn >= 120;
+    if (!(ca - cn >= soglia) && !piuVeloce) return false;
+    routing.esito = nuova;
+    routing.aperto = Math.max(0, opzioni.indexOf(nuova));
+    routing.avvisoRitardo = 'Proposta aggiornata: ' +
+      (piuVeloce ? 'arriva ' + Math.round((ta - tn) / 60) + ' min prima' : 'costo aggiornato più basso') +
+      ' con i dati live.';
+    liveTappe.valori = [];
+    liveTappe.ritardiArrivo = [];
+    liveTappe.chiave = null;
+    liveTappe.esito = null;
+    renderPercorso();
+    disegnaPercorso();
+    setTimeout(() => {
+      if (routing.stato === 'ok' && routing.esito === nuova) caricaLiveTappe(true);
+    }, 0);
+    return true;
   }
 
   function avviaTimerPercorso() {
@@ -13233,6 +13443,7 @@ import LineeTesto from './linee-testo.js';
     if (segnale) segnale.addEventListener('abort', annulla, { once: true });
     try {
       const risposta = await fetch(url, { signal: controller.signal, cache: 'no-store' });
+      Tempo.aggiornaDaRisposta(risposta);
       if (!risposta.ok) throw new Error('HTTP ' + risposta.status);
       let testo = await risposta.text();
       if (testo.trim().charAt(0) === '{') {
@@ -13274,16 +13485,9 @@ import LineeTesto from './linee-testo.js';
   }
 
   function minutiA(ora) {
-    const parti = String(ora || '').split(':');
-    const ore = parseInt(parti[0], 10);
-    const minuti = parseInt(parti[1], 10);
-    if (!isFinite(ore) || !isFinite(minuti)) return 0;
-    // Orario circolare: 23:58 visto alle 00:10 è un bus passato da 12 minuti,
-    // non uno in arrivo tra 1428. Il valore resta nell'intervallo -720..720.
-    const target = ((ore % 24) * 60 + minuti) % 1440;
-    const oraLocale = new Date();
-    const adesso = oraLocale.getHours() * 60 + oraLocale.getMinutes();
-    return ((target - adesso + 720 + 1440) % 1440) - 720;
+    // Orario circolare in Europe/Rome: 23:58 visto alle 00:10 è un bus passato
+    // da 12 minuti, non uno in arrivo tra 1428.
+    return Tempo.minutiVerso(ora);
   }
 
   function parseHellobus(testo) {
@@ -13305,16 +13509,30 @@ import LineeTesto from './linee-testo.js';
   }
 
   function lineeDaInterrogare(fermata) {
-    // Tutte le linee attive della fermata, non solo le prime quattro: a uno
-    // snodo come la Stazione Centrale la quinta linea restava senza tempo
-    // reale. L'ordine numerico serve solo a rendere leggibile la diagnostica.
-    return lineaDi(fermata)
-      .filter((l) => /^[A-Za-z0-9]{1,4}$/.test(l))
-      .sort((a, b) => {
-        const na = /^\d+$/.test(a) ? 0 : 1;
-        const nb = /^\d+$/.test(b) ? 0 : 1;
-        return na - nb || a.localeCompare(b, 'it', { numeric: true });
-      });
+    // Tutte le linee attive della fermata, con priorità a chi ha una corsa
+    // vicina: le fermate grandi non aspettano tutte le linee prima di mostrare
+    // le prime. A parità di attesa resta l'ordine numerico leggibile.
+    const linee = lineaDi(fermata)
+      .filter((l) => /^[A-Za-z0-9]{1,4}$/.test(l));
+    const prossima = new Map();
+    let partenze = [];
+    try { partenze = partenzeDelGiorno(fermata) || []; } catch (errore) { partenze = []; }
+    const adesso = Tempo.secondiGiorno();
+    partenze.forEach((p) => {
+      const nome = String(p && p.linea || '');
+      if (!nome) return;
+      const scarto = ((Number(p.orario) - adesso + 43200 + 86400) % 86400) - 43200;
+      if (scarto < -60) return;
+      if (!prossima.has(nome) || scarto < prossima.get(nome)) prossima.set(nome, scarto);
+    });
+    return linee.sort((a, b) => {
+      const pa = prossima.has(a) ? prossima.get(a) : 999999;
+      const pb = prossima.has(b) ? prossima.get(b) : 999999;
+      if (pa !== pb) return pa - pb;
+      const na = /^\d+$/.test(a) ? 0 : 1;
+      const nb = /^\d+$/.test(b) ? 0 : 1;
+      return na - nb || a.localeCompare(b, 'it', { numeric: true });
+    });
   }
 
   // Un piccolo pool di richieste parallele: le fermate grandi possono avere
@@ -13359,24 +13577,58 @@ import LineeTesto from './linee-testo.js';
     return null;
   }
 
-  // L'ultimo dato HelloBus salvato per la palina: si usa solo per oggi,
-  // perché l'elenco contiene orari senza data e quelli di ieri non valgono.
+  const LIVE_CACHE_V = 2;
+  const INTERVALLO_LIVE_VICINO = 15000;
+  const INTERVALLO_LIVE_LONTANO = 45000;
+  let avvisoOrologioMostrato = false;
+
+  function liveCacheKey(palina) {
+    return 'tperzc_live_v' + LIVE_CACHE_V + '_' + String(palina.id) + '_' +
+      Tempo.giornoServizio() + '_' + Tempo.iso();
+  }
+
+  function liveCacheValida(cache, palina) {
+    return !!(cache && cache.v === LIVE_CACHE_V && palina &&
+      cache.giorno === Tempo.iso() && cache.servizio === Tempo.giornoServizio() &&
+      Array.isArray(cache.items) && cache.items.length &&
+      Number(cache.ts) > 0 && Tempo.adesso() >= Number(cache.ts) &&
+      Tempo.adesso() - Number(cache.ts) < 120000);
+  }
+
+  function controllaOrologio() {
+    if (!Tempo.orologioSfasato()) return;
+    if (avvisoOrologioMostrato) return;
+    avvisoOrologioMostrato = true;
+    mostraToast(Tempo.descriviSfasamento(), 6000);
+  }
+
+  // L'ultimo dato HelloBus salvato per la palina: si usa solo per oggi e per
+  // la stessa giornata di servizio. La chiave include versione, giorno e
+  // servizio, così a mezzanotte il dato di ieri non viene mai riletto.
   function ultimoLiveSalvato(palina) {
     if (!palina) return null;
-    const cache = leggiJSON('tperzc_live_' + palina.id);
+    const cache = leggiJSON(liveCacheKey(palina));
     if (!cache || !cache.ts || !Array.isArray(cache.items) || !cache.items.length) return null;
-    if (isoDi(new Date(cache.ts)) !== oggiISO()) return null;
+    if (cache.v !== LIVE_CACHE_V) return null;
+    if (cache.giorno !== Tempo.iso()) return null;
+    if (cache.servizio !== Tempo.giornoServizio()) return null;
     return cache;
   }
 
   // Se HelloBus non risponde, il pannello non resta vuoto: recupera l'ultimo
-  // elenco salvato (con l'ora del dato) se non c'è già in memoria.
+  // elenco salvato, ma lo dichiara stantio e non lo spaccia per live.
   function ripristinaUltimoLive(palina) {
     if (live.ts && live.items && live.items.length) return;
     const cache = ultimoLiveSalvato(palina);
     if (!cache) return;
-    live.items = cache.items;
+    live.items = cache.items.map((voce) => Object.assign({}, voce, {
+      tipo: 'orario', stato: 'stantio', fonte: 'hellobus',
+      lettoIl: cache.lettoIl || cache.ts
+    }));
     live.ts = cache.ts;
+    live.lettoIl = cache.lettoIl || cache.ts;
+    live.fonte = 'hellobus';
+    live.stantio = true;
   }
 
   // Tabellone dei treni alla stazione: ViaggiaTreno (tramite Worker) solo per
@@ -13393,8 +13645,9 @@ import LineeTesto from './linee-testo.js';
   }
 
   async function caricaLive(forza) {
-    caricaTreniStazione(fermataLive());
-    const fermata = fermataLive();
+    const fermataIniziale = fermataLive();
+    caricaTreniStazione(fermataIniziale);
+    const fermata = fermataIniziale;
     // Gli orari servono a sapere quali linee passano davvero: senza, una
     // fermata usa il solo dataset ufficiale e può perdere una linea attiva
     // come N5. Il caricamento, se finisce dopo, richiama questa funzione.
@@ -13418,12 +13671,16 @@ import LineeTesto from './linee-testo.js';
       return;
     }
     preparaVariantiBusOne(palina);
+    const chiaveCache = liveCacheKey(palina);
     if (!forza) {
-      const cache = leggiJSON('tperzc_live_' + palina.id);
-      if (cache && cache.items && Date.now() - cache.ts < 120000) {
+      const cache = leggiJSON(chiaveCache);
+      if (liveCacheValida(cache, palina)) {
         live.items = cache.items;
         live.ts = cache.ts;
+        live.lettoIl = cache.lettoIl || cache.ts;
+        live.fonte = 'hellobus';
         live.stato = 'ok';
+        live.stantio = false;
       }
     }
     if (liveAbort) liveAbort.abort();
@@ -13431,6 +13688,8 @@ import LineeTesto from './linee-testo.js';
     const segnale = liveAbort.signal;
     live.caricamento = true;
     live.errore = null;
+    live.stantio = false;
+    live.parziale = false;
     if (live.stato !== 'ok') live.stato = 'caricamento';
     renderLive();
 
@@ -13438,15 +13697,61 @@ import LineeTesto from './linee-testo.js';
     const raccolti = [];
     let risposteOk = 0;
     let nonGestite = 0;
+    let ultimaPubblicazione = 0;
+    const lettoIlStimato = Tempo.adesso();
+    let scaduto = false;
+    const uniciRaccolti = () => {
+      const visti = new Set();
+      const unici = [];
+      raccolti.forEach((arrivo) => {
+        const chiave = arrivo.linea + '|' + arrivo.ora;
+        if (visti.has(chiave)) return;
+        visti.add(chiave);
+        unici.push(arrivo);
+      });
+      unici.sort((a, b) => a.minuti - b.minuti);
+      return unici;
+    };
+    const pubblica = (parziale) => {
+      if (segnale.aborted) return;
+      const unici = uniciRaccolti();
+      if (!unici.length) return;
+      live.items = unici;
+      live.ts = Tempo.adesso();
+      live.lettoIl = lettoIlStimato;
+      live.fonte = 'hellobus';
+      live.stato = 'ok';
+      live.stantio = false;
+      live.parziale = !!parziale;
+      if (parziale) live.caricamento = true;
+      renderLive();
+    };
     // Un relay lento non deve lasciare il pannello su "Cerco i passaggi…" per
     // sempre: prima si aspettava la risposta più lenta di tutte, senza scadenza.
+    // I primi risultati vengono pubblicati subito, senza aspettare le altre linee.
     const scadenzaTotale = new Promise((risolvi) => {
-      setTimeout(() => risolvi(null), 15000);
+      setTimeout(() => { scaduto = true; risolvi(null); }, 15000);
     });
-    const risposte = await Promise.race([
-      inBlocchi(linee, 6, (linea) => queryHellobus(palina.id, linea, segnale)),
-      scadenzaTotale
-    ]);
+    const lavoro = inBlocchi(linee, 6, async (linea) => {
+      const testo = await queryHellobus(palina.id, linea, segnale);
+      if (!testo || !/TperHellobus:|HellobusHelp:/i.test(testo)) return '';
+      if (/NON GESTITA/i.test(testo)) { nonGestite += 1; return testo; }
+      risposteOk += 1;
+      parseHellobus(testo).forEach((arrivo) => {
+        raccolti.push(Object.assign({}, arrivo, {
+          fonte: 'hellobus', lettoIl: lettoIlStimato,
+          stato: arrivo.tipo === 'live' ? 'live' : 'programmato'
+        }));
+      });
+      const adessoPubblicazione = Date.now();
+      if (!segnale.aborted && raccolti.length &&
+          adessoPubblicazione - ultimaPubblicazione >= 180) {
+        ultimaPubblicazione = adessoPubblicazione;
+        pubblica(true);
+      }
+      return testo;
+    });
+    const risposte = await Promise.race([lavoro, scadenzaTotale]);
     if (segnale.aborted) {
       // Se ad abortire è stata una richiesta più recente, quella si occupa
       // dello stato; altrimenti lo spinner resterebbe acceso per sempre.
@@ -13457,7 +13762,20 @@ import LineeTesto from './linee-testo.js';
       return;
     }
     if (!risposte) {
-      if (liveAbort) liveAbort.abort();
+      // Scadenza: se una parte delle linee ha già risposto si mostra quella,
+      // dichiarando che il dato è parziale; solo senza risposte è un errore.
+      if (raccolti.length && risposteOk > 0) {
+        if (liveAbort && liveAbort.signal === segnale) liveAbort.abort();
+        live.caricamento = false;
+        live.parziale = true;
+        pubblica(false);
+        live.parziale = true;
+        live.caricamento = false;
+        live.errore = null;
+        renderLive();
+        return;
+      }
+      if (liveAbort && liveAbort.signal === segnale) liveAbort.abort();
       live.caricamento = false;
       live.stato = 'errore';
       live.errore = 'Il servizio HelloBus non ha risposto in tempo.';
@@ -13467,19 +13785,13 @@ import LineeTesto from './linee-testo.js';
           ok: false,
           stato: 'offline',
           errore: 'timeout',
-          quando: Date.now()
-        }, Date.now());
+          quando: Tempo.adesso()
+        }, Tempo.adesso());
         aggiornaAvvisoServizi();
       }
       renderLive();
       return;
     }
-    risposte.forEach((testo) => {
-      if (!testo) return;
-      if (/NON GESTITA/i.test(testo)) { nonGestite += 1; return; }
-      risposteOk += 1;
-      parseHellobus(testo).forEach((arrivo) => raccolti.push(arrivo));
-    });
 
     live.caricamento = false;
     if (risposteOk === 0 && nonGestite > 0) {
@@ -13490,8 +13802,8 @@ import LineeTesto from './linee-testo.js';
           ok: false,
           stato: 'degradato',
           errore: 'linea non gestita',
-          quando: Date.now()
-        }, Date.now());
+          quando: Tempo.adesso()
+        }, Tempo.adesso());
         aggiornaAvvisoServizi();
       }
       renderLive();
@@ -13506,28 +13818,24 @@ import LineeTesto from './linee-testo.js';
           ok: false,
           stato: 'offline',
           errore: 'irraggiungibile',
-          quando: Date.now()
-        }, Date.now());
+          quando: Tempo.adesso()
+        }, Tempo.adesso());
         aggiornaAvvisoServizi();
       }
       renderLive();
       return;
     }
-    const visti = new Set();
-    const unici = [];
-    raccolti.forEach((arrivo) => {
-      const chiave = arrivo.linea + '|' + arrivo.ora;
-      if (visti.has(chiave)) return;
-      visti.add(chiave);
-      unici.push(arrivo);
-    });
-    unici.sort((a, b) => a.minuti - b.minuti);
+    const unici = uniciRaccolti();
     // Nessun taglio: a una fermata con molte linee i dati live oltre il
     // dodicesimo arrivo sparivano e la corsa tornava a sembrare solo
     // programmata. L'elenco unisce già tutto e mostra la giornata.
     live.items = unici;
-    live.ts = Date.now();
+    live.ts = Tempo.adesso();
+    live.lettoIl = lettoIlStimato;
+    live.fonte = 'hellobus';
     live.stato = 'ok';
+    live.stantio = false;
+    live.parziale = false;
     if (StatoServizi && registroServizi) {
       StatoServizi.registra(registroServizi, 'hellobus', {
         ok: true,
@@ -13536,7 +13844,13 @@ import LineeTesto from './linee-testo.js';
       }, live.ts);
       aggiornaAvvisoServizi();
     }
-    scrivi('tperzc_live_' + palina.id, JSON.stringify({ ts: live.ts, items: live.items }));
+    try {
+      scrivi(chiaveCache, JSON.stringify({
+        v: LIVE_CACHE_V, giorno: Tempo.iso(), servizio: Tempo.giornoServizio(),
+        ts: live.ts, lettoIl: live.lettoIl, items: live.items
+      }));
+    } catch (errore) { /* storage pieno */ }
+    controllaOrologio();
     renderLive();
   }
 
@@ -13554,12 +13868,13 @@ import LineeTesto from './linee-testo.js';
   function preparaVariantiBusOne(fermata) {
     if (!fermata || typeof BusOne === 'undefined' || typeof BusOne.prepara !== 'function') return;
     const chiave = String(fermata.id) + '|' + giornoMappa();
-    if (variantiBusOne.chiave === chiave && Date.now() - variantiBusOne.ts < 60000) return;
+    if (variantiBusOne.chiave === chiave && Tempo.adesso() - variantiBusOne.ts < 60000) return;
     variantiBusOne.chiave = chiave;
-    variantiBusOne.ts = Date.now();
+    variantiBusOne.ts = Tempo.adesso();
     const token = (variantiBusOne.token += 1);
     BusOne.prepara().then((dati) => {
       if (token !== variantiBusOne.token) return;
+      if (!dati || !dati.fresco) return;
       const perFermata = new Map();
       ((dati && dati.corse) || []).forEach((corsa) => {
         if (!corsa || corsa.cancellata || !corsa.linea) return;
@@ -13622,8 +13937,7 @@ import LineeTesto from './linee-testo.js';
         });
       });
     }
-    const adesso = new Date();
-    const adessoMinuti = adesso.getHours() * 60 + adesso.getMinutes();
+    const adessoMinuti = Tempo.minutiGiorno();
     if (typeof VistaPercorso.arriviUniti === 'function') {
       const tabellone = f && giornoMappa() === oggiISO() && typeof TreniStazione !== 'undefined' &&
         typeof TreniStazione.unisci === 'function' && typeof TreniStazione.dati === 'function'
@@ -13631,7 +13945,9 @@ import LineeTesto from './linee-testo.js';
       if (!tabellone || !tabellone.length) {
         return VistaPercorso.arriviUniti(live.items || [], programmati, adessoMinuti);
       }
-      const esitoTreni = TreniStazione.unisci(programmati, tabellone, adessoMinuti);
+      const esitoTreni = TreniStazione.unisci(programmati, tabellone, adessoMinuti, {
+        lettoIl: tabellone.lettoIl || null
+      });
       const uniti = VistaPercorso.arriviUniti(live.items || [], esitoTreni.programmati, adessoMinuti);
       return typeof TreniStazione.combina === 'function'
         ? TreniStazione.combina(uniti, esitoTreni.treni)
@@ -13865,12 +14181,18 @@ import LineeTesto from './linee-testo.js';
       const base = baseLineaMappa(arrivo.linea);
       const intervallo = intervalloDi(arrivo, base);
       const finestra = intervallo ? [intervallo.basso, intervallo.alto] : null;
-      const nonVisto = oggi && arrivo.tipo !== 'live' && arrivo.minuti >= 0 &&
+      const vivoElenco = arrivo.tipo === 'live' && !arrivo.cancellato;
+      const nonVisto = oggi && !vivoElenco && arrivo.minuti >= 0 &&
         arrivo.minuti <= 2 && coperte.has(base);
       arrivo.window = finestra;
-      arrivo.confidence = intervallo ? intervallo.confidence : (arrivo.tipo === 'live' ? 1 : null);
-      arrivo.lastSeen = arrivo.tipo === 'live' ? (live.ts || null) : null;
-      arrivo.source = intervallo ? 'storico' : (arrivo.tipo === 'live' ? 'live' : 'orario');
+      arrivo.confidence = vivoElenco
+        ? (arrivo.fonte === 'viaggiatreno' ? 0.9 : 1)
+        : (arrivo.cancellato ? 1 : (intervallo ? intervallo.confidence : null));
+      arrivo.lastSeen = (arrivo.lettoIl != null ? arrivo.lettoIl : null) ||
+        (vivoElenco ? (live.lettoIl || live.ts || null) : null);
+      arrivo.source = arrivo.cancellato ? 'soppresso'
+        : (vivoElenco ? (arrivo.fonte === 'viaggiatreno' ? 'viaggiatreno' : 'live')
+          : (intervallo ? 'storico' : 'orario'));
       const tempo = relativo
         ? (finestra
           ? { tipo: 'finestra', basso: finestra[0], alto: finestra[1] }
@@ -13906,6 +14228,8 @@ import LineeTesto from './linee-testo.js';
         direzioni.filter((voce) => voce.prossima && voce.prossima.orario === arrivo.orario)[0] ||
         direzioni[0] || null;
       const meta = arrivo.destinazione || (direzione ? direzione.nome : '');
+      const cancellato = !!arrivo.cancellato;
+      const vivo = arrivo.tipo === 'live' && !cancellato;
       return {
         indice: indiceRiga,
         linea: arrivo.linea,
@@ -13915,15 +14239,16 @@ import LineeTesto from './linee-testo.js';
         primario: indiceRiga === 0,
         direzioneId: direzione ? String(direzione.id == null ? '' : direzione.id) : '',
         ora: arrivo.ora,
-        live: arrivo.tipo === 'live',
+        live: vivo,
+        cancellato,
         finestra,
         confidence: arrivo.confidence,
         lastSeen: arrivo.lastSeen,
         source: arrivo.source,
         metaTitle: arrivo.destinazione || '',
-        destinazioneMostrata: meta,
+        destinazioneMostrata: cancellato ? ('Soppresso · ' + meta) : meta,
         ariaLabel: 'Linea ' + arrivo.linea + ', ' + quando +
-          ', ' + (arrivo.tipo === 'live' ? 'tempo reale' : 'orario previsto') +
+          ', ' + (cancellato ? 'corsa soppressa' : (vivo ? 'tempo reale' : 'orario previsto')) +
           (meta ? ', direzione ' + meta : '') +
           (pedana ? ', con pedana' : ''),
         tempo,
@@ -14182,7 +14507,8 @@ import LineeTesto from './linee-testo.js';
       etichettaRuolo,
       testoRuolo,
       caricamento: !!live.caricamento,
-      santaNota
+      santaNota,
+      orologioNota: Tempo.descriviSfasamento() || ''
     };
     let dati = null;
     if (fermata) {
@@ -14206,14 +14532,34 @@ import LineeTesto from './linee-testo.js';
     aggiornaBannerAvvisi();
   }
 
+  function intervalloLive() {
+    if (typeof document !== 'undefined' && document.visibilityState === 'hidden') {
+      return INTERVALLO_LIVE_LONTANO * 2;
+    }
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) return INTERVALLO_LIVE_LONTANO;
+    const items = live.items || [];
+    let vicino = false;
+    items.forEach((arrivo) => {
+      if (arrivo.cancellato || arrivo.tipo === 'stantio') return;
+      const m = minutiA(arrivo.ora);
+      if (m >= -1 && m <= 5) vicino = true;
+    });
+    return vicino ? INTERVALLO_LIVE_VICINO : INTERVALLO_LIVE;
+  }
   function avviaTimerLive() {
     fermaTimerLive();
-    timerLive = setInterval(() => {
-      if (vistaAttiva === 'orari' && document.visibilityState === 'visible' && !live.caricamento && mappaAdesso()) caricaLive(true);
-    }, INTERVALLO_LIVE);
+    const giro = () => {
+      timerLive = null;
+      if (vistaAttiva !== 'orari') return;
+      const visibile = typeof document === 'undefined' || document.visibilityState !== 'hidden';
+      const online = typeof navigator === 'undefined' || navigator.onLine !== false;
+      if (visibile && online && !live.caricamento && mappaAdesso()) caricaLive(true);
+      avviaTimerLive();
+    };
+    timerLive = setTimeout(giro, intervalloLive());
   }
   function fermaTimerLive() {
-    if (timerLive) { clearInterval(timerLive); timerLive = null; }
+    if (timerLive) { clearTimeout(timerLive); timerLive = null; }
   }
 
   /* ------------------------------------------------------------------ *
@@ -14885,24 +15231,53 @@ import LineeTesto from './linee-testo.js';
   // Il Marconi Express pubblica il tempo reale sul proprio sito (PMConnect).
   // Le sigle dell'API: FS = stazione centrale, BLQ = aeroporto.
   const MEX_TEMPO_REALE = 'https://pmconnect.marconiexpress.it/api/v1/TrainsInformations';
-  const mexAttese = { ts: 0, valori: null, promessa: null };
+  const mexAttese = { ts: 0, valori: null, chiave: '', promessa: null, errori: 0, finoA: 0 };
 
   function secondiDaDurataMex(valore) {
-    const parti = String(valore || '').split(':');
-    if (parti.length < 3) return null;
-    const secondi = Number(parti[0]) * 3600 + Number(parti[1]) * 60 + Number(parti[2]);
-    return Number.isFinite(secondi) ? secondi : null;
+    const p = String(valore || '').split(':');
+    if (p.length < 3) return null;
+    const s = Number(p[0]) * 3600 + Number(p[1]) * 60 + Number(p[2]);
+    return Number.isFinite(s) ? s : null;
   }
 
-  function atteseDalTempoRealeMex(dati) {
+  function direzioneMex(treno, fermata, tappa) {
+    const campo = String(treno && (treno.direction || treno.direzione || treno.destination) || '').toUpperCase();
+    const verso = tappa && String(tappa.a) === 'TRN044' ? 'BLQ'
+      : (tappa && String(tappa.a) === 'TRN001' ? 'FS' : '');
+    if (verso && campo) {
+      const q = verso === 'BLQ' ? ['BLQ', 'AEROPORTO', 'AIRPORT', 'MARCONI'] : ['FS', 'STAZIONE', 'CENTRALE'];
+      const altro = verso === 'BLQ' ? ['FS', 'STAZIONE', 'CENTRALE'] : ['BLQ', 'AEROPORTO', 'AIRPORT', 'MARCONI'];
+      if (q.some((x) => campo.indexOf(x) >= 0)) return true;
+      if (altro.some((x) => campo.indexOf(x) >= 0)) return false;
+    }
+    const prossime = (treno && treno.nextStopsInformations) || [];
+    const i = prossime.findIndex((x) => x && String(x.nextStop) === String(fermata && fermata.nextStop));
+    if (i >= 0 && verso) {
+      const dopo = prossime.slice(i + 1).map((x) => String(x && x.nextStop));
+      if (dopo.indexOf('BLQ') >= 0) return verso === 'BLQ';
+      if (dopo.indexOf('FS') >= 0) return verso === 'FS';
+    }
+    return true;
+  }
+
+  function atteseDalTempoRealeMex(dati, tappa, adessoMs) {
     const attese = { FS: null, BLQ: null, LAZ: null, LAZ_ODD: null };
+    const adesso = adessoMs || Tempo.adesso();
     ((dati && dati.details) || []).forEach((treno) => {
-      if (!treno || treno.outOfService || treno.forcedOutOfService) return;
+      if (!treno || treno.outOfService || treno.forcedOutOfService || treno.lastUpdateTooOld === true) return;
+      const v = treno.lastUpdate;
+      if (v != null && v !== '') {
+        let ts = typeof v === 'number' ? v : Date.parse(v);
+        if (!Number.isFinite(ts)) return;
+        if (ts < 1e11) ts *= 1000;
+        const eta = adesso - ts;
+        if (eta < -30000 || eta > 120000) return;
+      }
       (treno.nextStopsInformations || []).forEach((fermata) => {
-        if (!(fermata.nextStop in attese)) return;
+        if (!fermata || !(fermata.nextStop in attese)) return;
+        if (!direzioneMex(treno, fermata, tappa)) return;
         const secondi = secondiDaDurataMex(fermata.estimatedTimeForNextStop);
-        if (secondi == null) return;
-        if (attese[fermata.nextStop] == null || secondi < attese[fermata.nextStop]) {
+        if (secondi != null && (attese[fermata.nextStop] == null || secondi < attese[fermata.nextStop])) {
           attese[fermata.nextStop] = secondi;
         }
       });
@@ -14910,20 +15285,31 @@ import LineeTesto from './linee-testo.js';
     return attese;
   }
 
-  function caricaTempoRealeMex() {
-    if (mexAttese.valori && Date.now() - mexAttese.ts < 30000) {
+  function caricaTempoRealeMex(tappa) {
+    const chiave = tappa ? String(tappa.da) + '|' + String(tappa.a) : '*';
+    const adesso = Tempo.adesso();
+    if (mexAttese.valori && mexAttese.chiave === chiave && adesso - mexAttese.ts < 30000) {
       return Promise.resolve(mexAttese.valori);
     }
     if (mexAttese.promessa) return mexAttese.promessa;
-    mexAttese.promessa = fetch(MEX_TEMPO_REALE, { cache: 'no-store', credentials: 'omit' })
+    if (adesso < mexAttese.finoA) return Promise.reject(new Error('MEX sospeso'));
+    mexAttese.promessa = fetchConTimeout(MEX_TEMPO_REALE, 8000, { tentativi: 1, cache: 'no-store' })
       .then((risposta) => {
         if (!risposta.ok) throw new Error('MEX ' + risposta.status);
         return risposta.json();
       })
       .then((dati) => {
-        mexAttese.valori = atteseDalTempoRealeMex(dati);
-        mexAttese.ts = Date.now();
+        mexAttese.errori = 0;
+        mexAttese.valori = atteseDalTempoRealeMex(dati, tappa, adesso);
+        mexAttese.chiave = chiave;
+        mexAttese.ts = Tempo.adesso();
+        controllaOrologio();
         return mexAttese.valori;
+      })
+      .catch((errore) => {
+        mexAttese.errori += 1;
+        if (mexAttese.errori >= 3) { mexAttese.finoA = Tempo.adesso() + 60000; mexAttese.errori = 0; }
+        throw errore;
       })
       .finally(() => { mexAttese.promessa = null; });
     return mexAttese.promessa;
@@ -14949,7 +15335,7 @@ import LineeTesto from './linee-testo.js';
     if (!nodo) return;
     const linea = lineaCorrente();
     if (!linea || String(linea.nome).toUpperCase() !== 'MEX') return;
-    caricaTempoRealeMex().then((attese) => {
+    caricaTempoRealeMex(null).then((attese) => {
       if (!document.body.contains(nodo) || vistaAttiva !== 'linea') return;
       const pezzi = [];
       if (attese.FS != null) pezzi.push({ pre: 'dalla Stazione FS ', quando: quandoMex(attese.FS) });
@@ -17454,9 +17840,14 @@ import LineeTesto from './linee-testo.js';
     }
 
     document.addEventListener('visibilitychange', () => {
-      if (document.visibilityState !== 'visible') return;
-      if (vistaAttiva === 'orari' && Date.now() - live.ts > INTERVALLO_LIVE) caricaLive(true);
-      else if (vistaAttiva === 'percorso' && routing.stato !== 'idle') disegnaPercorso();
+      if (document.visibilityState !== 'visible') {
+        if (vistaAttiva === 'orari') avviaTimerLive();
+        return;
+      }
+      if (vistaAttiva === 'orari') {
+        avviaTimerLive();
+        if (Tempo.adesso() - live.ts > intervalloLive()) caricaLive(true);
+      } else if (vistaAttiva === 'percorso' && routing.stato !== 'idle') disegnaPercorso();
     });
 
     // ---- Offline / di nuovo online: una pillola, due secondi ----
@@ -17464,6 +17855,7 @@ import LineeTesto from './linee-testo.js';
       aggiornaShell({ barra: { mostraPillola: navigator.onLine === false, pillola: 'Offline' } });
       window.addEventListener('offline', () => {
         aggiornaShell({ barra: { mostraPillola: true, pillola: 'Offline' } });
+        if (vistaAttiva === 'orari') avviaTimerLive();
       });
       window.addEventListener('online', () => {
         aggiornaShell({ barra: { mostraPillola: true, pillola: 'Di nuovo online' } });
@@ -17471,6 +17863,10 @@ import LineeTesto from './linee-testo.js';
         collegaEventi._pillola = setTimeout(() => {
           aggiornaShell({ barra: { mostraPillola: false, pillola: 'Offline' } });
         }, 2000);
+        if (vistaAttiva === 'orari') {
+          avviaTimerLive();
+          if (!live.caricamento) caricaLive(true);
+        }
       });
     }
   }

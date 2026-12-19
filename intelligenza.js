@@ -1,16 +1,5 @@
-/* ------------------------------------------------------------------------- *
- * intelligenza.js — i conti dei livelli 1–4, senza rete e senza ML.
- *
- * Tutto qui dentro è puro: riceve dati già letti (tappe di un percorso,
- * osservazioni dello storico, meteo, ora) e restituisce numeri o piccoli
- * oggetti. Niente DOM, niente fetch, niente localStorage: così i pesi si
- * possono provare uno per uno e, se un dato manca, ogni funzione risponde
- * "nessun aggiustamento" invece di bloccare il percorso.
- *
- * Regola: un dato che non c'è vale zero, mai una stima inventata.
- * ------------------------------------------------------------------------- */
-const Modulo = (function (globale) {
-  'use strict';
+const globale = typeof window !== 'undefined' ? window : globalThis;
+
 
   // Pesi in secondi equivalenti (Parte 7.1). Un unico posto da tarare.
   const PESI = {
@@ -25,7 +14,8 @@ const Modulo = (function (globale) {
     RITARDO_VISIBILE: 120,      // sotto i 2 minuti non si mostra nulla
     RITARDO_ABBANDONO: 900,     // oltre 15 min la corsa è da scartare
     OSSERVAZIONI_MINIME: 5,     // sotto, l'affidabilità resta neutra
-    OSSERVAZIONI_MAX: 500,
+    OSSERVAZIONI_MAX: 500,      // tetto per singola linea
+    OSSERVAZIONI_TOTALI_MAX: 5000,
     GIORNI_STORICO: 30,
     RITARDO_MASSIMO: 1800       // oltre mezz'ora è rumore, non ritardo
   };
@@ -34,14 +24,46 @@ const Modulo = (function (globale) {
    * Livello 1 — ritardo reale e cambi a rischio
    * ------------------------------------------------------------------ */
 
-  // Probabilità di perdere un cambio dato il buffer effettivo (Parte 2.2).
-  // Le soglie sono quelle del prompt: 60/120/180 secondi.
-  function probabilitaCambio(bufferSecondi) {
+  // Probabilità di perdere un cambio dato il buffer effettivo.
+  // Con una distribuzione osservata (o le sue percentuali) si calcola la
+  // quota di casi sopra il buffer; senza dati si usano le soglie storiche
+  // 60/120/180 secondi come prior prudente.
+  function probabilitaDaStatistiche(buffer, statisticheBuffer) {
+    const s = statisticheBuffer || {};
+    const p50 = Number(s.p50 != null ? s.p50 : s.mediana);
+    const p80 = Number(s.p80);
+    const p90 = Number(s.p90);
+    if (!Number.isFinite(p50) || !Number.isFinite(p80) || !Number.isFinite(p90)) return null;
+    if (buffer < p50) return Math.max(0.55, Math.min(0.98, 0.8 + (p50 - buffer) / 600));
+    if (buffer < p80) return 0.5 + 0.3 * (p80 - buffer) / Math.max(1, p80 - p50);
+    if (buffer < p90) return 0.2 + 0.3 * (p90 - buffer) / Math.max(1, p90 - p80);
+    return Math.max(0.02, 0.2 * Math.exp(-(buffer - p90) / 300));
+  }
+
+  function probabilitaCambio(bufferSecondi, opzioni) {
+    const o = opzioni && typeof opzioni === 'object' ? opzioni : {};
+    const margine = Math.max(0, Number(o.margine) || 0);
     const buffer = Number(bufferSecondi);
     if (!Number.isFinite(buffer)) return 0;
-    if (buffer < 60) return 0.9;
-    if (buffer < 120) return 0.7;
-    if (buffer < 180) return 0.4;
+    const netto = buffer - margine;
+    const distribuzione = Array.isArray(o.distribuzione)
+      ? o.distribuzione.map((v) => Number(v)).filter((v) => Number.isFinite(v))
+      : null;
+    if (distribuzione && distribuzione.length) {
+      const sopra = distribuzione.filter((v) => v > netto).length;
+      // Lisciatura di Laplace: un campione piccolo non arriva mai a 0 o 1.
+      const p = (sopra + 0.5) / (distribuzione.length + 1);
+      return Math.round(Math.max(0.02, Math.min(0.98, p)) * 1000) / 1000;
+    }
+    if (o.statistiche) {
+      const p = probabilitaDaStatistiche(netto, o.statistiche);
+      if (p != null) return Math.round(p * 1000) / 1000;
+    }
+    // Prior storico: stesse soglie di prima quando non ci sono osservazioni.
+    if (netto < 0) return 0.9;
+    if (netto < 60) return 0.9;
+    if (netto < 120) return 0.7;
+    if (netto < 180) return 0.4;
     return 0.05;
   }
 
@@ -56,15 +78,41 @@ const Modulo = (function (globale) {
     return Number.isFinite(previsto) ? Math.max(0, previsto) : 0;
   }
 
-  // Buffer effettivo = attesa prevista meno il ritardo già accumulato dalla
-  // corsa che arriva. Il ritardo live, se c'è, mangia il buffer; in mancanza
-  // vale la stima storica, dichiarata come tale.
+  // Ritardo all'arrivo della corsa: quello misurato alla fermata di discesa
+  // se c'è, altrimenti il ritardo alla salita o la stima storica.
+  function ritardoArrivo(tappa) {
+    if (!tappa) return 0;
+    const arrivo = Number(tappa.ritardoArrivo);
+    if (Number.isFinite(arrivo)) return Math.max(0, arrivo);
+    return ritardoEffettivo(tappa);
+  }
+
+  // Buffer effettivo = attesa prevista, più l'eventuale ritardo della corsa
+  // successiva, meno il ritardo all'arrivo e il margine di accessibilità.
   function bufferEffettivo(tappaArrivo, tappaPartenza) {
     if (!tappaArrivo || !tappaPartenza) return null;
     const arrivo = Number(tappaArrivo.arrivo);
     const partenza = Number(tappaPartenza.partenza);
     if (!Number.isFinite(arrivo) || !Number.isFinite(partenza)) return null;
-    return partenza - arrivo - ritardoEffettivo(tappaArrivo);
+    const prossimo = Number(tappaPartenza.ritardoPartenza);
+    const margine = Math.max(0, Number(tappaArrivo.margineAccessibilita) || 0);
+    return partenza + (Number.isFinite(prossimo) ? Math.max(0, prossimo) : 0) -
+      arrivo - ritardoArrivo(tappaArrivo) - margine;
+  }
+
+  function tipoCambio(arrivo, partenza) {
+    const tipo = (t) => {
+      if (!t) return 'bus';
+      const linea = String(t.linea || '').toUpperCase();
+      if (linea === 'MEX') return 'mex';
+      if (t.tipo === 1 || t.tipo === 2 || /^(REG|RV|FR|IC|EC|AV)$/i.test(linea)) return 'treno';
+      return 'bus';
+    };
+    const a = tipo(arrivo);
+    const b = tipo(partenza);
+    if (a === 'mex' || b === 'mex') return 'mex';
+    if (a === 'treno' || b === 'treno') return 'treno';
+    return 'bus';
   }
 
   // Elenca solo i cambi che rischiano davvero: sotto il 50% non è un
@@ -73,22 +121,33 @@ const Modulo = (function (globale) {
     const rischi = [];
     if (!Array.isArray(tappe)) return rischi;
     for (let i = 0; i < tappe.length - 1; i += 1) {
-      const buffer = bufferEffettivo(tappe[i], tappe[i + 1]);
+      const corrente = tappe[i];
+      const dopo = tappe[i + 1];
+      const buffer = bufferEffettivo(corrente, dopo);
       if (buffer === null) continue;
-      const probabilita = probabilitaCambio(buffer);
+      const dati = {
+        distribuzione: corrente && corrente.distribuzione,
+        statistiche: corrente && corrente.statistiche
+      };
+      const probabilita = probabilitaCambio(buffer, dati);
       if (probabilita <= 0.5) continue;
-      const tappa = tappe[i];
-      const live = haRitardo(tappa);
-      const ritardo = ritardoEffettivo(tappa);
+      const live = haRitardo(corrente);
+      const ritardo = Math.max(ritardoEffettivo(corrente), ritardoArrivo(corrente));
+      const tipo = tipoCambio(corrente, dopo);
+      const margine = Math.max(0, Number(corrente && corrente.margineAccessibilita) || 0);
       rischi.push({
         indice: i,
         buffer,
         probabilita,
+        tipoCambio: tipo,
+        margineAccessibilita: margine,
         stima: !live && ritardo > 0,
         motivo: ritardo > 0
           ? (live ? 'ritardo di ' : 'ritardo previsto di ') +
-            Math.round(ritardo / 60) + ' min sulla corsa che arriva'
-          : 'attesa di ' + Math.round(buffer / 60) + ' min: troppo poca'
+            Math.round(ritardo / 60) + ' min sulla corsa che arriva' +
+            (margine >= 60 ? ' (margine accessibilità ' + Math.round(margine / 60) + ' min)' : '')
+          : 'attesa di ' + Math.round(buffer / 60) + ' min: troppo poca' +
+            (margine >= 60 ? ' (margine accessibilità ' + Math.round(margine / 60) + ' min)' : '')
       });
     }
     return rischi;
@@ -100,9 +159,57 @@ const Modulo = (function (globale) {
     if (!Array.isArray(tappe)) return 0;
     let accumulato = 0;
     tappe.forEach((tappa) => {
-      accumulato = Math.max(accumulato, ritardoEffettivo(tappa));
+      accumulato = Math.max(accumulato,
+        ritardoEffettivo(tappa),
+        ritardoPartenzaTappa(tappa),
+        Number.isFinite(Number(tappa && tappa.ritardoArrivo)) ? Math.max(0, Number(tappa.ritardoArrivo)) : 0);
     });
     return accumulato;
+  }
+
+  function ritardoPartenzaTappa(tappa) {
+    if (!tappa) return 0;
+    const partenza = Number(tappa.ritardoPartenza);
+    return Number.isFinite(partenza) ? Math.max(0, partenza) : ritardoEffettivo(tappa);
+  }
+
+  /**
+   * Ritardi propagati per ogni tappa: partir dal ritardo alla salita, togliere
+   * il recupero tipico in corsa (10% fino a 2 minuti), usare il dato reale
+   * alla discesa quando c'è. Restituisce anche gli orari aggiornati.
+   * `opzioni.ritardiArrivo` è un array allineato alle tappe.
+   */
+  function propagaRitardi(tappe, valori, opzioni) {
+    const corsa = Array.isArray(tappe) ? tappe : [];
+    const scarti = Array.isArray(valori) ? valori : [];
+    const o = opzioni || {};
+    const arrivi = Array.isArray(o.ritardiArrivo) ? o.ritardiArrivo : [];
+    return corsa.map((tappa, indice) => {
+      const t = tappa || {};
+      const livePartenza = Number.isFinite(Number(scarti[indice])) && scarti[indice] !== null
+        ? Math.round(Number(scarti[indice])) : null;
+      const liveArrivo = Number.isFinite(Number(arrivi[indice])) && arrivi[indice] != null
+        ? Math.round(Number(arrivi[indice])) : (Number.isFinite(Number(t.ritardoArrivo)) ? Math.round(Number(t.ritardoArrivo)) : null);
+      const stima = !Number.isFinite(Number(t.ritardoPrevisto)) ? null : Math.round(Number(t.ritardoPrevisto));
+      const partenza = livePartenza != null ? livePartenza
+        : (liveArrivo != null ? liveArrivo : (stima != null ? stima : 0));
+      const recupero = Math.min(30, Math.round(Math.max(0, partenza) * 0.05));
+      const arrivo = liveArrivo != null ? liveArrivo : Math.max(0, partenza - recupero);
+      const fonte = livePartenza != null || liveArrivo != null ? 'live'
+        : (stima != null ? 'storico' : 'programmato');
+      const stato = fonte === 'live' ? 'live' : (fonte === 'storico' ? 'stimato' : 'programmato');
+      const confidenza = stato === 'live' ? 1 : (stato === 'stimato' ? 0.5 : 0.6);
+      return {
+        indice: indice,
+        ritardoPartenza: Math.max(0, partenza),
+        ritardoArrivo: Math.max(0, arrivo),
+        partenzaStimata: Math.round(Number(t.partenza) || 0) + Math.max(0, partenza),
+        arrivoStimato: Math.round(Number(t.arrivo) || 0) + Math.max(0, arrivo),
+        fonte: fonte,
+        stato: stato,
+        confidenza: confidenza
+      };
+    });
   }
 
   // `null` e `undefined` non sono zero: sono «HelloBus non ha risposto per
@@ -164,18 +271,63 @@ const Modulo = (function (globale) {
     return ordinati.length % 2 ? ordinati[mezzo] : (ordinati[mezzo - 1] + ordinati[mezzo]) / 2;
   }
 
+  function percentileOrdinato(valori, q) {
+    if (!valori.length) return null;
+    const pos = (valori.length - 1) * Math.max(0, Math.min(1, q));
+    const basso = Math.floor(pos);
+    const alto = Math.ceil(pos);
+    if (basso === alto) return valori[basso];
+    return valori[basso] + (valori[alto] - valori[basso]) * (pos - basso);
+  }
+
+  function percentilePonderato(coppie, q) {
+    if (!coppie.length) return null;
+    const totale = coppie.reduce((s, c) => s + c.peso, 0);
+    if (!(totale > 0)) return null;
+    const obiettivo = Math.max(0, Math.min(1, q)) * totale;
+    let cumulato = 0;
+    for (let i = 0; i < coppie.length; i += 1) {
+      cumulato += coppie[i].peso;
+      if (cumulato >= obiettivo) return coppie[i].valore;
+    }
+    return coppie[coppie.length - 1].valore;
+  }
+
   // Mediana e MAD invece di media e deviazione standard: un bus in ritardo di
-  // mezz'ora non deve spostare la stima di tutti gli altri giorni.
+  // mezz'ora non deve spostare la stima di tutti gli altri giorni. I dati
+  // recenti pesano di più; con timestamp uguali il peso è uniforme.
   function statistiche(osservazioni) {
-    const valori = (Array.isArray(osservazioni) ? osservazioni : [])
-      .map((o) => Number(o && o.ritardo))
-      .filter((v) => Number.isFinite(v))
-      .map((v) => Math.max(-300, Math.min(SOGLIE.RITARDO_MASSIMO, v)))
+    const grezzi = (Array.isArray(osservazioni) ? osservazioni : [])
+      .map((o) => ({
+        ritardo: Math.max(-300, Math.min(SOGLIE.RITARDO_MASSIMO, Number(o && o.ritardo))),
+        ts: Number(o && o.ts)
+      }))
+      .filter((o) => Number.isFinite(o.ritardo))
       .slice(-SOGLIE.OSSERVAZIONI_MAX);
-    if (!valori.length) return { n: 0, mediana: null, mad: null, affidabilita: 0.5, ritardoPrevisto: null };
+    const valori = grezzi.map((o) => o.ritardo);
+    if (!valori.length) {
+      return { n: 0, mediana: null, mad: null, affidabilita: 0.5, ritardoPrevisto: null,
+        p50: null, p80: null, p90: null };
+    }
     const m = mediana(valori);
     const scarti = valori.map((v) => Math.abs(v - m));
     const mad = mediana(scarti);
+    const tempi = grezzi.map((o) => o.ts).filter((t) => Number.isFinite(t) && t > 0);
+    const conTempi = tempi.length === grezzi.length && tempi.length > 0;
+    const varia = conTempi && (Math.max.apply(null, tempi) - Math.min.apply(null, tempi) > 3600000);
+    let p50 = m;
+    let p80 = percentileOrdinato(valori.slice().sort((a, b) => a - b), 0.8);
+    let p90 = percentileOrdinato(valori.slice().sort((a, b) => a - b), 0.9);
+    if (varia) {
+      const massimo = Math.max.apply(null, tempi);
+      const coppie = grezzi.map((o) => {
+        const giorni = Math.max(0, (massimo - o.ts) / (24 * 3600 * 1000));
+        return { valore: o.ritardo, peso: Math.max(0.1, Math.exp(-giorni / 14)) };
+      }).sort((a, b) => a.valore - b.valore);
+      p50 = percentilePonderato(coppie, 0.5);
+      p80 = percentilePonderato(coppie, 0.8);
+      p90 = percentilePonderato(coppie, 0.9);
+    }
     let affidabilita = 0.5;
     if (valori.length >= SOGLIE.OSSERVAZIONI_MINIME) {
       if (mad <= 60) affidabilita = 0.95;
@@ -183,37 +335,66 @@ const Modulo = (function (globale) {
       else if (mad <= 300) affidabilita = 0.55;
       else affidabilita = 0.3;
     }
-    return { n: valori.length, mediana: m, mad, affidabilita, ritardoPrevisto: m };
+    return {
+      n: valori.length, mediana: m, mad: mad, affidabilita: affidabilita,
+      ritardoPrevisto: m, p50: p50, p80: p80, p90: p90
+    };
   }
 
-  // Aggiunge un'osservazione tenendo il tetto e scartando le più vecchie.
-  // Nessuna coordinata, nessun identificativo di dispositivo: solo linea,
-  // giorno, ora e ritardo, come chiede la Parte 8.
+  // Aggiunge un'osservazione tenendo il tetto per linea e quello totale.
+  // Nessuna coordinata, nessun identificativo di dispositivo: solo i campi
+  // utili alla stima. Direzione, fermata e fonte si salvano solo se presenti.
   function registraOsservazione(elenco, osservazione, adesso) {
     const ora = Number.isFinite(Number(adesso)) ? Number(adesso) : Date.now();
     const lista = (Array.isArray(elenco) ? elenco : []).filter((o) => o && Number.isFinite(Number(o.ritardo)));
     const ritardo = Math.max(-300, Math.min(SOGLIE.RITARDO_MASSIMO, Number(osservazione && osservazione.ritardo)));
     if (!Number.isFinite(ritardo)) return lista;
-    lista.push({
+    const voce = {
       linea: String((osservazione && osservazione.linea) || ''),
       giorno: Number((osservazione && osservazione.giorno) || 0),
       ora: Number((osservazione && osservazione.ora) || 0),
       ritardo,
       ts: ora
-    });
+    };
+    if (osservazione && osservazione.direzione != null && osservazione.direzione !== '') {
+      voce.direzione = String(osservazione.direzione);
+    }
+    if (osservazione && osservazione.fermata != null && osservazione.fermata !== '') {
+      voce.fermata = String(osservazione.fermata);
+    }
+    if (osservazione && osservazione.fonte) voce.fonte = String(osservazione.fonte);
+    lista.push(voce);
     const limite = ora - SOGLIE.GIORNI_STORICO * 24 * 3600 * 1000;
-    return lista.filter((o) => o.ts >= limite).slice(-SOGLIE.OSSERVAZIONI_MAX);
+    const recenti = lista.filter((o) => o.ts >= limite);
+    // Tetto per linea: una linea molto osservata non cancella le altre.
+    const perLinea = new Map();
+    const limitate = [];
+    for (let i = recenti.length - 1; i >= 0; i -= 1) {
+      const linea = String(recenti[i].linea || '');
+      const conteggio = perLinea.get(linea) || 0;
+      if (conteggio >= SOGLIE.OSSERVAZIONI_MAX) continue;
+      perLinea.set(linea, conteggio + 1);
+      limitate.push(recenti[i]);
+    }
+    limitate.reverse();
+    return limitate.slice(-SOGLIE.OSSERVAZIONI_TOTALI_MAX);
   }
 
-  // Statistiche della linea: prima la fascia oraria, poi il giorno intero.
-  function statisticheLinea(elenco, linea, giorno, ora) {
-    const dellaLinea = (Array.isArray(elenco) ? elenco : []).filter((o) => o && String(o.linea) === String(linea));
+  // Statistiche della linea: fascia (+ direzione, se indicata), poi giorno,
+  // poi tutta la linea. Un livello si usa solo se ha abbastanza osservazioni.
+  function statisticheLinea(elenco, linea, giorno, ora, extra) {
+    const o = extra && typeof extra === 'object' ? extra : {};
+    const dellaLinea = (Array.isArray(elenco) ? elenco : []).filter((v) => v && String(v.linea) === String(linea));
     if (!dellaLinea.length) return null;
-    const perFascia = dellaLinea.filter((o) => Number(o.giorno) === Number(giorno) && Number(o.ora) === Number(ora));
-    if (perFascia.length) return statistiche(perFascia);
-    const perGiorno = dellaLinea.filter((o) => Number(o.giorno) === Number(giorno));
-    if (perGiorno.length) return statistiche(perGiorno);
-    return statistiche(dellaLinea);
+    const minimo = SOGLIE.OSSERVAZIONI_MINIME;
+    const direzione = o.direzione != null && o.direzione !== '' ? String(o.direzione) : null;
+    let perFascia = dellaLinea.filter((v) => Number(v.giorno) === Number(giorno) && Number(v.ora) === Number(ora));
+    if (direzione) perFascia = perFascia.filter((v) => v.direzione != null && String(v.direzione) === direzione);
+    if (perFascia.length >= minimo) return Object.assign(statistiche(perFascia), { livello: direzione ? 'direzione' : 'fascia' });
+    const perGiorno = dellaLinea.filter((v) => Number(v.giorno) === Number(giorno));
+    if (perGiorno.length >= minimo) return Object.assign(statistiche(perGiorno), { livello: 'giorno' });
+    if (dellaLinea.length >= minimo) return Object.assign(statistiche(dellaLinea), { livello: 'linea' });
+    return Object.assign(statistiche(dellaLinea), { livello: 'linea' });
   }
 
   /**
@@ -446,61 +627,16 @@ const Modulo = (function (globale) {
   }
 
   const API = {
-    PESI,
-    SOGLIE,
-    probabilitaCambio,
-    ritardoEffettivo,
-    bufferEffettivo,
-    rischioCambi,
-    ritardoCascata,
-    affidabilitaRealtime,
-    coperturaRealtime,
-    corsaDaScartare,
-    mediana,
-    statistiche,
-    registraOsservazione,
-    statisticheLinea,
-    giudizioAffidabilita,
-    festivo,
-    aggiustamentoMeteo,
-    aggiustamentoOra,
-    disturboAttivo,
-    toccaDisturbo,
-    punteggioCombinato,
-    scegliSuggerimento,
-    registraIgnorato,
-    spiegaConfronto,
-    PRIORITA_SUGGERIMENTI
+    SOGLIE, probabilitaCambio, ritardoEffettivo, ritardoArrivo, ritardoPartenzaTappa,
+    bufferEffettivo, rischioCambi, tipoCambio, ritardoCascata, propagaRitardi,
+    affidabilitaRealtime, coperturaRealtime, corsaDaScartare, statistiche, registraOsservazione,
+    statisticheLinea, giudizioAffidabilita
   };
-
-  
   if (typeof window !== 'undefined') window.Intelligenza = API;
-  return API;
-})(typeof window !== 'undefined' ? window : globalThis);
-
-export default Modulo;
-export const PESI = Modulo.PESI;
-export const SOGLIE = Modulo.SOGLIE;
-export const probabilitaCambio = Modulo.probabilitaCambio;
-export const ritardoEffettivo = Modulo.ritardoEffettivo;
-export const bufferEffettivo = Modulo.bufferEffettivo;
-export const rischioCambi = Modulo.rischioCambi;
-export const ritardoCascata = Modulo.ritardoCascata;
-export const affidabilitaRealtime = Modulo.affidabilitaRealtime;
-export const coperturaRealtime = Modulo.coperturaRealtime;
-export const corsaDaScartare = Modulo.corsaDaScartare;
-export const mediana = Modulo.mediana;
-export const statistiche = Modulo.statistiche;
-export const registraOsservazione = Modulo.registraOsservazione;
-export const statisticheLinea = Modulo.statisticheLinea;
-export const giudizioAffidabilita = Modulo.giudizioAffidabilita;
-export const festivo = Modulo.festivo;
-export const aggiustamentoMeteo = Modulo.aggiustamentoMeteo;
-export const aggiustamentoOra = Modulo.aggiustamentoOra;
-export const disturboAttivo = Modulo.disturboAttivo;
-export const toccaDisturbo = Modulo.toccaDisturbo;
-export const punteggioCombinato = Modulo.punteggioCombinato;
-export const scegliSuggerimento = Modulo.scegliSuggerimento;
-export const registraIgnorato = Modulo.registraIgnorato;
-export const spiegaConfronto = Modulo.spiegaConfronto;
-export const PRIORITA_SUGGERIMENTI = Modulo.PRIORITA_SUGGERIMENTI;
+export default API;
+export { PESI, SOGLIE, probabilitaCambio, ritardoEffettivo, ritardoArrivo, ritardoPartenzaTappa,
+  bufferEffettivo, rischioCambi, tipoCambio, ritardoCascata, propagaRitardi,
+  affidabilitaRealtime, coperturaRealtime, corsaDaScartare, mediana, statistiche,
+  registraOsservazione, statisticheLinea, giudizioAffidabilita, festivo, aggiustamentoMeteo,
+  aggiustamentoOra, disturboAttivo, toccaDisturbo, punteggioCombinato, scegliSuggerimento,
+  registraIgnorato, spiegaConfronto, PRIORITA_SUGGERIMENTI };

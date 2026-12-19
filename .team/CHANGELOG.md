@@ -1,4 +1,11 @@
-# Changelog team — T-63
+# Changelog team — T-65
+
+## 19/12/2026 — T-65 Tempi reali, identità corsa e stime solide
+- Nuovi moduli puri `tempo.js` (Europe/Rome, ora legale, giornata di servizio 03:00, 24:xx, sync HTTP/feed e avviso sfasamento), `rete.js` (timeout e sospensione dopo errori), `realtime.js` (stime con fonte/età/confidenza e TTL) e `valutazione.js` (errore medio, errore sistematico, copertura, falsi abbinamenti, cancellazioni mancate, confronto replay).
+- `busone.js`: incrocio su orario di tabella e `corsaId`, ritardo interpolato tra fermate, cancellazioni trip-level; `treni-live.js`: numero treno, fermate, ambiguità rifiutata, cancellazione intera corsa; `treni-stazione.js`: unione per corsa, soppresse conservate, `lettoIl` sul tabellone; MEX filtrato per direzione, fermata successiva, età (max 120 s) e sospensione.
+- `intelligenza.js`: probabilità cambio calibrata su distribuzione, margine accessibilità live, percentili 50/80/90, pesi recenti, limiti per linea e totali, ripiego gerarchico; `utilita.js`: `analizzaRitardi` propaga il ritardo alla discesa; `posizioni.js`: stima ETA dalla posizione GPS proiettata sul tracciato con confidenza, sgamata e fuori percorso.
+- `app.js`/JSX: cache HelloBus legata a palina, giorno di servizio e versione; priorità linee vicine, pubblicazione progressiva, timeout parziale, timer adattivo; metadati live in arrivi e percorso; ricalcolo alternative con soglia e messaggio; cancellate/mancanti distinte; BusOne su tutte le tappe bus con unione GPS; avviso orologio.
+- Test: 10 nuovi file di test e fixture `replay-casi.json`; `tests/treni-stazione.test.js` aggiornato. Verifica: `npm test` 564/564; `npm run build:ui` ok con budget (JS avvio 361.646/365.000 B gzip); cache v529; `qa-report/` non modificato. E2E non rieseguite.
 
 ## 19/12/2026 — T-64 Estensione QA accessibilità e regressione visiva
 - Nuovo helper `e2e/accessibilita-helper.js` con controlli DOM equivalenti ad axe-core: nomi accessibili, etichette campi, alt, id duplicati, riferimenti ARIA, `aria-hidden-focus`, ruoli dialoghi, intestazioni vuote, `lang`/titolo, contrasto WCAG AA, overflow orizzontale, elementi interattivi coperti o fuori schermo, dialoghi fuori viewport.

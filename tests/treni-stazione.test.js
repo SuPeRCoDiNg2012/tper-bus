@@ -106,7 +106,8 @@ test('ViaggiaTreno sostituisce i regionali nella finestra e aggiunge le altre ca
   // Restano il people mover e le corse fuori dalla finestra del tabellone.
   assert.deepEqual(esito.programmati.map((v) => v.linea + ' ' + v.ora), ['MEX 07:05', 'REG 09:30', 'RV 09:45']);
   // Le due corse REG delle 07:10 restano distinte; il ritardo sposta l'orario.
-  assert.equal(esito.treni.length, 4);
+  // La cancellata resta come riga soppressa: non sparisce dal tabellone.
+  assert.equal(esito.treni.length, 5);
   const verona = esito.treni.find((v) => v.destinazione === 'Verona Porta Nuova');
   assert.equal(verona.ora, '07:15');
   assert.equal(verona.minuti, 20);
@@ -117,8 +118,11 @@ test('ViaggiaTreno sostituisce i regionali nella finestra e aggiunge le altre ca
   const roma = esito.treni.find((v) => v.linea === 'FR');
   assert.equal(roma.destinazione, 'Roma Termini');
   assert.equal(roma.minuti, 17);
-  // La corsa cancellata non diventa una riga.
-  assert.equal(esito.treni.some((v) => v.destinazione === 'Ancona'), false);
+  // La corsa cancellata esplicita resta, dichiarata soppressa.
+  const ancona = esito.treni.find((v) => v.destinazione === 'Ancona');
+  assert.ok(ancona);
+  assert.equal(ancona.cancellato, true);
+  assert.equal(ancona.stato, 'soppresso');
   // Una corsa già partita (qui 06:55 con adesso 07:20) viene scartata.
   const tardi = TS.unisci([], [
     { categoria: 'REG', destinazione: 'IMOLA', orario: ep(6, 55), ritardo: 0, cancellato: false },
