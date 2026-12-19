@@ -4,6 +4,7 @@
  * della home, ricerca e schermata fermata. La rete esterna resta chiusa. */
 
 const { test, expect } = require('@playwright/test');
+const { verificaAccessibilita } = require('./accessibilita-helper');
 
 const ORIGINE = 'http://127.0.0.1:' + Number(process.env.PORTA_E2E || 8124);
 
@@ -22,6 +23,56 @@ async function conOnboardingVisto(page) {
   await page.addInitScript(() => {
     try { localStorage.setItem('tperzc_onboarding_visto_v1', '1'); } catch (errore) { /* nulla */ }
   });
+}
+
+async function percorsoFisso(page) {
+  await page.addInitScript(() => {
+    const tappe = [
+      { tipo: 3, linea: '25', da: '10002', a: '1', partenza: 32700, arrivo: 33020, fermate: 3, attesa: 0, camminoPrima: null, forma: 0 },
+      { tipo: 3, linea: '27', da: '1', a: '4305', partenza: 33262, arrivo: 34000, fermate: 2, attesa: 242, camminoPrima: null, forma: 0 }
+    ];
+    const base = {
+      richiesta: 9 * 3600,
+      partenza: tappe[0].partenza,
+      arrivo: tappe[tappe.length - 1].arrivo,
+      cambi: 1,
+      tappe: tappe
+    };
+    let chiamate = 0;
+    let reale = null;
+    Object.defineProperty(window, 'TPERRouting', {
+      configurable: true,
+      get() { return reale; },
+      set(valore) {
+        reale = valore;
+        valore.calcola = () => {
+          chiamate += 1;
+          const copia = JSON.parse(JSON.stringify(Object.assign({ cambi: 0, camminoIniziale: 0, camminoFinale: 0, attesaIniziale: 0 }, base)));
+          if (chiamate > 1) {
+            copia.tappe.forEach((tappa) => { tappa.linea = '9' + chiamate; });
+            copia.arrivo += 600 * chiamate;
+          }
+          return copia;
+        };
+        valore.alternative = () => [];
+        valore.graduatoria = (pool) => pool;
+        valore.punteggio = () => null;
+        valore.disponibile = () => true;
+        valore.carica = () => Promise.resolve();
+        valore.fermateDisponibili = () => [];
+        valore.impostaCammini = () => {};
+        valore.formaCorsa = () => null;
+        valore.tratta = () => null;
+        valore.caricaTracciati = () => Promise.resolve();
+      }
+    });
+  });
+}
+
+async function apriImpostazioni(page) {
+  await page.locator('#btn-menu').click();
+  await page.locator('#menu-impostazioni').click();
+  await expect(page.locator('#impostazioni')).toBeVisible();
 }
 
 async function conPreferiti(page) {
@@ -312,4 +363,157 @@ test('tastiera e screen reader: ricerca e fermata hanno ruoli ed etichette', asy
   await expect(orari.locator('.fonte-riga')).toHaveCount(0);
   await expect(orari.locator('#pannello-fermata-orari')).toBeVisible();
   await expect(orari.locator('#pannello-fermata-linee')).toBeVisible();
+});
+
+test('home, menu e impostazioni: nessuna violazione automatica di accessibilità o layout', async ({ page }) => {
+  await reteLocale(page);
+  await conOnboardingVisto(page);
+  await conPreferiti(page);
+  await page.goto('/');
+  await expect(page.locator('#avvio')).toBeHidden({ timeout: 15000 });
+  await expect(page.locator('.home-tabs')).toBeVisible();
+  await verificaAccessibilita(page, 'home');
+  await page.locator('#btn-menu').click();
+  await expect(page.locator('#drawer')).toHaveAttribute('aria-hidden', 'false');
+  await expect.poll(() => page.locator('#drawer').evaluate((el) => Math.round(el.getBoundingClientRect().left))).toBeGreaterThanOrEqual(-1);
+  await verificaAccessibilita(page, 'menu aperto');
+  await page.locator('#menu-impostazioni').click();
+  await expect(page.locator('#impostazioni')).toBeVisible();
+  await verificaAccessibilita(page, 'impostazioni');
+});
+
+test('fermata e percorso: nessuna violazione automatica, anche con data e ora aperta', async ({ page }) => {
+  await reteLocale(page);
+  await conOnboardingVisto(page);
+  await percorsoFisso(page);
+  await page.goto('/?fermata=2');
+  await expect(page.locator('#avvio')).toBeHidden({ timeout: 15000 });
+  await expect(page.locator('#vista-orari')).toBeVisible({ timeout: 20000 });
+  await expect(page.locator('#vista-orari .arrivo-item .arrivo').first()).toBeVisible({ timeout: 15000 });
+  await verificaAccessibilita(page, 'fermata');
+  await page.goto('/?da=10002&a=4305&g=2026-11-28&o=09:00');
+  await expect(page.locator('#avvio')).toBeHidden({ timeout: 15000 });
+  await expect(page.locator('.riepilogo')).toBeVisible({ timeout: 20000 });
+  await expect(page.locator('#mappa-attesa')).toBeHidden({ timeout: 15000 });
+  await verificaAccessibilita(page, 'percorso');
+  await page.locator('#btn-quando').click();
+  await expect(page.locator('#quando-modale')).toBeVisible();
+  await verificaAccessibilita(page, 'percorso con data e ora');
+  await page.locator('#qm-chiudi').click();
+  await expect(page.locator('#quando-modale')).toBeHidden();
+});
+
+test('pannelli delle impostazioni e avviso visivo: nessuna violazione automatica', async ({ page }) => {
+  await reteLocale(page);
+  await conOnboardingVisto(page);
+  await page.route('**/data/notizie.json*', (route) => route.fulfill({
+    status: 200,
+    contentType: 'application/json',
+    body: JSON.stringify({
+      schema: 1,
+      aggiornato: '2026-12-10',
+      fonti: [],
+      notizie: [{
+        id: 'tper-prova',
+        titolo: 'Una notizia di prova',
+        link: 'https://www.tper.it/news/prova',
+        data: '2026-12-09',
+        fonte: 'Bologna',
+        fonteId: 'bologna',
+        sommario: 'Dettagli della notizia di prova.'
+      }]
+    })
+  }));
+  await page.route('**/api/feed/**', (route) => route.fulfill({
+    status: 200,
+    contentType: 'application/json',
+    body: JSON.stringify({
+      name: 'Deviazioni TPER',
+      items: [{
+        title: 'Deviazione linea 29',
+        link: 'https://t.me/TperInfoViabilita/999',
+        isoDate: '2026-12-10T10:00:00+00:00',
+        contentSnippet: 'Linea 29 deviata per lavori.',
+        sourceTitle: 'Telegram'
+      }]
+    })
+  }));
+  await page.goto('/');
+  await expect(page.locator('#avvio')).toBeHidden({ timeout: 15000 });
+
+  await apriImpostazioni(page);
+  await page.locator('#menu-faq').click();
+  let pannello = page.locator('#pannello-faq');
+  await expect(pannello).toBeVisible();
+  await expect(page.locator('#faq-elenco')).toBeVisible();
+  await verificaAccessibilita(page, 'pannello FAQ');
+  await pannello.locator('.impostazioni-testa button').click();
+  await expect(pannello).toBeHidden();
+
+  await apriImpostazioni(page);
+  await page.locator('#menu-dati').click();
+  pannello = page.locator('#pannello-dati');
+  await expect(pannello).toBeVisible();
+  await expect(page.locator('#dati-cancella')).toBeVisible();
+  await verificaAccessibilita(page, 'pannello I tuoi dati');
+  await pannello.locator('.impostazioni-testa button').click();
+  await expect(pannello).toBeHidden();
+
+  await apriImpostazioni(page);
+  await page.locator('#menu-notizie').click();
+  pannello = page.locator('#pannello-notizie');
+  await expect(pannello).toBeVisible();
+  await expect(pannello).toContainText('Una notizia di prova');
+  await verificaAccessibilita(page, 'pannello Notizie TPER');
+  await pannello.locator('.impostazioni-testa button').click();
+  await expect(pannello).toBeHidden();
+
+  await apriImpostazioni(page);
+  await page.locator('#menu-deviazioni').click();
+  pannello = page.locator('#pannello-deviazioni');
+  await expect(pannello).toBeVisible();
+  await expect(pannello).toContainText('Linea 29 deviata per lavori.');
+  await verificaAccessibilita(page, 'pannello Deviazioni');
+  await pannello.locator('.impostazioni-testa button').click();
+  await expect(pannello).toBeHidden();
+
+  await apriImpostazioni(page);
+  await page.locator('#menu-stato-servizio').click();
+  pannello = page.locator('#pannello-stato-servizio');
+  await expect(pannello).toBeVisible();
+  await expect(pannello.locator('.esito').first()).toBeVisible({ timeout: 15000 });
+  await verificaAccessibilita(page, 'pannello Stato del servizio');
+  await pannello.locator('.impostazioni-testa button').click();
+  await expect(pannello).toBeHidden();
+
+  await apriImpostazioni(page);
+  await page.locator('#menu-avvisi-prova').click();
+  const avviso = page.locator('#avviso-visivo');
+  await expect(avviso).toBeVisible();
+  await verificaAccessibilita(page, 'avviso visivo');
+  await page.locator('#avviso-visivo-ok').click();
+  await expect(avviso).toBeHidden();
+});
+
+test('tema scuro e alto contrasto: nessuna violazione automatica su home e fermata', async ({ page }) => {
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await reteLocale(page);
+  await conOnboardingVisto(page);
+  await page.addInitScript(() => {
+    try {
+      localStorage.setItem('tperzc_tema_v1', 'scuro');
+      localStorage.setItem('tperzc_alto_contrasto_v1', 'alto');
+    } catch (errore) { /* nulla */ }
+  });
+  await page.goto('/');
+  await expect(page.locator('html')).toHaveAttribute('data-tema', 'scuro');
+  await expect(page.locator('html')).toHaveAttribute('data-contrasto', 'alto');
+  await expect(page.locator('#avvio')).toBeHidden({ timeout: 15000 });
+  await expect(page.locator('.home-tabs')).toBeVisible();
+  await verificaAccessibilita(page, 'home scuro alto contrasto');
+  await page.goto('/?fermata=2');
+  await expect(page.locator('#avvio')).toBeHidden({ timeout: 15000 });
+  await expect(page.locator('#vista-orari')).toBeVisible({ timeout: 20000 });
+  await expect(page.locator('#vista-orari .arrivo-item .arrivo').first()).toBeVisible({ timeout: 15000 });
+  await verificaAccessibilita(page, 'fermata scuro alto contrasto');
 });

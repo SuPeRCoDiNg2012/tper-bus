@@ -2589,3 +2589,17 @@
   html[data-testo="grande"] .linea-nome,
   html[data-testo="molto-grande"] .linea-nome{white-space:normal;overflow-wrap:anywhere;}
 
+
+  /* Tema scuro e alto contrasto insieme: il blocco scuro più in basso non
+     deve vincere sui token ad alto contrasto (testo nero su pannello bianco). */
+  :root[data-tema="scuro"][data-contrasto="alto"]{
+    --background:#FFF;--foreground:#000;--card:#FFF;--card-foreground:#000;
+    --popover:#FFF;--popover-foreground:#000;--primary:#A50E19;--primary-foreground:#FFF;
+    --secondary:#FFF;--secondary-foreground:#000;--muted:#FFF;--muted-foreground:#000;
+    --accent:#FFF;--accent-foreground:#000;--destructive:#A50E19;--destructive-foreground:#FFF;
+    --border:#000;--input:#000;--ring:#000;
+    --testo:#000;--testo-2:#000;--sup:#FFF;--sup-2:#FFF;--campo:#FFF;
+    --bordo:#000;--bordo-2:#000;--ombra-1:none;--ombra-2:none;--vetro:#FFF;
+    --rosso-testo:#A50E19;--blu:#A50E19;--blu-alone:#FFF;
+    --ok-testo:#000;--attenzione-testo:#000;
+  }

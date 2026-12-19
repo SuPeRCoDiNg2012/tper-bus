@@ -1,5 +1,7 @@
 # DECISIONS
 
+- [assunta] T-64 (19/12/2026): niente axe-core come nuova dipendenza; i controlli equivalenti vivono in `e2e/accessibilita-helper.js` (regole critical/serious + contrasto AA + geometria/overflow/overlap). Playwright nel repo ha solo Chromium 1255: WebKit/Firefox e baseline visive pixel restano limiti annotati in TEST_REPORT.md.
+- [assunta] T-64 (19/12/2026): in tema scuro + alto contrasto i token del blocco scuro in fondo a `app.css` vincevano su quelli ad alto contrasto (testo chiaro su pannello bianco); aggiunto override `:root[data-tema="scuro"][data-contrasto="alto"]`. Le linguette admin dichiarano `aria-controls="scheda-*"` per corrispondere ai `TabsContent` con id espliciti.
 - [assunta] Migrazione React (19/12/2026): onboarding, navigazione, selettore data/ora, convenienza e timer vivono nello stato `shell`; i componenti chiamano `eseguiAzione` e `app.js` resta il motore. I marker mappa passano da `window.Interfaccia.ospite(nomeComponente, props)` e il cursore hover da `shell.mappa.suFermata` con classe `#mappa.su-fermata`. `data-azione` resta per test e CSS.
 - [assunta] L’app serve a vedere fermate, orari e percorso; i controlli di modo e la navigazione sociale non servono.
 - [assunta] Le alternative a piedi e in bici restano selezionabili dal risultato, senza schede dedicate.

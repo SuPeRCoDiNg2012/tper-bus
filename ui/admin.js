@@ -22397,6 +22397,7 @@ function Z6() {
 								children: Y6.map(({ id: e, etichetta: t, Icona: n }) => /* @__PURE__ */ (0, J.jsxs)(Q3, {
 									id: "tab-" + e,
 									"data-scheda": e,
+									"aria-controls": "scheda-" + e,
 									value: e,
 									className: "h-auto w-full justify-start gap-2 rounded-md px-2.5 py-2 text-left text-[13.5px] font-semibold data-[state=active]:bg-background data-[state=active]:text-primary data-[state=active]:shadow-xs",
 									children: [/* @__PURE__ */ (0, J.jsx)(n, {

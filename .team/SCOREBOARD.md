@@ -17,3 +17,13 @@
 | DevOps / Deployer | 100 | Standard | — | Fermo: deploy D-01 in attesa del CEO |
 
 Nessun malus nella sessione.
+
+## T-64 — Verifica accessibilità e regressione visiva (19/12/2026)
+| Agente | Valutazione | Nota |
+|---|---|---|
+| Tester | Ok | Helper DOM equivalente ad axe-core; 5 nuovi test e2e (desktop+telefono); trovati e segnalati `aria-controls` admin e contrasto tema scuro + alto contrasto. |
+| Coder / UI | Ok | Corretti `aria-controls` linguette admin e override token bianco/nero per tema scuro + alto contrasto; bundle e cache v528. |
+| Code Reviewer | Ok | Diff limitato a test e due fix puntuali; nessun nuovo flusso dati o dipendenza. |
+| Performance / Docs | Ok | Budget ok; documenti `.team` aggiornati; `qa-report/` non modificato. |
+
+Nessun malus in T-64.

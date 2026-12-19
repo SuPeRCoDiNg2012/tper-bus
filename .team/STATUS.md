@@ -1,6 +1,8 @@
 # STATUS
 
 ## Fatto
+- T-64 Estensione QA accessibilità e regressione visiva (19/12/2026, cache v527 → v528): helper DOM equivalente ad axe-core (`e2e/accessibilita-helper.js`) e 5 nuovi test e2e su home, menu, impostazioni, fermata, percorso, pannelli, avviso visivo, tema scuro + alto contrasto e admin. Corretti `aria-controls` delle linguette admin e token tema scuro + alto contrasto. Verifica: `npm test` 532/532; e2e completa 232/232 (desktop 114, telefono 114, PWA 4); build con budget ok; `qa-report/` non modificato. Limiti: solo Chromium, niente axe-core come dipendenza, baseline pixel e WebKit/Firefox rimandati.
+- Verifica audit QA (19/12/2026): `REPORT.md` allegato = `qa-report/REPORT.md`; 15 rilievi QA-01…QA-15 già risolti in `e14d5ee`, nessuna regressione dopo `f478001`; `npm test` 532/532 e e2e mirati desktop+telefono 56/56.
 - Migrazione React di navigazione, marker mappa, onboarding e viste percorso (19/12/2026, cache v526 → v527):
   - Onboarding in React puro con `shell.onboarding` e azioni `onboarding-*`; rimossi listener `ob-*` e mutazioni di classe.
   - Pulsanti navigazione/reroute/riprendi con `eseguiAzione`; selettore data/ora con `shell.quando` e input controllati; convenienza biglietto con `useState`; rimossi `EtichettaQuando`, `sincronizzaControlliQuando`, `impostaModo`.

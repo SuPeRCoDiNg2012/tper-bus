@@ -560,6 +560,7 @@ export default function AdminApp() {
                         key={id}
                         id={'tab-' + id}
                         data-scheda={id}
+                        aria-controls={'scheda-' + id}
                         value={id}
                         className="h-auto w-full justify-start gap-2 rounded-md px-2.5 py-2 text-left text-[13.5px] font-semibold data-[state=active]:bg-background data-[state=active]:text-primary data-[state=active]:shadow-xs"
                       >

@@ -1,5 +1,11 @@
 # Changelog team — T-63
 
+## 19/12/2026 — T-64 Estensione QA accessibilità e regressione visiva
+- Nuovo helper `e2e/accessibilita-helper.js` con controlli DOM equivalenti ad axe-core: nomi accessibili, etichette campi, alt, id duplicati, riferimenti ARIA, `aria-hidden-focus`, ruoli dialoghi, intestazioni vuote, `lang`/titolo, contrasto WCAG AA, overflow orizzontale, elementi interattivi coperti o fuori schermo, dialoghi fuori viewport.
+- Nuovi test e2e su home, menu, impostazioni, fermata, percorso (anche con finestra data/ora), pannelli FAQ/Dati/Notizie/Deviazioni/Stato servizio, avviso visivo, tema scuro + alto contrasto e admin (login, panoramica, configurazione, servizi, notifica, dati).
+- Bug trovati dai nuovi controlli e corretti: `aria-controls` delle linguette admin allineato agli id `scheda-*`; in tema scuro + alto contrasto i token tornano bianco/nero (testo leggibile sul pannello bianco).
+- Bundle rigenerati, cache v527 → v528; `qa-report/` non modificato; solo Chromium disponibile, WebKit/Firefox e baseline pixel restano nei prossimi passi.
+
 ## 19/12/2026 — Migrazione React: navigazione, marker mappa, onboarding, percorso
 - Onboarding in React puro: `SlideOnboarding` e `PuntiOnboarding` resi da `Shell.jsx` con stato `shell.onboarding`; rimossi listener `ob-*`, mount e `classList.toggle('scelto')`.
 - Navigazione: pulsanti nav/reroute/riprendi collegati al registro azioni React; rimossi i listener DOM dedicati.

@@ -4,6 +4,7 @@
  * Il Worker è finto con page.route: qui si prova la pagina, non Cloudflare. */
 
 const { test, expect } = require('@playwright/test');
+const { verificaAccessibilita } = require('./accessibilita-helper');
 
 const WORKER = 'https://muovi-bologna-push.zeno-astolfi12.workers.dev';
 
@@ -256,6 +257,27 @@ test('il centro di controllo mostra priorità, anteprime e filtri', async ({ pag
   await page.getByRole('tab', { name: 'Dati e sistema' }).click();
   await expect(page.locator('#dati-giudizio')).toHaveText('Da verificare');
   await expect(page.locator('#dati-stato')).toContainText('12,1 KB');
+});
+
+test('admin: controlli automatici di accessibilità e layout su login e schede', async ({ page }) => {
+  await fintaWorker(page);
+  await page.goto('/admin.html');
+  await expect(page.locator('#accesso')).toBeVisible();
+  await verificaAccessibilita(page, 'admin login');
+  await entra(page);
+  await expect(page.locator('#stato-iscritti')).toHaveText('3');
+  await verificaAccessibilita(page, 'admin panoramica');
+  const schede = [
+    ['Configurazione', '#scheda-config', 'admin configurazione'],
+    ['Servizi speciali', '#scheda-servizi', 'admin servizi speciali'],
+    ['Notifica a tutti', '#scheda-notifica', 'admin notifica'],
+    ['Dati e sistema', '#scheda-dati', 'admin dati e sistema']
+  ];
+  for (const [nome, selettore, contesto] of schede) {
+    await page.getByRole('tab', { name: nome }).click();
+    await expect(page.locator(selettore)).toBeVisible();
+    await verificaAccessibilita(page, contesto);
+  }
 });
 
 test('salva la configurazione centrale e le funzioni spente', async ({ page }) => {

@@ -1,5 +1,11 @@
 # Architettura — T-63 (miglioramenti UI/UX dai rilievi QA)
 
+## QA automatica T-64 (19/12/2026)
+- `e2e/accessibilita-helper.js`: `verificaAccessibilita(page, contesto)` esegue in `page.evaluate` controlli DOM equivalenti ad axe-core (nomi accessibili, label, alt, id duplicati, ARIA, `aria-hidden-focus`, dialoghi, intestazioni, `lang`/titolo, contrasto WCAG AA, overflow, copertura, dialoghi fuori viewport) e fallisce con l'elenco delle violazioni.
+- `e2e/accessibilita.spec.js`: audit su home, menu, impostazioni, fermata, percorso con data/ora, pannelli, avviso visivo, tema scuro + alto contrasto.
+- `e2e/admin.spec.js`: audit su login e tutte le schede admin; `src/admin/AdminApp.jsx` allinea `aria-controls` delle linguette admin a `#scheda-*`.
+- `src/app/app.css`: override token per `:root[data-tema="scuro"][data-contrasto="alto"]` (bianco/nero leggibile).
+
 ## Migrazione React (19/12/2026)
 - `Shell.jsx`: onboarding (`SlideOnboarding`, `PuntiOnboarding`), navigazione/reroute/riprendi e selettore data/ora controllati da `shell`; classe `su-fermata` su `#mappa`; input `#qm-data`/`#qm-ora` con `aggiornaShell`.
 - `percorso.jsx`: `Biglietto` con `useState` per corse e prezzo; `ControlliPercorso` legge l'etichetta da `shell.quando.etichetta`.

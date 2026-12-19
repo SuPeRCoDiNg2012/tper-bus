@@ -4,3 +4,4 @@
 |---|---|---|---|---|---|
 | 19/12/2026 | — | 0 | Nessun malus nella sessione T-62 | — | — |
 | 19/12/2026 | — | 0 | Nessun malus nella sessione T-63 | — | — |
+| 19/12/2026 | — | 0 | Nessun malus nella sessione T-64 | — | — |

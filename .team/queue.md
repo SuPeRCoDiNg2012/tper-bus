@@ -5,5 +5,6 @@
 3. [done] Tester — `npm test` 532/532; suite e2e completa 222/222 (desktop 109, telefono 109, PWA 4) in 9,5 min; test unit/e2e estesi.
 4. [done] Code Reviewer + Security + Performance — revisione diff senza blocchi, nessun nuovo flusso dati, budget ok.
 5. [done] Docs Writer — PLAN, CHANGELOG, DECISIONS, STATUS, TEST_REPORT, SCOREBOARD, IDEAS, UI_SPEC, PERF, ARCHITECTURE, SECURITY.
-6. [dopo] T-64 — Tester: estensione QA accessibilità (axe-core o controlli equivalenti, WebKit/Firefox, baseline visive) — vedi `inbox/next_prompt.md`.
-7. [bloccato — CEO] D-01 — DevOps: deploy del Worker con la rotta `/treni-stazione` (richiesta in `inbox/ceo_decision.md`); resta fermo finché il CEO non autorizza.
+6. [done] T-64 — Tester: helper DOM equivalente ad axe-core (`e2e/accessibilita-helper.js`) e test su home, menu, impostazioni, fermata, percorso, pannelli, avviso, tema scuro+alto contrasto e admin; corretti `aria-controls` admin e token scuro+alto contrasto; solo Chromium disponibile, WebKit/Firefox e baseline pixel rimandati.
+7. [dopo] T-65 — Tester/UI: baseline visive con soglia e mascheramento, progetto WebKit/Firefox se installabili, screen reader reali.
+8. [bloccato — CEO] D-01 — DevOps: deploy del Worker con la rotta `/treni-stazione` (richiesta in `inbox/ceo_decision.md`); resta fermo finché il CEO non autorizza.
