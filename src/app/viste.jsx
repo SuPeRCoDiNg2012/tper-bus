@@ -21,7 +21,7 @@ import { VistaLinea, MexLive } from './linea.jsx';
 import {
   MappaNonDisponibile, ZonaIndicatore, ZonaScheda, PinUtente, MenuPunto,
   MarkerPin, MarkerInterruzione, MarkerBusTutti, MarkerBus,
-  SegmentiProgresso, OpzioniFeriale, RiepilogoPendolarismo, NotaPannello,
+  OpzioniFeriale, RiepilogoPendolarismo, NotaPannello,
   BusNavMarker, InfoMenu, LogErrori, SlideOnboarding
 } from './restanti.jsx';
 
@@ -371,7 +371,6 @@ const COMPONENTI = {
   MarkerInterruzione,
   MarkerBusTutti,
   MarkerBus,
-  SegmentiProgresso,
   OpzioniFeriale,
   RiepilogoPendolarismo,
   NotaPannello,

@@ -1098,6 +1098,11 @@ const Modulo = (function (globale) {
     serviziDelGiorno: function (chiave) { return Array.from(serviziAttivi(chiave)); },
     formaCorsa: formaCorsa,
     formaDettaglio: formaDettaglio,
+    // Indice numerico di una fermata nel dataset: è il valore usato nelle
+    // tabelle fermata→vertice di tracciati.posizioni.
+    indiceFermata: function (id) {
+      return indiceFermate ? indiceFermate.get(String(id)) : undefined;
+    },
     impostaCammini: impostaCammini,
     caricaTracciati: caricaTracciati,
     tratta: tratta,
@@ -1136,6 +1141,7 @@ export const orari = Modulo.orari;
 export const serviziDelGiorno = Modulo.serviziDelGiorno;
 export const formaCorsa = Modulo.formaCorsa;
 export const formaDettaglio = Modulo.formaDettaglio;
+export const indiceFermata = Modulo.indiceFermata;
 export const impostaCammini = Modulo.impostaCammini;
 export const caricaTracciati = Modulo.caricaTracciati;
 export const tratta = Modulo.tratta;

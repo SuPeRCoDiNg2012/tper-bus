@@ -20,7 +20,6 @@ import StatoServizi from './stato-servizi.js';
 import MappaCache from './mappa-cache.js';
 import TreniLive from './treni-live.js';
 import TreniStazione from './treni-stazione.js';
-import Lingua from './lingua.js';
 import ServiziSpeciali from './servizi-speciali.js';
 import Deviazioni from './deviazioni.js';
 import LineeTesto from './linee-testo.js';
@@ -206,11 +205,45 @@ import Tempo from './tempo.js';
   // Riconoscimento vocale in corso: chiudere la ricerca deve fermare il microfono.
   let voceAscolto = null;
 
+  // Lingua attiva: stessa regola di lingua.js (scelta salvata, altrimenti la
+  // lingua del telefono). Serve anche quando il dizionario inglese non è ancora
+  // caricato: ui/lingua.js arriva solo se la lingua è inglese.
+  const K_LINGUA = 'tperzc_lingua_v1';
+  function linguaScelta() {
+    try {
+      const salvata = localStorage.getItem(K_LINGUA);
+      if (salvata === 'en' || salvata === 'it') return salvata;
+    } catch (errore) { /* storage negato: si resta in italiano */ }
+    const nav = (typeof navigator !== 'undefined' && (navigator.language || '')) || '';
+    return /^en\b/i.test(nav) ? 'en' : 'it';
+  }
+
+  // Interruttore lingua e caricamento del dizionario inglese solo se serve.
+  function avviaLingua() {
+    const scelta = linguaScelta();
+    document.documentElement.setAttribute('lang', scelta);
+    const riga = document.getElementById('menu-lingua');
+    if (riga && !riga.dataset.linguaCollegata) {
+      riga.dataset.linguaCollegata = '1';
+      riga.checked = scelta === 'en';
+      riga.addEventListener('change', () => {
+        try {
+          localStorage.setItem(K_LINGUA, riga.checked ? 'en' : 'it');
+        } catch (errore) { /* niente storage: vale per questa sessione */ }
+        location.reload();
+      });
+    }
+    if (scelta !== 'en' || (window.Lingua && typeof window.Lingua.traduci === 'function')) return;
+    const script = document.createElement('script');
+    script.type = 'module';
+    script.src = './ui/lingua.js';
+    document.head.appendChild(script);
+  }
+
   // Le finestre di sistema (prompt) non passano dal dizionario del DOM.
   function testoUI(italiano, inglese) {
     try {
-      return (window.Lingua && typeof Lingua.lingua === 'function' && Lingua.lingua() === 'en')
-        ? inglese : italiano;
+      return linguaScelta() === 'en' ? inglese : italiano;
     } catch (errore) {
       return italiano;
     }
@@ -4159,7 +4192,7 @@ import Tempo from './tempo.js';
   }
 
   function linguaVoce() {
-    return window.Lingua && typeof Lingua.lingua === 'function' && Lingua.lingua() === 'en' ? 'en' : 'it';
+    return linguaScelta() === 'en' ? 'en' : 'it';
   }
 
   function spegniVoce() {
@@ -10752,7 +10785,7 @@ import Tempo from './tempo.js';
       mostraToast('Calcola prima un percorso da condividere');
       return;
     }
-    const lingua = window.Lingua && Lingua.lingua() === 'en' ? 'en' : 'it';
+    const lingua = linguaScelta() === 'en' ? 'en' : 'it';
     const viaggio = {
       partenza: nomeLuogo(sel.partenza),
       destinazione: nomeLuogo(sel.destinazione),
@@ -12406,15 +12439,25 @@ import Tempo from './tempo.js';
     if (!busOne.fermateCorsa || !busOne.orariCorsa || busOne.fermateCorsa.length < 2) return null;
     if (typeof Posizioni === 'undefined' || typeof Posizioni.stimaArrivoDaPosizione !== 'function') return null;
     if (typeof TPERRouting === 'undefined' || typeof TPERRouting.formaDettaglio !== 'function') return null;
+    if (typeof TPERRouting.indiceFermata !== 'function') return null;
     const geometria = TPERRouting.formaDettaglio(tappa.forma);
     if (!geometria || !geometria.punti) return null;
+    // La tabella fermata→vertice dei tracciati usa indici numerici: gli ID
+    // fermata della corsa vanno tradotti, altrimenti nessuna combacia.
+    const targetIndice = TPERRouting.indiceFermata(fermataIdDi(tappa.a));
+    if (targetIndice == null) return null;
+    const fermateIndici = busOne.fermateCorsa.map((id) => {
+      const indice = TPERRouting.indiceFermata(id);
+      return indice == null ? -1 : indice;
+    });
+    if (fermateIndici.filter((indice) => indice >= 0).length < 2) return null;
     return Posizioni.stimaArrivoDaPosizione({
       punti: geometria.punti,
       posizioni: geometria.posizioni,
-      fermate: busOne.fermateCorsa,
+      fermate: fermateIndici,
       orari: busOne.orariCorsa,
       veicolo: { lat: busOne.lat, lon: busOne.lon, ts: busOne.ts },
-      targetFermata: fermataIdDi(tappa.a),
+      targetFermata: targetIndice,
       adessoMs: Tempo.adesso()
     });
   }
@@ -18061,6 +18104,7 @@ import Tempo from './tempo.js';
   }
 
   async function avvia() {
+    avviaLingua();
     // Tema prima della mappa: così all'apertura non si vede un lampo bianco.
     applicaTema(temaPreferito(), false);
     applicaTesto(testoPreferito(), false);

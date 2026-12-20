@@ -288,6 +288,20 @@ test('tratta taglia la geometria tra le fermate, in [lon, lat]', async () => {
   assert.equal(routing.tratta(1, 'A', 'C'), null);
 });
 
+test('indiceFermata dà l’indice numerico usato dalle tabelle dei tracciati', async () => {
+  const routing = await caricaRouting({
+    fermate: ['120103', '122115', '122104'],
+    linee: [['L1', 3]],
+    servizi: TUTTI,
+    eccezioni: {},
+    corse: [[0, 0, 0, 28800, 1, 600, 1, 600]]
+  });
+
+  assert.equal(routing.indiceFermata('120103'), 0);
+  assert.equal(routing.indiceFermata('122104'), 2);
+  assert.equal(routing.indiceFermata('non-esiste'), undefined);
+});
+
 test('le fermate escluse non sono salita, discesa o cambio', async () => {
   const routing = await caricaRouting({
     fermate: ['A', 'B', 'C', 'D', 'E'],

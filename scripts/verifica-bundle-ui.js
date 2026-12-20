@@ -23,6 +23,7 @@ const attesi = [
   'ui/changelog.css',
   'ui/pannelli.js',
   'ui/pannelli.css',
+  'ui/lingua.js',
   'ui/app.js',
   'ui/app.css',
   'app.min.js'

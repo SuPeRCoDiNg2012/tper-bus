@@ -1487,7 +1487,8 @@ const Modulo = (function (globale) {
     // L'interruttore esiste in entrambe le lingue: senza, dall'italiano non
     // si potrebbe mai passare all'inglese.
     const riga = document.getElementById('menu-lingua');
-    if (riga) {
+    if (riga && !riga.dataset.linguaCollegata) {
+      riga.dataset.linguaCollegata = '1';
       riga.checked = scelta === 'en';
       riga.addEventListener('change', () => imposta(riga.checked ? 'en' : 'it'));
     }

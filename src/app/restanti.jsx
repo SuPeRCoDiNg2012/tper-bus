@@ -128,16 +128,6 @@ export function MarkerBus({
   );
 }
 
-export function SegmentiProgresso({ totale, fatti }) {
-  return (
-    <>
-      {Array.from({ length: totale }, (_, indice) => (
-        <i key={indice} className={indice < fatti ? 'fatto' : undefined}></i>
-      ))}
-    </>
-  );
-}
-
 export function OpzioniFeriale({ opzioni }) {
   return (
     <>

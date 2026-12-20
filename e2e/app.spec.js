@@ -1163,7 +1163,8 @@ test('le pagine legali seguono la lingua scelta', async ({ page }) => {
 // e il rendering della scheda. Serve a vedere la riga che nessun test toccava.
 async function percorsoFisso(page, tappeFisse, opzioni) {
   const stesseLinee = !!(opzioni && opzioni.stesseLinee);
-  await page.addInitScript(({ tappeFisse, stesseLinee }) => {
+  const datiReali = !!(opzioni && opzioni.datiReali);
+  await page.addInitScript(({ tappeFisse, stesseLinee, datiReali }) => {
     // L'ora è fissata alle 09:00: l'arrivo live dichiarato da HelloBus viene
     // confrontato con `new Date()`, e senza un orologio fermo il test
     // dipenderebbe dall'ora in cui gira.
@@ -1226,15 +1227,17 @@ async function percorsoFisso(page, tappeFisse, opzioni) {
         valore.graduatoria = (pool) => pool;
         valore.punteggio = () => null;
         valore.disponibile = () => true;
-        valore.carica = () => Promise.resolve();
-        valore.fermateDisponibili = () => [];
-        valore.impostaCammini = () => {};
-        valore.formaCorsa = () => null;
-        valore.tratta = () => null;
-        valore.caricaTracciati = () => Promise.resolve();
+        if (!datiReali) {
+          valore.carica = () => Promise.resolve();
+          valore.fermateDisponibili = () => [];
+          valore.impostaCammini = () => {};
+          valore.formaCorsa = () => null;
+          valore.tratta = () => null;
+          valore.caricaTracciati = () => Promise.resolve();
+        }
       }
     });
-  }, { tappeFisse, stesseLinee });
+  }, { tappeFisse, stesseLinee, datiReali });
 }
 
 test('cambiare modalità nella finestra data e ora aggiorna linguetta ed etichetta', async ({ page }) => {
@@ -2100,6 +2103,70 @@ test('HelloBus live: con il bus ID di BusOne vince la riga del bus giusto', asyn
   await page.locator('[data-azione="dettagli"]').click();
   const prima = page.locator('.dettaglio .corsa').first();
   await expect(prima.locator('.tratta-stato')).toContainText('+7 min');
+});
+
+// GPS reale lungo un tracciato vero: il feed BusOne dichiara una corsa con le
+// fermate della forma 0 e il veicolo su un suo vertice. La stima tocca la
+// tabella fermata→vertice di data/tracciati.json, che usa indici numerici.
+async function busOneCorsaGps(page, o) {
+  await page.route('**/app.min.js', async (route) => {
+    const risposta = await route.fetch();
+    const corpo = await risposta.text() + '\n' + [
+      'Object.assign(window.BusOne, {',
+      '  prepara: function () { return Promise.resolve({ fresco: true, veicoli: [], corse: ' + JSON.stringify(o.corse) + ' }); },',
+      '  incrociaDati: function () { return { corsa: ' + JSON.stringify(o.corsaId) + ', gps: true, ritardo: 0, ritardoArrivo: 0, cancellata: false, lettoIl: Date.now(), veicolo: { id: "B1", lat: ' + Number(o.lat) + ', lon: ' + Number(o.lon) + ', ts: Date.now() / 1000 } }; }',
+      '});'
+    ].join('\n');
+    await route.fulfill({ status: 200, contentType: 'text/javascript', body: corpo });
+  });
+}
+
+test('la stima GPS del bus usa gli indici numerici della tabella dei tracciati', async ({ page }) => {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const { pathToFileURL } = require('node:url');
+  const routing = (await import(pathToFileURL(path.join(__dirname, '..', 'routing.js')).href)).default;
+  const orari = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'data', 'orari.json'), 'utf8'));
+  const tracciati = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'data', 'tracciati.json'), 'utf8'));
+  const fetchOriginale = global.fetch;
+  global.fetch = async (url) => ({ ok: true, json: async () => (String(url) === 'tracciati-e2e' ? tracciati : orari) });
+  try {
+    await routing.carica('', 'orari-e2e');
+    await routing.caricaTracciati('', 'tracciati-e2e');
+  } finally {
+    global.fetch = fetchOriginale;
+  }
+  const forma = 0;
+  const geometria = routing.formaDettaglio(forma);
+  const fermate = orari.fermate;
+  const tappeForma = [];
+  for (let k = 0; k + 1 < geometria.posizioni.length && tappeForma.length < 5; k += 2) {
+    const id = fermate[geometria.posizioni[k]];
+    const vertice = geometria.posizioni[k + 1];
+    if (id != null) tappeForma.push({ id: String(id), vertice });
+  }
+  expect(tappeForma.length).toBeGreaterThanOrEqual(5);
+  const [prima, secondo, , , quinta] = tappeForma;
+  expect(routing.indiceFermata(prima.id)).toBe(geometria.posizioni[0]);
+  // Orari finti ma coerenti: 09:00 + 5 minuti a fermata. Il veicolo è fermo al
+  // secondo vertice, quindi la stima alla quinta fermata vale 15 minuti.
+  const fermateCorsa = tappeForma.map((s, i) => ({
+    id: s.id, arrivoSec: 32400 + i * 300, partenzaSec: 32400 + i * 300
+  }));
+  const punto = geometria.punti[secondo.vertice];
+  await percorsoFisso(page, [
+    { tipo: 3, linea: '25', da: prima.id, a: quinta.id, partenza: 32400, arrivo: 32400 + 4 * 300, fermate: 5, attesa: 0, camminoPrima: null, forma, capolineaId: quinta.id }
+  ], { datiReali: true });
+  await senzaRete(page);
+  await busOneCorsaGps(page, {
+    corsaId: 'corsa-gps-reale',
+    corse: [{ id: 'corsa-gps-reale', fermate: fermateCorsa }],
+    lat: punto[0], lon: punto[1]
+  });
+  await page.goto('/?da=10002&a=4305&g=2026-11-28&o=09:00');
+  const live = page.locator('#live-percorso');
+  await expect(live).toContainText('arrivo stimato tra 15 min (confidenza 90%)', { timeout: 20000 });
+  await expect(live.locator('.tag-live')).toHaveText('LIVE');
 });
 
 test('il GPS finto avvia la navigazione e il bus live compare sulla mappa', async ({ page }) => {
