@@ -47,6 +47,10 @@
       "sha256": "ac5ab88eeb61d1fc79b1ce494e3003cbcda84d2bb10199b4bdc4bbdbe9cbf220",
       "byte": 161
     },
+    "cantieri.json": {
+      "sha256": "8894fac5c01524e6e27ff224fdc1dc34b98a1c59413cc814c6f0002636acb885",
+      "byte": 18709
+    },
     "accessibilita.json": {
       "sha256": "6ac7c1e5908b9e9138b8803db9f860a3094dc9159b39787afa780b42e26a0472",
       "byte": 457
@@ -65,6 +69,7 @@
     "forme": 1712,
     "avvisi": 0,
     "accessibilita": 0,
+    "cantieri": 31,
     "vie": 1881,
     "indirizzi": 77619
   },
@@ -77,6 +82,11 @@
     "versione": "6ac7c1e5908b9e91",
     "aggiornato": "2026-12-04",
     "conteggi": 0
+  },
+  "cantieri": {
+    "versione": "8894fac5c01524e6",
+    "aggiornato": "2026-12-20",
+    "conteggi": 31
   },
   "indirizzi": {
     "versione": "fb466f5b431d4395",

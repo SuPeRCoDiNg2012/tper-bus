@@ -81,6 +81,43 @@ export function MarkerInterruzione({ etichetta, onApri }) {
   );
 }
 
+export function MarkerCantiere({ id, etichetta, restrizione, onApri }) {
+  return (
+    <button
+      type="button"
+      className={'marker-cantiere' + (restrizione ? ' restrizione' : '')}
+      data-cantiere={id || undefined}
+      aria-label={etichetta}
+      onClick={(evento) => {
+        evento.preventDefault();
+        evento.stopPropagation();
+        if (onApri) onApri();
+      }}
+    >
+      <Icona nome="triangle-alert" dim={15} />
+    </button>
+  );
+}
+
+export function CantiereScheda({ indirizzo, quartiere, stato, misura, descrizione, note, fine, fonteUrl }) {
+  const link = /^https?:\/\//i.test(String(fonteUrl || '')) ? fonteUrl : '';
+  const meta = [stato || 'In corso', quartiere, fine ? 'fino al ' + fine : ''].filter(Boolean).join(' · ');
+  return (
+    <div className="cantiere-scheda">
+      <b>{indirizzo || 'Cantiere stradale'}</b>
+      <span className="cantiere-scheda-meta">{meta}</span>
+      <p className="cantiere-scheda-misura">
+        {misura || 'Nessuna restrizione al traffico segnalata'}
+      </p>
+      {descrizione ? <p>{descrizione}</p> : null}
+      {note ? <small>{note}</small> : null}
+      {link ? (
+        <a href={link} target="_blank" rel="noopener noreferrer">Fonte: Comune di Bologna</a>
+      ) : null}
+    </div>
+  );
+}
+
 export function MarkerBusTutti({ linea, zoomBasso, colore, testoColore, onApri }) {
   return (
     <button

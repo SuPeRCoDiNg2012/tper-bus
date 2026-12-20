@@ -44,7 +44,7 @@ const FILE_CORE = [
   'treni-corse.json',
   'treni-rt.json'
 ];
-const FILE = FILE_CORE.concat(['varianti-orari.json', 'avvisi.json', 'accessibilita.json', 'indirizzi.json']);
+const FILE = FILE_CORE.concat(['varianti-orari.json', 'avvisi.json', 'cantieri.json', 'accessibilita.json', 'indirizzi.json']);
 const SCHEMA = 1;
 
 /* ------------------------------------------------------------------ *
@@ -77,6 +77,9 @@ function conteggiDi(dataset) {
   }
   if (dati['accessibilita.json'] && Array.isArray(dati['accessibilita.json'].fermate)) {
     conteggi.accessibilita = dati['accessibilita.json'].fermate.length;
+  }
+  if (dati['cantieri.json'] && Array.isArray(dati['cantieri.json'].cantieri)) {
+    conteggi.cantieri = dati['cantieri.json'].cantieri.length;
   }
   if (dati['indirizzi.json'] && Array.isArray(dati['indirizzi.json'].vie)) {
     conteggi.vie = dati['indirizzi.json'].vie.length;
@@ -129,6 +132,7 @@ function costruisci(buffer, opzioni) {
   const data = scelte.data || orari.aggiornato || dataOggi();
   const avvisi = dataset['avvisi.json'] || {};
   const accessibilita = dataset['accessibilita.json'] || {};
+  const cantieri = dataset['cantieri.json'] || {};
   const indirizzi = dataset['indirizzi.json'] || {};
   return {
     schema: SCHEMA,
@@ -147,6 +151,11 @@ function costruisci(buffer, opzioni) {
       versione: versioneFile(file, 'accessibilita.json'),
       aggiornato: accessibilita.aggiornato || null,
       conteggi: accessibilita.fermate ? accessibilita.fermate.length : null
+    },
+    cantieri: {
+      versione: versioneFile(file, 'cantieri.json'),
+      aggiornato: cantieri.aggiornato || null,
+      conteggi: Array.isArray(cantieri.cantieri) ? cantieri.cantieri.length : null
     },
     // L'indice indirizzi ha una versione propria: cambiarlo non deve far
     // riscaricare fermate e orari a tutti.

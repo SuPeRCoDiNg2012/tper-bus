@@ -2,6 +2,7 @@ import Utilita from './utilita.js';
 import Hellobus from './hellobus.js';
 import Avvisi from './avvisi.js';
 import Accessibilita from './accessibilita.js';
+import Cantieri from './cantieri.js';
 import Migliorie from './migliorie.js';
 import Indirizzi from './indirizzi.js';
 import PlusCode from './pluscode.js';
@@ -92,6 +93,8 @@ import Tempo from './tempo.js';
   const K_AVVISI = 'tperzc_avvisi_v1';
   const K_AVVISI_DATI = 'tperzc_avvisi_dati_v1';
   const AVVISI_TTL = 10 * 60 * 1000;
+  const K_CANTIERI_DATI = 'tperzc_cantieri_dati_v1';
+  const CANTIERI_TTL = 6 * 60 * 60 * 1000;
   // Accessibilità verificata: il dataset è vuoto di proposito finché non ci
   // sono fonti. La preferenza non trasforma mai uno «sconosciuto» in un «no».
   const K_ACCESSIBILITA = 'tperzc_accessibilita_v1';
@@ -184,6 +187,7 @@ import Tempo from './tempo.js';
   // `stato`: idle | ok | errore. In errore senza cache il banner dice
   // «non disponibili» invece di far credere che non ci siano avvisi.
   const avvisiStato = { stato: 'idle', dati: null, ts: 0, errore: null };
+  const cantieriStato = { stato: 'idle', dati: null, ts: 0, errore: null };
   const accessibilitaStato = { stato: 'idle', dati: null, ts: 0, errore: null, live: null, liveTs: 0, liveErrore: null };
   const voceNavigazione = { ultimo: null };
   let coloriLinee = {};
@@ -1535,6 +1539,54 @@ import Tempo from './tempo.js';
   }
 
   /* ------------------------------------------------------------------ *
+   * Cantieri stradali (open data Comune di Bologna)
+   * ------------------------------------------------------------------ */
+  function cantieriValidi(dati) {
+    return !!(Cantieri && dati && Number(dati.schema) === Cantieri.SCHEMA && Array.isArray(dati.cantieri));
+  }
+
+  function leggiCantieriSalvati() {
+    const salvato = leggiJSON(K_CANTIERI_DATI);
+    if (!salvato || !cantieriValidi(salvato.dati)) return null;
+    return salvato;
+  }
+
+  function aggiornaDopoCantieri() {
+    aggiornaCantieriMappa();
+    if (vistaAttiva === 'percorso' && Array.isArray(routing.opzioni) && routing.opzioni.length) {
+      aggiornaSegnalazioniPercorso();
+    }
+  }
+
+  async function caricaCantieri(forza) {
+    if (!Cantieri) return;
+    const salvato = leggiCantieriSalvati();
+    if (salvato) {
+      cantieriStato.dati = Cantieri.normalizza(salvato.dati);
+      cantieriStato.ts = Number(salvato.ts) || 0;
+      cantieriStato.stato = 'ok';
+      aggiornaDopoCantieri();
+    }
+    if (!forza && salvato && Date.now() - (Number(salvato.ts) || 0) < CANTIERI_TTL) return;
+    try {
+      const risposta = await fetchConTimeout(baseDatiAggiornamento() + 'cantieri.json?aggiorna=' + Date.now(),
+        TIMEOUT_FETCH, { tentativi: 1, cache: 'no-store' });
+      if (!risposta.ok) throw new Error('HTTP ' + risposta.status);
+      const dati = await risposta.json();
+      if (!cantieriValidi(dati)) throw new Error('formato cantieri inatteso');
+      cantieriStato.dati = Cantieri.normalizza(dati);
+      cantieriStato.stato = 'ok';
+      cantieriStato.errore = null;
+      cantieriStato.ts = Date.now();
+      scrivi(K_CANTIERI_DATI, JSON.stringify({ ts: cantieriStato.ts, dati: cantieriStato.dati }));
+    } catch (errore) {
+      cantieriStato.errore = errore && errore.message ? errore.message : String(errore);
+      if (!cantieriStato.dati) cantieriStato.stato = 'errore';
+    }
+    aggiornaDopoCantieri();
+  }
+
+  /* ------------------------------------------------------------------ *
    * Accessibilità verificata (fermate e stazioni)
    * ------------------------------------------------------------------ */
   // Questo modulo può solo ripetere ciò che è nel dataset: nessun livello
@@ -2297,6 +2349,7 @@ import Tempo from './tempo.js';
       const zone = $('menu-zone');
       if (zone && zone.checked) mostraZone(true);
       aggiornaMarker();
+      aggiornaCantieriMappa();
       aggiornaVisibilitaFermate();
     });
     mappa.setStyle(nuovo, { diff: false });
@@ -2448,6 +2501,7 @@ import Tempo from './tempo.js';
       aggiungiLivelliPercorso();
       aggiornaMarker();
       aggiornaInterruzioni();
+      aggiornaCantieriMappa();
       inquadra(false);
       disegnaTracciato();
       aggiornaShell({ mappa: { scalaNascosta: false } });
@@ -7430,6 +7484,8 @@ import Tempo from './tempo.js';
    * Interruzioni verificate e alternative sulla mappa
    * ------------------------------------------------------------------ */
   let interruzioniMarker = [];
+  let cantieriMarker = [];
+  let popupCantiere = null;
 
   function interruzioniAttive() {
     if (!Migliorie || !Avvisi) return [];
@@ -7505,6 +7561,72 @@ import Tempo from './tempo.js';
     const contenitore = apriPannelloReattivo('pannello-interruzioni', 'Interruzioni sulla mappa');
     window.Pannelli.interruzioni(contenitore, { elenco: voci });
     disegnaInterruzioni(elenco, true);
+  }
+
+  /* ------------------------------------------------------------------ *
+   * Cantieri stradali sulla mappa
+   * ------------------------------------------------------------------ */
+  function pulisciCantieriMappa() {
+    cantieriMarker.forEach((marker) => { try { marker.remove(); } catch (errore) { /* già rimossi */ } });
+    cantieriMarker = [];
+  }
+
+  function chiudiCantiereScelto() {
+    if (!popupCantiere) return;
+    try { popupCantiere.remove(); } catch (errore) { /* già chiuso */ }
+    popupCantiere = null;
+  }
+
+  function aggiornaCantieriMappa() {
+    if (!mappa || typeof maplibregl === 'undefined') return;
+    pulisciCantieriMappa();
+    const dati = cantieriStato && cantieriStato.dati;
+    const elenco = dati && Array.isArray(dati.cantieri) ? dati.cantieri : [];
+    if (!elenco.length || typeof Cantieri === 'undefined') return;
+    const oggi = oggiISO();
+    elenco.forEach((cantiere) => {
+      if (!cantiere || cantiere.lat == null || cantiere.lon == null) return;
+      if (typeof Cantieri.inCorso === 'function' && !Cantieri.inCorso(cantiere, oggi)) return;
+      const indirizzo = cantiere.indirizzo || 'Cantiere stradale';
+      const nodo = window.Interfaccia.ospite('MarkerCantiere', {
+        id: cantiere.id,
+        etichetta: 'Cantiere in ' + indirizzo,
+        restrizione: !!cantiere.restrizione,
+        onApri: () => mostraCantiereToccato(cantiere)
+      });
+      const marker = new maplibregl.Marker({ element: nodo, anchor: 'center' })
+        .setLngLat([cantiere.lon, cantiere.lat])
+        .addTo(mappa);
+      cantieriMarker.push(marker);
+    });
+  }
+
+  function formattaGiornoCantiere(iso) {
+    const parti = String(iso || '').split('-');
+    return parti.length === 3 ? parti[2] + '/' + parti[1] + '/' + parti[0] : '';
+  }
+
+  function mostraCantiereToccato(cantiere) {
+    if (!mappa || !cantiere || typeof maplibregl === 'undefined') return;
+    chiudiCantiereScelto();
+    const dati = cantieriStato && cantieriStato.dati;
+    const nodo = window.Interfaccia.ospite('CantiereScheda', {
+      indirizzo: cantiere.indirizzo || 'Cantiere stradale',
+      quartiere: cantiere.quartiere || '',
+      stato: cantiere.stato || '',
+      misura: cantiere.misura || '',
+      descrizione: cantiere.descrizione || '',
+      note: cantiere.note || '',
+      fine: formattaGiornoCantiere(cantiere.fine),
+      fonteUrl: (dati && dati.fonteUrl) || (typeof Cantieri !== 'undefined' ? Cantieri.FONTE_URL : '')
+    });
+    popupCantiere = new maplibregl.Popup({
+      closeButton: false,
+      closeOnClick: false,
+      offset: 14,
+      className: 'zona-popup cantiere-popup',
+      maxWidth: '280px'
+    }).setLngLat([cantiere.lon, cantiere.lat]).setDOMContent(nodo).addTo(mappa);
   }
 
   /* ------------------------------------------------------------------ *
@@ -11448,6 +11570,7 @@ import Tempo from './tempo.js';
     const elenco = (Array.isArray(esiti) ? esiti : []).filter(Boolean);
     if (!elenco.length) return;
     const datiAvvisi = avvisiStato && avvisiStato.dati;
+    const datiCantieri = cantieriStato && cantieriStato.dati ? cantieriStato.dati.cantieri : null;
     const salvate = deviazioniSalvate();
     const deviazioni = salvate && salvate.dati && Array.isArray(salvate.dati.deviazioni)
       ? salvate.dati.deviazioni : [];
@@ -11490,6 +11613,7 @@ import Tempo from './tempo.js';
         delete tappa.avvisi;
         delete tappa.deviazione;
         delete tappa.alternativa;
+        delete tappa.cantieri;
         const trovate = [];
         const daId = tappa.da && typeof tappa.da === 'object' ? tappa.da.id : tappa.da;
         const aId = tappa.a && typeof tappa.a === 'object' ? tappa.a.id : tappa.a;
@@ -11522,6 +11646,35 @@ import Tempo from './tempo.js';
           } catch (errore) { /* un avviso malformato non blocca il percorso */ }
         }
         if (trovate.length) tappa.avvisi = trovate.slice(0, 2);
+        if (datiCantieri && datiCantieri.length && typeof Cantieri !== 'undefined' &&
+            typeof Cantieri.vicini === 'function') {
+          try {
+            let linea = typeof TPERRouting !== 'undefined' && typeof TPERRouting.tratta === 'function'
+              ? TPERRouting.tratta(tappa.forma, tappa.da, tappa.a, tappa.sequenza)
+              : null;
+            if (!linea || linea.length < 2) {
+              const da = coordinateFermata(daId);
+              const a = coordinateFermata(aId);
+              linea = da && a ? [da, a] : null;
+            }
+            if (linea && linea.length) {
+              const vicini = Cantieri.vicini(linea, datiCantieri, {
+                raggio: Cantieri.RAGGIO_METRI, oggi: oggi
+              });
+              if (vicini.length) {
+                tappa.cantieri = vicini.slice(0, 3).map((voce) => ({
+                  id: voce.cantiere.id,
+                  indirizzo: voce.cantiere.indirizzo || 'Cantiere stradale',
+                  quartiere: voce.cantiere.quartiere || '',
+                  misura: voce.cantiere.misura || '',
+                  descrizione: voce.cantiere.descrizione || '',
+                  fine: voce.cantiere.fine || '',
+                  distanza: Math.round(voce.distanza)
+                }));
+              }
+            }
+          } catch (errore) { /* un cantiere malformato non blocca il percorso */ }
+        }
         if (typeof LineeTesto !== 'undefined' && typeof LineeTesto.linee === 'function') {
           const dev = deviazioni.filter((voce) => {
             if (!voce || !voce.titolo) return false;
@@ -11570,8 +11723,10 @@ import Tempo from './tempo.js';
   function segnalazioniEsito(esito) {
     const avvisi = [];
     const deviazioni = [];
+    const cantieri = [];
     const vistiAvvisi = new Set();
     const visteDeviazioni = new Set();
+    const vistiCantieri = new Set();
     (esito && Array.isArray(esito.avvisiGlobali) ? esito.avvisiGlobali : []).forEach((a) => {
       const chiave = a.id || a.titolo;
       if (!chiave || vistiAvvisi.has(chiave)) return;
@@ -11591,8 +11746,14 @@ import Tempo from './tempo.js';
         visteDeviazioni.add(chiave);
         deviazioni.push(Object.assign({ linea: tappa.linea }, tappa.deviazione));
       }
+      (tappa && Array.isArray(tappa.cantieri) ? tappa.cantieri : []).forEach((cantiere) => {
+        const chiave = cantiere && cantiere.id;
+        if (!chiave || vistiCantieri.has(chiave)) return;
+        vistiCantieri.add(chiave);
+        cantieri.push(cantiere);
+      });
     });
-    return { avvisi: avvisi, deviazioni: deviazioni };
+    return { avvisi: avvisi, deviazioni: deviazioni, cantieri: cantieri };
   }
 
   function alternativaPerLineaDati(esito, linea) {
@@ -11618,7 +11779,7 @@ import Tempo from './tempo.js';
 
   function avvisiPercorsoDati(esito) {
     const segnalazioni = segnalazioniEsito(esito);
-    if (!segnalazioni.avvisi.length && !segnalazioni.deviazioni.length) return null;
+    if (!segnalazioni.avvisi.length && !segnalazioni.deviazioni.length && !segnalazioni.cantieri.length) return null;
     const righe = [];
     const chiaveLinea = (valore) =>
       typeof VistaPercorso !== 'undefined' && VistaPercorso.chiaveLinea
@@ -11656,6 +11817,26 @@ import Tempo from './tempo.js';
         fino,
         link,
         alternativa: alternativaPer(d.linea)
+      });
+    });
+    segnalazioni.cantieri.forEach((c) => {
+      const fonte = (cantieriStato && cantieriStato.dati && cantieriStato.dati.fonteUrl) ||
+        (typeof Cantieri !== 'undefined' ? Cantieri.FONTE_URL : '');
+      const link = /^https?:\/\//i.test(String(fonte || '')) ? fonte : '';
+      const parti = [];
+      if (c.misura) parti.push(c.misura);
+      if (c.descrizione) parti.push(c.descrizione);
+      const fine = String(c.fine || '').split('-');
+      righe.push({
+        tipo: 'cantiere',
+        grave: false,
+        badge: 'Cantiere',
+        titolo: c.indirizzo || 'Cantiere stradale',
+        testo: typeof Cantieri !== 'undefined' && typeof Cantieri.testoBreve === 'function'
+          ? Cantieri.testoBreve(parti.join(' · '), 160) : parti.join(' · '),
+        fino: fine.length === 3 ? ' · fino al ' + fine[2] + '/' + fine[1] + '/' + fine[0] : '',
+        link,
+        alternativa: null
       });
     });
     return righe;
@@ -14162,6 +14343,7 @@ import Tempo from './tempo.js';
     const attese = [];
     if (typeof aggiornaDatiGiornalieri === 'function') attese.push(aggiornaDatiGiornalieri(true, false));
     if (typeof caricaAvvisi === 'function') attese.push(caricaAvvisi(true));
+    if (typeof caricaCantieri === 'function') attese.push(caricaCantieri(true));
     if ((tipo === 'live' || vistaAttiva === 'orari') && typeof caricaLive === 'function' &&
         typeof fermataLive === 'function' && fermataLive()) {
       attese.push(caricaLive(true));
@@ -17836,6 +18018,7 @@ import Tempo from './tempo.js';
       // Un raggruppamento toccato si apre: lo zoom sale al punto in cui le
       // fermate che contiene si separano.
       mappa.on('click', (evento) => {
+        chiudiCantiereScelto();
         const gruppi = mappa.getLayer('fermate-cluster')
           ? mappa.queryRenderedFeatures(evento.point, { layers: ['fermate-cluster-punto', 'fermate-cluster'] })
           : null;
@@ -18135,6 +18318,7 @@ import Tempo from './tempo.js';
     caricaAvvisi();
     caricaAccessibilita();
     caricaAccessibilitaLive();
+    caricaCantieri();
     aggiornaControlliVoce();
     // La home non riapre il viaggio precedente: solo fermate e, se il browser
     // lo consente, la posizione attuale come partenza.
@@ -18206,6 +18390,7 @@ import Tempo from './tempo.js';
       if (Date.now() - avvisiStato.ts > AVVISI_TTL) caricaAvvisi();
       if (Date.now() - accessibilitaStato.ts > ACCESSIBILITA_TTL) caricaAccessibilita();
       if (Date.now() - accessibilitaStato.liveTs > ACCESSIBILITA_LIVE_TTL) caricaAccessibilitaLive();
+      if (Date.now() - cantieriStato.ts > CANTIERI_TTL) caricaCantieri();
     });
     mostraOnboarding();
     avviaAvvisi();

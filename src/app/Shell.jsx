@@ -946,6 +946,11 @@ function Impostazioni({ aperta, shell }) {
             <i className="utente" />
             {"La tua posizione"}
           </span>
+          {"\n      "}
+          <span>
+            <i className="cantiere" />
+            {"Cantiere stradale"}
+          </span>
           {"\n    "}
         </div>
         {"\n    "}

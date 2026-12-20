@@ -20,7 +20,7 @@ import { VistaOrari, ProssimiPassaggi } from './orari.jsx';
 import { VistaLinea, MexLive } from './linea.jsx';
 import {
   MappaNonDisponibile, ZonaIndicatore, ZonaScheda, PinUtente, MenuPunto,
-  MarkerPin, MarkerInterruzione, MarkerBusTutti, MarkerBus,
+  MarkerPin, MarkerInterruzione, MarkerCantiere, CantiereScheda, MarkerBusTutti, MarkerBus,
   OpzioniFeriale, RiepilogoPendolarismo, NotaPannello,
   BusNavMarker, InfoMenu, LogErrori, SlideOnboarding
 } from './restanti.jsx';
@@ -369,6 +369,8 @@ const COMPONENTI = {
   MenuPunto,
   MarkerPin,
   MarkerInterruzione,
+  MarkerCantiere,
+  CantiereScheda,
   MarkerBusTutti,
   MarkerBus,
   OpzioniFeriale,

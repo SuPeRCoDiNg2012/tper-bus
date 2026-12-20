@@ -2434,6 +2434,132 @@ test('avvisi e deviazioni compaiono nel percorso scelto con motivo e alternativa
   await expect(page.locator('.dettaglio .tratta-avviso-alt').first()).toBeVisible();
 });
 
+test('un cantiere vicino al percorso compare nel riepilogo e nella tratta', async ({ page }) => {
+  await percorsoFisso(page, [
+    { tipo: 3, linea: '25', da: '10002', a: '1', partenza: 32700, arrivo: 33020, fermate: 3, attesa: 0, camminoPrima: null, forma: 0 }
+  ]);
+  await senzaRete(page);
+  await page.addInitScript(() => {
+    try { localStorage.setItem('tperzc_versione_dati_v1', 'cantieri-stabile'); } catch (errore) { /* storage pieno */ }
+  });
+  await page.route('**/data/versione.json*', (route) => route.fulfill({
+    status: 200,
+    contentType: 'application/json',
+    body: JSON.stringify({ schema: 1, versione: 'cantieri-stabile', conteggi: null })
+  }));
+  await page.route('**/data/cantieri.json*', (route) => route.fulfill({
+    status: 200,
+    contentType: 'application/json',
+    body: JSON.stringify({
+      schema: 1,
+      fonte: 'Comune di Bologna — Lavori pubblici',
+      fonteUrl: 'https://example.test/cantieri',
+      aggiornato: '2026-11-28',
+      cantieri: [
+        {
+          id: 'vicino', lat: 44.4829, lon: 11.389856, indirizzo: 'VIA DI PROVA',
+          quartiere: 'Santo Stefano', stato: 'In corso',
+          misura: 'Divieto di transito veicolare', descrizione: 'Lavori in prova', note: '',
+          inizio: '2026-11-01', fine: '2026-12-31'
+        },
+        {
+          id: 'lontano', lat: 44.4949, lon: 11.3426, indirizzo: 'VIA LONTANA',
+          quartiere: 'Santo Stefano', stato: 'In corso',
+          misura: 'Divieto di transito veicolare', descrizione: 'Lontano dal percorso', note: '',
+          inizio: '2026-11-01', fine: '2026-12-31'
+        },
+        {
+          id: 'senza-restrizione', lat: 44.4829, lon: 11.389856, indirizzo: 'VIA SENZA RESTRIZIONE',
+          quartiere: 'Santo Stefano', stato: 'In corso',
+          misura: '', descrizione: 'Cantiere senza misura', note: '',
+          inizio: '2026-11-01', fine: '2026-12-31'
+        }
+      ]
+    })
+  }));
+  await page.goto('/?da=10002&a=1&g=2026-11-28&o=09:00');
+  await expect(page.locator('.riepilogo')).toBeVisible({ timeout: 20000 });
+  const avviso = page.locator('.percorso-avviso.cantiere');
+  await expect(avviso).toHaveCount(1);
+  await expect(avviso).toContainText('Cantiere');
+  await expect(avviso).toContainText('VIA DI PROVA');
+  await expect(avviso).toContainText('Divieto di transito veicolare');
+  await expect(avviso).toContainText('Dettagli');
+  await expect(page.locator('.percorso-avvisi')).not.toContainText('VIA LONTANA');
+  await expect(page.locator('.percorso-avvisi')).not.toContainText('VIA SENZA RESTRIZIONE');
+
+  await page.locator('.opzione-riga[aria-current="true"]').click();
+  await expect(page.locator('.dettaglio')).toBeVisible();
+  const tratta = page.locator('.dettaglio .tratta-avviso.cantiere');
+  await expect(tratta).toHaveCount(1);
+  await expect(tratta).toContainText('Cantiere');
+  await expect(tratta).toContainText('VIA DI PROVA');
+  await expect(tratta).toContainText('Divieto di transito veicolare');
+});
+
+test('i cantieri compaiono in mappa, aprono la scheda e sono in legenda', async ({ page }) => {
+  await senzaRete(page);
+  await page.route((url) => url.href.includes('tiles.openfreemap.org'), (route) => {
+    const url = route.request().url();
+    const headers = { 'access-control-allow-origin': '*' };
+    if (url.includes('/styles/liberty')) {
+      return route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        headers: headers,
+        body: JSON.stringify({
+          version: 8,
+          sources: { openmaptiles: { type: 'vector', url: 'https://tiles.openfreemap.org/planet' } },
+          sprite: 'https://tiles.openfreemap.org/sprites/test/sprite',
+          glyphs: 'https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf',
+          layers: [{ id: 'sfondo', type: 'background', paint: { 'background-color': '#ffffff' } }]
+        })
+      });
+    }
+    if (url.endsWith('/planet')) {
+      return route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        headers: headers,
+        body: JSON.stringify({ tiles: ['https://tiles.openfreemap.org/tiles/{z}/{x}/{y}.pbf'] })
+      });
+    }
+    return route.fulfill({ status: 200, headers: headers, body: '' });
+  });
+  await page.route('**/data/cantieri.json*', (route) => route.fulfill({
+    status: 200,
+    contentType: 'application/json',
+    body: JSON.stringify({
+      schema: 1,
+      fonte: 'Comune di Bologna — Lavori pubblici',
+      fonteUrl: 'https://example.test/cantieri',
+      aggiornato: '2026-12-20',
+      cantieri: [{
+        id: 'test-map', lat: 44.4937, lon: 11.343, indirizzo: 'PIAZZA DI PROVA',
+        quartiere: 'Santo Stefano', stato: 'In corso',
+        misura: 'Restringimenti della carreggiata', descrizione: 'Lavori in piazza', note: 'Note di prova',
+        inizio: '2026-01-01', fine: '2026-12-31'
+      }]
+    })
+  }));
+  await page.goto('/');
+  await chiudiOnboarding(page);
+  const marker = page.locator('.marker-cantiere[data-cantiere="test-map"]');
+  await expect(marker).toBeVisible({ timeout: 20000 });
+  await marker.click();
+  const scheda = page.locator('.cantiere-popup');
+  await expect(scheda).toBeVisible();
+  await expect(scheda).toContainText('PIAZZA DI PROVA');
+  await expect(scheda).toContainText('Restringimenti della carreggiata');
+  await expect(scheda).toContainText('Lavori in piazza');
+  await expect(scheda).toContainText('Fonte: Comune di Bologna');
+
+  await page.locator('#btn-menu').click();
+  await page.locator('#menu-impostazioni').click();
+  await page.locator('#btn-legenda').click();
+  await expect(page.locator('#legenda-pin')).toContainText('Cantiere stradale');
+});
+
 test('niente età dei dati né Riprova: in home resta solo la pillola offline', async ({ page }) => {
   await senzaRete(page);
   await datiVecchi(page);

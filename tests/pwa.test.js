@@ -57,6 +57,7 @@ test('i file dell’app sono in precache e in network-first', () => {
   assert.match(sw, /url\.pathname\.endsWith\('\/app\.min\.js'\)/);
   assert.match(sw, /url\.pathname\.endsWith\('\/ui\/app\.js'\)/);
   assert.match(sw, /url\.pathname\.endsWith\('\/vendor\/maplibre-gl\.js'\)/);
+  assert.ok(sw.includes("'./data/cantieri.json'"));
   // I sorgenti dei moduli non sono più caricati uno per uno: il motore è nel bundle.
   ['utilita.js', 'hellobus.js', 'avvisi.js', 'accessibilita.js', 'voce.js', 'push.js',
     'stato-servizi.js', 'deviazioni.js', 'linee-testo.js', 'mappa-cache.js']

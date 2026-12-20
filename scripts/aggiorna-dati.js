@@ -110,6 +110,7 @@ const FILE_DATI = [
   'linee-colori.json',
   'treni-corse.json',
   'avvisi.json',
+  'cantieri.json',
   'notizie.json',
   'indirizzi.json',
   'versione.json'
@@ -825,6 +826,17 @@ function faseAvvisi() {
   }
 }
 
+function faseCantieri() {
+  passo('Cantieri stradali');
+  // Un guasto del Comune non deve fermare orari e fermate: si tiene l'ultimo
+  // file valido, come per gli avvisi.
+  try {
+    esegui(process.execPath, [path.join('scripts', 'aggiorna-cantieri.js')]);
+  } catch (errore) {
+    console.warn('  cantieri non aggiornati: ' + errore.message + ' · resta il file precedente');
+  }
+}
+
 function faseTest() {
   passo('Test dei dati');
   // Stesso comando di `npm test`, senza dipendere da npm (che su Windows è un .cmd).
@@ -929,6 +941,8 @@ async function main() {
     await faseTreni();
     faseCorrente = 'avvisi';
     faseAvvisi();
+    faseCorrente = 'cantieri';
+    faseCantieri();
     faseCorrente = 'compressione';
     faseGzip();
     faseCorrente = 'controlli';
@@ -943,7 +957,7 @@ async function main() {
   const uguali = FILE_DATI
     .filter((nome) => !nome.endsWith('.gz') && nome !== 'versione.json')
     .every((nome) => {
-      if (!vecchi[nome]) return nome !== 'avvisi.json';
+      if (!vecchi[nome]) return nome !== 'avvisi.json' && nome !== 'cantieri.json';
       const nuovo = leggiJSON(percorsoData(nome));
       // L'aggiornamento quotidiano cambia solo `aggiornato`: non deve produrre
       // un commit al giorno né far riscaricare il dataset. Contano gli avvisi.

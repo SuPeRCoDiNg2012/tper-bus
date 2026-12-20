@@ -6,6 +6,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const Avvisi = require('../avvisi');
 const Accessibilita = require('../accessibilita');
+const Cantieri = require('../cantieri');
 
 const cartella = path.join(__dirname, '..', 'data');
 const leggi = (nome) => JSON.parse(fs.readFileSync(path.join(cartella, nome), 'utf8'));
@@ -61,6 +62,26 @@ test('accessibilita.json parte vuoto e non deduce un livello', () => {
   });
 });
 
+test('cantieri.json rispetta il contratto e ha coordinate e misure valide', () => {
+  const dati = leggi('cantieri.json');
+  assert.equal(dati.schema, Cantieri.SCHEMA);
+  assert.match(dati.aggiornato, /^\d{4}-\d{2}-\d{2}$/);
+  assert.ok(dati.fonte);
+  assert.equal(dati.fonteUrl, Cantieri.FONTE_URL);
+  assert.ok(dati.cantieri.length > 0);
+  const normalizzati = Cantieri.normalizza(dati);
+  assert.equal(normalizzati.cantieri.length, dati.cantieri.length);
+  dati.cantieri.forEach((voce) => {
+    assert.ok(voce.id);
+    assert.ok(voce.lat >= 44 && voce.lat <= 45);
+    assert.ok(voce.lon >= 11 && voce.lon <= 12);
+    assert.match(voce.inizio, /^\d{4}-\d{2}-\d{2}$/);
+    assert.ok(voce.fine === '' || /^\d{4}-\d{2}-\d{2}$/.test(voce.fine));
+  });
+  assert.ok(dati.cantieri.every((voce) => typeof voce.misura === 'string'));
+  assert.ok(dati.cantieri.some((voce) => voce.misura), 'serve almeno un cantiere con restrizione');
+});
+
 test('il manifesto include i contratti senza cambiare la versione del dataset core', () => {
   const versione = leggi('versione.json');
   assert.ok(versione.file['avvisi.json']);
@@ -70,4 +91,9 @@ test('il manifesto include i contratti senza cambiare la versione del dataset co
   assert.match(versione.avvisi.versione, /^[0-9a-f]{16}$/);
   assert.equal(versione.avvisi.aggiornato, leggi('avvisi.json').aggiornato);
   assert.equal(versione.accessibilita.conteggi, leggi('accessibilita.json').fermate.length);
+  assert.ok(versione.file['cantieri.json']);
+  assert.equal(versione.conteggi.cantieri, leggi('cantieri.json').cantieri.length);
+  assert.match(versione.cantieri.versione, /^[0-9a-f]{16}$/);
+  assert.equal(versione.cantieri.aggiornato, leggi('cantieri.json').aggiornato);
+  assert.equal(versione.cantieri.conteggi, leggi('cantieri.json').cantieri.length);
 });

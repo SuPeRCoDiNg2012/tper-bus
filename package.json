@@ -17,6 +17,7 @@
     "build:lingua": "vite build --config vite.lingua.config.mjs",
     "busone-linee": "node scripts/aggiorna-busone-linee.js",
     "avvisi": "node scripts/aggiorna-avvisi.js",
+    "cantieri": "node scripts/aggiorna-cantieri.js",
     "notizie": "node scripts/aggiorna-notizie.js",
     "dati": "node scripts/aggiorna-dati.js",
     "prova-fonti": "node scripts/prova-fonti.js",

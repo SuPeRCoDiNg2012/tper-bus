@@ -157,11 +157,12 @@ function AvvisiPercorso({ items }) {
       {items.map((voce, indice) => (
         <div
           key={indice}
-          className={'percorso-avviso' + (voce.tipo === 'deviazione' ? ' deviazione' : '') + (voce.grave ? ' grave' : '')}
+          className={'percorso-avviso' + (voce.tipo === 'deviazione' ? ' deviazione' : '') + (voce.tipo === 'cantiere' ? ' cantiere' : '') + (voce.grave ? ' grave' : '')}
           role="status"
         >
           <span className="percorso-avviso-badge">
             {voce.tipo === 'deviazione' ? <Icona nome="route-off" dim={12} /> : null}
+            {voce.tipo === 'cantiere' ? <Icona nome="triangle-alert" dim={12} /> : null}
             {voce.badge}
           </span>
           <span className="percorso-avviso-testo">
@@ -529,6 +530,7 @@ function PropostaTratta({ tappa }) {
 function SegnalazioniTratta({ tappa }) {
   if (!tappa) return null;
   const avvisi = Array.isArray(tappa.avvisi) ? tappa.avvisi : [];
+  const cantieri = Array.isArray(tappa.cantieri) ? tappa.cantieri : [];
   const dev = tappa.deviazione;
   const alt = tappa.alternativa;
   return (
@@ -546,6 +548,21 @@ function SegnalazioniTratta({ tappa }) {
             {link ? (
               <a className="tratta-avviso-link" href={link} target="_blank" rel="noopener noreferrer">Dettagli</a>
             ) : null}
+          </div>
+        );
+      })}
+      {cantieri.map((cantiere, indice) => {
+        const pezzi = [];
+        if (cantiere.misura) pezzi.push(cantiere.misura);
+        if (cantiere.descrizione) pezzi.push(cantiere.descrizione);
+        const testo = pezzi.join(' · ');
+        return (
+          <div key={'cantiere-' + (cantiere.id || indice)} className="tratta-avviso cantiere" role="status">
+            <span className="tratta-avviso-badge"><Icona nome="triangle-alert" dim={12} />Cantiere</span>
+            <span className="tratta-avviso-testo">
+              <b>{cantiere.indirizzo || 'Cantiere stradale'}</b>
+              {testo ? ' · ' + (testo.length > 160 ? testo.slice(0, 159).trim() + '…' : testo) : ''}
+            </span>
           </div>
         );
       })}
