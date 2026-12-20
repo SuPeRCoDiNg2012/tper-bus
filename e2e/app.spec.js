@@ -73,13 +73,14 @@ async function senzaRete(page, opzioni) {
               stopTimeUpdate: [
                 {
                   stopId: '05043:platform:1',
-                  departure: { time: epoch(9, 5), delay: 300 },
-                  arrival: { time: epoch(9, 5), delay: 300 }
+                  // In GTFS-RT `time` è l'orario previsto assoluto: tabella 09:05 + 5 min di ritardo.
+                  departure: { time: epoch(9, 5) + 300, delay: 300 },
+                  arrival: { time: epoch(9, 5) + 300, delay: 300 }
                 },
                 {
                   stopId: '05054',
-                  departure: { time: epoch(9, 35), delay: 300 },
-                  arrival: { time: epoch(9, 35), delay: 300 }
+                  departure: { time: epoch(9, 35) + 300, delay: 300 },
+                  arrival: { time: epoch(9, 35) + 300, delay: 300 }
                 }
               ]
             }
@@ -2092,6 +2093,7 @@ test('HelloBus live: con il bus ID di BusOne vince la riga del bus giusto', asyn
   const live = page.locator('#live-percorso');
   await expect(live).toContainText('ore 09:12', { timeout: 20000 });
   await expect(live).toContainText('tra 12 min');
+  await expect(live).toContainText('7 min di ritardo');
   await expect(live).not.toContainText('ore 09:07');
   // Anche la tappa del percorso usa la riga del bus 5200: +7 min, non +2.
   await expect(page.locator('[data-azione="dettagli"]')).toBeVisible({ timeout: 20000 });

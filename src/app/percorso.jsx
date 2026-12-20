@@ -28,7 +28,8 @@ function cambiTesto(n) {
 }
 
 function descrizioneScarto(valore) {
-  const min = Math.abs(Math.round(valore / 60));
+  // app.js passa già i minuti (secondi / 60): qui non si divide di nuovo.
+  const min = Math.abs(Math.round(Number(valore) || 0));
   return valore > 0 ? min + ' min di ritardo' : min + ' min di anticipo';
 }
 

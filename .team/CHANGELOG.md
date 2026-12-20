@@ -1,5 +1,10 @@
 # Changelog team — T-65
 
+## 20/12/2026 — Scheda percorso: orario previsto treni e unità del ritardo
+- `src/app/percorso.jsx`: `descrizioneScarto` riceve da `app.js` un valore già in minuti (`Math.round(secondi / 60)`) e non deve dividerlo di nuovo per 60; prima 5–7 minuti di ritardo mostravano «0 min di ritardo». Ora `5 min di ritardo`, `7 min di ritardo`, ecc. `statoSegno` resta in secondi per le tratte e le stime storiche.
+- `e2e/app.spec.js`: nel fixture del feed treni `time` è l'orario previsto assoluto (come in GTFS-RT e nel feed reale): aggiunto `+ 300` a `epoch(9, 5)` e `epoch(9, 35)` con `delay: 300`, così la corsa 09:05 + 5 min si aggancia alla tappa e il test del treno vede LIVE. Aggiunto `7 min di ritardo` al test HelloBus con bus ID.
+- Verifica: `npx playwright test e2e/app.spec.js --project=desktop --project=telefono --grep "ritardo del treno arriva in scheda|HelloBus live: con il bus ID"` 4/4; `npm test` 586/586; `npm run build:ui` ok (`ui/app.js` 187.975/190.000 B gzip, `app.min.js` 176.212/195.000, JS avvio 364.437/365.000); cache v535 → v536.
+
 ## 20/12/2026 — Orologio: sync solo da risposte di rete fresche
 - Causa: `app.js` `fetchConTimeout` chiamava `Tempo.aggiornaDaRisposta` su ogni risposta, comprese le copie in cache del service worker con `Date` vecchio (fino a ore); l'orologio tornava indietro e gli arrivi live sparivano. Le risposte cross-origin di HelloBus/BusOne non espongono `Date` per CORS, quindi non lo riallineavano; i feed (timestamp 6–12 s dietro il fetch) lo riportavano indietro dopo 120 s.
 - `tempo.js`: in `aggiornaDaRisposta` il `Date` HTTP usa il punto medio del secondo (+500 ms) e una risposta più vecchia di 5 s del riferimento attuale viene ignorata; `aggiornaDaFeed` non sovrascrive mai un riferimento HTTP (solo ripiego quando manca).
