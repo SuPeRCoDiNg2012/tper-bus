@@ -1,5 +1,9 @@
 # Changelog team — T-65
 
+## 20/12/2026 — Suite e2e completa: fix traduzioni scheda percorso in inglese
+- Suite e2e completa (desktop, telefono, PWA): 236/238 passati; 2 fallimenti uguali nel test inglese percorso e dettaglio. `e2e/inglese.spec.js` `percorsoFisso` ora blocca `Tempo.aggiornaDaRisposta` come `app.spec.js`, così l'header `Date` del server di prova non sposta l'orologio e «Partenza Oggi» resta «Departure Today». In `lingua.js` aggiunte le traduzioni di «Orario programmato», «arrivo HH:MM», «tempo reale non raggiungibile»/«non raggiungibile», «· conf. N%»; test in `tests/lingua.test.js`.
+- Verifica: test mirato desktop+telefono 2/2; `npm test` 586/586; `npm run build:ui` ok (`ui/app.js` 187.975/190.000 B gzip, `app.min.js` 176.265/195.000, JS avvio 364.490/365.000); cache v536 → v537; `tests/pwa.test.js` 7/7. Suite completa non rieseguita dopo il fix.
+
 ## 20/12/2026 — Scheda percorso: orario previsto treni e unità del ritardo
 - `src/app/percorso.jsx`: `descrizioneScarto` riceve da `app.js` un valore già in minuti (`Math.round(secondi / 60)`) e non deve dividerlo di nuovo per 60; prima 5–7 minuti di ritardo mostravano «0 min di ritardo». Ora `5 min di ritardo`, `7 min di ritardo`, ecc. `statoSegno` resta in secondi per le tratte e le stime storiche.
 - `e2e/app.spec.js`: nel fixture del feed treni `time` è l'orario previsto assoluto (come in GTFS-RT e nel feed reale): aggiunto `+ 300` a `epoch(9, 5)` e `epoch(9, 35)` con `delay: 300`, così la corsa 09:05 + 5 min si aggancia alla tappa e il test del treno vede LIVE. Aggiunto `7 min di ritardo` al test HelloBus con bus ID.

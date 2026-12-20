@@ -93,6 +93,19 @@ async function percorsoFisso(page) {
       static now() { return adesso; }
     }
     window.Date = Orologio;
+    // Il tempo ufficiale non deve farsi correggere dall'header Date del server
+    // di prova: qui l'orologio è fermo al 28 novembre 2026 alle 09:00.
+    let tempoFisso = null;
+    Object.defineProperty(window, 'Tempo', {
+      configurable: true,
+      get() { return tempoFisso; },
+      set(valore) {
+        if (valore && typeof valore === 'object') {
+          try { valore.aggiornaDaRisposta = () => null; } catch (errore) { /* nulla */ }
+        }
+        tempoFisso = valore;
+      }
+    });
     const tappe = [
       { tipo: 3, linea: '25', da: '10002', a: '1', partenza: 32700, arrivo: 33020, fermate: 3, attesa: 0, camminoPrima: null, forma: 0 },
       { tipo: 3, linea: '27', da: '1', a: '4305', partenza: 33262, arrivo: 34000, fermate: 2, attesa: 242, camminoPrima: null, forma: 0 }

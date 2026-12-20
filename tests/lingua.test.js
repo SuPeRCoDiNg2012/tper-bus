@@ -70,6 +70,10 @@ test('traduce i testi dinamici di fermata, linea e percorso', () => {
   assert.equal(Lingua.traduci('Bus 25 alle 09:05.'), 'Bus 25 at 09:05.');
   assert.equal(Lingua.traduci('Treno 25 delle 09:05'), 'Train 25 at 09:05');
   assert.equal(Lingua.traduci('Cambio · 4 min'), 'Change · 4 min');
+  assert.equal(Lingua.traduci('1 cambio · arrivo 09:26'), '1 change · arrival 09:26');
+  assert.equal(Lingua.traduci('Orario programmato · conf. 60%'), 'Scheduled time · confidence 60%');
+  assert.equal(Lingua.traduci('Bus 25 alle 09:05 · tempo reale non raggiungibile'),
+    'Bus 25 at 09:05 · live data unreachable');
   assert.equal(Lingua.traduci('Cambio perso: con questo ritardo la corsa per 27 non ti aspetta.'),
     'Missed connection: with this delay the bus to 27 will not wait for you.');
   assert.equal(Lingua.traduci('I push automatici tacciono dalle 23:00–06:00. L\'ultima corsa e il promemoria feriale arrivano lo stesso.'),

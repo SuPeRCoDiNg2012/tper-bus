@@ -1046,6 +1046,7 @@ const Modulo = (function (globale) {
     [/^Parti alle$/, 'Leave at'],
 
     // Tempo reale, previsioni e arrivi.
+    [/\btempo reale non raggiungibile\b/g, 'live data unreachable'],
     [/\btempo reale\b/g, 'live'],
     [/\bnon ancora visto\b/g, 'not seen yet'],
     [/\bLive non ancora disponibile\b/g, 'Live not available yet'],
@@ -1055,6 +1056,10 @@ const Modulo = (function (globale) {
     [/\bAnche orario previsto:/g, 'Also scheduled:'],
     [/\bOrario previsto:/g, 'Scheduled:'],
     [/\borario previsto\b/g, 'scheduled'],
+    [/\bOrario programmato\b/g, 'Scheduled time'],
+    [/\barrivo (\d{2}:\d{2})\b/g, 'arrival $1'],
+    [/\bnon raggiungibile\b/g, 'unreachable'],
+    [/· conf\. (\d+)%/g, '· confidence $1%'],
     [/\bprevisto\b/g, 'scheduled'],
     [/\bdirezione ([^,]+)(?=,|$)/g, 'towards $1'],
     [/^(\d+) min fa$/, '$1 min ago'],
