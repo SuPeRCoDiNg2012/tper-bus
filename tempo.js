@@ -110,11 +110,19 @@ function aggiornaDaRisposta(risposta, fonte) {
   } else if (risposta.headers.date) data = risposta.headers.date;
   if (!data) return null;
   const ms = Date.parse(data);
-  return Number.isFinite(ms) ? aggiornaDaServer(ms, fonte || 'http') : null;
+  if (!Number.isFinite(ms)) return null;
+  // L'header HTTP ha il secondo intero: il valore vero cade nel secondo dopo.
+  const candidato = ms + 500;
+  // Una risposta vecchia (cache HTTP o service worker) non deve riavvolgere
+  // l'orologio già sincronizzato da una risposta di rete più recente.
+  if (riferimento && candidato + 5000 < adesso()) return null;
+  return aggiornaDaServer(candidato, fonte || 'http');
 }
 function aggiornaDaFeed(valore, fonte) {
   if (valore == null || valore === '') return null;
-  if (riferimento && riferimento.fonte === 'http' && Date.now() - riferimento.ts < 120000) return null;
+  // Il timestamp del feed è l'istante di generazione del dato (6–12 s prima
+  // del fetch): non deve mai spostare indietro un orologio HTTP già agganciato.
+  if (riferimento && riferimento.fonte === 'http') return null;
   let ms = numero(valore);
   if (ms == null) {
     ms = Date.parse(String(valore));

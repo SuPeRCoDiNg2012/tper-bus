@@ -159,7 +159,10 @@ function AvvisiPercorso({ items }) {
           className={'percorso-avviso' + (voce.tipo === 'deviazione' ? ' deviazione' : '') + (voce.grave ? ' grave' : '')}
           role="status"
         >
-          <span className="percorso-avviso-badge">{voce.badge}</span>
+          <span className="percorso-avviso-badge">
+            {voce.tipo === 'deviazione' ? <Icona nome="route-off" dim={12} /> : null}
+            {voce.badge}
+          </span>
           <span className="percorso-avviso-testo">
             <b>{voce.titolo}</b>
             {voce.testo ? ' · ' + voce.testo : ''}{voce.fino || ''}
@@ -427,11 +430,15 @@ function Piedi({ children }) {
 function statoTratta(e, indice, tappa) {
   if (tappa && tappa.cancellataLive) return { classe: 'cancellata', testo: 'Cancellata' };
   if (tappa && tappa.mancanteLive) return { classe: 'cancellata', testo: 'Dato mancante' };
+  if (tappa && tappa.attesaLive) return { classe: 'attesa', testo: 'Live non ancora disponibile' };
   const live = e && e.ritardi ? e.ritardi[indice] : null;
   const liveValido = live != null && !!tappa && tappa.datoLive === true;
-  const stima = liveValido ? null : (e && e.ritardiStimati ? e.ritardiStimati[indice] : null);
+  // Una fermata NO_DATA non è una stima: lontano dalla partenza resta
+  // l'orario previsto, senza scambiare lo storico o l'orario per un live.
+  const noData = !liveValido && !!(tappa && tappa.noDataLive);
+  const stima = liveValido || noData ? null : (e && e.ritardiStimati ? e.ritardiStimati[indice] : null);
   if (!liveValido) {
-    if (stima == null || Math.abs(stima) < 120) return { classe: 'previsto', testo: 'Orario previsto' };
+    if (noData || stima == null || Math.abs(stima) < 120) return { classe: 'previsto', testo: 'Orario previsto' };
     return { classe: 'stimato', testo: statoSegno(stima) + ' min stimati' };
   }
   if (Math.abs(live) < 120) return { classe: 'ok', testo: 'In orario' };
@@ -547,7 +554,7 @@ function SegnalazioniTratta({ tappa }) {
         const fino = parti.length === 3 ? ' · fino al ' + parti[2] + '/' + parti[1] : '';
         return (
           <div className="tratta-avviso deviazione" role="status">
-            <span className="tratta-avviso-badge">Deviazione</span>
+            <span className="tratta-avviso-badge"><Icona nome="route-off" dim={12} />Deviazione</span>
             <span className="tratta-avviso-testo">
               <b>{dev.titolo || 'Linea deviata'}</b>
               {dev.sommario && dev.sommario !== dev.titolo ? ' · ' + dev.sommario : ''}{fino}
@@ -617,7 +624,10 @@ export function DettaglioPercorso({ esito, etichetta, stileTappa }) {
                   </div>
                   {tappa.fonteStima ? (
                     <div className="corsa-info-extra">
-                      {tappa.fonteStima === 'storico' ? 'Stima storica' : (tappa.fonteStima === 'programmato' ? 'Orario programmato' : 'Live')}
+                      {tappa.fonteStima === 'storico' ? 'Stima storica'
+                        : (tappa.fonteStima === 'programmato' ? 'Orario programmato'
+                          : ((tappa.fonteStima === 'busone' || tappa.fonteStima === 'hellobus' ||
+                            tappa.fonteStima === 'treni-live') ? 'Live' : 'Orario programmato'))}
                       {tappa.confidenzaStima != null ? ' · conf. ' + Math.round(tappa.confidenzaStima * 100) + '%' : ''}
                       {tappa.etaStima != null ? ' · età ' + tappa.etaStima + ' s' : ''}
                     </div>
@@ -974,6 +984,11 @@ export function LivePercorso({ dati }) {
       <span className={live ? 'tag-live' : 'tag-orario'}>{live ? 'LIVE' : 'ORARIO'}</span>
       <span className="live-testo">
         {contenuto}
+        {d.attesaLive ? (
+          <span className="live-nota live-attesa">
+            <b>Live non ancora disponibile</b> · orario previsto {d.programmato}
+          </span>
+        ) : null}
         {info && info.noti ? (
           info.cambioPerso ? (
             <>

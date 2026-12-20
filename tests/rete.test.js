@@ -39,6 +39,24 @@ test('fetchConTimeout restituisce la risposta e aggiorna l’orologio', async ()
   }
 });
 
+test('fetchConTimeout con cache default non usa l’header Date per l’orologio', async () => {
+  Tempo.dimentica();
+  const data = new Date(Date.now() + 4 * 60000).toUTCString();
+  const originale = global.fetch;
+  global.fetch = async () => ({
+    ok: true,
+    headers: { get: (nome) => (nome.toLowerCase() === 'date' ? data : null) }
+  });
+  try {
+    const risposta = await Rete.fetchConTimeout('https://esempio.test/dati.json', { cache: 'default' }, 500);
+    assert.equal(risposta.ok, true);
+    assert.equal(Tempo.orologioSfasato(), false);
+  } finally {
+    global.fetch = originale;
+    Tempo.dimentica();
+  }
+});
+
 test('fetchConTimeout annulla una richiesta che non risponde', async () => {
   const originale = global.fetch;
   let annullata = false;

@@ -598,6 +598,28 @@ test('un passaggio previsto con uno scarto resta Orario previsto', () => {
   assert.doesNotMatch(html, /In orario|tratta-stato ritardo/);
 });
 
+test('una fermata NO_DATA vicina mostra l’attesa, non una stima live o storica', () => {
+  const tappa = corsa({
+    linea: '20', tipo: 3, da: 'A', a: 'B',
+    partenza: 8 * 3600, arrivo: 8 * 3600 + 600,
+    datoLive: false, noDataLive: true, attesaLive: true
+  });
+  const html = Vista.dettaglio(viaggio({ ritardi: [0], ritardiStimati: [180] }, tappa), (id) => id);
+  assert.match(html, /tratta-stato attesa[^>]*>Live non ancora disponibile/);
+  assert.doesNotMatch(html, /In orario|min stimati|tratta-stato ritardo/);
+});
+
+test('una fermata NO_DATA lontana resta sull’orario previsto, senza stima storica', () => {
+  const tappa = corsa({
+    linea: '20', tipo: 3, da: 'A', a: 'B',
+    partenza: 8 * 3600, arrivo: 8 * 3600 + 600,
+    datoLive: false, noDataLive: true, attesaLive: false
+  });
+  const html = Vista.dettaglio(viaggio({ ritardi: [0], ritardiStimati: [180] }, tappa), (id) => id);
+  assert.match(html, /tratta-stato previsto[^>]*>Orario previsto/);
+  assert.doesNotMatch(html, /In orario|min stimati|Live non ancora disponibile/);
+});
+
 test('una corsa cancellata propone il treno successivo della stessa linea e verso', () => {
   const tappa = corsa({
     linea: 'REG',

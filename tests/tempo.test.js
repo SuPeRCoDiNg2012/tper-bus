@@ -72,11 +72,41 @@ test('l’orologio di riferimento usa l’intestazione HTTP e segnala lo sfasame
   Tempo.dimentica();
 });
 
+test('un feed non riavvolge un orologio HTTP anche dopo due minuti', () => {
+  Tempo.dimentica();
+  const originale = Date.now;
+  const base = originale();
+  Tempo.aggiornaDaServer(base + 10 * 60000, 'http');
+  const atteso = Tempo.adesso();
+  Date.now = () => base + 5 * 60000;
+  try {
+    Tempo.aggiornaDaFeed(Date.UTC(2020, 0, 1, 0, 0, 0), 'feed');
+    assert.ok(Math.abs(Tempo.adesso() - atteso) < 2000);
+  } finally {
+    Date.now = originale;
+    Tempo.dimentica();
+  }
+});
+
 test('aggiornaDaRisposta legge l’intestazione Date', () => {
   Tempo.dimentica();
   const data = new Date(Date.now() + 3 * 60000).toUTCString();
   Tempo.aggiornaDaRisposta({ headers: { get: (nome) => (nome.toLowerCase() === 'date' ? data : null) } });
   assert.ok(Tempo.adesso() > Date.now() + 2 * 60000);
   assert.equal(Tempo.orologioSfasato(), true);
+  Tempo.dimentica();
+});
+
+test('una risposta HTTP vecchia non riavvolge l’orologio già sincronizzato', () => {
+  Tempo.dimentica();
+  const avanti = Date.now() + 10 * 60000;
+  Tempo.aggiornaDaServer(avanti, 'http');
+  const prima = Tempo.adesso();
+  const vecchia = new Date(Date.now()).toUTCString();
+  Tempo.aggiornaDaRisposta({ headers: { get: (nome) => (nome.toLowerCase() === 'date' ? vecchia : null) } });
+  assert.ok(Math.abs(Tempo.adesso() - prima) < 2000);
+  const nuova = new Date(avanti + 30000).toUTCString();
+  Tempo.aggiornaDaRisposta({ headers: { get: (nome) => (nome.toLowerCase() === 'date' ? nuova : null) } });
+  assert.ok(Tempo.adesso() > avanti + 20000);
   Tempo.dimentica();
 });

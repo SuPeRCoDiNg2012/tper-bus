@@ -902,6 +902,11 @@ test('la pedana negli arrivi resta una sola icona e non stringe il capolinea', a
   await expect(riga.locator('.arrivo-pedana span')).toHaveCount(0);
   await expect(riga.locator('.arrivo')).toHaveAttribute('aria-label', /con pedana/);
   await expect(riga.locator('.arrivo')).toHaveClass(/con-pedana/);
+  // La confidenza live è calibrata sull'anticipo e sull'età del feed: non è
+  // una certezza piena per ogni riga.
+  const confidenza = Number(await riga.locator('.arrivo').getAttribute('data-confidence'));
+  expect(confidenza).toBeGreaterThan(0.5);
+  expect(confidenza).toBeLessThan(1);
 });
 
 test('a una fermata con molte linee il tempo reale copre anche le linee oltre la quarta', async ({ page }) => {
@@ -1171,6 +1176,19 @@ async function percorsoFisso(page, tappeFisse, opzioni) {
       static now() { return adesso; }
     }
     window.Date = Orologio;
+    // Il tempo ufficiale non deve farsi correggere dall'header Date del server
+    // di prova: qui l'orologio è fermo al 28 novembre 2026 alle 09:00.
+    let tempoFisso = null;
+    Object.defineProperty(window, 'Tempo', {
+      configurable: true,
+      get() { return tempoFisso; },
+      set(valore) {
+        if (valore && typeof valore === 'object') {
+          try { valore.aggiornaDaRisposta = () => null; } catch (errore) { /* nulla */ }
+        }
+        tempoFisso = valore;
+      }
+    });
 
     const tappe = tappeFisse || [
         { tipo: 3, linea: '25', da: '10002', a: '1', partenza: 32700, arrivo: 33020, fermate: 3, attesa: 0, camminoPrima: null, forma: 0 },
@@ -1822,6 +1840,13 @@ test('un ritardo live rende arancione il cambio a rischio, con il motivo', async
   await expect(cambio).toContainText('ritardo di 3 min sulla corsa che arriva');
   // La riga è quella del cambio, non un avviso generico da un'altra parte.
   await expect(page.locator('.dettaglio .cambio')).toHaveCount(1);
+  // La riga live dichiara una confidenza calibrata, mai il 100%.
+  const extraLive = page.locator('.dettaglio .corsa').first().locator('.corsa-info-extra').first();
+  await expect(extraLive).toContainText('Live');
+  const testoConfidenza = await extraLive.textContent();
+  const confidenza = Number((/conf\. (\d+)%/.exec(testoConfidenza) || [])[1]);
+  expect(confidenza).toBeGreaterThan(60);
+  expect(confidenza).toBeLessThan(92);
   // Una corsa su due ha un ritardo noto: niente verdetto, ma la copertura
   // dichiarata, così «in orario» non viene promesso per tutto il viaggio.
   const meta = page.locator('.riep-meta');
@@ -1875,6 +1900,62 @@ test('senza risposta live il ritardo arriva dallo storico ed è dichiarato stima
   await expect(page.locator('.riep-meta')).toContainText('ritardo stimato');
   // Niente verdetto live su una corsa che non ha risposto.
   await expect(page.locator('.riep-meta')).not.toContainText('in orario');
+});
+
+test('una fermata NO_DATA vicina mostra Live non ancora disponibile invece di una stima live', async ({ page }) => {
+  await percorsoFisso(page, [
+    { tipo: 3, linea: '25', da: '10002', a: '1', partenza: 32700, arrivo: 33020, fermate: 3, attesa: 0, camminoPrima: null, forma: 0, capolineaId: '1' },
+    { tipo: 3, linea: '27', da: '1', a: '4305', partenza: 33262, arrivo: 34000, fermate: 2, attesa: 242, camminoPrima: null, forma: 0 }
+  ]);
+  await senzaRete(page, {
+    hellobusRisposta: (url) => {
+      const target = decodeURIComponent(url);
+      if (/fermata=10002(&|$)/.test(target) && /linea=25(&|$)/.test(target)) {
+        return 'TperHellobus: 25 Previsto 09:05 (Bus 5151)';
+      }
+      return 'TperHellobus: NESSUNA ALTRA CORSA';
+    }
+  });
+  await busOneNoData(page);
+  await datiFermi(page);
+  await page.goto('/?da=10002&a=4305&g=2026-11-28&o=09:00');
+  await expect(page.locator('.riep-meta')).toContainText('live non ancora disponibile', { timeout: 20000 });
+  await expect(page.locator('.riep-meta')).not.toContainText('in orario');
+  const riquadro = page.locator('#live-percorso');
+  await expect(riquadro.locator('.tag-orario')).toHaveText('ORARIO');
+  await expect(riquadro).toContainText('Live non ancora disponibile');
+  await expect(riquadro).not.toContainText('LIVE');
+  await page.locator('[data-azione="dettagli"]').click();
+  const prima = page.locator('.dettaglio .corsa').first();
+  await expect(prima.locator('.tratta-stato')).toHaveText('Live non ancora disponibile');
+  await expect(prima.locator('.corsa-info-extra').first()).not.toContainText('Live');
+});
+
+test('una fermata NO_DATA lontana resta sull’orario previsto, senza etichetta live', async ({ page }) => {
+  await percorsoFisso(page, [
+    { tipo: 3, linea: '25', da: '10002', a: '1', partenza: 33600, arrivo: 33920, fermate: 3, attesa: 0, camminoPrima: null, forma: 0, capolineaId: '1' },
+    { tipo: 3, linea: '27', da: '1', a: '4305', partenza: 34162, arrivo: 34900, fermate: 2, attesa: 362, camminoPrima: null, forma: 0 }
+  ]);
+  await senzaRete(page, {
+    hellobusRisposta: (url) => {
+      const target = decodeURIComponent(url);
+      if (/fermata=10002(&|$)/.test(target) && /linea=25(&|$)/.test(target)) {
+        return 'TperHellobus: 25 Previsto 09:20 (Bus 5151)';
+      }
+      return 'TperHellobus: NESSUNA ALTRA CORSA';
+    }
+  });
+  await busOneNoData(page);
+  await datiFermi(page);
+  await page.goto('/?da=10002&a=4305&g=2026-11-28&o=09:00');
+  const riquadro = page.locator('#live-percorso');
+  await expect(riquadro).toContainText('Bus 25', { timeout: 20000 });
+  await expect(riquadro).not.toContainText('Live non ancora disponibile');
+  await expect(page.locator('.riep-meta')).not.toContainText('live non ancora disponibile');
+  await page.locator('[data-azione="dettagli"]').click();
+  const prima = page.locator('.dettaglio .corsa').first();
+  await expect(prima.locator('.tratta-stato')).toHaveText('Orario previsto');
+  await expect(prima.locator('.corsa-info-extra').first()).not.toContainText('Live');
 });
 
 test('nessun errore JavaScript sulle schermate principali', async ({ page }) => {
@@ -1944,18 +2025,80 @@ async function gpsFinto(page) {
   });
 }
 
-async function busOneFinto(page) {
+async function datiFermi(page) {
+  await page.addInitScript(() => {
+    try { localStorage.setItem('tperzc_versione_dati_v1', 'prova-stabile'); } catch (errore) { /* storage pieno */ }
+  });
+  await page.route('**/data/versione.json*', (route) => route.fulfill({
+    status: 200,
+    contentType: 'application/json',
+    body: JSON.stringify({ schema: 1, versione: 'prova-stabile', conteggi: null })
+  }));
+}
+
+async function busOneNoData(page) {
   await page.route('**/app.min.js', async (route) => {
     const risposta = await route.fetch();
     const corpo = await risposta.text() + '\n' + [
       'Object.assign(window.BusOne, {',
       '  prepara: function () { return Promise.resolve({ fresco: true, veicoli: [], corse: [] }); },',
-      '  incrociaDati: function () { return { gps: true, ritardo: 120, veicolo: { lat: 44.4985, lon: 11.3401, ts: Date.now() } }; }',
+      '  incrociaDati: function (veicoli, corse, query) {',
+      '    if (query && String(query.linea).indexOf("25") === 0) {',
+      '      return { corsa: "t25", noData: true, gps: false, ritardo: null, ritardoArrivo: null, cancellata: false, lettoIl: Date.now() };',
+      '    }',
+      '    return null;',
+      '  }',
       '});'
     ].join('\n');
     await route.fulfill({ status: 200, contentType: 'text/javascript', body: corpo });
   });
 }
+
+async function busOneFinto(page, opzioni) {
+  const o = opzioni || {};
+  await page.route('**/app.min.js', async (route) => {
+    const risposta = await route.fetch();
+    const corpo = await risposta.text() + '\n' + [
+      'Object.assign(window.BusOne, {',
+      '  prepara: function () { return Promise.resolve({ fresco: true, veicoli: [], corse: [] }); },',
+      '  incrociaDati: function (veicoli, corse, query) {',
+      '    if (' + JSON.stringify(o.soloLinea || null) + ' && query && query.linea !== ' + JSON.stringify(o.soloLinea || null) + ') return null;',
+      '    return { gps: true, ritardo: ' + Number(o.ritardo != null ? o.ritardo : 120) + ', veicolo: { id: ' + JSON.stringify(o.veicoloId == null ? null : String(o.veicoloId)) + ', lat: 44.4985, lon: 11.3401, ts: Date.now() } };',
+      '  }',
+      '});'
+    ].join('\n');
+    await route.fulfill({ status: 200, contentType: 'text/javascript', body: corpo });
+  });
+}
+
+test('HelloBus live: con il bus ID di BusOne vince la riga del bus giusto', async ({ page }) => {
+  await percorsoFisso(page, [
+    { tipo: 3, linea: '25', da: '10002', a: '1', partenza: 32700, arrivo: 33020, fermate: 3, attesa: 0, camminoPrima: null, forma: 0, capolineaId: '1' },
+    { tipo: 3, linea: '27', da: '1', a: '4305', partenza: 33262, arrivo: 34000, fermate: 2, attesa: 242, camminoPrima: null, forma: 0, capolineaId: '4305' }
+  ], { stesseLinee: true });
+  await senzaRete(page, {
+    hellobusRisposta: (url) => {
+      const target = decodeURIComponent(url);
+      if (/fermata=10002(&|$)/.test(target) && /linea=25(&|$)/.test(target)) {
+        // La riga più vicina alle 09:05 è Bus 5151, ma BusOne dice che questa
+        // corsa è del bus 5200 (09:12): deve vincere il bus ID.
+        return 'TperHellobus: 25 DaSatellite 09:07 (Bus 5151), 25 DaSatellite 09:12 (Bus 5200)';
+      }
+      return 'TperHellobus: NESSUNA ALTRA CORSA';
+    }
+  });
+  await busOneFinto(page, { veicoloId: '5200', soloLinea: '25' });
+  await page.goto('/?da=10002&a=4305&g=2026-11-28&o=09:00');
+  const live = page.locator('#live-percorso');
+  await expect(live).toContainText('ore 09:12', { timeout: 20000 });
+  await expect(live).toContainText('tra 12 min');
+  await expect(live).not.toContainText('ore 09:07');
+  // Anche la tappa del percorso usa la riga del bus 5200: +7 min, non +2.
+  await expect(page.locator('[data-azione="dettagli"]')).toBeVisible({ timeout: 20000 });
+  await page.locator('[data-azione="dettagli"]').click();
+  const prima = page.locator('.dettaglio .corsa').first();
+  await expect(prima.locator('.tratta-stato')).toContainText('+7 min');
+});
 
 test('il GPS finto avvia la navigazione e il bus live compare sulla mappa', async ({ page }) => {
   await percorsoFisso(page, [

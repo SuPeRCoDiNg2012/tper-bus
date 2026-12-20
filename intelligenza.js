@@ -20,6 +20,49 @@ const globale = typeof window !== 'undefined' ? window : globalThis;
     RITARDO_MASSIMO: 1800       // oltre mezz'ora è rumore, non ritardo
   };
 
+  /*
+   * Confidenza live calibrata sull'anticipo e sull'età del feed.
+   * Snapshot BusOne 20/12/2026: MAE 59 s vicino all'arrivo (entro 2 min),
+   * 87 s tra 3 e 10 min. Le ancore sono i MAE misurati per fascia di
+   * anticipo; l'età del feed aggiunge incertezza dopo 30 s (più peso vicino
+   * all'arrivo). La confidenza è la probabilità stimata di restare entro
+   * ±120 s, con MAE ≈ 0,8 σ e una coda logistica; il tetto è 0,92 perché
+   * nessuna riga live deve dichiarare una certezza piena.
+   */
+  const TOLLERANZA_LIVE_SEC = 120;
+  const ERRORE_LIVE_ANCORE = [
+    [30, 56], [90, 71], [150, 79], [240, 82], [360, 86], [510, 86], [750, 93]
+  ];
+  function erroreAttesoSecondi(leadSecondi, etaSecondi) {
+    const lead = leadSecondi == null || leadSecondi === '' ? null : Number(leadSecondi);
+    const anticipo = Number.isFinite(lead) ? Math.max(0, lead) : 750;
+    let base = ERRORE_LIVE_ANCORE[ERRORE_LIVE_ANCORE.length - 1][1];
+    if (anticipo <= ERRORE_LIVE_ANCORE[0][0]) {
+      base = ERRORE_LIVE_ANCORE[0][1];
+    } else {
+      for (let i = 1; i < ERRORE_LIVE_ANCORE.length; i += 1) {
+        const da = ERRORE_LIVE_ANCORE[i - 1];
+        const a = ERRORE_LIVE_ANCORE[i];
+        if (anticipo <= a[0]) {
+          base = da[1] + (a[1] - da[1]) * (anticipo - da[0]) / (a[0] - da[0]);
+          break;
+        }
+      }
+    }
+    const eta = etaSecondi == null || etaSecondi === '' ? 0 : Number(etaSecondi);
+    const etaSec = Number.isFinite(eta) ? Math.max(0, eta) : 0;
+    const peso = anticipo <= 120 ? 0.45 : 0.05;
+    const invecchiamento = Math.min(30, Math.max(0, etaSec - 30) * peso);
+    return base + invecchiamento;
+  }
+  function confidenzaLive(opzioni) {
+    const o = opzioni || {};
+    const mae = Math.max(1, erroreAttesoSecondi(o.leadSecondi, o.etaSecondi));
+    const z = TOLLERANZA_LIVE_SEC / (mae * 1.2533);
+    const cdf = 1 / (1 + Math.exp(-1.702 * z));
+    return Math.round(Math.max(0.35, Math.min(0.92, 2 * cdf - 1)) * 1000) / 1000;
+  }
+
   /* ------------------------------------------------------------------ *
    * Livello 1 — ritardo reale e cambi a rischio
    * ------------------------------------------------------------------ */
@@ -198,7 +241,11 @@ const globale = typeof window !== 'undefined' ? window : globalThis;
       const fonte = livePartenza != null || liveArrivo != null ? 'live'
         : (stima != null ? 'storico' : 'programmato');
       const stato = fonte === 'live' ? 'live' : (fonte === 'storico' ? 'stimato' : 'programmato');
-      const confidenza = stato === 'live' ? 1 : (stato === 'stimato' ? 0.5 : 0.6);
+      const anticipo = Array.isArray(o.leadSecondi) ? o.leadSecondi[indice] : null;
+      const eta = Array.isArray(o.etaSecondi) ? o.etaSecondi[indice] : null;
+      const confidenza = stato === 'live'
+        ? confidenzaLive({ leadSecondi: anticipo, etaSecondi: eta })
+        : (stato === 'stimato' ? 0.5 : 0.6);
       return {
         indice: indice,
         ritardoPartenza: Math.max(0, partenza),
@@ -627,14 +674,16 @@ const globale = typeof window !== 'undefined' ? window : globalThis;
   }
 
   const API = {
-    SOGLIE, probabilitaCambio, ritardoEffettivo, ritardoArrivo, ritardoPartenzaTappa,
+    SOGLIE, erroreAttesoSecondi, confidenzaLive, TOLLERANZA_LIVE_SEC,
+    probabilitaCambio, ritardoEffettivo, ritardoArrivo, ritardoPartenzaTappa,
     bufferEffettivo, rischioCambi, tipoCambio, ritardoCascata, propagaRitardi,
     affidabilitaRealtime, coperturaRealtime, corsaDaScartare, statistiche, registraOsservazione,
     statisticheLinea, giudizioAffidabilita
   };
   if (typeof window !== 'undefined') window.Intelligenza = API;
 export default API;
-export { PESI, SOGLIE, probabilitaCambio, ritardoEffettivo, ritardoArrivo, ritardoPartenzaTappa,
+export { PESI, SOGLIE, erroreAttesoSecondi, confidenzaLive, TOLLERANZA_LIVE_SEC,
+  probabilitaCambio, ritardoEffettivo, ritardoArrivo, ritardoPartenzaTappa,
   bufferEffettivo, rischioCambi, tipoCambio, ritardoCascata, propagaRitardi,
   affidabilitaRealtime, coperturaRealtime, corsaDaScartare, mediana, statistiche,
   registraOsservazione, statisticheLinea, giudizioAffidabilita, festivo, aggiustamentoMeteo,

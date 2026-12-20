@@ -21,7 +21,9 @@ const Modulo = (function (globale) {
       const risposta = await fetch(url, Object.assign({}, o, {
         signal: controller ? controller.signal : undefined
       }));
-      Tempo.aggiornaDaRisposta(risposta);
+      // Con cache 'default' la risposta può arrivare dalla cache del service
+      // worker con un header Date vecchio: non è un orologio affidabile.
+      if (o.cache !== 'default') Tempo.aggiornaDaRisposta(risposta);
       return risposta;
     } finally {
       if (id) clearTimeout(id);

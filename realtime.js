@@ -5,16 +5,20 @@
  * oltre quella il dato diventa "stantio" e non vale come live.
  */
 import Tempo from './tempo.js';
+import Intelligenza from './intelligenza.js';
 
 const Modulo = (function (globale) {
   'use strict';
 
   const FONTI = {
-    hellobus: { ttlMs: 90000, confidenza: 0.9, etichetta: 'HelloBus' },
-    busone: { ttlMs: 120000, confidenza: 0.85, etichetta: 'BusOne' },
-    treni: { ttlMs: 120000, confidenza: 0.9, etichetta: 'GTFS-RT treni' },
-    viaggiatreno: { ttlMs: 120000, confidenza: 0.9, etichetta: 'ViaggiaTreno' },
-    mex: { ttlMs: 60000, confidenza: 0.85, etichetta: 'Marconi Express' },
+    // La confidenza live non è fissa: si calibra per anticipo ed età del feed
+    // con Intelligenza.confidenzaLive. Questi valori restano il ripiego per
+    // stati non live o quando la stima non dichiara l'anticipo.
+    hellobus: { ttlMs: 90000, confidenza: 0.7, etichetta: 'HelloBus' },
+    busone: { ttlMs: 120000, confidenza: 0.7, etichetta: 'BusOne' },
+    treni: { ttlMs: 120000, confidenza: 0.7, etichetta: 'GTFS-RT treni' },
+    viaggiatreno: { ttlMs: 120000, confidenza: 0.7, etichetta: 'ViaggiaTreno' },
+    mex: { ttlMs: 60000, confidenza: 0.7, etichetta: 'Marconi Express' },
     storico: { ttlMs: Infinity, confidenza: 0.5, etichetta: 'Storico locale' },
     programmato: { ttlMs: Infinity, confidenza: 0.6, etichetta: 'Orario programmato' }
   };
@@ -43,12 +47,15 @@ const Modulo = (function (globale) {
     const stato = o.stato || (fonte === 'programmato' ? STATI.PROGRAMMATO
       : (fonte === 'storico' ? STATI.STIMATO : STATI.LIVE));
     const confidenza = numero(o.confidenza);
+    const calcolata = confidenza == null && stato === STATI.LIVE && Intelligenza && Intelligenza.confidenzaLive
+      ? Intelligenza.confidenzaLive({ leadSecondi: o.leadSecondi, etaSecondi: o.etaSecondi })
+      : base.confidenza;
     return {
       valore: numero(o.valore),
       fonte: fonte,
       lettoIl: numero(o.lettoIl),
       stato: stato,
-      confidenza: confidenza != null ? Math.max(0, Math.min(1, confidenza)) : base.confidenza,
+      confidenza: confidenza != null ? Math.max(0, Math.min(1, confidenza)) : calcolata,
       dettaglio: o.dettaglio || null
     };
   }

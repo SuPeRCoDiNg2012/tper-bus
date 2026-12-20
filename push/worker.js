@@ -138,6 +138,8 @@ function intestazioni(env) {
     // `origineConsentita`: `*` evita che il secondo dominio dell'app
     // (GitHub Pages) resti fuori solo perché il primo è Vercel.
     'access-control-allow-origin': '*',
+    // Il browser legge l'ora dal Date delle risposte live solo se è esposto.
+    'access-control-expose-headers': 'Date',
     'access-control-allow-methods': 'GET, POST, PUT, OPTIONS',
     'access-control-allow-headers': 'content-type, authorization',
     'access-control-max-age': '86400',

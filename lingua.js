@@ -627,6 +627,7 @@ const Modulo = (function (globale) {
     'Cancellata': 'Cancelled',
     'Non disponibile': 'Unavailable',
     'Orario previsto': 'Scheduled time',
+    'Live non ancora disponibile': 'Live not available yet',
     'In orario': 'On time',
     'Corsa successiva non disponibile.': 'Next bus unavailable.',
     'Cerca la successiva': 'Find the next one',
@@ -1047,6 +1048,7 @@ const Modulo = (function (globale) {
     // Tempo reale, previsioni e arrivi.
     [/\btempo reale\b/g, 'live'],
     [/\bnon ancora visto\b/g, 'not seen yet'],
+    [/\bLive non ancora disponibile\b/g, 'Live not available yet'],
     [/^(\d{2}:\d{2}) da (.+)$/, function (tutto, ora, luogo) { return ora + ' from ' + luogo; }],
     [/^Orario previsto: (.+)$/, function (tutto, q) { return 'Scheduled: ' + traduci(q); }],
     [/^Orario previsto$/, 'Scheduled time'],

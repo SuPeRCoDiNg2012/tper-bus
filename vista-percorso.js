@@ -413,12 +413,16 @@ const globale = typeof window !== 'undefined' ? window : globalThis;
     if (tappa && tappa.mancanteLive) {
       return '<span class="tratta-stato cancellata">Non disponibile</span>';
     }
+    if (tappa && tappa.attesaLive) {
+      return '<span class="tratta-stato attesa">Live non ancora disponibile</span>';
+    }
     const live = e && e.ritardi ? e.ritardi[indice] : null;
     // Solo un booleano esplicito vale: un valore vero per caso non basta.
     const liveValido = live != null && !!tappa && tappa.datoLive === true;
-    const stima = liveValido ? null : (e && e.ritardiStimati ? e.ritardiStimati[indice] : null);
+    const noData = !liveValido && !!(tappa && tappa.noDataLive);
+    const stima = liveValido || noData ? null : (e && e.ritardiStimati ? e.ritardiStimati[indice] : null);
     if (!liveValido) {
-      if (stima == null || Math.abs(stima) < 120) {
+      if (noData || stima == null || Math.abs(stima) < 120) {
         return '<span class="tratta-stato previsto">Orario previsto</span>';
       }
       const segnoStima = stima > 0 ? '+' : '−';
@@ -454,7 +458,7 @@ const globale = typeof window !== 'undefined' ? window : globalThis;
       const parti = String(dev.scadenza || '').split('-');
       const fino = parti.length === 3 ? ' · fino al ' + parti[2] + '/' + parti[1] : '';
       html += '<div class="tratta-avviso deviazione" role="status">' +
-        '<span class="tratta-avviso-badge">Deviazione</span>' +
+        '<span class="tratta-avviso-badge">' + Icone.svg('route-off', 12) + 'Deviazione</span>' +
         '<span class="tratta-avviso-testo"><b>' + esc(dev.titolo || 'Linea deviata') + '</b>' +
         (dev.sommario && dev.sommario !== dev.titolo ? ' · ' + esc(dev.sommario) : '') +
         esc(fino) + '</span>' +

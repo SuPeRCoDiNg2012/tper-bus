@@ -56,6 +56,7 @@ test('traduce i testi dinamici di fermata, linea e percorso', () => {
   assert.equal(Lingua.traduci('Linea A, tra 1 minuto, orario previsto, direzione Poliambulatorio Rizzoli'),
     'Line A, in 1 minute, scheduled, towards Poliambulatorio Rizzoli');
   assert.equal(Lingua.traduci('Orario previsto: 09:05 da Piazza Maggiore'), 'Scheduled: 09:05 from Piazza Maggiore');
+  assert.equal(Lingua.traduci('Live non ancora disponibile'), 'Live not available yet');
   assert.equal(Lingua.traduci('Nessun altro bus oggi. Prima corsa domani alle 05:10 · linea 20.'),
     'No more buses today. First bus tomorrow at 05:10 · line 20.');
   assert.equal(Lingua.traduci('Servizio attivo oggi · ultima corsa 20:00'), 'Service running today · last bus 20:00');
