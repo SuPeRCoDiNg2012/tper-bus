@@ -3,6 +3,7 @@ import Hellobus from './hellobus.js';
 import Avvisi from './avvisi.js';
 import Accessibilita from './accessibilita.js';
 import Cantieri from './cantieri.js';
+import Rivendite from './rivendite.js';
 import Migliorie from './migliorie.js';
 import Indirizzi from './indirizzi.js';
 import PlusCode from './pluscode.js';
@@ -95,6 +96,8 @@ import Tempo from './tempo.js';
   const AVVISI_TTL = 10 * 60 * 1000;
   const K_CANTIERI_DATI = 'tperzc_cantieri_dati_v1';
   const CANTIERI_TTL = 6 * 60 * 60 * 1000;
+  const K_RIVENDITE_DATI = 'tperzc_rivendite_dati_v1';
+  const RIVENDITE_TTL = 24 * 60 * 60 * 1000;
   // Accessibilità verificata: il dataset è vuoto di proposito finché non ci
   // sono fonti. La preferenza non trasforma mai uno «sconosciuto» in un «no».
   const K_ACCESSIBILITA = 'tperzc_accessibilita_v1';
@@ -188,6 +191,7 @@ import Tempo from './tempo.js';
   // «non disponibili» invece di far credere che non ci siano avvisi.
   const avvisiStato = { stato: 'idle', dati: null, ts: 0, errore: null };
   const cantieriStato = { stato: 'idle', dati: null, ts: 0, errore: null };
+  const rivenditeStato = { stato: 'idle', dati: null, ts: 0, errore: null };
   const accessibilitaStato = { stato: 'idle', dati: null, ts: 0, errore: null, live: null, liveTs: 0, liveErrore: null };
   const voceNavigazione = { ultimo: null };
   let coloriLinee = {};
@@ -1587,6 +1591,47 @@ import Tempo from './tempo.js';
   }
 
   /* ------------------------------------------------------------------ *
+   * Rivendite TPER (open data Comune di Bologna)
+   * ------------------------------------------------------------------ */
+  function rivenditeValide(dati) {
+    return !!(Rivendite && dati && Number(dati.schema) === Rivendite.SCHEMA && Array.isArray(dati.rivendite));
+  }
+
+  function leggiRivenditeSalvate() {
+    const salvato = leggiJSON(K_RIVENDITE_DATI);
+    if (!salvato || !rivenditeValide(salvato.dati)) return null;
+    return salvato;
+  }
+
+  async function caricaRivendite(forza) {
+    if (!Rivendite) return;
+    const salvato = leggiRivenditeSalvate();
+    if (salvato) {
+      rivenditeStato.dati = Rivendite.normalizza(salvato.dati);
+      rivenditeStato.ts = Number(salvato.ts) || 0;
+      rivenditeStato.stato = 'ok';
+      aggiornaDopoRivendite();
+    }
+    if (!forza && salvato && Date.now() - (Number(salvato.ts) || 0) < RIVENDITE_TTL) return;
+    try {
+      const risposta = await fetchConTimeout(baseDatiAggiornamento() + 'rivendite.json?aggiorna=' + Date.now(),
+        TIMEOUT_FETCH, { tentativi: 1, cache: 'no-store' });
+      if (!risposta.ok) throw new Error('HTTP ' + risposta.status);
+      const dati = await risposta.json();
+      if (!rivenditeValide(dati)) throw new Error('formato rivendite inatteso');
+      rivenditeStato.dati = Rivendite.normalizza(dati);
+      rivenditeStato.stato = 'ok';
+      rivenditeStato.errore = null;
+      rivenditeStato.ts = Date.now();
+      scrivi(K_RIVENDITE_DATI, JSON.stringify({ ts: rivenditeStato.ts, dati: rivenditeStato.dati }));
+    } catch (errore) {
+      rivenditeStato.errore = errore && errore.message ? errore.message : String(errore);
+      if (!rivenditeStato.dati) rivenditeStato.stato = 'errore';
+    }
+    aggiornaDopoRivendite();
+  }
+
+  /* ------------------------------------------------------------------ *
    * Accessibilità verificata (fermate e stazioni)
    * ------------------------------------------------------------------ */
   // Questo modulo può solo ripetere ciò che è nel dataset: nessun livello
@@ -2350,6 +2395,7 @@ import Tempo from './tempo.js';
       if (zone && zone.checked) mostraZone(true);
       aggiornaMarker();
       aggiornaCantieriMappa();
+      aggiornaRivenditeMappa();
       aggiornaVisibilitaFermate();
     });
     mappa.setStyle(nuovo, { diff: false });
@@ -2463,6 +2509,7 @@ import Tempo from './tempo.js';
       if (statoSheet !== 'peek') impostaSheet('peek');
     });
     mappa.on('click', chiudiOverlay);
+    mappa.on('click', chiudiRivenditaScelta);
     // Pressione lunga: un punto qualsiasi diventa partenza o destinazione senza
     // passare dalla ricerca. Il tocco breve resta libero per le fermate.
     let attesaPressione = null;
@@ -2502,6 +2549,7 @@ import Tempo from './tempo.js';
       aggiornaMarker();
       aggiornaInterruzioni();
       aggiornaCantieriMappa();
+      aggiornaRivenditeMappa();
       inquadra(false);
       disegnaTracciato();
       aggiornaShell({ mappa: { scalaNascosta: false } });
@@ -2608,6 +2656,7 @@ import Tempo from './tempo.js';
         .setLngLat([f.lon, f.lat])
         .addTo(mappa);
     });
+    aggiornaRivenditeMappa();
   }
 
   function inquadra(animato) {
@@ -2727,6 +2776,7 @@ import Tempo from './tempo.js';
       visibilitaDaAggiornare = true;
     }
     aggiornaPinFermataScelta();
+    aggiornaRivenditeMappa();
   }
 
   // Tutte le fermate del dataset su un solo GeoJSON: punti piccoli da vicino,
@@ -7627,6 +7677,131 @@ import Tempo from './tempo.js';
       className: 'zona-popup cantiere-popup',
       maxWidth: '280px'
     }).setLngLat([cantiere.lon, cantiere.lat]).setDOMContent(nodo).addTo(mappa);
+  }
+
+  /* ------------------------------------------------------------------ *
+   * Rivendite TPER sulla mappa
+   * ------------------------------------------------------------------ */
+  let rivenditeMarker = [];
+  let popupRivendita = null;
+  let rivenditeMappaChiave = '';
+
+  function pulisciRivenditeMappa() {
+    rivenditeMarker.forEach((marker) => { try { marker.remove(); } catch (errore) { /* già rimosse */ } });
+    rivenditeMarker = [];
+  }
+
+  function chiudiRivenditaScelta() {
+    if (!popupRivendita) return;
+    try { popupRivendita.remove(); } catch (errore) { /* già chiuso */ }
+    popupRivendita = null;
+  }
+
+  // Riferimenti per le rivendite più vicine: partenza e destinazione del
+  // viaggio, oppure la fermata aperta negli orari.
+  function riferimentiRivendite() {
+    const punti = [];
+    const aggiungi = (ruolo, luogo) => {
+      if (!luogo || luogo.lat == null || luogo.lon == null) return;
+      punti.push({ ruolo: ruolo, lat: Number(luogo.lat), lon: Number(luogo.lon) });
+    };
+    if (vistaAttiva === 'orari' && !navigazione.attiva) {
+      aggiungi('fermata', fermataLive());
+      return punti;
+    }
+    if (sel.destinazione) aggiungi('partenza', sel.partenza);
+    aggiungi('destinazione', sel.destinazione);
+    return punti;
+  }
+
+  function aggiornaRivenditeMappa() {
+    if (!mappa || typeof maplibregl === 'undefined') return;
+    const dati = rivenditeStato && rivenditeStato.dati;
+    const elenco = dati && Array.isArray(dati.rivendite) ? dati.rivendite : [];
+    const punti = riferimentiRivendite();
+    const chiave = [dati ? dati.aggiornato : '', elenco.length,
+      punti.map((p) => p.ruolo + ':' + p.lat + ',' + p.lon).join('|')].join('#');
+    if (chiave === rivenditeMappaChiave) return;
+    rivenditeMappaChiave = chiave;
+    pulisciRivenditeMappa();
+    chiudiRivenditaScelta();
+    if (!elenco.length || !punti.length || typeof Rivendite === 'undefined') return;
+    Rivendite.vicinePerPunti(punti, elenco, { perPunto: Rivendite.MAX_VICINE }).forEach((voce) => {
+      const rivendita = voce.rivendita;
+      const nodo = window.Interfaccia.ospite('MarkerRivendita', {
+        id: rivendita.id,
+        etichetta: 'Rivendita TPER ' + (rivendita.nome || rivendita.indirizzo || ''),
+        onApri: () => mostraRivenditaToccata(rivendita)
+      });
+      const marker = new maplibregl.Marker({ element: nodo, anchor: 'center' })
+        .setLngLat([rivendita.lon, rivendita.lat]).addTo(mappa);
+      rivenditeMarker.push(marker);
+    });
+  }
+
+  // Testo dello stato di apertura calcolato con l'ora ufficiale dell'app.
+  function statoRivenditaOra(rivendita) {
+    const adesso = Tempo.adesso();
+    const esito = Rivendite.statoOra(rivendita, Tempo.giornoSettimana(adesso), Tempo.minutiGiorno(adesso));
+    let testo = 'Orari non indicati';
+    if (esito.stato === 'aperto') testo = 'Aperto fino alle ' + esito.fino;
+    else if (esito.stato === 'chiuso') {
+      testo = esito.apre ? 'Chiuso · apre alle ' + esito.apre
+        : (esito.oggiChiuso ? 'Chiuso oggi' : 'Chiuso');
+    }
+    return { stato: esito.stato, statoTesto: testo };
+  }
+
+  function rivenditeVicineDati(fermata) {
+    const dati = rivenditeStato && rivenditeStato.dati;
+    const elenco = dati && Array.isArray(dati.rivendite) ? dati.rivendite : [];
+    if (!fermata || !elenco.length || !Rivendite) return [];
+    return Rivendite.vicine(fermata, elenco, { max: Rivendite.MAX_VICINE }).map((voce) => {
+      const r = voce.rivendita;
+      const stato = statoRivenditaOra(r);
+      const metri = Math.round(voce.distanza);
+      return {
+        id: r.id,
+        nome: r.nome || 'Rivendita TPER',
+        indirizzo: r.indirizzo || '',
+        distanza: metri < 1000 ? metri + ' m' : (metri / 1000).toFixed(1).replace('.', ',') + ' km',
+        orari: Rivendite.testoOrari(r),
+        sosta: !!r.sosta,
+        stato: stato.stato,
+        statoTesto: stato.statoTesto
+      };
+    });
+  }
+
+  function aggiornaDopoRivendite() {
+    aggiornaRivenditeMappa();
+    if (vistaAttiva === 'orari') renderLive();
+  }
+
+  function mostraRivenditaToccata(rivendita) {
+    if (!mappa || !rivendita || typeof maplibregl === 'undefined') return;
+    chiudiRivenditaScelta();
+    const dati = rivenditeStato && rivenditeStato.dati;
+    const stato = statoRivenditaOra(rivendita);
+    const nodo = window.Interfaccia.ospite('RivenditaScheda', {
+      nome: rivendita.nome || 'Rivendita TPER',
+      stato: stato.stato,
+      statoTesto: stato.statoTesto,
+      indirizzo: rivendita.indirizzo || '',
+      cap: rivendita.cap || '',
+      comune: rivendita.comune || '',
+      orari: Rivendite.orariDi(rivendita),
+      chiusura: rivendita.chiusura || '',
+      sosta: !!rivendita.sosta,
+      fonteUrl: (dati && dati.fonteUrl) || Rivendite.FONTE_URL
+    });
+    popupRivendita = new maplibregl.Popup({
+      closeButton: false,
+      closeOnClick: false,
+      offset: 14,
+      className: 'zona-popup rivendita-popup',
+      maxWidth: '280px'
+    }).setLngLat([rivendita.lon, rivendita.lat]).setDOMContent(nodo).addTo(mappa);
   }
 
   /* ------------------------------------------------------------------ *
@@ -14344,6 +14519,7 @@ import Tempo from './tempo.js';
     if (typeof aggiornaDatiGiornalieri === 'function') attese.push(aggiornaDatiGiornalieri(true, false));
     if (typeof caricaAvvisi === 'function') attese.push(caricaAvvisi(true));
     if (typeof caricaCantieri === 'function') attese.push(caricaCantieri(true));
+    if (typeof caricaRivendite === 'function') attese.push(caricaRivendite(true));
     if ((tipo === 'live' || vistaAttiva === 'orari') && typeof caricaLive === 'function' &&
         typeof fermataLive === 'function' && fermataLive()) {
       attese.push(caricaLive(true));
@@ -14827,7 +15003,8 @@ import Tempo from './tempo.js';
         avvisoAttivo,
         arrivi: arriviDati(),
         accessibilita: accessibilitaFermataDati(fermata),
-        linee: lineeFermataDati(fermata)
+        linee: lineeFermataDati(fermata),
+        rivendite: rivenditeVicineDati(fermata)
       };
     }
     window.Interfaccia.monta(box, 'VistaOrari', { testa, dati });
@@ -18319,6 +18496,7 @@ import Tempo from './tempo.js';
     caricaAccessibilita();
     caricaAccessibilitaLive();
     caricaCantieri();
+    caricaRivendite();
     aggiornaControlliVoce();
     // La home non riapre il viaggio precedente: solo fermate e, se il browser
     // lo consente, la posizione attuale come partenza.

@@ -7,6 +7,7 @@ const path = require('node:path');
 const Avvisi = require('../avvisi');
 const Accessibilita = require('../accessibilita');
 const Cantieri = require('../cantieri');
+const Rivendite = require('../rivendite');
 
 const cartella = path.join(__dirname, '..', 'data');
 const leggi = (nome) => JSON.parse(fs.readFileSync(path.join(cartella, nome), 'utf8'));
@@ -82,6 +83,32 @@ test('cantieri.json rispetta il contratto e ha coordinate e misure valide', () =
   assert.ok(dati.cantieri.some((voce) => voce.misura), 'serve almeno un cantiere con restrizione');
 });
 
+test('rivendite.json rispetta il contratto e ha coordinate e orari validi', () => {
+  const dati = leggi('rivendite.json');
+  assert.equal(dati.schema, Rivendite.SCHEMA);
+  assert.match(dati.aggiornato, /^\d{4}-\d{2}-\d{2}$/);
+  assert.ok(dati.fonte);
+  assert.equal(dati.fonteUrl, Rivendite.FONTE_URL);
+  assert.equal(dati.licenza, 'CC BY 4.0');
+  assert.ok(dati.rivendite.length > 0);
+  const normalizzate = Rivendite.normalizza(dati);
+  assert.equal(normalizzate.rivendite.length, dati.rivendite.length);
+  const orario = /^\d{2}:\d{2} - \d{2}:\d{2}$/;
+  dati.rivendite.forEach((voce) => {
+    assert.ok(voce.id);
+    assert.ok(voce.nome);
+    assert.ok(voce.indirizzo);
+    assert.equal(typeof voce.comune, 'string');
+    assert.ok(voce.lat >= 44 && voce.lat <= 46);
+    assert.ok(voce.lon >= 10.8 && voce.lon <= 12.1);
+    assert.ok(voce.mattino === '' || orario.test(voce.mattino), 'orario mattino non valido: ' + voce.mattino);
+    assert.ok(voce.pomeriggio === '' || orario.test(voce.pomeriggio), 'orario pomeriggio non valido: ' + voce.pomeriggio);
+    assert.equal(typeof voce.sosta, 'boolean');
+  });
+  assert.ok(dati.rivendite.some((voce) => voce.mattino || voce.pomeriggio), 'serve almeno una rivendita con orari');
+  assert.ok(dati.rivendite.some((voce) => voce.sosta), 'serve almeno una rivendita con titoli di sosta');
+});
+
 test('il manifesto include i contratti senza cambiare la versione del dataset core', () => {
   const versione = leggi('versione.json');
   assert.ok(versione.file['avvisi.json']);
@@ -96,4 +123,9 @@ test('il manifesto include i contratti senza cambiare la versione del dataset co
   assert.match(versione.cantieri.versione, /^[0-9a-f]{16}$/);
   assert.equal(versione.cantieri.aggiornato, leggi('cantieri.json').aggiornato);
   assert.equal(versione.cantieri.conteggi, leggi('cantieri.json').cantieri.length);
+  assert.ok(versione.file['rivendite.json']);
+  assert.equal(versione.conteggi.rivendite, leggi('rivendite.json').rivendite.length);
+  assert.match(versione.rivendite.versione, /^[0-9a-f]{16}$/);
+  assert.equal(versione.rivendite.aggiornato, leggi('rivendite.json').aggiornato);
+  assert.equal(versione.rivendite.conteggi, leggi('rivendite.json').rivendite.length);
 });

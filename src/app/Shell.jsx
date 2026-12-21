@@ -951,6 +951,11 @@ function Impostazioni({ aperta, shell }) {
             <i className="cantiere" />
             {"Cantiere stradale"}
           </span>
+          {"\n      "}
+          <span>
+            <i className="rivendita" />
+            {"Rivendita TPER"}
+          </span>
           {"\n    "}
         </div>
         {"\n    "}

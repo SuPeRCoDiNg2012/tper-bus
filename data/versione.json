@@ -51,6 +51,10 @@
       "sha256": "8894fac5c01524e6e27ff224fdc1dc34b98a1c59413cc814c6f0002636acb885",
       "byte": 18709
     },
+    "rivendite.json": {
+      "sha256": "fee7044df95685e458e662f82190c1f73694565e2839bca0e2486ca80e0b27bf",
+      "byte": 191480
+    },
     "accessibilita.json": {
       "sha256": "6ac7c1e5908b9e9138b8803db9f860a3094dc9159b39787afa780b42e26a0472",
       "byte": 457
@@ -70,6 +74,7 @@
     "avvisi": 0,
     "accessibilita": 0,
     "cantieri": 31,
+    "rivendite": 831,
     "vie": 1881,
     "indirizzi": 77619
   },
@@ -87,6 +92,11 @@
     "versione": "8894fac5c01524e6",
     "aggiornato": "2026-12-20",
     "conteggi": 31
+  },
+  "rivendite": {
+    "versione": "fee7044df95685e4",
+    "aggiornato": "2026-12-21",
+    "conteggi": 831
   },
   "indirizzi": {
     "versione": "fb466f5b431d4395",

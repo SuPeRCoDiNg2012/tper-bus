@@ -111,6 +111,7 @@ const FILE_DATI = [
   'treni-corse.json',
   'avvisi.json',
   'cantieri.json',
+  'rivendite.json',
   'notizie.json',
   'indirizzi.json',
   'versione.json'
@@ -837,6 +838,16 @@ function faseCantieri() {
   }
 }
 
+function faseRivendite() {
+  passo('Rivendite TPER');
+  // Stessa regola dei cantieri: se il Comune non risponde resta il file valido.
+  try {
+    esegui(process.execPath, [path.join('scripts', 'aggiorna-rivendite.js')]);
+  } catch (errore) {
+    console.warn('  rivendite non aggiornate: ' + errore.message + ' · resta il file precedente');
+  }
+}
+
 function faseTest() {
   passo('Test dei dati');
   // Stesso comando di `npm test`, senza dipendere da npm (che su Windows è un .cmd).
@@ -943,6 +954,8 @@ async function main() {
     faseAvvisi();
     faseCorrente = 'cantieri';
     faseCantieri();
+    faseCorrente = 'rivendite';
+    faseRivendite();
     faseCorrente = 'compressione';
     faseGzip();
     faseCorrente = 'controlli';
@@ -957,7 +970,7 @@ async function main() {
   const uguali = FILE_DATI
     .filter((nome) => !nome.endsWith('.gz') && nome !== 'versione.json')
     .every((nome) => {
-      if (!vecchi[nome]) return nome !== 'avvisi.json' && nome !== 'cantieri.json';
+      if (!vecchi[nome]) return nome !== 'avvisi.json' && nome !== 'cantieri.json' && nome !== 'rivendite.json';
       const nuovo = leggiJSON(percorsoData(nome));
       // L'aggiornamento quotidiano cambia solo `aggiornato`: non deve produrre
       // un commit al giorno né far riscaricare il dataset. Contano gli avvisi.

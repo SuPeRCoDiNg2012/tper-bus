@@ -196,6 +196,31 @@ function AccessibilitaFermata({ accessibilita }) {
   );
 }
 
+function RivenditeVicine({ rivendite }) {
+  if (!Array.isArray(rivendite) || !rivendite.length) return null;
+  return (
+    <div className="access-fermata rivendite-vicine">
+      <div className="access-fermata-testa">
+        <Icona nome="credit-card" dim={15} />
+        <b>Rivendite TPER vicine</b>
+      </div>
+      <ul className="rivendite-lista">
+        {rivendite.map((r) => (
+          <li key={r.id} className="rivendita-voce" data-rivendita-voce={r.id} data-stato={r.stato}>
+            <div className="rivendita-voce-testa">
+              <b>{r.nome}</b>
+              <span className={'rivendita-stato ' + r.stato}>{r.statoTesto}</span>
+            </div>
+            <small>{[r.indirizzo, r.distanza].filter(Boolean).join(' · ')}</small>
+            {r.orari ? <span className="rivendita-orari">{r.orari}</span> : null}
+            {r.sosta ? <small>Vende anche titoli di sosta</small> : null}
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
 function RigaSpeciale({ riga }) {
   return (
     <Pulsante
@@ -307,6 +332,11 @@ export function VistaOrari({ testa, dati }) {
           <div className="pannello-fermata" id="pannello-fermata-linee">
             <LineeFermata linee={dati.linee} fermataId={testa.id} />
           </div>
+          {dati.rivendite && dati.rivendite.length ? (
+            <div className="pannello-fermata" id="pannello-fermata-rivendite">
+              <RivenditeVicine rivendite={dati.rivendite} />
+            </div>
+          ) : null}
         </>
       )}
     </>

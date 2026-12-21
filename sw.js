@@ -3,8 +3,8 @@
 // Le richieste verso altri domini (mappa, relay degli orari live) non vengono intercettate:
 // gli orari in tempo reale non devono mai arrivare dalla cache.
 
-const CACHE_STATICA = 'muovi-bologna-static-v541';
-const CACHE_DATI = 'muovi-bologna-data-v541';
+const CACHE_STATICA = 'muovi-bologna-static-v542';
+const CACHE_DATI = 'muovi-bologna-data-v542';
 // Mappa: cache non versionata, così la zona salvata sopravvive agli aggiornamenti
 // dell'app. Non entra in pulisciCacheVecchie (che guarda solo i nomi -vN).
 const CACHE_MAPPA = 'muovi-bologna-mappa';
@@ -59,6 +59,7 @@ const ASSET_DATI = [
   './data/tracciati.json.gz',
   './data/avvisi.json',
   './data/cantieri.json',
+  './data/rivendite.json',
   './data/notizie.json',
   './data/servizi-speciali.json',
   './data/accessibilita.json',

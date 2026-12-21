@@ -18,6 +18,7 @@
     "busone-linee": "node scripts/aggiorna-busone-linee.js",
     "avvisi": "node scripts/aggiorna-avvisi.js",
     "cantieri": "node scripts/aggiorna-cantieri.js",
+    "rivendite": "node scripts/aggiorna-rivendite.js",
     "notizie": "node scripts/aggiorna-notizie.js",
     "dati": "node scripts/aggiorna-dati.js",
     "prova-fonti": "node scripts/prova-fonti.js",

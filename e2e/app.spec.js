@@ -2560,6 +2560,144 @@ test('i cantieri compaiono in mappa, aprono la scheda e sono in legenda', async 
   await expect(page.locator('#legenda-pin')).toContainText('Cantiere stradale');
 });
 
+test('le rivendite più vicine alla fermata compaiono in mappa con gli orari', async ({ page }) => {
+  await senzaRete(page);
+  await page.route((url) => url.href.includes('tiles.openfreemap.org'), (route) => {
+    const url = route.request().url();
+    const headers = { 'access-control-allow-origin': '*' };
+    if (url.includes('/styles/liberty')) {
+      return route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        headers: headers,
+        body: JSON.stringify({
+          version: 8,
+          sources: { openmaptiles: { type: 'vector', url: 'https://tiles.openfreemap.org/planet' } },
+          sprite: 'https://tiles.openfreemap.org/sprites/test/sprite',
+          glyphs: 'https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf',
+          layers: [{ id: 'sfondo', type: 'background', paint: { 'background-color': '#ffffff' } }]
+        })
+      });
+    }
+    if (url.endsWith('/planet')) {
+      return route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        headers: headers,
+        body: JSON.stringify({ tiles: ['https://tiles.openfreemap.org/tiles/{z}/{x}/{y}.pbf'] })
+      });
+    }
+    return route.fulfill({ status: 200, headers: headers, body: '' });
+  });
+  await page.route('**/data/rivendite.json*', (route) => route.fulfill({
+    status: 200,
+    contentType: 'application/json',
+    body: JSON.stringify({
+      schema: 1,
+      fonte: 'TPER — Rivendite',
+      fonteUrl: 'https://example.test/rivendite',
+      licenza: 'CC BY 4.0',
+      aggiornato: '2026-12-21',
+      rivendite: [
+        { id: 'near-1', nome: 'TABACCHERIA DI PROVA', indirizzo: 'VIA DI PROVA 1', cap: '40121', comune: 'BOLOGNA', lat: 44.5052, lon: 11.3355, chiusura: 'DOM', mattino: '06:30 - 19:30', pomeriggio: '', sosta: true },
+        { id: 'near-2', nome: 'EDICOLA VICINA', indirizzo: 'VIA VICINA 2', cap: '40121', comune: 'BOLOGNA', lat: 44.5085, lon: 11.3435, chiusura: '', mattino: '00:00 - 24:00', pomeriggio: '', sosta: false },
+        { id: 'near-3', nome: 'BAR VICINO', indirizzo: 'VIA VICINA 3', cap: '40121', comune: 'BOLOGNA', lat: 44.5035, lon: 11.3470, chiusura: 'LUN,MAR,MER,GIO,VEN,SAB,DOM', mattino: '05:00 - 20:00', pomeriggio: '', sosta: false },
+        { id: 'far-1', nome: 'RIVENDITA LONTANA', indirizzo: 'VIA LONTANA 9', cap: '40121', comune: 'BOLOGNA', lat: 44.4949, lon: 11.3426, chiusura: '', mattino: '', pomeriggio: '', sosta: false }
+      ]
+    })
+  }));
+  await page.goto('/?fermata=2');
+  await expect(page.locator('#vista-orari')).toBeVisible({ timeout: 20000 });
+  // Nella scheda della fermata c'è l'elenco delle rivendite vicine, con lo stato di apertura.
+  const vicine = page.locator('#pannello-fermata-rivendite');
+  await expect(vicine).toBeVisible({ timeout: 20000 });
+  await expect(vicine.locator('.rivendita-voce')).toHaveCount(3);
+  await expect(vicine).not.toContainText('RIVENDITA LONTANA');
+  const vicina1 = vicine.locator('[data-rivendita-voce="near-1"]');
+  await expect(vicina1).toContainText('TABACCHERIA DI PROVA');
+  await expect(vicina1).toContainText('06:30 - 19:30');
+  await expect(vicina1).toContainText('Vende anche titoli di sosta');
+  await expect(vicina1).toContainText(/VIA DI PROVA 1 · \d+ m/);
+  const vicina2 = vicine.locator('[data-rivendita-voce="near-2"]');
+  await expect(vicina2).toContainText('Aperto fino alle 24:00');
+  await expect(vicina2).toHaveAttribute('data-stato', 'aperto');
+  const vicina3 = vicine.locator('[data-rivendita-voce="near-3"]');
+  await expect(vicina3).toContainText('Chiuso oggi');
+  await expect(vicina3).toHaveAttribute('data-stato', 'chiuso');
+  const marker = page.locator('.marker-rivendita[data-rivendita="near-1"]');
+  await expect(marker).toBeVisible({ timeout: 20000 });
+  await expect(page.locator('.marker-rivendita')).toHaveCount(3);
+  await expect(page.locator('.marker-rivendita[data-rivendita="far-1"]')).toHaveCount(0);
+  await marker.dispatchEvent('click');
+  const scheda = page.locator('.rivendita-popup');
+  await expect(scheda).toBeVisible();
+  await expect(scheda).toContainText('TABACCHERIA DI PROVA');
+  await expect(scheda.locator('.rivendita-scheda-stato')).toContainText(/Aperto fino alle|Chiuso|Orari non indicati/);
+  await expect(scheda).toContainText('VIA DI PROVA 1 · 40121 BOLOGNA');
+  await expect(scheda).toContainText('Orari: 06:30 - 19:30');
+  await expect(scheda).toContainText('Chiuso: DOM');
+  await expect(scheda).toContainText('Vende anche titoli di sosta');
+  await expect(scheda).toContainText('Fonte: Comune di Bologna');
+
+  await page.locator('#btn-menu').click();
+  await page.locator('#menu-impostazioni').click();
+  await page.locator('#btn-legenda').click();
+  await expect(page.locator('#legenda-pin')).toContainText('Rivendita TPER');
+});
+
+test('le rivendite più vicine compaiono anche per partenza e destinazione del viaggio', async ({ page }) => {
+  await percorsoFisso(page, [
+    { tipo: 3, linea: '25', da: '10002', a: '4305', partenza: 32700, arrivo: 33020, fermate: 3, attesa: 0, camminoPrima: null, forma: 0 }
+  ]);
+  await senzaRete(page);
+  await page.route((url) => url.href.includes('tiles.openfreemap.org'), (route) => {
+    const url = route.request().url();
+    const headers = { 'access-control-allow-origin': '*' };
+    if (url.includes('/styles/liberty')) {
+      return route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        headers: headers,
+        body: JSON.stringify({
+          version: 8,
+          sources: { openmaptiles: { type: 'vector', url: 'https://tiles.openfreemap.org/planet' } },
+          sprite: 'https://tiles.openfreemap.org/sprites/test/sprite',
+          glyphs: 'https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf',
+          layers: [{ id: 'sfondo', type: 'background', paint: { 'background-color': '#ffffff' } }]
+        })
+      });
+    }
+    if (url.endsWith('/planet')) {
+      return route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        headers: headers,
+        body: JSON.stringify({ tiles: ['https://tiles.openfreemap.org/tiles/{z}/{x}/{y}.pbf'] })
+      });
+    }
+    return route.fulfill({ status: 200, headers: headers, body: '' });
+  });
+  await page.route('**/data/rivendite.json*', (route) => route.fulfill({
+    status: 200,
+    contentType: 'application/json',
+    body: JSON.stringify({
+      schema: 1, fonte: 'TPER — Rivendite', fonteUrl: 'https://example.test/rivendite',
+      licenza: 'CC BY 4.0', aggiornato: '2026-12-21',
+      rivendite: [
+        { id: 'da-1', nome: 'VICINO PARTENZA 1', indirizzo: 'VIA A 1', cap: '40068', comune: 'SAN LAZZARO', lat: 44.4601, lon: 11.4365, chiusura: '', mattino: '07:00 - 13:00', pomeriggio: '', sosta: false },
+        { id: 'da-2', nome: 'VICINO PARTENZA 2', indirizzo: 'VIA A 2', cap: '40068', comune: 'SAN LAZZARO', lat: 44.4603, lon: 11.4369, chiusura: '', mattino: '', pomeriggio: '', sosta: false },
+        { id: 'a-1', nome: 'VICINO ARRIVO 1', indirizzo: 'VIA B 1', cap: '40127', comune: 'BOLOGNA', lat: 44.5147, lon: 11.3531, chiusura: '', mattino: '08:00 - 19:30', pomeriggio: '', sosta: false },
+        { id: 'a-2', nome: 'VICINO ARRIVO 2', indirizzo: 'VIA B 2', cap: '40127', comune: 'BOLOGNA', lat: 44.5150, lon: 11.3534, chiusura: '', mattino: '', pomeriggio: '15:00 - 19:00', sosta: false }
+      ]
+    })
+  }));
+  await page.goto('/?da=10002&a=4305&g=2026-11-28&o=09:00');
+  await expect(page.locator('.riepilogo')).toBeVisible({ timeout: 20000 });
+  await expect(page.locator('.marker-rivendita')).toHaveCount(4, { timeout: 20000 });
+  await expect(page.locator('.marker-rivendita[data-rivendita="da-1"]')).toBeVisible();
+  await expect(page.locator('.marker-rivendita[data-rivendita="a-1"]')).toBeVisible();
+});
+
 test('niente età dei dati né Riprova: in home resta solo la pillola offline', async ({ page }) => {
   await senzaRete(page);
   await datiVecchi(page);

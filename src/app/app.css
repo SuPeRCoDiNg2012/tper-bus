@@ -412,6 +412,7 @@
   .legenda-pin i.scelta{background:#C1121F;border:2px solid #fff;box-shadow:0 0 0 1px #C1121F;}
   .legenda-pin i.utente{background:var(--blu);border:2px solid #fff;}
   .legenda-pin i.cantiere{background:var(--avviso-attenzione-ico,#B45309);border:2px solid #fff;}
+  .legenda-pin i.rivendita{background:var(--ok-testo,#1B5E20);border:2px solid #fff;}
 
   /* ---------- Vista linea ---------- */
   .linea-testa{display:flex;align-items:flex-start;justify-content:space-between;gap:13px;padding:2px 2px 0;}
@@ -1193,6 +1194,22 @@
   .cantiere-scheda-misura{font-weight:650;color:var(--avviso-attenzione-testo,#78350F);}
   .cantiere-scheda small{font-size:11px;line-height:1.35;color:var(--testo-2);}
   .cantiere-scheda a{font-size:11px;font-weight:600;color:var(--rosso-testo);text-decoration:underline;margin-top:2px;}
+  .maplibregl-popup.rivendita-popup .maplibregl-popup-content{padding:12px 14px;max-width:280px;}
+  .rivendita-scheda{display:flex;flex-direction:column;gap:4px;font:500 13px/1.4 system-ui,sans-serif;color:var(--testo);}
+  .rivendita-scheda b{font-size:13px;font-weight:700;}
+  .rivendita-scheda-luogo,.rivendita-scheda-meta{font-size:11px;color:var(--testo-2);}
+  .rivendita-scheda p{margin:0;font-size:12px;line-height:1.4;}
+  .rivendita-scheda-orari{font-weight:650;color:var(--ok-testo,#1B5E20);}
+  .rivendita-scheda small{font-size:11px;line-height:1.35;color:var(--testo-2);}
+  .rivendita-scheda a{font-size:11px;font-weight:600;color:var(--rosso-testo);text-decoration:underline;margin-top:2px;}
+  .rivendita-scheda-stato,.rivendita-stato{flex:0 0 auto;font-size:11px;font-weight:700;color:var(--testo-2);}
+  .rivendita-scheda-stato.aperto,.rivendita-stato.aperto{color:var(--ok-testo,#1B5E20);}
+  .rivendita-scheda-stato.aperto{font-size:12px;}
+  .rivendite-lista{list-style:none;margin:6px 0 0;padding:0;display:flex;flex-direction:column;gap:8px;}
+  .rivendita-voce{display:flex;flex-direction:column;gap:2px;font-size:12px;line-height:1.35;color:var(--testo-2);}
+  .rivendita-voce-testa{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:2px 8px;}
+  .rivendita-voce-testa b{min-width:0;font-size:13px;font-weight:650;color:var(--testo);overflow-wrap:anywhere;}
+  .rivendita-orari{font-weight:600;color:var(--testo);}
   .zona-scheda{display:flex;flex-direction:column;gap:2px;font:500 13px/1.3 system-ui,sans-serif;color:#1A1A1A;}
   .zona-scheda b{font-size:13px;font-weight:700;}
   .zona-scheda span{font-size:13px;color:#6B6B6B;}
@@ -1701,6 +1718,7 @@
   .marker-interruzione{width:28px;height:28px;border-radius:var(--r-cerchio);border:2px solid #fff;background:var(--rosso);color:#fff;display:flex;align-items:center;justify-content:center;padding:0;box-shadow:var(--ombra-1);cursor:pointer;}
   .marker-cantiere{width:28px;height:28px;border-radius:var(--r-cerchio);border:2px solid #fff;background:var(--avviso-attenzione-ico,#B45309);color:#fff;display:flex;align-items:center;justify-content:center;padding:0;box-shadow:var(--ombra-1);cursor:pointer;}
   .marker-cantiere:not(.restrizione){background:var(--testo-2,#6B6B6B);}
+  .marker-rivendita{width:28px;height:28px;border-radius:var(--r-cerchio);border:2px solid #fff;background:var(--ok-testo,#1B5E20);color:#fff;display:flex;align-items:center;justify-content:center;padding:0;box-shadow:var(--ombra-1);cursor:pointer;}
   .bus-nav-marker{display:flex;align-items:center;gap:3px;background:var(--rosso);color:#fff;border:2px solid #fff;border-radius:var(--r-pill);padding:2px 7px 2px 3px;font-size:11px;font-weight:800;box-shadow:var(--ombra-1);}
   .bus-nav-punto{width:14px;height:14px;border-radius:var(--r-cerchio);background:#fff;display:inline-block;}
   .mappa-badge{position:absolute;top:-5px;right:-5px;min-width:16px;height:16px;border-radius:var(--r-pill);background:var(--rosso);color:#fff;font-size:11px;font-weight:800;line-height:16px;text-align:center;padding:0 3px;border:2px solid var(--sup);}

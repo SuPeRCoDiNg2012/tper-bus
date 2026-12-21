@@ -118,6 +118,44 @@ export function CantiereScheda({ indirizzo, quartiere, stato, misura, descrizion
   );
 }
 
+export function MarkerRivendita({ id, etichetta, onApri }) {
+  return (
+    <button
+      type="button"
+      className="marker-rivendita"
+      data-rivendita={id || undefined}
+      aria-label={etichetta}
+      onClick={(evento) => {
+        evento.preventDefault();
+        evento.stopPropagation();
+        if (onApri) onApri();
+      }}
+    >
+      <Icona nome="credit-card" dim={15} />
+    </button>
+  );
+}
+
+export function RivenditaScheda({ nome, indirizzo, cap, comune, orari, chiusura, sosta, fonteUrl, stato, statoTesto }) {
+  const link = /^https?:\/\//i.test(String(fonteUrl || '')) ? fonteUrl : '';
+  const luogo = [indirizzo, [cap, comune].filter(Boolean).join(' ')].filter(Boolean).join(' · ');
+  return (
+    <div className="rivendita-scheda">
+      <b>{nome || 'Rivendita TPER'}</b>
+      {statoTesto ? <span className={'rivendita-scheda-stato ' + (stato || '')}>{statoTesto}</span> : null}
+      {luogo ? <span className="rivendita-scheda-luogo">{luogo}</span> : null}
+      <p className="rivendita-scheda-orari">
+        {Array.isArray(orari) && orari.length ? 'Orari: ' + orari.join(' · ') : 'Orari non indicati'}
+      </p>
+      {chiusura ? <span className="rivendita-scheda-meta">{'Chiuso: ' + chiusura}</span> : null}
+      {sosta ? <small>{'Vende anche titoli di sosta'}</small> : null}
+      {link ? (
+        <a href={link} target="_blank" rel="noopener noreferrer">Fonte: Comune di Bologna</a>
+      ) : null}
+    </div>
+  );
+}
+
 export function MarkerBusTutti({ linea, zoomBasso, colore, testoColore, onApri }) {
   return (
     <button
