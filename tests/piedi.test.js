@@ -84,3 +84,36 @@ test('lunghezza e validità: scarta geometrie assurde o incomplete', () => {
   assert.equal(Piedi.valida(null, 2500), false);
   assert.equal(Piedi.lunghezza([[11.3, 44.5]]), 0);
 });
+
+test('la risposta Valhalla porta anche le manovre, senza l’arrivo', () => {
+  const attese = [[11.3, 44.5], [11.305, 44.502], [11.31, 44.51]];
+  const shape = codifica(attese, 6);
+  const dati = { trip: { legs: [{
+    shape: shape,
+    maneuvers: [
+      { type: 1, instruction: 'Svolta a destra in Via Prova', street_names: ['Via Prova'], begin_shape_index: 0, end_shape_index: 1 },
+      { type: 4, instruction: 'Arrivo', begin_shape_index: 1, end_shape_index: 2 },
+      { type: 2, instruction: '  Svolta a sinistra  in Via Due ', begin_shape_index: 1, end_shape_index: 2 }
+    ]
+  }] } };
+  const percorso = Piedi.percorsoRisposta(dati);
+  assert.equal(percorso.geometria.length, 3);
+  assert.deepEqual(percorso.geometria, Piedi.geometriaRisposta(dati));
+  assert.equal(percorso.manovre.length, 2);
+  assert.equal(percorso.manovre[0].istruzione, 'Svolta a destra in Via Prova');
+  assert.equal(percorso.manovre[0].via, 'Via Prova');
+  assert.equal(percorso.manovre[1].istruzione, 'Svolta a sinistra in Via Due');
+  assert.ok(percorso.manovre[0].metri > 400 && percorso.manovre[0].metri < 700);
+  assert.ok(percorso.manovre[1].metri > 700 && percorso.manovre[1].metri < 1000);
+  percorso.manovre.forEach((manovra) => {
+    assert.equal(manovra.punto.length, 2);
+  });
+  assert.equal(percorso.manovre[0].punto[0], percorso.geometria[1][0]);
+  assert.equal(percorso.manovre[0].punto[1], percorso.geometria[1][1]);
+});
+
+test('il corpo Valhalla sceglie la lingua delle istruzioni', () => {
+  assert.equal(JSON.parse(Piedi.corpo([11.3, 44.5], [11.31, 44.51])).language, 'it-IT');
+  assert.equal(JSON.parse(Piedi.corpo([11.3, 44.5], [11.31, 44.51], 'en')).language, 'en-US');
+  assert.equal(JSON.parse(Piedi.corpoBici([11.3, 44.5], [11.31, 44.51], 'en')).language, 'en-US');
+});

@@ -491,6 +491,8 @@
   /* ---------- Riepilogo percorso (HALF) ---------- */
   .riepilogo{display:flex;flex-direction:column;gap:2px;padding-top:0;}
   .riep-titolo{font-size:26px;font-weight:700;letter-spacing:-.8px;line-height:1.12;font-variant-numeric:tabular-nums;display:flex;flex-wrap:wrap;align-items:baseline;column-gap:8px;row-gap:2px;}
+  .riep-compra{display:inline-flex;align-items:center;justify-content:center;align-self:flex-start;min-height:40px;margin-top:8px;padding:0 16px;border-radius:var(--r-pill);background:var(--rosso);color:#fff;font-size:13px;font-weight:600;text-decoration:none;}
+  .riep-compra:active{opacity:.75;}
   /* Orari e linee sono il primo dato da confrontare, come nella scheda di
      un pianificatore: restano attaccati alla durata, non in fondo. */
   .riep-orari{font-size:16px;font-weight:600;letter-spacing:-.2px;line-height:1.25;font-variant-numeric:tabular-nums;}
@@ -1711,8 +1713,8 @@
   .invito-avvisi-azioni .btn{min-height:40px;padding:0 12px;font-size:13px;}
   .invito-avvisi-azioni .icona{margin-left:auto;}
   .nav.con-bus{flex-wrap:wrap;height:auto;min-height:calc(56px + env(safe-area-inset-top,0px));}
-  .nav-bus{flex:0 0 100%;order:20;margin-top:2px;padding-top:8px;border-top:1px solid rgba(255,255,255,.2);font-size:13px;font-weight:700;letter-spacing:.01em;color:#fff;}
-  .nav-bus[hidden]{display:none;}
+  .nav-bus,.nav-cantiere,.nav-accessibilita{flex:0 0 100%;order:20;margin-top:2px;padding-top:8px;border-top:1px solid rgba(255,255,255,.2);font-size:13px;font-weight:700;letter-spacing:.01em;color:#fff;}
+  .nav-bus[hidden],.nav-cantiere[hidden],.nav-accessibilita[hidden]{display:none;}
   .nav-offline{margin-top:8px;padding:8px 10px;border:1px solid #fff;border-radius:var(--r-m);background:rgba(0,0,0,.35);font-size:11px;line-height:1.4;color:#fff;}
   .nav-offline[hidden]{display:none;}
   .marker-interruzione{width:28px;height:28px;border-radius:var(--r-cerchio);border:2px solid #fff;background:var(--rosso);color:#fff;display:flex;align-items:center;justify-content:center;padding:0;box-shadow:var(--ombra-1);cursor:pointer;}
@@ -1997,7 +1999,7 @@
   .nav-chiudi:active{background:var(--accent);}
   .nav-progresso i{background:var(--muted);}
   .nav-progresso i.fatto{background:var(--primary);}
-  .nav-bus{border-top:1px solid var(--border);color:var(--foreground);}
+  .nav-bus,.nav-cantiere,.nav-accessibilita{border-top:1px solid var(--border);color:var(--foreground);}
   .nav-offline{border:1px solid var(--border);background:var(--muted);color:var(--muted-foreground);}
   .admin{background:rgba(9,9,11,.5);}
   .admin-foglio{border:1px solid var(--border);background:var(--card);box-shadow:var(--ombra-2);}

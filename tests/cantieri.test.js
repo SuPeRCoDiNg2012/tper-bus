@@ -83,6 +83,49 @@ test('cantieri: la distanza considera il punto più vicino della linea, non solo
   assert.equal(Cantieri.distanzaDaLinea([11.36, 44.49], []), Infinity);
 });
 
+test('cantieri: più geometrie (cammino e corsa) senza doppioni e con la distanza minore', () => {
+  const cammino = [[11.34, 44.49], [11.36, 44.49]];
+  const corsa = [[11.35, 44.49], [11.37, 44.49]];
+  // Su entrambe le geometrie: una sola voce con la distanza minore (~22 m).
+  const condiviso = cantiere({ id: '50', lon: 11.355, lat: 44.4902 });
+  // Solo sulla corsa, sulla linea (0 m).
+  const soloCorsa = cantiere({ id: '51', lon: 11.368, lat: 44.49 });
+  const senza = cantiere({ id: '52', lon: 11.355, lat: 44.4902, misura: '' });
+  const concluso = cantiere({ id: '53', lon: 11.355, lat: 44.4902, stato: 'Concluso' });
+  const lontano = cantiere({ id: '54', lon: 11.5, lat: 44.49 });
+  const trovati = Cantieri.viciniPerLinee([cammino, corsa, []], [condiviso, soloCorsa, senza, concluso, lontano], { oggi: '2026-12-21' });
+  assert.deepEqual(trovati.map((voce) => voce.cantiere.id), ['51', '50']);
+  assert.ok(trovati[1].distanza > 15 && trovati[1].distanza < 30, String(trovati[1].distanza));
+  assert.equal(Cantieri.viciniPerLinee([cammino, corsa], [condiviso, soloCorsa], { oggi: '2026-12-21', max: 1 }).length, 1);
+  assert.equal(Cantieri.viciniPerLinee([cammino], [condiviso, soloCorsa], { oggi: '2026-11-28', raggio: 10 }).length, 0);
+  assert.deepEqual(Cantieri.viciniPerLinee([], [condiviso], { oggi: '2026-12-21' }), []);
+  assert.deepEqual(Cantieri.viciniPerLinee(null, [condiviso], { oggi: '2026-12-21' }), []);
+});
+
+test('cantieri: cantieri attivi più vicini a una fermata con raggio e limite', () => {
+  const fermata = { lat: 44.505145, lon: 11.342558 };
+  // ~28 m a nord della fermata.
+  const vicino = cantiere({ id: '30', lat: 44.5054, lon: 11.342558 });
+  // ~150 m a nord: dentro il raggio della fermata (200 m).
+  const medio = cantiere({ id: '31', lat: 44.5065, lon: 11.342558, misura: 'Senso unico alternato' });
+  // ~590 m a nord: fuori dal raggio.
+  const lontano = cantiere({ id: '32', lat: 44.5105, lon: 11.342558 });
+  const senza = cantiere({ id: '33', lat: 44.5052, lon: 11.342558, misura: '' });
+  const concluso = cantiere({ id: '34', lat: 44.5052, lon: 11.342558, stato: 'Concluso' });
+  const scaduto = cantiere({ id: '35', lat: 44.5052, lon: 11.342558, fine: '2020-01-01' });
+  const trovati = Cantieri.viciniAlPunto(fermata, [lontano, senza, concluso, scaduto, medio, vicino], { oggi: '2026-12-21' });
+  assert.deepEqual(trovati.map((voce) => voce.cantiere.id), ['30', '31']);
+  assert.ok(trovati[0].distanza > 15 && trovati[0].distanza < 45, String(trovati[0].distanza));
+  assert.ok(trovati[1].distanza > 130 && trovati[1].distanza < 170, String(trovati[1].distanza));
+  assert.equal(Cantieri.viciniAlPunto(fermata, [lontano], { oggi: '2026-12-21', raggio: 1000 }).length, 1);
+  assert.equal(Cantieri.viciniAlPunto(fermata, [vicino, medio], { oggi: '2026-12-21', max: 1 }).length, 1);
+  assert.equal(Cantieri.viciniAlPunto(fermata, [lontano], { oggi: '2026-12-21', raggio: 100 }).length, 0);
+  const ods = { id: '40', pinpoint: { lat: 44.5052, lon: 11.342558 }, trafficchangesmeasure: 'Divieto di transito', effectivestartdate: '2026-01-01', effectiveenddate: '2026-12-31' };
+  assert.equal(Cantieri.viciniAlPunto([11.342558, 44.505145], [ods], { oggi: '2026-12-21' })[0].cantiere.id, '40');
+  assert.deepEqual(Cantieri.viciniAlPunto(null, [vicino], { oggi: '2026-12-21' }), []);
+  assert.deepEqual(Cantieri.viciniAlPunto({ lat: 44.5 }, [vicino], { oggi: '2026-12-21' }), []);
+});
+
 test('cantieri: lo script ordina, deduplica e converte le date UTC in giorno locale', () => {
   const dati = Script.costruisci([
     { id: 20, pinpoint: { lat: 44.5, lon: 11.35 }, address: 'B', effectivestartdate: '2026-10-05T22:00:00+00:00' },

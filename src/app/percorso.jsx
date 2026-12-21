@@ -370,6 +370,9 @@ function RiepilogoPercorso({ riepilogo }) {
           ) : null}
           {r.cambioRischioso ? <span className="badge-piano rischio">Cambio stretto</span> : null}
         </div>
+        {r.acquisto && r.acquisto.url ? (
+          <a className="riep-compra" href={r.acquisto.url} target="_blank" rel="noopener">Compra biglietto</a>
+        ) : null}
         <div className="riep-orari">{r.uscita} → {r.arrivo}</div>
         <div className="riep-linee">
           {r.linee.map((linea, indice) => (
@@ -718,6 +721,7 @@ function StatoPercorso({ stato, errore, piedi, bici, camminata, mostraTornaBus, 
         <Icona nome="info" dim={16} />
         <div className="avviso-app-testo">
           Ci arrivi a piedi: {piedi.metri} m, circa {piedi.minuti} min.
+          <Pulsante className="avviso-app-azione" data-azione="avvia-navigazione">Avvia</Pulsante>
           {mostraTornaBus ? (
             <Pulsante className="avviso-app-azione" data-azione="torna-bus">Mostra il bus</Pulsante>
           ) : null}
@@ -732,6 +736,7 @@ function StatoPercorso({ stato, errore, piedi, bici, camminata, mostraTornaBus, 
         <div className="avviso-app-testo">
           In bici: {bici.distanza}, circa {bici.minuti} min.{' '}
           {bici.stimato ? 'Stima: sto calcolando il percorso su strada.' : 'Percorso su strade percorribili in bici.'}
+          <Pulsante className="avviso-app-azione" data-azione="avvia-navigazione">Avvia</Pulsante>
           {mostraTornaBus ? (
             <Pulsante className="avviso-app-azione" data-azione="torna-bus">Mostra il bus</Pulsante>
           ) : null}

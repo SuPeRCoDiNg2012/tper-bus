@@ -135,6 +135,7 @@ import Tempo from './tempo.js';
   // Livello delle zone: l'unica scelta di visualizzazione che l'utente fa a
   // mano. Resta nel telefono, senza account.
   const K_ZONE = 'tperzc_zone_v1';
+  const K_LIVELLI_MAPPA = 'tperzc_livelli_mappa_v1';
   const K_TESTO = 'tperzc_testo_v1';
   const K_CONTRASTO = 'tperzc_alto_contrasto_v1';
   const K_FONT_LEGGIBILE = 'tperzc_dislessia_v1';
@@ -454,6 +455,7 @@ import Tempo from './tempo.js';
   const navigazione = {
     attiva: false, watchId: null, ultima: null, precisione: null,
     passi: [], indice: 0, follow: true, inquadrato: false, ultimoVolo: 0, arrivo: null,
+    manovra: 0, manovraPasso: -1,
     discesaAvvisata: null, cambioAvvisato: null, avvisiFatti: {}
   };
   // Una sola proposta di reroute per evento: il percorso non cambia finché
@@ -1557,7 +1559,9 @@ import Tempo from './tempo.js';
 
   function aggiornaDopoCantieri() {
     aggiornaCantieriMappa();
-    if (vistaAttiva === 'percorso' && Array.isArray(routing.opzioni) && routing.opzioni.length) {
+    if (navigazione.attiva) aggiornaCantiereNav();
+    if (vistaAttiva === 'orari') renderLive();
+    else if (vistaAttiva === 'percorso' && Array.isArray(routing.opzioni) && routing.opzioni.length) {
       aggiornaSegnalazioniPercorso();
     }
   }
@@ -1588,6 +1592,23 @@ import Tempo from './tempo.js';
       if (!cantieriStato.dati) cantieriStato.stato = 'errore';
     }
     aggiornaDopoCantieri();
+  }
+
+  // Cantieri attivi più vicini alla fermata, con distanza e misura.
+  function cantieriViciniDati(fermata) {
+    const dati = cantieriStato && cantieriStato.dati;
+    const elenco = dati && Array.isArray(dati.cantieri) ? dati.cantieri : [];
+    if (!fermata || !elenco.length || !Cantieri) return [];
+    return Cantieri.viciniAlPunto(fermata, elenco, { oggi: oggiISO() }).map((voce) => {
+      const c = voce.cantiere;
+      return {
+        id: c.id,
+        indirizzo: c.indirizzo || 'Cantiere stradale',
+        misura: c.misura || '',
+        fine: formattaGiornoCantiere(c.fine),
+        distanza: distanzaTesto(voce.distanza)
+      };
+    });
   }
 
   /* ------------------------------------------------------------------ *
@@ -1670,6 +1691,10 @@ import Tempo from './tempo.js';
     } catch (errore) {
       accessibilitaStato.errore = errore && errore.message ? errore.message : String(errore);
       if (!accessibilitaStato.dati && accessibilitaStato.stato !== 'ok') accessibilitaStato.stato = 'errore';
+    }
+    if (navigazione.attiva && routing.esito) {
+      annotaAccessibilitaPercorso(routing.esito);
+      aggiornaAccessibilitaNav();
     }
     // I dati sono arrivati dopo il primo disegno: le schede aperte si aggiornano.
     if (vistaAttiva === 'orari') renderLive();
@@ -1764,6 +1789,10 @@ import Tempo from './tempo.js';
     accessibilitaStato.liveTs = Date.now();
     accessibilitaStato.liveErrore = null;
     try { scrivi(K_ACCESSIBILITA_LIVE, JSON.stringify({ ts: accessibilitaStato.liveTs, dati: accessibilitaStato.live })); } catch (errore) { /* storage pieno */ }
+    if (navigazione.attiva && routing.esito) {
+      annotaAccessibilitaPercorso(routing.esito);
+      aggiornaAccessibilitaNav();
+    }
     if (vistaAttiva === 'orari' && fermataLive()) renderLive();
     else if (vistaAttiva === 'percorso' && (stepFreePreferito() || accessibilitaPreferita()) &&
       (sel.partenza || sel.destinazione)) renderPercorso();
@@ -3197,6 +3226,54 @@ import Tempo from './tempo.js';
     if (salva && voce) scrivi(K_ZONE, voce.checked ? '1' : '0');
   }
 
+  // Livelli della mappa scelti dall'utente: bus, cantieri e rivendite. Le
+  // scelte restano in locale e valgono anche dopo il ricaricamento.
+  const LIVELLI_MAPPA = ['bus', 'cantieri', 'rivendite'];
+
+  function livelliMappa() {
+    const salvato = leggiJSON(K_LIVELLI_MAPPA);
+    const esito = {};
+    LIVELLI_MAPPA.forEach((chiave) => {
+      esito[chiave] = !salvato || salvato[chiave] !== false;
+    });
+    return esito;
+  }
+
+  function livelloMappaAttivo(chiave) {
+    return livelliMappa()[chiave] !== false;
+  }
+
+  function impostaLivelloMappa(chiave, attivo) {
+    if (LIVELLI_MAPPA.indexOf(chiave) < 0) return;
+    const scelte = livelliMappa();
+    scelte[chiave] = !!attivo;
+    scrivi(K_LIVELLI_MAPPA, JSON.stringify(scelte));
+    const input = $('menu-layer-' + chiave);
+    if (input) input.checked = !!attivo;
+    if (chiave === 'cantieri') {
+      if (attivo) aggiornaCantieriMappa();
+      else { pulisciCantieriMappa(); chiudiCantiereScelto(); }
+    } else if (chiave === 'rivendite') {
+      rivenditeMappaChiave = '';
+      if (attivo) aggiornaRivenditeMappa();
+      else { pulisciRivenditeMappa(); chiudiRivenditaScelta(); }
+    } else if (chiave === 'bus') {
+      if (!attivo) { rimuoviBusTutti(); rimuoviMarkerBus(); }
+      else {
+        if (busMappa.tuttiAttivo && vistaAttiva === 'percorso') aggiornaBusTutti();
+        if (vistaAttiva === 'orari' && fermataLive()) aggiornaBusMappa(fermataLive());
+      }
+    }
+  }
+
+  function applicaStatoLivelliMappa() {
+    const scelte = livelliMappa();
+    LIVELLI_MAPPA.forEach((chiave) => {
+      const input = $('menu-layer-' + chiave);
+      if (input) input.checked = scelte[chiave];
+    });
+  }
+
   // Scheda della zona toccata: due righe, senza aprire il pannello. L'area si
   // accende e resta accesa finché non si tocca altrove.
   function mostraZonaToccata(feature, punto) {
@@ -3662,7 +3739,13 @@ import Tempo from './tempo.js';
     if (Array.isArray(salvate)) salvate.forEach((voce) => {
       // Butta le geometrie vecchie o impossibili: una cache con coordinate
       // invertite o un percorso lungo decine di chilometri rovinava la mappa.
-      if (voce && voce[0] && Piedi.valida(voce[1], PIEDI_MAX_METRI)) piediCache.set(voce[0], voce[1]);
+      if (!voce || !voce[0]) return;
+      const valore = voce[1];
+      const punti = Array.isArray(valore) ? valore : (valore && valore.punti);
+      if (!Piedi.valida(punti, PIEDI_MAX_METRI)) return;
+      const manovre = valore && Array.isArray(valore.manovre) ? valore.manovre.filter((m) =>
+        m && typeof m.istruzione === 'string' && Array.isArray(m.punto) && m.punto.length === 2) : [];
+      piediCache.set(voce[0], { punti: punti, manovre: manovre });
     });
     return piediCache;
   }
@@ -3674,11 +3757,29 @@ import Tempo from './tempo.js';
     if (testo.length < 1200000) scrivi(K_PIEDI, testo);
   }
 
+  function linguaPiedi() {
+    return linguaScelta() === 'en' ? 'en' : 'it';
+  }
+
+  function piediChiave(da, a) {
+    return Piedi.chiave(da, a) + (linguaPiedi() === 'en' ? '|en' : '');
+  }
+
+  function piediVoce(da, a) {
+    if (!da || !a || distanzaTra(da, a) < 25) return null;
+    return piediCaricati().get(piediChiave(da, a)) || null;
+  }
+
   function geometriaPiedi(da, a) {
     if (!da || !a) return null;
     if (distanzaTra(da, a) < 25) return [da, a];
-    const geometria = piediCaricati().get(Piedi.chiave(da, a));
-    return geometria && Piedi.valida(geometria, PIEDI_MAX_METRI) ? geometria : null;
+    const voce = piediVoce(da, a);
+    return voce && Piedi.valida(voce.punti, PIEDI_MAX_METRI) ? voce.punti : null;
+  }
+
+  function manovrePiedi(da, a) {
+    const voce = piediVoce(da, a);
+    return voce && Array.isArray(voce.manovre) ? voce.manovre : [];
   }
 
   // Valhalla pedonale è un servizio pubblico con limiti d'uso: un percorso chiede
@@ -3724,7 +3825,7 @@ import Tempo from './tempo.js';
 
   function chiediPiedi(da, a) {
     if (!da || !a || !navigator.onLine) return;
-    const chiave = Piedi.chiave(da, a);
+    const chiave = piediChiave(da, a);
     if (distanzaTra(da, a) > PIEDI_MAX_METRI) {
       piediFalliti.add(chiave);
       return;
@@ -3740,7 +3841,7 @@ import Tempo from './tempo.js';
     return fetch(Piedi.url(da, a), {
       method: 'POST',
       headers: Piedi.intestazioni(),
-      body: Piedi.corpo(da, a),
+      body: Piedi.corpo(da, a, linguaPiedi()),
       signal: controller.signal
     })
       .then((risposta) => {
@@ -3755,14 +3856,16 @@ import Tempo from './tempo.js';
         return risposta.json();
       })
       .then((dati) => {
-        const coordinate = Piedi.geometriaRisposta(dati);
+        const percorso = Piedi.percorsoRisposta(dati);
+        const coordinate = percorso ? percorso.geometria : null;
         if (!coordinate || !Piedi.valida(coordinate, PIEDI_MAX_METRI)) {
           piediFalliti.add(chiave);
           return;
         }
         // Valhalla restituisce una polyline lat/lon: il modulo la riporta
-        // in [lon, lat], lo stesso ordine usato dall'app.
-        piediCaricati().set(chiave, coordinate);
+        // in [lon, lat], lo stesso ordine usato dall'app. Le manovre restano
+        // con la geometria, così la navigazione le legge dalla cache.
+        piediCaricati().set(chiave, { punti: coordinate, manovre: percorso.manovre || [] });
         piediSalvati();
         // Un percorso composto solo da cammino non ha tappe bus: aggiorna
         // distanza e tempo con la geometria vera, poi ridisegna anche la riga.
@@ -3773,6 +3876,7 @@ import Tempo from './tempo.js';
         } else if (routing.stato === 'ok') {
           disegnaTracciato();
         }
+        if (navigazione.attiva) disegnaNavigazione();
       })
       .catch((errore) => {
         // Un 429 o una rete caduta non sono un verdetto sul tratto: si segna
@@ -4102,7 +4206,13 @@ import Tempo from './tempo.js';
     const nomeDestinazione = sel.destinazione ? sel.destinazione.nome : '';
     if (routing.stato === 'piedi') {
       if (destinazione) {
-        passi.push({ modo: 'piedi', azione: 'cammina', nome: nomeDestinazione, punto: destinazione });
+        passi.push({ modo: 'piedi', azione: 'cammina', nome: nomeDestinazione, punto: destinazione, da: coordinataDi(sel.partenza) });
+      }
+      return passi;
+    }
+    if (routing.stato === 'bici' && routing.bici) {
+      if (destinazione) {
+        passi.push({ modo: 'bici', azione: 'pedala', nome: nomeDestinazione, punto: destinazione, da: coordinataDi(sel.partenza) });
       }
       return passi;
     }
@@ -4111,7 +4221,7 @@ import Tempo from './tempo.js';
     if (esito.camminoIniziale > 0) {
       const prima = esito.tappe[0].da ? coordinateFermata(esito.tappe[0].da) : null;
       if (prima) {
-        passi.push({ modo: 'piedi', azione: 'cammina', fermata: true, nome: nomeFermata(esito.tappe[0].da), punto: prima });
+        passi.push({ modo: 'piedi', azione: 'cammina', fermata: true, nome: nomeFermata(esito.tappe[0].da), punto: prima, da: coordinataDi(sel.partenza) });
       }
     }
     esito.tappe.forEach((tappa, indiceTappa) => {
@@ -4119,6 +4229,13 @@ import Tempo from './tempo.js';
       if (!arrivo) return;
       const salita = tappa.da ? coordinateFermata(tappa.da) : null;
       const treno = tappa.tipo === 1 || tappa.tipo === 2;
+      if (tappa.camminoPrima && tappa.camminoPrima.da != null && salita) {
+        const cambioDa = coordinateFermata(tappa.camminoPrima.da);
+        if (cambioDa) {
+          passi.push({ modo: 'piedi', azione: 'cammina', fermata: true,
+            nome: nomeFermata(tappa.da), punto: salita, da: cambioDa });
+        }
+      }
       passi.push({
         modo: treno ? 'treno' : 'bus',
         azione: 'corsa',
@@ -4138,19 +4255,205 @@ import Tempo from './tempo.js';
       });
     });
     if (esito.camminoFinale > 0 && destinazione) {
-      passi.push({ modo: 'piedi', azione: 'cammina', nome: nomeDestinazione, punto: destinazione });
+      const ultimaTappa = esito.tappe[esito.tappe.length - 1];
+      const partenzaFinale = ultimaTappa && ultimaTappa.a != null ? coordinateFermata(ultimaTappa.a) : null;
+      passi.push({ modo: 'piedi', azione: 'cammina', nome: nomeDestinazione, punto: destinazione, da: partenzaFinale });
     }
     return passi;
   }
 
+  function manovreDelPasso(passo) {
+    if (!passo || passo.azione !== 'cammina' || !passo.da || !passo.punto) return [];
+    return manovrePiedi(passo.da, passo.punto);
+  }
+
+  function manovraCorrente(passo) {
+    const manovre = manovreDelPasso(passo);
+    const indice = navigazione.manovraPasso === navigazione.indice ? navigazione.manovra : 0;
+    return indice >= 0 && indice < manovre.length ? manovre[indice] : null;
+  }
+
+  // La manovra corrente avanza quando si arriva vicini al suo punto finale;
+  // la prossima viene mostrata e letta subito dopo.
+  function aggiornaManovra(punto) {
+    if (!punto || !navigazione.attiva) return;
+    const passi = navigazione.passi || [];
+    const indice = Math.min(navigazione.indice, passi.length - 1);
+    const passo = passi[indice];
+    if (!passo || passo.azione !== 'cammina') return;
+    const manovre = manovreDelPasso(passo);
+    if (!manovre.length) return;
+    if (navigazione.manovraPasso !== navigazione.indice) {
+      navigazione.manovraPasso = navigazione.indice;
+      navigazione.manovra = 0;
+    }
+    while (navigazione.manovra < manovre.length) {
+      const distanza = distanzaInMetri(punto, manovre[navigazione.manovra].punto);
+      if (distanza == null || distanza > NAV_SOGLIA) break;
+      navigazione.manovra += 1;
+    }
+  }
+
+  // Geometrie delle parti del passo corrente: il cammino a piedi (cache
+  // pedonale o segmento diritto), la bici e la corsa (tracciato GTFS o retta
+  // tra le fermate), compreso il cammino prima di salire.
+  function geometrieCantierePasso(passo) {
+    const geometrie = [];
+    const aggiungi = (linea) => { if (Array.isArray(linea) && linea.length > 1) geometrie.push(linea); };
+    if (!passo) return geometrie;
+    if (passo.modo === 'bici') {
+      const bici = routing.bici && routing.bici.geometria;
+      if (Array.isArray(bici) && bici.length > 1) aggiungi(bici);
+      else if (passo.da && passo.punto) aggiungi([passo.da, passo.punto]);
+      return geometrie;
+    }
+    if (passo.azione === 'corsa') {
+      const tappa = routing.esito && Array.isArray(routing.esito.tappe)
+        ? routing.esito.tappe[passo.tappaIndice] : null;
+      if (!tappa) return geometrie;
+      if (tappa.camminoPrima) {
+        const da = coordinateFermata(tappa.camminoPrima.da);
+        const a = coordinateFermata(tappa.da);
+        if (da && a) aggiungi(geometriaPiedi(da, a) || [da, a]);
+      }
+      let linea = typeof TPERRouting !== 'undefined' && typeof TPERRouting.tratta === 'function'
+        ? TPERRouting.tratta(tappa.forma, tappa.da, tappa.a, tappa.sequenza)
+        : null;
+      if (!linea || linea.length < 2) {
+        const da = coordinateFermata(tappa.da);
+        const a = coordinateFermata(tappa.a);
+        linea = da && a ? [da, a] : null;
+      }
+      aggiungi(linea);
+      return geometrie;
+    }
+    if (passo.da && passo.punto) {
+      aggiungi(geometriaPiedi(passo.da, passo.punto) || [passo.da, passo.punto]);
+    }
+    return geometrie;
+  }
+
+  // Cantieri attivi vicini alle geometrie del passo, ordinati per distanza.
+  function cantieriPasso(passo) {
+    const dati = cantieriStato && cantieriStato.dati;
+    const elenco = dati && Array.isArray(dati.cantieri) ? dati.cantieri : [];
+    if (!passo || !elenco.length || typeof Cantieri === 'undefined' ||
+        typeof Cantieri.viciniPerLinee !== 'function') return [];
+    return Cantieri.viciniPerLinee(geometrieCantierePasso(passo), elenco, {
+      raggio: Cantieri.RAGGIO_METRI, oggi: oggiISO()
+    });
+  }
+
+  // Avviso cantieri durante la navigazione: una riga nella barra di guida e,
+  // una volta per passo, l'avviso di viaggio (o vibrazione/notifica se gli
+  // avvisi visivi sono spenti).
+  function aggiornaCantiereNav() {
+    if (!navigazione.attiva) return;
+    const passi = navigazione.passi || [];
+    const passo = passi[Math.min(navigazione.indice, passi.length - 1)];
+    const vicini = cantieriPasso(passo);
+    if (!vicini.length) {
+      aggiornaShell({ nav: { conCantiere: false, cantiere: { visibile: false, testo: '' } } });
+      return;
+    }
+    const c = vicini[0].cantiere;
+    const testo = 'Cantiere · ' + (c.indirizzo || 'Cantiere stradale') +
+      (c.misura ? ' · ' + Cantieri.testoBreve(c.misura, 80) : '');
+    aggiornaShell({ nav: { conCantiere: true, cantiere: { visibile: true, testo } } });
+    const chiave = 'cantiere-' + navigazione.indice;
+    if (navigazione.avvisiFatti[chiave]) return;
+    const titolo = 'Cantiere lungo il percorso';
+    const dettaglio = [c.indirizzo || 'Cantiere stradale', c.misura || ''].filter(Boolean).join(' · ');
+    const mostrato = avvisoViaggio('cantiere', titolo, dettaglio,
+      'Resta finché non tocchi «Ho capito».', chiave);
+    navigazione.avvisiFatti[chiave] = true;
+    if (mostrato) return;
+    if (!avvisiSilenziati() && navigator.vibrate) {
+      try { navigator.vibrate([180, 80, 180]); } catch (errore) { /* niente */ }
+    }
+    if (document.hidden && typeof Notification !== 'undefined' && Notification.permission === 'granted') {
+      void mostraNotifica(titolo, dettaglio, '', 'cantiere-' + chiave);
+    }
+  }
+
+  // Avviso accessibilità durante la navigazione: barra e avviso di viaggio una
+  // volta per passo, con lo stesso modello dei cantieri.
+  function aggiornaAccessibilitaNav() {
+    if (!navigazione.attiva) return;
+    const passi = navigazione.passi || [];
+    const indice = Math.min(navigazione.indice, passi.length - 1);
+    const passo = passi[indice];
+    const esito = routing.esito;
+    const tappe = esito && Array.isArray(esito.tappe) ? esito.tappe : [];
+    const senza = { nav: { conAccessibilita: false, accessibilita: { visibile: false, testo: '' } } };
+    if (typeof Accessibilita === 'undefined' || typeof Accessibilita.problemi !== 'function') {
+      aggiornaShell(senza);
+      return;
+    }
+    const problemiDi = (tappa, soloSalita) => {
+      if (!tappa || !tappa.accessibilita) return [];
+      const elenco = Accessibilita.problemi(tappa.accessibilita, {
+        da: tappa.da != null ? nomeFermata(tappa.da) : '',
+        a: tappa.a != null ? nomeFermata(tappa.a) : ''
+      });
+      return soloSalita ? elenco.filter((p) => p.fase === 'salita') : elenco;
+    };
+    let problemi = [];
+    if (passo && passo.azione === 'corsa') {
+      const tappa = tappe[passo.tappaIndice];
+      const precedente = passi[indice - 1];
+      const soloDiscesa = !!(precedente && precedente.azione === 'cammina');
+      const elenco = problemiDi(tappa, false);
+      problemi = soloDiscesa ? elenco.filter((p) => p.fase === 'discesa') : elenco;
+    } else if (passo && passo.azione === 'cammina' && passo.punto) {
+      // Cammino verso una fermata: avvisa dei problemi di salita solo se la
+      // fermata di arrivo del cammino è quella di salita della corsa dopo.
+      for (let i = indice + 1; i < passi.length; i += 1) {
+        const dopo = passi[i];
+        if (dopo.azione !== 'corsa') continue;
+        const salita = dopo.salita;
+        if (salita && salita[0] === passo.punto[0] && salita[1] === passo.punto[1]) {
+          problemi = problemiDi(tappe[dopo.tappaIndice], true);
+        }
+        break;
+      }
+    }
+    if (!problemi.length) {
+      aggiornaShell(senza);
+      return;
+    }
+    const testo = 'Accessibilità · ' + problemi.map((p) => p.testo).join(' · ');
+    aggiornaShell({ nav: { conAccessibilita: true, accessibilita: { visibile: true, testo: testo } } });
+    const chiave = 'accessibilita-' + navigazione.indice;
+    if (navigazione.avvisiFatti[chiave]) return;
+    const titolo = 'Accessibilità del percorso';
+    const mostrato = avvisoViaggio('accessibilita', titolo, testo,
+      'Resta finché non tocchi «Ho capito».', chiave);
+    navigazione.avvisiFatti[chiave] = true;
+    if (mostrato) return;
+    if (!avvisiSilenziati() && navigator.vibrate) {
+      try { navigator.vibrate([180, 80, 180]); } catch (errore) { /* niente */ }
+    }
+    if (document.hidden && typeof Notification !== 'undefined' && Notification.permission === 'granted') {
+      void mostraNotifica(titolo, testo, '', 'accessibilita-' + chiave);
+    }
+  }
+
   // Orario di arrivo previsto: quello del viaggio scelto; per un tragitto
-  // tutto a piedi si stima dalla distanza che resta.
+  // tutto a piedi o in bici si stima dalla distanza che resta.
   function arrivoPrevisto(passi) {
     if (routing.stato === 'piedi' && routing.piedi) {
       const diretta = passi.length ? distanzaInMetri(posizioneUtente, passi[0].punto) : null;
       const metri = diretta == null ? routing.piedi.metri : diretta;
       const ora = new Date();
       const secondi = ora.getHours() * 3600 + ora.getMinutes() * 60 + ora.getSeconds() + metri / NAV_VELOCITA_PIEDI;
+      return hhmm(secondi);
+    }
+    if (routing.stato === 'bici' && routing.bici) {
+      const diretta = passi.length ? distanzaInMetri(posizioneUtente, passi[0].punto) : null;
+      const metri = diretta == null ? routing.bici.metri : diretta;
+      const ora = new Date();
+      const secondi = ora.getHours() * 3600 + ora.getMinutes() * 60 + ora.getSeconds() + metri / BICI_VELOCITA_MS;
       return hhmm(secondi);
     }
     if (routing.stato === 'ok' && routing.esito && routing.esito.arrivo != null) {
@@ -4397,7 +4700,8 @@ import Tempo from './tempo.js';
     if (tipo === 'cambio') return 'arrow-up-down';
     if (tipo === 'ritardo') return 'clock';
     if (tipo === 'cancellata') return 'circle-x';
-    if (tipo === 'chiusura') return 'triangle-alert';
+    if (tipo === 'chiusura' || tipo === 'cantiere') return 'triangle-alert';
+    if (tipo === 'accessibilita') return 'accessibility';
     if (tipo === 'reroute') return 'navigation';
     return 'map-pin';
   }
@@ -4570,11 +4874,16 @@ import Tempo from './tempo.js';
     else riportaFocus(elementoFocusabile(focus) ? focus : $('btn-menu'));
   }
 
-  function annunciaNavigazione(passo, allaSalita, arrivato) {
+  function annunciaNavigazione(passo, allaSalita, arrivato, manovra, distanzaManovra) {
     if (!navigazione.attiva || !vocePreferita() || !passo) return;
-    const chiave = [navigazione.indice, arrivato ? 'arrivo' : 'passo', allaSalita ? 'salita' : ''].join('|');
+    const chiave = [navigazione.indice, arrivato ? 'arrivo' : 'passo', allaSalita ? 'salita' : '',
+      manovra ? 'm' + navigazione.manovra : ''].join('|');
     if (voceNavigazione.ultimo === chiave) return;
     voceNavigazione.ultimo = chiave;
+    if (manovra) {
+      parla(Voce.fraseManovra(manovra, linguaVoce(), distanzaManovra));
+      return;
+    }
     const perVoce = Object.assign({}, passo, { allaSalita: !!allaSalita });
     parla(Voce.frasePasso(perVoce, linguaVoce(), { arrivato: !!arrivato }));
   }
@@ -4590,6 +4899,9 @@ import Tempo from './tempo.js';
     const distanza = distanzaInMetri(navigazione.ultima, passo.punto);
     const ultimo = indice >= passi.length - 1;
     const arrivato = ultimo && navigazione.ultima != null && distanza != null && distanza < NAV_SOGLIA;
+    if (!arrivato && passo.azione === 'cammina') aggiornaManovra(navigazione.ultima);
+    const manovra = !arrivato && passo.azione === 'cammina' ? manovraCorrente(passo) : null;
+    const distanzaManovra = manovra ? distanzaInMetri(navigazione.ultima, manovra.punto) : null;
     const inCorsa = passo.azione === 'corsa';
     const distanzaSalita = inCorsa && passo.salita && navigazione.ultima
       ? distanzaInMetri(navigazione.ultima, passo.salita)
@@ -4617,11 +4929,23 @@ import Tempo from './tempo.js';
         navigazione.arrivato = true;
         if (navigator.vibrate) { try { navigator.vibrate([90, 60, 90]); } catch (errore) { /* niente */ } }
       }
-    } else if (!inCorsa) {
-      titolo = passo.fermata ? 'Cammina fino alla fermata' : 'A piedi fino a';
+    } else if (passo.modo === 'bici') {
+      titolo = 'In bici fino a';
       sotto = nomeFermataBreve(passo.nome, passo.modo);
       destra = navigazione.ultima ? metriTesto(distanza) : '…';
-      icona = { nome: 'person-standing', dim: 20 };
+      icona = { nome: 'bike', dim: 20 };
+    } else if (!inCorsa) {
+      if (manovra) {
+        titolo = manovra.istruzione;
+        sotto = 'A piedi · ' + nomeFermataBreve(passo.nome, passo.modo);
+        destra = navigazione.ultima ? metriTesto(distanzaManovra) : '…';
+        icona = { nome: 'footprints', dim: 20 };
+      } else {
+        titolo = passo.fermata ? 'Cammina fino alla fermata' : 'A piedi fino a';
+        sotto = nomeFermataBreve(passo.nome, passo.modo);
+        destra = navigazione.ultima ? metriTesto(distanza) : '…';
+        icona = { nome: 'person-standing', dim: 20 };
+      }
     } else if (allaSalita) {
       titolo = 'Sali sul ' + (passo.modo === 'treno' ? 'treno ' : '') + passo.linea;
       sotto = 'Fermata ' + nomeFermataBreve(passo.nomeSalita, passo.modo);
@@ -4658,8 +4982,10 @@ import Tempo from './tempo.js';
     // Arrivo previsto: a piedi si ricalcola dal punto in cui sei, con i mezzi
     // resta l'orario del viaggio scelto (è quello che conta per non perderlo).
     let minuti = null;
-    if (routing.stato === 'piedi' && navigazione.ultima && distanza != null) {
-      minuti = Math.max(1, Math.round(distanza / NAV_VELOCITA_PIEDI / 60));
+    const aPiedi = routing.stato === 'piedi';
+    const inBici = routing.stato === 'bici' && !!routing.bici;
+    if ((aPiedi || inBici) && navigazione.ultima && distanza != null) {
+      minuti = Math.max(1, Math.round(distanza / (aPiedi ? NAV_VELOCITA_PIEDI : BICI_VELOCITA_MS) / 60));
       const adesso = new Date();
       const arrivoOra = new Date(adesso.getTime() + minuti * 60000);
       navigazione.arrivo = hhmm(arrivoOra.getHours() * 3600 + arrivoOra.getMinutes() * 60);
@@ -4670,7 +4996,7 @@ import Tempo from './tempo.js';
     }
     // A piedi si sa anche quanto manca: utile quando l'arrivo è vicino e il
     // tempo da solo non dice nulla.
-    const resto = routing.stato === 'piedi' ? distanzaInMetri(navigazione.ultima, coordinataDi(sel.destinazione)) : null;
+    const resto = aPiedi || inBici ? distanzaInMetri(navigazione.ultima, coordinataDi(sel.destinazione)) : null;
     const quando = minuti == null ? '' : ' · ' + (minuti < 1 ? 'meno di 1 min' : Utilita.durata(minuti));
     const quanto = resto == null ? '' : ' · ' + metriTesto(resto);
     aggiornaShell({ nav: {
@@ -4679,8 +5005,10 @@ import Tempo from './tempo.js';
         ? nomeLuogo(sel.destinazione)
         : 'arrivo previsto' + quando + quanto
     } });
-    annunciaNavigazione(passo, allaSalita, arrivato);
+    annunciaNavigazione(passo, allaSalita, arrivato, manovra, distanzaManovra);
     aggiornaBusNav();
+    aggiornaCantiereNav();
+    aggiornaAccessibilitaNav();
     try {
       scrivi(K_NAV, JSON.stringify({
         attiva: true,
@@ -4733,6 +5061,8 @@ import Tempo from './tempo.js';
     if (navigazione.indice < passi.length - 1) {
       navigazione.indice += 1;
       navigazione.arrivato = false;
+      navigazione.manovra = 0;
+      navigazione.manovraPasso = -1;
     }
   }
 
@@ -4773,8 +5103,8 @@ import Tempo from './tempo.js';
   function avvisaDiscesa(punto) {
     const passo = navigazione.passi[navigazione.indice];
     if (!passo || passo.azione !== 'corsa' || !passo.punto) return;
-    const distanza = distanzaMetri(punto, passo.punto);
-    if (distanza > 250) return;
+    const distanza = distanzaInMetri(punto, passo.punto);
+    if (distanza == null || distanza > 250) return;
     const chiave = passo.linea + '@' + passo.nome;
     if (navigazione.discesaAvvisata === chiave) return;
     navigazione.discesaAvvisata = chiave;
@@ -5328,6 +5658,8 @@ import Tempo from './tempo.js';
     aggiornaShell({ riprendiNav: false });
     navigazione.passi = passi;
     navigazione.indice = 0;
+    navigazione.manovra = 0;
+    navigazione.manovraPasso = -1;
     voceNavigazione.ultimo = null;
     // Navigazione nuova, avviso nuovo: anche se la fermata di discesa è la
     // stessa del viaggio precedente, la vibrazione deve rifarsi sentire.
@@ -5347,6 +5679,7 @@ import Tempo from './tempo.js';
     navigazione.ultimoVolo = 0;
     navigazione.arrivato = false;
     navigazione.arrivo = arrivoPrevisto(passi);
+    if (routing.esito) annotaAccessibilitaPercorso(routing.esito);
     chiudiOverlay();
     aggiornaShell({ bodyClassi: { inNavigazione: true } });
     impostaContesto('navigazione');
@@ -5405,6 +5738,8 @@ import Tempo from './tempo.js';
     }
     navigazione.passi = [];
     navigazione.indice = 0;
+    navigazione.manovra = 0;
+    navigazione.manovraPasso = -1;
     navigazione.discesaAvvisata = null;
     navigazione.cambioAvvisato = null;
     fermaControlloReroute();
@@ -5423,6 +5758,10 @@ import Tempo from './tempo.js';
         fondo: false,
         conBus: false,
         bus: { visibile: false, testo: '' },
+        conCantiere: false,
+        cantiere: { visibile: false, testo: '' },
+        conAccessibilita: false,
+        accessibilita: { visibile: false, testo: '' },
         reroute: { visibile: false }
       }
     });
@@ -7630,6 +7969,7 @@ import Tempo from './tempo.js';
   function aggiornaCantieriMappa() {
     if (!mappa || typeof maplibregl === 'undefined') return;
     pulisciCantieriMappa();
+    if (!livelloMappaAttivo('cantieri')) return;
     const dati = cantieriStato && cantieriStato.dati;
     const elenco = dati && Array.isArray(dati.cantieri) ? dati.cantieri : [];
     if (!elenco.length || typeof Cantieri === 'undefined') return;
@@ -7716,6 +8056,14 @@ import Tempo from './tempo.js';
 
   function aggiornaRivenditeMappa() {
     if (!mappa || typeof maplibregl === 'undefined') return;
+    if (!livelloMappaAttivo('rivendite')) {
+      if (rivenditeMappaChiave) {
+        rivenditeMappaChiave = '';
+        pulisciRivenditeMappa();
+        chiudiRivenditaScelta();
+      }
+      return;
+    }
     const dati = rivenditeStato && rivenditeStato.dati;
     const elenco = dati && Array.isArray(dati.rivendite) ? dati.rivendite : [];
     const punti = riferimentiRivendite();
@@ -7739,6 +8087,11 @@ import Tempo from './tempo.js';
     });
   }
 
+  function distanzaTesto(distanza) {
+    const metri = Math.round(Number(distanza) || 0);
+    return metri < 1000 ? metri + ' m' : (metri / 1000).toFixed(1).replace('.', ',') + ' km';
+  }
+
   // Testo dello stato di apertura calcolato con l'ora ufficiale dell'app.
   function statoRivenditaOra(rivendita) {
     const adesso = Tempo.adesso();
@@ -7759,12 +8112,11 @@ import Tempo from './tempo.js';
     return Rivendite.vicine(fermata, elenco, { max: Rivendite.MAX_VICINE }).map((voce) => {
       const r = voce.rivendita;
       const stato = statoRivenditaOra(r);
-      const metri = Math.round(voce.distanza);
       return {
         id: r.id,
         nome: r.nome || 'Rivendita TPER',
         indirizzo: r.indirizzo || '',
-        distanza: metri < 1000 ? metri + ' m' : (metri / 1000).toFixed(1).replace('.', ',') + ' km',
+        distanza: distanzaTesto(voce.distanza),
         orari: Rivendite.testoOrari(r),
         sosta: !!r.sosta,
         stato: stato.stato,
@@ -10172,6 +10524,7 @@ import Tempo from './tempo.js';
   function riepilogoPercorsoProps(r) {
     if (routing.stato !== 'ok' || !routing.esito) return null;
     const e = routing.esito;
+    const biglietto = bigliettoProps(r);
     const prezzo = r && r.prezzo != null
       ? (r.prezzo === 0 ? 'Incluso' : euro(r.prezzoTotale != null ? r.prezzoTotale : r.prezzo))
       : '';
@@ -10214,7 +10567,8 @@ import Tempo from './tempo.js';
       avvisi: avvisiPercorsoDati(e),
       alternative: alternativePercorsoModello(),
       accessibilita: accessibilitaPercorsoTesto(e),
-      biglietto: bigliettoProps(r),
+      biglietto: biglietto,
+      acquisto: biglietto ? biglietto.acquisto : null,
       suggerimenti: {
         avvisoRitardo: routing.avvisoRitardo || '',
         suggerimento: routing.suggerimento || null
@@ -10389,12 +10743,13 @@ import Tempo from './tempo.js';
     routing.piedi = {
       metri: offerta.metri,
       minuti: offerta.minuti,
-      chiave: Piedi.chiave(
+      chiave: piediChiave(
         [sel.partenza.lon, sel.partenza.lat],
         [sel.destinazione.lon, sel.destinazione.lat]
       )
     };
     routing.bici = null;
+    chiediPiedi([sel.partenza.lon, sel.partenza.lat], [sel.destinazione.lon, sel.destinazione.lat]);
     disegnaPercorso();
   }
 
@@ -10445,6 +10800,7 @@ import Tempo from './tempo.js';
           stimato: false
         };
         disegnaPercorso();
+        if (navigazione.attiva) disegnaNavigazione();
       })
       .catch(() => { /* resta la stima e il segmento dritto */ })
       .finally(() => clearTimeout(timer));
@@ -11276,6 +11632,37 @@ import Tempo from './tempo.js';
     return p;
   }
 
+  // Fermata più vicina al luogo salvato in uno slot dei preferiti (Casa o
+  // Lavoro): serve alle scorciatoie PWA.
+  function fermataScorciatoiaSalvata(slot) {
+    const scelto = preferitiValidi().filter((voce) => voce.slot === slot)[0];
+    if (!scelto || !scelto.luogo) return null;
+    if (eIndirizzo(scelto.luogo)) {
+      return scelto.luogo.lat != null
+        ? (fermateVicine(scelto.luogo.lat, scelto.luogo.lon, 1)[0] || null)
+        : null;
+    }
+    return fermataPerId(scelto.luogo.id) || scelto.luogo;
+  }
+
+  // Scorciatoia «Prossimi passaggi»: apre gli arrivi della fermata più vicina
+  // alla posizione; senza GPS ripiega sulla fermata di Casa o Lavoro.
+  function apriProssimiPassaggi() {
+    if (navigazione.attiva) return;
+    const apriDa = (fermata) => {
+      if (fermata) apriOrari(fermata, { storia: false });
+      else mostraToast('Nessuna fermata vicina: scegli una fermata');
+    };
+    const daSalvata = () => apriDa(fermataScorciatoiaSalvata('casa') || fermataScorciatoiaSalvata('lavoro'));
+    if (!navigator.geolocation) { daSalvata(); return; }
+    navigator.geolocation.getCurrentPosition((posizione) => {
+      const coords = posizione && posizione.coords;
+      const vicina = coords ? fermateVicine(coords.latitude, coords.longitude, 1)[0] : null;
+      if (vicina) apriDa(vicina);
+      else daSalvata();
+    }, daSalvata, { enableHighAccuracy: false, timeout: 6000, maximumAge: 60000 });
+  }
+
   // Unico lettore dell'URL: lo usano l'avvio (iniziale = true) e il tasto
   // indietro (iniziale = false), così le due strade non divergono. All'avvio
   // la tratta l'ha già letta leggiUrl: l'URL senza `da`/`a` non vuol dire
@@ -11334,18 +11721,8 @@ import Tempo from './tempo.js';
       // più vicina al luogo salvato, con il prossimo bus già visibile.
       const vai = p.get('vai');
       let fermataScorciatoia = null;
-      if (vai === 'casa' || vai === 'lavoro') {
-        const scelto = preferitiValidi().filter((voce) => voce.slot === vai)[0];
-        if (scelto && scelto.luogo) {
-          if (eIndirizzo(scelto.luogo)) {
-            fermataScorciatoia = scelto.luogo.lat != null
-              ? (fermateVicine(scelto.luogo.lat, scelto.luogo.lon, 1)[0] || null)
-              : null;
-          } else {
-            fermataScorciatoia = fermataPerId(scelto.luogo.id) || scelto.luogo;
-          }
-        }
-      }
+      if (vai === 'casa' || vai === 'lavoro') fermataScorciatoia = fermataScorciatoiaSalvata(vai);
+      if (vai === 'prossimi' && iniziale) setTimeout(apriProssimiPassaggi, 150);
       // La vista linea si ricostruisce tutta in apriLinea: qui serve solo
       // sapere se l'URL la chiede, per la freccia che ci deve tornare.
       vistaRitorno = linea ? 'linea' : null;
@@ -12486,11 +12863,12 @@ import Tempo from './tempo.js';
       routing.piedi = {
         metri: Math.round(distanza),
         minuti: minuti(distanza * 1.3 / 1.2),
-        chiave: Piedi.chiave(
+        chiave: piediChiave(
           [sel.partenza.lon, sel.partenza.lat],
           [sel.destinazione.lon, sel.destinazione.lat]
         )
       };
+      chiediPiedi([sel.partenza.lon, sel.partenza.lat], [sel.destinazione.lon, sel.destinazione.lat]);
       disegnaPercorso();
       return;
     }
@@ -15004,7 +15382,8 @@ import Tempo from './tempo.js';
         arrivi: arriviDati(),
         accessibilita: accessibilitaFermataDati(fermata),
         linee: lineeFermataDati(fermata),
-        rivendite: rivenditeVicineDati(fermata)
+        rivendite: rivenditeVicineDati(fermata),
+        cantieri: cantieriViciniDati(fermata)
       };
     }
     window.Interfaccia.monta(box, 'VistaOrari', { testa, dati });
@@ -15133,7 +15512,7 @@ import Tempo from './tempo.js';
     if (!mappa || typeof maplibregl === 'undefined') return;
     busMappa.tuttiMarker.forEach((m) => { try { m.remove(); } catch (errore) { /* già via */ } });
     busMappa.tuttiMarker = [];
-    if (!busMappa.tuttiAttivo || vistaAttiva !== 'percorso') return;
+    if (!busMappa.tuttiAttivo || vistaAttiva !== 'percorso' || !livelloMappaAttivo('bus')) return;
     const limiti = typeof mappa.getBounds === 'function' ? mappa.getBounds() : null;
     const margine = 0.015;
     const ovest = limiti ? limiti.getWest() - margine : -180;
@@ -15166,7 +15545,7 @@ import Tempo from './tempo.js';
   }
 
   async function aggiornaBusTutti() {
-    if (!busMappa.tuttiAttivo || busMappa.tuttiCaricando) return;
+    if (!busMappa.tuttiAttivo || busMappa.tuttiCaricando || !livelloMappaAttivo('bus')) return;
     if (typeof BusOne === 'undefined' || typeof BusOne.prepara !== 'function') {
       busMappa.tuttiAttivo = false;
       aggiornaBtnBusTutti();
@@ -15292,7 +15671,7 @@ import Tempo from './tempo.js';
   }
 
   async function aggiornaBusMappa(fermata) {
-    if (!fermata || vistaAttiva !== 'orari' || !mappa || eIndirizzo(fermata) ||
+    if (!fermata || vistaAttiva !== 'orari' || !mappa || !livelloMappaAttivo('bus') || eIndirizzo(fermata) ||
         !mappaAdesso() || giornoMappa() !== oggiISO() ||
         (live.stato === 'errore' && !(live.items || []).length) ||
         typeof Posizioni === 'undefined' ||
@@ -17364,6 +17743,10 @@ import Tempo from './tempo.js';
       applicaZone(evento.target.checked, true);
       if (evento.target.checked) mostraToast('Tocca un’area o un numero per la zona');
     });
+    LIVELLI_MAPPA.forEach((chiave) => {
+      const input = $('menu-layer-' + chiave);
+      if (input) input.addEventListener('change', (evento) => impostaLivelloMappa(chiave, evento.target.checked));
+    });
     $('menu-recente').addEventListener('click', () => {
       chiudiMenu();
       routing.chiave = null;
@@ -18516,6 +18899,7 @@ import Tempo from './tempo.js';
     // La scelta delle zone torna com'era: si applica quando fermate e mappa
     // sono pronti, prima di disegnare la vista.
     applicaZone(leggi(K_ZONE) === '1' && configFunzione('zone'), false);
+    applicaStatoLivelliMappa();
     if (fermateFisse().length) preparaLinee();
     // Lo stesso lettore dell'URL serve all'avvio e al tasto indietro.
     applicaStatoUrl(true);

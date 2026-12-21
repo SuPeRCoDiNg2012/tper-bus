@@ -136,3 +136,29 @@ test('copertura e link di segnalazione sono calcolabili', () => {
   assert.match(url, /^https:\/\/github\.com\/.+\/issues\/new\?title=/);
   assert.match(url, /Accessibilit%C3%A0%20da%20verificare/);
 });
+
+test('problemi: fermate non accessibili e guasti live, divisi tra salita e discesa', () => {
+  const nomi = { da: 'Ugo Bassi', a: 'Stazione' };
+  const tratta = {
+    da: { livello: 'non-accessibile' },
+    a: { livello: 'accessibile' },
+    liveDa: { stepFree: false },
+    liveA: { stepFree: true }
+  };
+  const elenco = Accessibilita.problemi(tratta, nomi);
+  assert.equal(elenco.length, 2);
+  assert.ok(elenco.every((voce) => voce.fase === 'salita'));
+  assert.equal(elenco[0].testo, 'Fermata di salita non accessibile · Ugo Bassi');
+  assert.equal(elenco[1].testo, 'Ascensore o accesso guasto alla salita · Ugo Bassi');
+  const discesa = Accessibilita.problemi({
+    da: { livello: 'accessibile' }, a: { livello: 'non-accessibile' }, liveDa: null, liveA: { stepFree: false }
+  }, nomi);
+  assert.equal(discesa.length, 2);
+  assert.ok(discesa.every((voce) => voce.fase === 'discesa'));
+  assert.equal(discesa[0].testo, 'Fermata di discesa non accessibile · Stazione');
+  assert.equal(discesa[1].testo, 'Ascensore o accesso guasto alla discesa · Stazione');
+  assert.deepEqual(Accessibilita.problemi(null, null), []);
+  assert.deepEqual(Accessibilita.problemi({ da: { livello: 'accessibile' }, a: null }, nomi), []);
+  const senzaNomi = Accessibilita.problemi({ da: { livello: 'non-accessibile' } }, {});
+  assert.equal(senzaNomi[0].testo, 'Fermata di salita non accessibile · fermata di salita');
+});

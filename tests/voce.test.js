@@ -54,3 +54,17 @@ test('il riepilogo vocale non inventa un orario mancante', () => {
   assert.match(testo, /Percorso da Ugo Bassi a Stazione/);
   assert.doesNotMatch(testo, /Arrivo previsto/);
 });
+
+test('la voce legge le manovre a piedi con la distanza', () => {
+  const manovra = { istruzione: 'Svolta a destra in Via Prova' };
+  assert.equal(Voce.fraseManovra(manovra, 'it', 52), 'Tra 50 metri: Svolta a destra in Via Prova');
+  assert.equal(Voce.fraseManovra(manovra, 'it', 1200), 'Tra 1,2 km: Svolta a destra in Via Prova');
+  assert.equal(Voce.fraseManovra(manovra, 'en', 52), 'In 50 metres: Svolta a destra in Via Prova');
+  assert.equal(Voce.fraseManovra({ istruzione: '' }, 'it', 50), '');
+});
+
+test('la voce annuncia anche il passo in bici', () => {
+  const passo = { modo: 'bici', azione: 'pedala', nome: 'Bologna - Stazione' };
+  assert.equal(Voce.frasePasso(passo, 'it'), 'In bici fino a Stazione.');
+  assert.equal(Voce.frasePasso(passo, 'en'), 'Cycle to Stazione.');
+});

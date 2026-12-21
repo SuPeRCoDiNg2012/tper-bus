@@ -27,6 +27,18 @@ test('le notifiche dell’ultima corsa hanno una versione inglese', () => {
 test('quello che non è nel dizionario resta com’è', () => {
   assert.equal(Lingua.traduci(''), '');
   assert.equal(Lingua.traduci('39032'), '39032');
+  assert.equal(Lingua.traduci('Compra biglietto'), 'Buy ticket');
+  assert.equal(Lingua.traduci('In bici fino a'), 'By bike to');
+  assert.equal(Lingua.traduci('Accessibilità del percorso'), 'Route accessibility');
+  assert.equal(Lingua.traduci('Bus in tempo reale sulla mappa'), 'Live buses on the map');
+  assert.equal(Lingua.traduci('Cantieri sulla mappa'), 'Roadworks on the map');
+  assert.equal(Lingua.traduci('Rivendite sulla mappa'), 'Ticket shops on the map');
+  assert.equal(Lingua.traduci('Accessibilità · Fermata di salita non accessibile · Ugo Bassi'),
+    'Accessibility · Boarding stop not accessible · Ugo Bassi');
+  assert.equal(Lingua.traduci('Accessibilità · Fermata di discesa non accessibile · Stazione · Ascensore o accesso guasto alla discesa · Stazione'),
+    'Accessibility · Alighting stop not accessible · Stazione · Lift or access out of service at alighting · Stazione');
+  assert.equal(Lingua.traduci('Accessibilità · Ascensore o accesso guasto alla salita · Ugo Bassi'),
+    'Accessibility · Lift or access out of service at boarding · Ugo Bassi');
 });
 
 test('traduce Impostazioni, pannelli e testi dinamici', () => {
@@ -68,6 +80,10 @@ test('traduce i testi dinamici di fermata, linea e percorso', () => {
   assert.equal(Lingua.traduci('Apri Roger (canale ufficiale)'), 'Open Roger (official channel)');
   assert.equal(Lingua.traduci('ORARIO'), 'SCHEDULED');
   assert.equal(Lingua.traduci('Bus 25 alle 09:05.'), 'Bus 25 at 09:05.');
+  assert.equal(Lingua.traduci('Cantieri attivi vicini'), 'Nearby active roadworks');
+  assert.equal(Lingua.traduci('Cantiere lungo il percorso'), 'Roadworks on your route');
+  assert.equal(Lingua.traduci('Cantiere · VIA DI PROVA'), 'Roadworks · VIA DI PROVA');
+  assert.equal(Lingua.traduci('fino al 31/12/2030'), 'until 31/12/2030');
   assert.equal(Lingua.traduci('Treno 25 delle 09:05'), 'Train 25 at 09:05');
   assert.equal(Lingua.traduci('Cambio · 4 min'), 'Change · 4 min');
   assert.equal(Lingua.traduci('1 cambio · arrivo 09:26'), '1 change · arrival 09:26');

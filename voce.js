@@ -10,6 +10,10 @@ const Modulo = (function (globale) {
     it: {
       camminaFermata: 'Cammina fino alla fermata {nome}.',
       cammina: 'A piedi fino a {nome}.',
+      inBici: 'In bici fino a {nome}.',
+      manovra: 'Tra {metri}: {istruzione}',
+      metri: '{n} metri',
+      km: '{n} km',
       sali: 'Sali sul {mezzo} {linea} alla fermata {nome}.',
       scendi: 'Scendi a {nome} tra {fermate}. {mezzo} {linea} da {salita}.',
       scendiUna: 'Scendi alla prossima fermata: {nome}. {mezzo} {linea} da {salita}.',
@@ -28,6 +32,10 @@ const Modulo = (function (globale) {
     en: {
       camminaFermata: 'Walk to the stop {nome}.',
       cammina: 'Walk to {nome}.',
+      inBici: 'Cycle to {nome}.',
+      manovra: 'In {metri}: {istruzione}',
+      metri: '{n} metres',
+      km: '{n} km',
       sali: 'Take {mezzo} {linea} at {nome}.',
       scendi: 'Get off at {nome} in {fermate}. {mezzo} {linea} from {salita}.',
       scendiUna: 'Get off at the next stop: {nome}. {mezzo} {linea} from {salita}.',
@@ -80,6 +88,9 @@ const Modulo = (function (globale) {
     if (stato && stato.arrivato) {
       return riempi(testi.arrivato, { nome: nomeFermata(passo.nome) });
     }
+    if (passo.modo === 'bici') {
+      return riempi(testi.inBici, { nome: nomeFermata(passo.nome) });
+    }
     if (passo.azione !== 'corsa' || passo.modo === 'piedi') {
       return riempi(passo.fermata ? testi.camminaFermata : testi.cammina, {
         nome: nomeFermata(passo.nome)
@@ -118,6 +129,25 @@ const Modulo = (function (globale) {
     return passo ? riempi(testi.discesa, { nome: nomeFermata(passo.nome) }) : '';
   }
 
+  function metriVoce(metri, lingua) {
+    const m = Number(metri);
+    if (!isFinite(m) || m <= 0) return '';
+    const testi = TESTI[scelta(lingua)];
+    if (m < 950) return riempi(testi.metri, { n: Math.max(10, Math.round(m / 10) * 10) });
+    const km = (m / 1000).toFixed(1).replace('.', scelta(lingua) === 'en' ? '.' : ',');
+    return riempi(testi.km, { n: km });
+  }
+
+  // Istruzione di svolta pronta per la voce: «Tra 50 metri: Svolta a destra…».
+  function fraseManovra(manovra, lingua, metri) {
+    const istruzione = manovra && typeof manovra.istruzione === 'string'
+      ? manovra.istruzione.replace(/\s+/g, ' ').trim() : '';
+    if (!istruzione) return '';
+    const misura = metriVoce(metri, lingua);
+    if (!misura) return istruzione;
+    return riempi(TESTI[scelta(lingua)].manovra, { metri: misura, istruzione: istruzione });
+  }
+
   function dataEstesa(iso, lingua) {
     const parti = String(iso || '').split('-').map(Number);
     if (parti.length !== 3 || !parti[0]) return '';
@@ -152,6 +182,7 @@ const Modulo = (function (globale) {
     nomeFermata: nomeFermata,
     frasePasso: frasePasso,
     fraseDiscesa: fraseDiscesa,
+    fraseManovra: fraseManovra,
     riepilogo: riepilogo,
     dataEstesa: dataEstesa,
     testoCondivisione: testoCondivisione
@@ -166,6 +197,7 @@ export const lingua = Modulo.lingua;
 export const nomeFermata = Modulo.nomeFermata;
 export const frasePasso = Modulo.frasePasso;
 export const fraseDiscesa = Modulo.fraseDiscesa;
+export const fraseManovra = Modulo.fraseManovra;
 export const riepilogo = Modulo.riepilogo;
 export const dataEstesa = Modulo.dataEstesa;
 export const testoCondivisione = Modulo.testoCondivisione;

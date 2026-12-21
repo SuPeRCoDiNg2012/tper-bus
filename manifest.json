@@ -37,6 +37,13 @@
       "description": "Vai al lavoro con i prossimi passaggi",
       "url": "./?vai=lavoro",
       "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }]
+    },
+    {
+      "name": "Prossimi passaggi",
+      "short_name": "Prossimi",
+      "description": "Apri gli arrivi della fermata più vicina",
+      "url": "./?vai=prossimi",
+      "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }]
     }
   ],
   "prefer_related_applications": false,

@@ -11,6 +11,18 @@ const vm = require('node:vm');
 
 const sw = fs.readFileSync(path.join(__dirname, '..', 'sw.js'), 'utf8');
 
+test('il manifest offre le scorciatoie Casa, Lavoro e Prossimi passaggi', () => {
+  const manifest = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'manifest.json'), 'utf8'));
+  const url = manifest.shortcuts.map((voce) => voce.url);
+  ['/?vai=casa', '/?vai=lavoro', '/?vai=prossimi'].forEach((atteso) => {
+    assert.ok(url.some((voce) => voce.endsWith(atteso)), 'manca ' + atteso);
+  });
+  manifest.shortcuts.forEach((voce) => {
+    assert.ok(voce.name && voce.short_name, 'nome mancante');
+    assert.ok(Array.isArray(voce.icons) && voce.icons.length, 'icona mancante per ' + voce.name);
+  });
+});
+
 test('sw.js è sintatticamente valido', () => {
   assert.doesNotThrow(() => new vm.Script(sw, { filename: 'sw.js' }));
 });

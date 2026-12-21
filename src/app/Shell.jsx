@@ -234,7 +234,7 @@ function Navigazione({ shell }) {
   const voce = nav.voce;
   return (
     <>
-    <div className={'nav' + (nav.conBus ? ' con-bus' : '')} id="nav" hidden={!nav.visibile} role="status" aria-live="polite">
+    <div className={'nav' + (nav.conBus || nav.conCantiere || nav.conAccessibilita ? ' con-bus' : '')} id="nav" hidden={!nav.visibile} role="status" aria-live="polite">
       {"\n  "}
       <Button variant="ghost" size="icon" className="nav-chiudi" type="button" id="nav-chiudi" aria-label="Termina la navigazione" onClick={() => eseguiAzione('ferma-navigazione')}>
         {"\n    "}
@@ -277,6 +277,10 @@ function Navigazione({ shell }) {
       </div>
       {"\n  "}
       <div className="nav-bus" id="nav-bus" hidden={!nav.bus.visibile} role="status" aria-live="polite">{nav.bus.testo}</div>
+      {"\n  "}
+      <div className="nav-cantiere" id="nav-cantiere" hidden={!nav.cantiere.visibile} role="status">{nav.cantiere.testo}</div>
+      {"\n  "}
+      <div className="nav-accessibilita" id="nav-accessibilita" hidden={!nav.accessibilita.visibile} role="status">{nav.accessibilita.testo}</div>
       {"\n  "}
       <div className="nav-offline" id="nav-offline" hidden={!shell.navOffline} role="status">
         {"\n    "}
@@ -546,6 +550,19 @@ function MenuLaterale({ aperto, shell }) {
   );
 }
 
+function VoceLayer({ semplice, id, icona, testo }) {
+  return (
+    <label className={'voce-menu' + (semplice ? ' semplice-nascondi' : '')} htmlFor={id}>
+      <Icona nome={icona} dim="20" />
+      <span className="spazio">{testo}</span>
+      <span className="interruttore">
+        <input type="checkbox" id={id} />
+        <span className="binario" />
+      </span>
+    </label>
+  );
+}
+
 function Impostazioni({ aperta, shell }) {
   const notifiche = shell.notifiche;
   const menu = shell.menu;
@@ -718,6 +735,12 @@ function Impostazioni({ aperta, shell }) {
           </span>
           {"\n    "}
         </label>
+        {"\n    "}
+        <VoceLayer semplice={menu.semplice} id="menu-layer-bus" icona="bus-front" testo="Bus in tempo reale sulla mappa" />
+        {"\n    "}
+        <VoceLayer semplice={menu.semplice} id="menu-layer-cantieri" icona="layers" testo="Cantieri sulla mappa" />
+        {"\n    "}
+        <VoceLayer semplice={menu.semplice} id="menu-layer-rivendite" icona="credit-card" testo="Rivendite sulla mappa" />
         {"\n    "}
         <label className={'voce-menu' + (menu.semplice ? ' semplice-nascondi' : '')} htmlFor="menu-schermo" hidden={!menu.schermoVisibile}>
           {"\n      "}

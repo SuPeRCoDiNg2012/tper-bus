@@ -20,7 +20,8 @@ const Modulo = (function (globale) {
 
   // Corpo POST: Valhalla non accetta le coordinate in query come OSRM.
   // Lo stesso contratto vale per la bici: cambia solo il profilo di costo.
-  function corpoProfilo(da, a, costing) {
+  // `lingua` decide la lingua delle istruzioni di svolta (default italiano).
+  function corpoProfilo(da, a, costing, lingua) {
     return JSON.stringify({
       locations: [
         { lat: da[1], lon: da[0] },
@@ -28,16 +29,16 @@ const Modulo = (function (globale) {
       ],
       costing: costing,
       units: 'meters',
-      language: 'it-IT'
+      language: lingua === 'en' ? 'en-US' : 'it-IT'
     });
   }
 
-  function corpo(da, a) {
-    return corpoProfilo(da, a, 'pedestrian');
+  function corpo(da, a, lingua) {
+    return corpoProfilo(da, a, 'pedestrian', lingua);
   }
 
-  function corpoBici(da, a) {
-    return corpoProfilo(da, a, 'bicycle');
+  function corpoBici(da, a, lingua) {
+    return corpoProfilo(da, a, 'bicycle', lingua);
   }
 
   function intestazioni() {
@@ -79,16 +80,47 @@ const Modulo = (function (globale) {
     return coordinate;
   }
 
-  function geometriaRisposta(dati) {
+  // Legge dal trip Valhalla sia la geometria sia le manovre di svolta. Ogni
+  // manovra porta l'istruzione, il punto finale e i metri del tratto, presi
+  // dagli indici della shape: il dato resta in cache con la geometria.
+  function percorsoRisposta(dati) {
     const trip = dati && dati.trip;
     if (!trip || !Array.isArray(trip.legs)) return null;
     const coordinate = [];
+    const manovre = [];
     trip.legs.forEach((leg) => {
       if (!leg || typeof leg.shape !== 'string' || !leg.shape) return;
       const punti = decodifica(leg.shape, 6);
+      if (punti.length < 2) return;
+      const indice = (valore, predefinito) => {
+        const n = Number(valore);
+        return Number.isFinite(n) ? Math.max(0, Math.min(punti.length - 1, Math.floor(n))) : predefinito;
+      };
+      (Array.isArray(leg.maneuvers) ? leg.maneuvers : []).forEach((m) => {
+        if (!m || typeof m !== 'object') return;
+        const tipo = Number(m.type) || 0;
+        // I tipi 4-6 sono l'arrivo: la navigazione lo dice già da sola.
+        if (tipo >= 4 && tipo <= 6) return;
+        const istruzione = typeof m.instruction === 'string' ? m.instruction.replace(/\s+/g, ' ').trim() : '';
+        if (!istruzione) return;
+        const fine = indice(m.end_shape_index, punti.length - 1);
+        const inizio = Math.min(fine, indice(m.begin_shape_index, fine));
+        manovre.push({
+          tipo: tipo,
+          istruzione: istruzione,
+          via: Array.isArray(m.street_names) && m.street_names.length ? String(m.street_names[0]) : '',
+          punto: punti[fine].slice(),
+          metri: Math.round(lunghezza(punti.slice(inizio, fine + 1)))
+        });
+      });
       punti.forEach((punto) => coordinate.push(punto));
     });
-    return coordinate.length > 1 ? coordinate : null;
+    return coordinate.length > 1 ? { geometria: coordinate, manovre: manovre } : null;
+  }
+
+  function geometriaRisposta(dati) {
+    const percorso = percorsoRisposta(dati);
+    return percorso ? percorso.geometria : null;
   }
 
   // Lunghezza in metri della polilinea pedonale, con la stessa formula usata
@@ -127,6 +159,7 @@ const Modulo = (function (globale) {
     corpoBici: corpoBici,
     intestazioni: intestazioni,
     decodifica: decodifica,
+    percorsoRisposta: percorsoRisposta,
     geometriaRisposta: geometriaRisposta,
     lunghezza: lunghezza,
     valida: valida
@@ -146,6 +179,7 @@ export const corpoProfilo = Modulo.corpoProfilo;
 export const corpoBici = Modulo.corpoBici;
 export const intestazioni = Modulo.intestazioni;
 export const decodifica = Modulo.decodifica;
+export const percorsoRisposta = Modulo.percorsoRisposta;
 export const geometriaRisposta = Modulo.geometriaRisposta;
 export const lunghezza = Modulo.lunghezza;
 export const valida = Modulo.valida;

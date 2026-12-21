@@ -140,6 +140,8 @@ const shellIniziale = {
     fondo: false,
     centra: false,
     conBus: false,
+    conCantiere: false,
+    conAccessibilita: false,
     ico: { classe: 'nav-ico', nome: '', dim: 24, strokeWidth: 2 },
     titolo: 'Navigazione',
     sotto: 'Cerco la tua posizione…',
@@ -149,6 +151,8 @@ const shellIniziale = {
     voce: { attivo: false, icona: 'volume-x' },
     progresso: { totale: 0, fatti: 0 },
     bus: { visibile: false, testo: '' },
+    cantiere: { visibile: false, testo: '' },
+    accessibilita: { visibile: false, testo: '' },
     reroute: { visibile: false, motivo: '', dettaglio: '' }
   },
   bigliettoTimer: null,

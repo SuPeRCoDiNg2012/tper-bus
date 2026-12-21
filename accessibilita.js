@@ -328,6 +328,32 @@ const Modulo = (function (globale) {
     return contratto.fermate.some((voce) => voce.stazione && voce.stazione.stepFree === true);
   }
 
+  /**
+   * Problemi di accessibilità di una tratta per la navigazione: fermate
+   * dichiarate non accessibili e guasti live recenti di ascensore o accesso.
+   * Ogni voce dice se riguarda la salita o la discesa e ha un testo pronto.
+   */
+  function problemi(tratta, nomi) {
+    const t = tratta && typeof tratta === 'object' ? tratta : {};
+    const n = nomi && typeof nomi === 'object' ? nomi : {};
+    const nomeDa = testo(n.da) || 'fermata di salita';
+    const nomeA = testo(n.a) || 'fermata di discesa';
+    const elenco = [];
+    if (t.da && t.da.livello === 'non-accessibile') {
+      elenco.push({ fase: 'salita', testo: 'Fermata di salita non accessibile · ' + nomeDa });
+    }
+    if (t.liveDa && t.liveDa.stepFree === false) {
+      elenco.push({ fase: 'salita', testo: 'Ascensore o accesso guasto alla salita · ' + nomeDa });
+    }
+    if (t.a && t.a.livello === 'non-accessibile') {
+      elenco.push({ fase: 'discesa', testo: 'Fermata di discesa non accessibile · ' + nomeA });
+    }
+    if (t.liveA && t.liveA.stepFree === false) {
+      elenco.push({ fase: 'discesa', testo: 'Ascensore o accesso guasto alla discesa · ' + nomeA });
+    }
+    return elenco;
+  }
+
   function urlSegnalazione(recordValore, fermataNome, base) {
     const r = recordValore || sconosciuto('');
     const nome = testo(fermataNome || r.nome || r.id) || r.id;
@@ -370,6 +396,7 @@ const Modulo = (function (globale) {
     stepFreePronto: stepFreePronto,
     dataValida: dataValida,
     urlValida: urlValida,
+    problemi: problemi,
     urlSegnalazione: urlSegnalazione
   };
   
@@ -395,4 +422,5 @@ export const copertura = Modulo.copertura;
 export const stepFreePronto = Modulo.stepFreePronto;
 export const dataValida = Modulo.dataValida;
 export const urlValida = Modulo.urlValida;
+export const problemi = Modulo.problemi;
 export const urlSegnalazione = Modulo.urlSegnalazione;

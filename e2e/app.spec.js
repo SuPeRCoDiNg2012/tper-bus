@@ -1164,7 +1164,9 @@ test('le pagine legali seguono la lingua scelta', async ({ page }) => {
 async function percorsoFisso(page, tappeFisse, opzioni) {
   const stesseLinee = !!(opzioni && opzioni.stesseLinee);
   const datiReali = !!(opzioni && opzioni.datiReali);
-  await page.addInitScript(({ tappeFisse, stesseLinee, datiReali }) => {
+  const camminoIniziale = Number((opzioni && opzioni.camminoIniziale) || 0);
+  const camminoFinale = Number((opzioni && opzioni.camminoFinale) || 0);
+  await page.addInitScript(({ tappeFisse, stesseLinee, datiReali, camminoIniziale, camminoFinale }) => {
     // L'ora è fissata alle 09:00: l'arrivo live dichiarato da HelloBus viene
     // confrontato con `new Date()`, e senza un orologio fermo il test
     // dipenderebbe dall'ora in cui gira.
@@ -1201,6 +1203,8 @@ async function percorsoFisso(page, tappeFisse, opzioni) {
       partenza: tappe[0].partenza,
       arrivo: tappe[tappe.length - 1].arrivo,
       cambi: Math.max(0, tappe.length - 1),
+      camminoIniziale: camminoIniziale,
+      camminoFinale: camminoFinale,
       tappe: tappe
     };
     let chiamate = 0;
@@ -1237,7 +1241,7 @@ async function percorsoFisso(page, tappeFisse, opzioni) {
         }
       }
     });
-  }, { tappeFisse, stesseLinee, datiReali });
+  }, { tappeFisse, stesseLinee, datiReali, camminoIniziale, camminoFinale });
 }
 
 test('cambiare modalità nella finestra data e ora aggiorna linguetta ed etichetta', async ({ page }) => {
@@ -2015,9 +2019,16 @@ test('i tuoi dati elenca le chiavi locali e le FAQ si cercano', async ({ page })
 // Harness di campo: GPS finto e feed BusOne registrato. Non è una simulazione
 // del browser intero: il percorso resta quello vero del fixture, ma la
 // posizione e il veicolo sono controllati dal test.
-async function gpsFinto(page) {
-  await page.addInitScript(() => {
-    const punto = { coords: { latitude: 44.5012, longitude: 11.3421, accuracy: 8 }, timestamp: Date.now() };
+async function gpsFinto(page, puntoFisso) {
+  await page.addInitScript((puntoFisso) => {
+    const punto = {
+      coords: {
+        latitude: puntoFisso ? puntoFisso.lat : 44.5012,
+        longitude: puntoFisso ? puntoFisso.lon : 11.3421,
+        accuracy: 8
+      },
+      timestamp: Date.now()
+    };
     Object.defineProperty(navigator, 'geolocation', {
       configurable: true,
       value: {
@@ -2026,7 +2037,7 @@ async function gpsFinto(page) {
         clearWatch: () => {}
       }
     });
-  });
+  }, puntoFisso || null);
 }
 
 async function datiFermi(page) {
@@ -2202,6 +2213,95 @@ test('in navigazione l’offline resta visibile e non cancella il percorso', asy
   await page.context().setOffline(false);
   await page.evaluate(() => window.dispatchEvent(new Event('online')));
   await expect(page.locator('#nav-offline')).toBeHidden();
+});
+
+test('in navigazione un cantiere vicino alla corsa mostra l’avviso', async ({ page }) => {
+  await percorsoFisso(page, [
+    { tipo: 3, linea: '25', da: '10002', a: '1', partenza: 32700, arrivo: 33020, fermate: 3, attesa: 0, camminoPrima: null, forma: 0, capolineaId: '1' }
+  ]);
+  await senzaRete(page);
+  await gpsFinto(page);
+  await page.addInitScript(() => {
+    try { localStorage.setItem('tperzc_avvisi_visivi_v1', '1'); } catch (errore) { /* storage pieno */ }
+  });
+  await page.route('**/data/cantieri.json*', (route) => route.fulfill({
+    status: 200,
+    contentType: 'application/json',
+    body: JSON.stringify({
+      schema: 1,
+      fonte: 'Comune di Bologna — Lavori pubblici',
+      fonteUrl: 'https://example.test/cantieri',
+      aggiornato: '2026-12-21',
+      cantieri: [
+        { id: 'nav-corsa', lat: 44.4829, lon: 11.389856, indirizzo: 'VIA DELLA CORSA', quartiere: 'Santo Stefano', stato: 'In corso', misura: 'Senso unico alternato', descrizione: '', note: '', inizio: '2020-01-01', fine: '2030-12-31' },
+        { id: 'nav-senza', lat: 44.4829, lon: 11.389856, indirizzo: 'VIA SENZA MISURA', quartiere: 'Santo Stefano', stato: 'In corso', misura: '', descrizione: '', note: '', inizio: '2020-01-01', fine: '2030-12-31' },
+        { id: 'nav-concluso', lat: 44.4829, lon: 11.389856, indirizzo: 'VIA DEL CANTIERE CONCLUSO', quartiere: 'Santo Stefano', stato: 'Concluso', misura: 'Divieto di transito veicolare', descrizione: '', note: '', inizio: '2020-01-01', fine: '2030-12-31' },
+        { id: 'nav-lontano', lat: 44.62, lon: 11.2, indirizzo: 'VIA LONTANA', quartiere: 'Navile', stato: 'In corso', misura: 'Divieto di transito veicolare', descrizione: '', note: '', inizio: '2020-01-01', fine: '2030-12-31' }
+      ]
+    })
+  }));
+  await page.goto('/?da=10002&a=1&g=2026-11-28&o=09:00');
+  await expect(page.locator('.opzione-riga').first()).toBeVisible({ timeout: 20000 });
+  await page.locator('[data-azione="avvia-navigazione"]').first().click();
+  await expect(page.locator('#nav')).toBeVisible();
+  const avviso = page.locator('#avviso-visivo');
+  await expect(avviso).toBeVisible({ timeout: 20000 });
+  await expect(avviso).toHaveAttribute('data-tipo', 'cantiere');
+  await expect(page.locator('#avviso-visivo-titolo')).toHaveText('Cantiere lungo il percorso');
+  await expect(page.locator('#avviso-visivo-testo')).toContainText('VIA DELLA CORSA');
+  await expect(page.locator('#avviso-visivo-testo')).toContainText('Senso unico alternato');
+  await page.locator('#avviso-visivo-ok').click();
+  await expect(avviso).toBeHidden();
+  const banner = page.locator('#nav-cantiere');
+  await expect(banner).toBeVisible();
+  await expect(banner).toContainText('Cantiere · VIA DELLA CORSA');
+  await expect(banner).toContainText('Senso unico alternato');
+  await expect(page.locator('#nav')).not.toContainText('VIA SENZA MISURA');
+  await expect(page.locator('#nav')).not.toContainText('VIA DEL CANTIERE CONCLUSO');
+  await expect(page.locator('#nav')).not.toContainText('VIA LONTANA');
+});
+
+test('in navigazione un cantiere vicino al tratto a piedi mostra l’avviso', async ({ page }) => {
+  await percorsoFisso(page, [
+    { tipo: 3, linea: '25', da: '10002', a: '1', partenza: 32700, arrivo: 33020, fermate: 3, attesa: 0, camminoPrima: null, forma: 0, capolineaId: '1' }
+  ], { camminoIniziale: 480 });
+  await senzaRete(page);
+  await gpsFinto(page);
+  await page.addInitScript(() => {
+    try { localStorage.setItem('tperzc_avvisi_visivi_v1', '1'); } catch (errore) { /* storage pieno */ }
+  });
+  await page.route('**/data/cantieri.json*', (route) => route.fulfill({
+    status: 200,
+    contentType: 'application/json',
+    body: JSON.stringify({
+      schema: 1,
+      fonte: 'Comune di Bologna — Lavori pubblici',
+      fonteUrl: 'https://example.test/cantieri',
+      aggiornato: '2026-12-21',
+      cantieri: [
+        { id: 'nav-cammino', lat: 44.487362, lon: 11.394816, indirizzo: 'VIA DEL CAMMINO', quartiere: 'Santo Stefano', stato: 'In corso', misura: 'Marciapiede chiuso', descrizione: '', note: '', inizio: '2020-01-01', fine: '2030-12-31' },
+        { id: 'nav-corsa', lat: 44.4829, lon: 11.389856, indirizzo: 'VIA DELLA CORSA', quartiere: 'Santo Stefano', stato: 'In corso', misura: 'Senso unico alternato', descrizione: '', note: '', inizio: '2020-01-01', fine: '2030-12-31' },
+        { id: 'nav-lontano', lat: 44.62, lon: 11.2, indirizzo: 'VIA LONTANA', quartiere: 'Navile', stato: 'In corso', misura: 'Divieto di transito veicolare', descrizione: '', note: '', inizio: '2020-01-01', fine: '2030-12-31' }
+      ]
+    })
+  }));
+  await page.goto('/?da=4305&a=1&g=2026-11-28&o=09:00');
+  await expect(page.locator('.opzione-riga').first()).toBeVisible({ timeout: 20000 });
+  await page.locator('[data-azione="avvia-navigazione"]').first().click();
+  await expect(page.locator('#nav')).toBeVisible();
+  await expect(page.locator('#nav-titolo')).toContainText('Cammina');
+  const avviso = page.locator('#avviso-visivo');
+  await expect(avviso).toBeVisible({ timeout: 20000 });
+  await expect(avviso).toHaveAttribute('data-tipo', 'cantiere');
+  await expect(page.locator('#avviso-visivo-testo')).toContainText('VIA DEL CAMMINO');
+  await expect(page.locator('#avviso-visivo-testo')).toContainText('Marciapiede chiuso');
+  await page.locator('#avviso-visivo-ok').click();
+  const banner = page.locator('#nav-cantiere');
+  await expect(banner).toBeVisible();
+  await expect(banner).toContainText('Cantiere · VIA DEL CAMMINO');
+  await expect(banner).toContainText('Marciapiede chiuso');
+  await expect(banner).not.toContainText('VIA DELLA CORSA');
+  await expect(banner).not.toContainText('VIA LONTANA');
 });
 
 test('le interruzioni verificate compaiono sulla mappa e offrono un’alternativa', async ({ page }) => {
@@ -2645,6 +2745,46 @@ test('le rivendite più vicine alla fermata compaiono in mappa con gli orari', a
   await expect(page.locator('#legenda-pin')).toContainText('Rivendita TPER');
 });
 
+test('i cantieri attivi vicini alla fermata compaiono nella vista fermata', async ({ page }) => {
+  await senzaRete(page);
+  await page.route('**/data/cantieri.json*', (route) => route.fulfill({
+    status: 200,
+    contentType: 'application/json',
+    body: JSON.stringify({
+      schema: 1,
+      fonte: 'Comune di Bologna — Lavori pubblici',
+      fonteUrl: 'https://example.test/cantieri',
+      aggiornato: '2026-12-21',
+      cantieri: [
+        { id: 'near-1', lat: 44.5054, lon: 11.342558, indirizzo: 'VIA DEI LAVORI 1', quartiere: 'Porto-Saragozza', stato: 'In corso', misura: 'Senso unico alternato', descrizione: 'Lavori vicini', note: '', inizio: '2020-01-01', fine: '2030-12-31' },
+        { id: 'near-2', lat: 44.5065, lon: 11.342558, indirizzo: 'VIA DEI LAVORI 2', quartiere: 'Porto-Saragozza', stato: 'In corso', misura: 'Divieto di transito veicolare', descrizione: 'Lavori a 150 metri', note: '', inizio: '2020-01-01', fine: '2030-12-31' },
+        { id: 'senza-misura', lat: 44.5052, lon: 11.342558, indirizzo: 'VIA SENZA MISURA', quartiere: 'Porto-Saragozza', stato: 'In corso', misura: '', descrizione: '', note: '', inizio: '2020-01-01', fine: '2030-12-31' },
+        { id: 'concluso', lat: 44.5052, lon: 11.342558, indirizzo: 'VIA DEL CANTIERE CONCLUSO', quartiere: 'Porto-Saragozza', stato: 'Concluso', misura: 'Divieto di transito veicolare', descrizione: '', note: '', inizio: '2020-01-01', fine: '2030-12-31' },
+        { id: 'lontano', lat: 44.5205, lon: 11.342558, indirizzo: 'VIA LONTANA', quartiere: 'Navile', stato: 'In corso', misura: 'Divieto di transito veicolare', descrizione: '', note: '', inizio: '2020-01-01', fine: '2030-12-31' }
+      ]
+    })
+  }));
+  await page.goto('/?fermata=2');
+  await expect(page.locator('#vista-orari')).toBeVisible({ timeout: 20000 });
+  const vicine = page.locator('#pannello-fermata-cantieri');
+  await expect(vicine).toBeVisible({ timeout: 20000 });
+  await expect(vicine).toContainText('Cantieri attivi vicini');
+  await expect(vicine.locator('[data-cantiere-voce]')).toHaveCount(2);
+  for (const escluso of ['VIA SENZA MISURA', 'VIA DEL CANTIERE CONCLUSO', 'VIA LONTANA']) {
+    await expect(vicine).not.toContainText(escluso);
+  }
+  const primo = vicine.locator('[data-cantiere-voce]').first();
+  await expect(primo).toHaveAttribute('data-cantiere-voce', 'near-1');
+  await expect(primo).toContainText('VIA DEI LAVORI 1');
+  await expect(primo).toContainText(/\d+ m/);
+  await expect(primo).toContainText('Senso unico alternato');
+  await expect(primo).toContainText('fino al 31/12/2030');
+  const secondo = vicine.locator('[data-cantiere-voce]').nth(1);
+  await expect(secondo).toHaveAttribute('data-cantiere-voce', 'near-2');
+  await expect(secondo).toContainText('VIA DEI LAVORI 2');
+  await expect(secondo).toContainText('Divieto di transito veicolare');
+});
+
 test('le rivendite più vicine compaiono anche per partenza e destinazione del viaggio', async ({ page }) => {
   await percorsoFisso(page, [
     { tipo: 3, linea: '25', da: '10002', a: '4305', partenza: 32700, arrivo: 33020, fermate: 3, attesa: 0, camminoPrima: null, forma: 0 }
@@ -2727,4 +2867,199 @@ test('niente età dei dati né Riprova: in home resta solo la pillola offline', 
   await expect(orari).not.toContainText('Ultimo dato');
   await expect(orari).not.toContainText('Dati del');
   await expect(orari).not.toContainText('Riprova');
+});
+
+test('il riepilogo del viaggio mostra la scorciatoia Compra biglietto', async ({ page }) => {
+  await percorsoFisso(page);
+  await senzaRete(page);
+  await page.goto('/?da=10002&a=4305&g=2026-11-28&o=09:00');
+  await expect(page.locator('.riepilogo')).toBeVisible({ timeout: 20000 });
+  const compra = page.locator('.riep-compra');
+  await expect(compra).toBeVisible({ timeout: 5000 });
+  await expect(compra).toHaveText('Compra biglietto');
+  const href = await compra.getAttribute('href');
+  assert.match(href, /^https:\/\//);
+  await expect(compra).toHaveAttribute('target', '_blank');
+});
+
+test('la navigazione a piedi mostra le manovre e avanza al punto di svolta', async ({ page }) => {
+  await percorsoFisso(page);
+  await senzaRete(page);
+  await page.route('https://valhalla1.openstreetmap.de/route', (route) => route.fulfill({
+    status: 200,
+    contentType: 'application/json',
+    body: JSON.stringify({ trip: { legs: [{
+      shape: 'odi{sAwymsTog@nr@_Xg^cb@bqB',
+      maneuvers: [
+        { type: 1, instruction: 'Svolta a destra in Via Indipendenza', street_names: ['Via Indipendenza'], begin_shape_index: 0, end_shape_index: 1 },
+        { type: 2, instruction: 'Svolta a sinistra in Via Rizzoli', street_names: ['Via Rizzoli'], begin_shape_index: 1, end_shape_index: 2 },
+        { type: 4, instruction: 'Arrivo', begin_shape_index: 2, end_shape_index: 3 }
+      ]
+    }] } })
+  }));
+  await page.addInitScript(() => {
+    let watch = null;
+    const punto = { coords: { latitude: 44.5012, longitude: 11.3421, accuracy: 8 }, timestamp: Date.now() };
+    Object.defineProperty(navigator, 'geolocation', {
+      configurable: true,
+      value: {
+        getCurrentPosition: (ok) => setTimeout(() => ok(punto), 50),
+        watchPosition: (ok) => { watch = ok; setTimeout(() => ok(punto), 120); return 1; },
+        clearWatch: () => { watch = null; }
+      }
+    });
+    window.__gpsMuovi = (lat, lon) => {
+      if (watch) watch({ coords: { latitude: lat, longitude: lon, accuracy: 8 }, timestamp: Date.now() });
+    };
+  });
+  await page.goto('/?da=411&a=1&g=2026-11-28&o=09:00');
+  await expect(page.locator('.avviso-app-info')).toBeVisible({ timeout: 20000 });
+  await page.locator('[data-azione="avvia-navigazione"]').first().click();
+  await expect(page.locator('#nav')).toBeVisible();
+  await expect(page.locator('#nav-titolo')).toHaveText('Svolta a destra in Via Indipendenza', { timeout: 10000 });
+  await expect(page.locator('#nav-sotto')).toContainText('A piedi ·');
+  await expect(page.locator('#nav-distanza')).toContainText('m');
+  const salvato = await page.evaluate(() => JSON.parse(localStorage.getItem('tperzc_piedi_v4') || '[]'));
+  assert.equal(salvato.length, 1);
+  assert.equal(salvato[0][1].manovre.length, 2);
+  await page.evaluate(() => window.__gpsMuovi(44.5048, 11.3445));
+  await expect(page.locator('#nav-titolo')).toHaveText('Svolta a sinistra in Via Rizzoli');
+});
+
+test('la navigazione in bici parte e avvisa dei cantieri sul percorso', async ({ page }) => {
+  await percorsoFisso(page);
+  await senzaRete(page);
+  await gpsFinto(page);
+  await page.addInitScript(() => {
+    try { localStorage.setItem('tperzc_avvisi_visivi_v1', '1'); } catch (errore) { /* storage pieno */ }
+  });
+  await page.route('https://valhalla1.openstreetmap.de/route', (route) => route.fulfill({
+    status: 200,
+    contentType: 'application/json',
+    body: JSON.stringify({ trip: { summary: { time: 1900 }, legs: [{ shape: 'i_sxsAs~_yTets@bcpAmau@bzpA' }] } })
+  }));
+  await page.route('**/data/cantieri.json*', (route) => route.fulfill({
+    status: 200,
+    contentType: 'application/json',
+    body: JSON.stringify({
+      schema: 1, fonte: 'Comune di Bologna — Lavori pubblici', fonteUrl: 'https://example.test/cantieri', aggiornato: '2026-12-21',
+      cantieri: [{ id: 'bici-1', lat: 44.487, lon: 11.395, indirizzo: 'VIA DELLA BICI', quartiere: 'Santo Stefano', stato: 'In corso', misura: 'Pista chiusa', descrizione: '', note: '', inizio: '2020-01-01', fine: '2030-12-31' }]
+    })
+  }));
+  await page.goto('/?da=10002&a=4305&g=2026-11-28&o=09:00');
+  const bici = page.locator('[data-opzione="bici"]');
+  await expect(bici).toBeVisible({ timeout: 20000 });
+  await bici.click();
+  const avvia = page.locator('.avviso-app-info [data-azione="avvia-navigazione"]');
+  await expect(avvia).toBeVisible({ timeout: 20000 });
+  await avvia.click();
+  await expect(page.locator('#nav')).toBeVisible();
+  await expect(page.locator('#nav-titolo')).toHaveText('In bici fino a');
+  await expect(page.locator('#nav-sotto')).toContainText('Casaralta');
+  const avviso = page.locator('#avviso-visivo');
+  await expect(avviso).toBeVisible({ timeout: 20000 });
+  await expect(avviso).toHaveAttribute('data-tipo', 'cantiere');
+  await expect(page.locator('#avviso-visivo-testo')).toContainText('VIA DELLA BICI');
+  await page.locator('#avviso-visivo-ok').click();
+  await expect(page.locator('#nav-cantiere')).toBeVisible();
+  await expect(page.locator('#nav-cantiere')).toContainText('Cantiere · VIA DELLA BICI');
+});
+
+test('i filtri dei layer della mappa restano dopo il ricaricamento', async ({ page }) => {
+  await senzaRete(page);
+  await page.goto('/');
+  await chiudiOnboarding(page);
+  await apriImpostazioni(page);
+  await expect(page.locator('#menu-layer-bus')).toBeChecked();
+  await expect(page.locator('#menu-layer-cantieri')).toBeChecked();
+  await expect(page.locator('#menu-layer-rivendite')).toBeChecked();
+  await page.locator('label[for="menu-layer-cantieri"]').click();
+  await page.locator('label[for="menu-layer-rivendite"]').click();
+  await expect(page.locator('#menu-layer-cantieri')).not.toBeChecked();
+  await expect(page.locator('#menu-layer-rivendite')).not.toBeChecked();
+  await page.reload();
+  await chiudiOnboarding(page);
+  await apriImpostazioni(page);
+  await expect(page.locator('#menu-layer-bus')).toBeChecked();
+  await expect(page.locator('#menu-layer-cantieri')).not.toBeChecked();
+  await expect(page.locator('#menu-layer-rivendite')).not.toBeChecked();
+  const salvati = await page.evaluate(() => JSON.parse(localStorage.getItem('tperzc_livelli_mappa_v1') || '{}'));
+  assert.deepEqual(salvati, { bus: true, cantieri: false, rivendite: false });
+});
+
+test('in navigazione l’accessibilità mostra l’avviso e la barra', async ({ page }) => {
+  await percorsoFisso(page);
+  await senzaRete(page);
+  await gpsFinto(page);
+  await page.addInitScript(() => {
+    try { localStorage.setItem('tperzc_avvisi_visivi_v1', '1'); } catch (errore) { /* storage pieno */ }
+  });
+  await page.route('**/data/cantieri.json*', (route) => route.fulfill({
+    status: 200, contentType: 'application/json',
+    body: JSON.stringify({ schema: 1, fonte: 'Test', fonteUrl: 'https://example.test', aggiornato: '2026-12-21', cantieri: [] })
+  }));
+  await page.route('**/data/accessibilita.json*', (route) => route.fulfill({
+    status: 200, contentType: 'application/json',
+    body: JSON.stringify({ schema: 2, aggiornato: '2026-12-01', fermate: [
+      { id: '10002', nome: 'San Lazzaro di Savena - Idice', livello: 'non-accessibile', fonte: 'Comune di Bologna', fonteUrl: 'https://example.test', verificato: '2026-11-30', caratteristiche: {} },
+      { id: '1', nome: 'Bologna - Stazione Centrale', livello: 'accessibile', fonte: 'Comune di Bologna', fonteUrl: 'https://example.test', verificato: '2026-11-30', caratteristiche: {} }
+    ] })
+  }));
+  await page.route('**/data/accessibilita-live.json*', (route) => route.fulfill({
+    status: 200, contentType: 'application/json',
+    body: JSON.stringify({ schema: 1, fonte: 'Test', stati: [
+      { id: '10002', ascensore: 'guasto', accesso: 'ok', fonte: 'Segnalazione di prova', ts: Date.now() },
+      { id: '1', ascensore: 'guasto', accesso: 'ok', fonte: 'Segnalazione di prova', ts: Date.now() }
+    ] })
+  }));
+  await page.goto('/?da=10002&a=1&g=2026-11-28&o=09:00');
+  await expect(page.locator('.opzione-riga').first()).toBeVisible({ timeout: 20000 });
+  await page.locator('.riep-azioni [data-azione="avvia-navigazione"]').click();
+  await expect(page.locator('#nav')).toBeVisible();
+  const avviso = page.locator('#avviso-visivo');
+  await expect(avviso).toBeVisible({ timeout: 20000 });
+  await expect(avviso).toHaveAttribute('data-tipo', 'accessibilita');
+  await expect(page.locator('#avviso-visivo-titolo')).toHaveText('Accessibilità del percorso');
+  const testo = page.locator('#avviso-visivo-testo');
+  await expect(testo).toContainText('Accessibilità ·');
+  await expect(testo).toContainText('Fermata di salita non accessibile · San Lazzaro di Savena - Idice');
+  await expect(testo).toContainText('Ascensore o accesso guasto alla salita');
+  await expect(testo).toContainText('Ascensore o accesso guasto alla discesa · Bologna - Stazione Centrale');
+  await page.locator('#avviso-visivo-ok').click();
+  const banner = page.locator('#nav-accessibilita');
+  await expect(banner).toBeVisible();
+  await expect(banner).toContainText('Accessibilità · Fermata di salita non accessibile');
+  await expect(banner).toContainText('Ascensore o accesso guasto alla discesa');
+});
+
+test('la scorciatoia PWA Prossimi passaggi apre gli arrivi della fermata vicina', async ({ page }) => {
+  await senzaRete(page);
+  await gpsFinto(page);
+  await page.goto('/?vai=prossimi');
+  await expect(page.locator('#vista-orari')).toBeVisible({ timeout: 20000 });
+  await expect(page.locator('#pannello-fermata-linee')).toBeVisible();
+  await expect(page.locator('.orari-nome')).not.toBeEmpty();
+});
+
+test('Prossimi passaggi senza GPS ripiega sulla fermata di Casa', async ({ page }) => {
+  await senzaRete(page);
+  await page.addInitScript(() => {
+    localStorage.setItem('tperzc_preferiti_v1', JSON.stringify({
+      casa: {
+        id: '100', nome: 'Bologna - Piazza Maggiore', indirizzo: 'Piazza Re Enzo',
+        lat: 44.494, lon: 11.343, zona: '500', tipo: 'bus', genere: 'luogo', categoria: 'Fermata'
+      }
+    }));
+    Object.defineProperty(navigator, 'geolocation', {
+      configurable: true,
+      value: {
+        getCurrentPosition: (ok, errore) => setTimeout(() => errore({ code: 1 }), 20),
+        watchPosition: () => 1,
+        clearWatch: () => {}
+      }
+    });
+  });
+  await page.goto('/?vai=prossimi');
+  await expect(page.locator('#vista-orari')).toBeVisible({ timeout: 20000 });
+  await expect(page.locator('.orari-nome')).toContainText('Piazza Maggiore');
 });

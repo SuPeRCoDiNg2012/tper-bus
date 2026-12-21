@@ -362,6 +362,34 @@ test('con la lingua inglese fermata e linea sono tradotte @smoke', async ({ page
   }
 });
 
+test('con la lingua inglese i cantieri attivi vicini alla fermata sono tradotti @smoke', async ({ page }) => {
+  await senzaRete(page, { hellobus: true });
+  await page.route('**/data/cantieri.json*', (route) => route.fulfill({
+    status: 200,
+    contentType: 'application/json',
+    body: JSON.stringify({
+      schema: 1,
+      fonte: 'Comune di Bologna — Lavori pubblici',
+      fonteUrl: 'https://example.test/cantieri',
+      aggiornato: '2026-12-21',
+      cantieri: [{
+        id: 'en-1', lat: 44.4946, lon: 11.343674, indirizzo: 'VIA DI PROVA', quartiere: 'Santo Stefano',
+        stato: 'In corso', misura: 'Senso unico alternato', descrizione: '', note: '',
+        inizio: '2020-01-01', fine: '2030-12-31'
+      }]
+    })
+  }));
+  await page.goto('/?fermata=100');
+  const sezione = page.locator('#pannello-fermata-cantieri');
+  await expect(sezione).toBeVisible({ timeout: 20000 });
+  await expect(sezione).toContainText('Nearby active roadworks');
+  await expect(sezione).toContainText('VIA DI PROVA');
+  await expect(sezione).toContainText('Senso unico alternato');
+  await expect(sezione).toContainText('until 31/12/2030');
+  await expect(sezione).not.toContainText('Cantieri attivi vicini');
+  await expect(sezione).not.toContainText('fino al');
+});
+
 test('con la lingua inglese percorso e dettaglio sono tradotti @smoke', async ({ page }) => {
   await percorsoFisso(page);
   await senzaRete(page);

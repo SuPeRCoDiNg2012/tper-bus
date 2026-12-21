@@ -14,6 +14,8 @@ const Modulo = (function () {
 
   const SCHEMA = 1;
   const RAGGIO_METRI = 60;
+  const RAGGIO_FERMATA_METRI = 200;
+  const MAX_VICINI = 3;
   const FONTE_URL = 'https://opendata.comune.bologna.it/explore/dataset/lavori-pubblici/';
 
   function testo(valore) {
@@ -167,6 +169,54 @@ const Modulo = (function () {
       a.distanza - b.distanza || String(a.cantiere.id).localeCompare(String(b.cantiere.id)));
   }
 
+  // Cantieri attivi vicini a più geometrie (es. cammino e corsa dello stesso
+  // passo): unisce i risultati, deduplica per id e tiene la distanza minore.
+  function viciniPerLinee(linee, cantieri, opzioni) {
+    const scelte = opzioni || {};
+    const massimo = Number(scelte.max) > 0 ? Number(scelte.max) : Infinity;
+    const mappa = new Map();
+    (Array.isArray(linee) ? linee : []).forEach((linea) => {
+      if (!Array.isArray(linea) || !linea.length) return;
+      vicini(linea, cantieri, scelte).forEach((voce) => {
+        const id = voce.cantiere.id;
+        const esistente = mappa.get(id);
+        if (!esistente || voce.distanza < esistente.distanza) mappa.set(id, voce);
+      });
+    });
+    return Array.from(mappa.values()).sort((a, b) =>
+      a.distanza - b.distanza || String(a.cantiere.id).localeCompare(String(b.cantiere.id))
+    ).slice(0, massimo);
+  }
+
+  function coordinate(punto) {
+    const coppia = Array.isArray(punto) ? [Number(punto[0]), Number(punto[1])]
+      : (punto && punto.lat != null && punto.lon != null ? [Number(punto.lon), Number(punto.lat)] : null);
+    return coppia && coppia.every(Number.isFinite) ? coppia : null;
+  }
+
+  // Cantieri attivi con restrizione più vicini a un punto (es. una fermata),
+  // entro il raggio della fermata. Restituisce `{ cantiere, distanza }`
+  // ordinati dal più vicino, al massimo `max`.
+  function viciniAlPunto(punto, cantieri, opzioni) {
+    const scelte = opzioni || {};
+    const raggio = scelte.raggio != null ? Number(scelte.raggio) : RAGGIO_FERMATA_METRI;
+    const massimo = Number(scelte.max) > 0 ? Number(scelte.max) : MAX_VICINI;
+    const oggi = scelte.oggi || '';
+    const coord = coordinate(punto);
+    if (!coord) return [];
+    const elenco = Array.isArray(cantieri) ? cantieri : [];
+    const trovati = [];
+    elenco.forEach((voce) => {
+      const cantiere = voce && voce.restrizione !== undefined ? voce : normalizzaCantiere(voce);
+      if (!cantiere || !attivo(cantiere, oggi)) return;
+      const distanza = distanzaMetri([cantiere.lon, cantiere.lat], coord);
+      if (distanza <= raggio) trovati.push({ cantiere: cantiere, distanza: distanza });
+    });
+    return trovati.sort((a, b) =>
+      a.distanza - b.distanza || String(a.cantiere.id).localeCompare(String(b.cantiere.id))
+    ).slice(0, massimo);
+  }
+
   function testoBreve(valore, massimo) {
     const pulito = testo(valore);
     const limite = Number(massimo) > 0 ? Number(massimo) : 160;
@@ -176,6 +226,8 @@ const Modulo = (function () {
   return {
     SCHEMA: SCHEMA,
     RAGGIO_METRI: RAGGIO_METRI,
+    RAGGIO_FERMATA_METRI: RAGGIO_FERMATA_METRI,
+    MAX_VICINI: MAX_VICINI,
     FONTE_URL: FONTE_URL,
     testo: testo,
     dataSolo: dataSolo,
@@ -186,6 +238,8 @@ const Modulo = (function () {
     distanzaMetri: distanzaMetri,
     distanzaDaLinea: distanzaDaLinea,
     vicini: vicini,
+    viciniPerLinee: viciniPerLinee,
+    viciniAlPunto: viciniAlPunto,
     testoBreve: testoBreve
   };
 })();
@@ -193,6 +247,8 @@ const Modulo = (function () {
 export default Modulo;
 export const SCHEMA = Modulo.SCHEMA;
 export const RAGGIO_METRI = Modulo.RAGGIO_METRI;
+export const RAGGIO_FERMATA_METRI = Modulo.RAGGIO_FERMATA_METRI;
+export const MAX_VICINI = Modulo.MAX_VICINI;
 export const FONTE_URL = Modulo.FONTE_URL;
 export const testo = Modulo.testo;
 export const dataSolo = Modulo.dataSolo;
@@ -203,4 +259,6 @@ export const attivo = Modulo.attivo;
 export const distanzaMetri = Modulo.distanzaMetri;
 export const distanzaDaLinea = Modulo.distanzaDaLinea;
 export const vicini = Modulo.vicini;
+export const viciniPerLinee = Modulo.viciniPerLinee;
+export const viciniAlPunto = Modulo.viciniAlPunto;
 export const testoBreve = Modulo.testoBreve;

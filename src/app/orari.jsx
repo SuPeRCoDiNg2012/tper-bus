@@ -221,6 +221,30 @@ function RivenditeVicine({ rivendite }) {
   );
 }
 
+function CantieriVicini({ cantieri }) {
+  if (!Array.isArray(cantieri) || !cantieri.length) return null;
+  return (
+    <div className="access-fermata cantieri-vicine">
+      <div className="access-fermata-testa">
+        <Icona nome="triangle-alert" dim={15} />
+        <b>Cantieri attivi vicini</b>
+      </div>
+      <ul className="rivendite-lista">
+        {cantieri.map((c) => (
+          <li key={c.id} className="rivendita-voce" data-cantiere-voce={c.id}>
+            <div className="rivendita-voce-testa">
+              <b>{c.indirizzo}</b>
+              <span className="rivendita-stato">{c.distanza}</span>
+            </div>
+            <span className="rivendita-orari">{c.misura}</span>
+            {c.fine ? <small>{'fino al ' + c.fine}</small> : null}
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
 function RigaSpeciale({ riga }) {
   return (
     <Pulsante
@@ -335,6 +359,11 @@ export function VistaOrari({ testa, dati }) {
           {dati.rivendite && dati.rivendite.length ? (
             <div className="pannello-fermata" id="pannello-fermata-rivendite">
               <RivenditeVicine rivendite={dati.rivendite} />
+            </div>
+          ) : null}
+          {dati.cantieri && dati.cantieri.length ? (
+            <div className="pannello-fermata" id="pannello-fermata-cantieri">
+              <CantieriVicini cantieri={dati.cantieri} />
             </div>
           ) : null}
         </>
