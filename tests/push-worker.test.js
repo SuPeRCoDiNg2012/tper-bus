@@ -1285,3 +1285,72 @@ test('accessibilità live: POST salva, GET restituisce senza sottoscrizione', as
   assert.equal(corpo.stati.length, 1);
   assert.equal(corpo.stati[0].id, '10002');
 });
+
+test('affollamento: serve un dispositivo valido e due conferme distinte', async () => {
+  const kv = kvFinta();
+  const env = { PUSH_KV: kv };
+  const base = { fermata: '10002', linea: '20', livello: 'pieno' };
+  const senza = await Worker.fetch(richiesta(base, null, 'affollamento'), env);
+  assert.equal(senza.status, 400);
+  const uno = await Worker.fetch(richiesta(Object.assign({ dispositivo: 'dispositivo-uno' }, base), null, 'affollamento'), env);
+  assert.equal(uno.status, 200);
+  const primo = await uno.json();
+  assert.equal(primo.segnalazione.conferme, 1);
+  // Lo stesso dispositivo non conferma due volte.
+  const ancora = await Worker.fetch(richiesta(Object.assign({ dispositivo: 'dispositivo-uno' }, base), null, 'affollamento'), env);
+  assert.equal((await ancora.json()).segnalazione.conferme, 1);
+  const due = await Worker.fetch(richiesta(Object.assign({ dispositivo: 'dispositivo-due' }, base), null, 'affollamento'), env);
+  assert.equal((await due.json()).segnalazione.conferme, 2);
+  const get = await Worker.fetch(new Request('https://worker.example/affollamento'), env);
+  const corpo = await get.json();
+  assert.equal(corpo.segnalazioni.length, 1);
+  assert.equal(corpo.segnalazioni[0].conferme, 2);
+  assert.equal(corpo.segnalazioni[0].livello, 'pieno');
+});
+
+test('affollamento: le segnalazioni vecchie spariscono', async () => {
+  const kv = kvFinta();
+  const env = { PUSH_KV: kv };
+  const adesso = 1000000;
+  const originale = Date.now;
+  Date.now = () => adesso;
+  try {
+    const post = await Worker.fetch(richiesta({ fermata: '1', linea: '25', livello: 'liberi', dispositivo: 'dispositivo-uno' }, null, 'affollamento'), env);
+    assert.equal(post.status, 200);
+  } finally { Date.now = originale; }
+  const get = await Worker.fetch(new Request('https://worker.example/affollamento'), env);
+  assert.equal((await get.json()).segnalazioni.length, 0);
+});
+
+test('ostacoli: creazione con scadenza, conferma distinta e filtro dei tipi', async () => {
+  const kv = kvFinta();
+  const env = { PUSH_KV: kv };
+  const cattivo = await Worker.fetch(richiesta({ tipo: 'buco', lat: 44.5, lon: 11.34, dispositivo: 'dispositivo-uno' }, null, 'ostacoli'), env);
+  assert.equal(cattivo.status, 400);
+  const post = await Worker.fetch(richiesta({ tipo: 'ascensore', lat: 44.5, lon: 11.34, fermata: '1', dispositivo: 'dispositivo-uno' }, null, 'ostacoli'), env);
+  assert.equal(post.status, 200);
+  const creato = await post.json();
+  assert.ok(creato.ostacolo.scadenza > Date.now());
+  assert.equal(creato.ostacolo.conferme, 1);
+  const conferma = await Worker.fetch(richiesta({ id: creato.ostacolo.id, conferma: true, dispositivo: 'dispositivo-due' }, null, 'ostacoli'), env);
+  assert.equal(conferma.status, 200);
+  assert.equal((await conferma.json()).ostacolo.conferme, 2);
+  const get = await Worker.fetch(new Request('https://worker.example/ostacoli'), env);
+  const corpo = await get.json();
+  assert.equal(corpo.ostacoli.length, 1);
+  assert.equal(corpo.ostacoli[0].conferme, 2);
+});
+
+test('ostacoli: una segnalazione scaduta non viene restituita', async () => {
+  const kv = kvFinta();
+  const env = { PUSH_KV: kv };
+  const adesso = 2000000;
+  const originale = Date.now;
+  Date.now = () => adesso;
+  try {
+    const post = await Worker.fetch(richiesta({ tipo: 'rampa', lat: 44.5, lon: 11.34, dispositivo: 'dispositivo-uno' }, null, 'ostacoli'), env);
+    assert.equal(post.status, 200);
+  } finally { Date.now = originale; }
+  const get = await Worker.fetch(new Request('https://worker.example/ostacoli'), env);
+  assert.equal((await get.json()).ostacoli.length, 0);
+});

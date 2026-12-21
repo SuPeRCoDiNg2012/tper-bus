@@ -653,6 +653,55 @@ const Modulo = (function (globale) {
     }
   }
 
+  // Affollamento e ostacoli: il Worker conserva solo dati recenti e aggregati.
+  async function statoAffollamento() {
+    if (!configurato()) return { esito: 'non-configurato', segnalazioni: [] };
+    try {
+      const risposta = await fetch(base() + '/affollamento', { cache: 'no-store' });
+      if (!risposta.ok) throw new Error('affollamento ' + risposta.status);
+      const dati = await risposta.json();
+      return { esito: 'ok', segnalazioni: dati && Array.isArray(dati.segnalazioni) ? dati.segnalazioni : [] };
+    } catch (errore) {
+      return { esito: 'errore', segnalazioni: [], dettaglio: String(errore && errore.message ? errore.message : errore) };
+    }
+  }
+
+  async function segnalaAffollamento(fermata, linea, livello, dispositivo) {
+    if (!configurato()) return { esito: 'non-configurato' };
+    try {
+      const risposta = await chiama('/affollamento', {
+        fermata: String(fermata || ''), linea: String(linea || ''),
+        livello: String(livello || ''), dispositivo: String(dispositivo || '')
+      });
+      return Object.assign({ esito: 'ok' }, risposta || {});
+    } catch (errore) {
+      return esitoErrore(errore, '/affollamento');
+    }
+  }
+
+  async function statoOstacoli() {
+    if (!configurato()) return { esito: 'non-configurato', ostacoli: [] };
+    try {
+      const risposta = await fetch(base() + '/ostacoli', { cache: 'no-store' });
+      if (!risposta.ok) throw new Error('ostacoli ' + risposta.status);
+      const dati = await risposta.json();
+      return { esito: 'ok', ostacoli: dati && Array.isArray(dati.ostacoli) ? dati.ostacoli : [] };
+    } catch (errore) {
+      return { esito: 'errore', ostacoli: [], dettaglio: String(errore && errore.message ? errore.message : errore) };
+    }
+  }
+
+  async function segnalaOstacolo(ostacolo) {
+    if (!configurato()) return { esito: 'non-configurato' };
+    try {
+      const corpo = Object.assign({}, ostacolo || {});
+      const risposta = await chiama('/ostacoli', corpo);
+      return Object.assign({ esito: 'ok' }, risposta || {});
+    } catch (errore) {
+      return esitoErrore(errore, '/ostacoli');
+    }
+  }
+
   const API = {
     configurato: configurato,
     supportato: supportato,
@@ -662,6 +711,10 @@ const Modulo = (function (globale) {
     sincronizza: sincronizza,
     statoAccessibilita: statoAccessibilita,
     segnalaAccessibilita: segnalaAccessibilita,
+    statoAffollamento: statoAffollamento,
+    segnalaAffollamento: segnalaAffollamento,
+    statoOstacoli: statoOstacoli,
+    segnalaOstacolo: segnalaOstacolo,
     preferiti: preferiti,
     pianificaPartenze: pianificaPartenze,
     pianificaControlloRitardo: pianificaControlloRitardo,
@@ -692,6 +745,10 @@ export const spegni = Modulo.spegni;
 export const sincronizza = Modulo.sincronizza;
 export const statoAccessibilita = Modulo.statoAccessibilita;
 export const segnalaAccessibilita = Modulo.segnalaAccessibilita;
+export const statoAffollamento = Modulo.statoAffollamento;
+export const segnalaAffollamento = Modulo.segnalaAffollamento;
+export const statoOstacoli = Modulo.statoOstacoli;
+export const segnalaOstacolo = Modulo.segnalaOstacolo;
 export const preferiti = Modulo.preferiti;
 export const pianificaPartenze = Modulo.pianificaPartenze;
 export const pianificaControlloRitardo = Modulo.pianificaControlloRitardo;

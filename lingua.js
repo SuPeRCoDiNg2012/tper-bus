@@ -1358,7 +1358,7 @@ const Modulo = (function (globale) {
     [/\bDettagli\b/g, 'Details']
   ];
 
-  function traduci(testo) {
+  function traduciInglese(testo) {
     if (typeof testo !== 'string' || !testo.trim()) return testo;
     const chiave = testo.trim();
     if (Object.prototype.hasOwnProperty.call(DIZIONARIO, chiave)) {
@@ -1381,6 +1381,263 @@ const Modulo = (function (globale) {
     if (!toccato) return testo;
     const inizio = testo.indexOf(chiave);
     return testo.slice(0, inizio) + risultato + testo.slice(inizio + chiave.length);
+  }
+
+  const LINGUE = ['it', 'en', 'ar', 'ro', 'ur', 'zh'];
+  const RTL = ['ar', 'ur'];
+
+  // Dizionari delle altre lingue locali: coprono menu, navigazione e tutte le
+  // funzioni nuove. Quello che manca ricade sull'inglese, mai su una stringa
+  // rotta. Il bundle resta separato e si scarica solo quando serve.
+  const EXTRA = {
+    ar: {
+      diz: {
+        'Impostazioni': 'الإعدادات', 'Indietro': 'رجوع', 'Avanti': 'التالي', 'Inizia': 'ابدأ',
+        'Inizia subito': 'ابدأ الآن', 'Chiudi': 'إغلاق', 'Apri': 'افتح', 'Elimina': 'حذف',
+        'Salva': 'حفظ', 'Cerca': 'بحث', 'Partenza': 'الانطلاق', 'Arrivo': 'الوصول',
+        'Destinazione': 'الوجهة', 'Fermata': 'موقف', 'Fermate': 'مواقف', 'Fermate vicine': 'مواقف قريبة',
+        'Linea': 'خط', 'Linee': 'خطوط', 'Orari': 'المواعيد', 'Mappa': 'الخريطة', 'Tempo reale': 'الوقت الحقيقي',
+        'Accessibilità': 'إمكانية الوصول', 'Accessibilità del percorso': 'إمكانية الوصول للمسار',
+        'Avvia': 'ابدأ', 'Dettagli': 'التفاصيل', 'Condividi': 'مشاركة', 'Quando': 'متى', 'Adesso': 'الآن',
+        'Cerca alternativa accessibile': 'ابحث عن بديل خالٍ من العوائق',
+        'Alternativa accessibile': 'بديل خالٍ من العوائق',
+        'Usa questa alternativa': 'استخدم هذا البديل',
+        'Salita · fermata più vicina a te': 'الصعود · أقرب موقف إليك',
+        'Discesa · fermata più vicina alla destinazione': 'النزول · أقرب موقف إلى الوجهة',
+        'Fermate step-free più vicine dalla tua posizione e vicino alla destinazione.':
+          'أقرب المواقف الخالية من العوائق من موقعك وإلى الوجهة.',
+        'Salva per offline': 'حفظ للاستخدام دون اتصال',
+        'Preferenze bici': 'تفضيلات الدراجة',
+        'Evita scalini e gradini': 'تجنب السلالم والدرجات',
+        'Evita sanpietrini e strade rovinate': 'تجنب الحجارة والطرق المتضررة',
+        'Preferisci piste e strade tranquille': 'فضّل مسارات الدراجات والطرق الهادئة',
+        'Viaggi offline': 'رحلات دون اتصال',
+        'Nessun viaggio salvato. Apri un percorso e tocca «Salva per offline».':
+          'لا توجد رحلات محفوظة. افتح مساراً واضغط «حفظ للاستخدام دون اتصال».',
+        'Segnala ostacolo': 'أبلغ عن عائق', 'Segnala un ostacolo': 'أبلغ عن عائق',
+        'Nota facoltativa (es. lato strada)': 'ملاحظة اختيارية (مثل جهة الطريق)',
+        'Nota facoltativa': 'ملاحظة اختيارية', 'Conferma': 'تأكيد',
+        'Posti liberi': 'مقاعد فارغة', 'In piedi': 'واقف', 'Pieno': 'ممتلئ',
+        'Affollamento': 'الازدحام', 'Affollamento segnalato': 'تم الإبلاغ عن الازدحام',
+        'Marciapiede bloccato': 'الرصيف مغلق', 'Ascensore guasto': 'المصعد معطل',
+        'Rampa mancante': 'منحدر مفقود', 'Lavori sul marciapiede': 'أعمال في الرصيف',
+        'Ostacolo sul percorso': 'عائق في المسار', 'Ostacolo': 'عائق',
+        'Com\'è andato il viaggio?': 'كيف كانت الرحلة؟',
+        'Sì': 'نعم', 'No': 'لا', 'Non usato': 'لم يُستخدم',
+        'Grazie per il feedback': 'شكراً على ملاحظاتك',
+        'Ascensore segnalato guasto': 'تم الإبلاغ عن عطل المصعد',
+        'Ascensore segnalato funzionante': 'تم الإبلاغ عن أن المصعد يعمل',
+        'Segnalazione registrata: serve un\'altra conferma': 'تم تسجيل البلاغ: يلزم تأكيد آخر',
+        'Trova il tuo percorso': 'ابحث عن مسارك', 'Dove vai?': 'إلى أين؟',
+        'Cerca fermata o luogo': 'ابحث عن موقف أو مكان', 'Cerca linea': 'ابحث عن خط',
+        'Azzera': 'مسح', 'Chiudi ricerca': 'إغلاق البحث', 'Nessun risultato': 'لا توجد نتائج',
+        'Le mie linee': 'خطوطي', 'Preferiti': 'المفضلة', 'Casa': 'المنزل', 'Lavoro': 'العمل'
+      },
+      modelli: [
+        [/^Linea (.+) · (.+) · come è il bus\?$/, 'الخط $1 · $2 · كيف حال الحافلة؟'],
+        [/^Affollamento segnalato: linea (.+) · (.+) \((\d+) conferme\)$/, 'ازدحام مُبلّغ عنه: الخط $1 · $2 ($3 تأكيدات)'],
+        [/^Affollamento confermato · linea (.+): (.+) \((\d+) conferme\)$/, 'ازدحام مؤكد · الخط $1: $2 ($3 تأكيدات)'],
+        [/^L\'ascensore di (.+) funzionava\?$/, 'هل كان مصعد $1 يعمل؟'],
+        [/^Il bus della linea (.+) era pieno\?$/, 'هل كانت حافلة الخط $1 ممتلئة؟'],
+        [/^Fermata (.+) · come è il bus\?$/, 'موقف $1 · كيف حال الحافلة؟'],
+        [/^Cerco un percorso step-free da (.+) a (.+)$/, 'أبحث عن مسار خالٍ من العوائق من $1 إلى $2'],
+        [/^Ostacolo sul percorso · (.+)$/, 'عائق في المسار · $1'],
+        [/^Accessibilità · (.+)$/, 'إمكانية الوصول · $1']
+      ]
+    },
+    ro: {
+      diz: {
+        'Impostazioni': 'Setări', 'Indietro': 'Înapoi', 'Avanti': 'Înainte', 'Inizia': 'Începe',
+        'Inizia subito': 'Începe acum', 'Chiudi': 'Închide', 'Apri': 'Deschide', 'Elimina': 'Șterge',
+        'Salva': 'Salvează', 'Cerca': 'Caută', 'Partenza': 'Plecare', 'Arrivo': 'Sosire',
+        'Destinazione': 'Destinație', 'Fermata': 'Stație', 'Fermate': 'Stații', 'Fermate vicine': 'Stații apropiate',
+        'Linea': 'Linie', 'Linee': 'Linii', 'Orari': 'Orar', 'Mappa': 'Hartă', 'Tempo reale': 'Timp real',
+        'Accessibilità': 'Accesibilitate', 'Accessibilità del percorso': 'Accesibilitatea traseului',
+        'Avvia': 'Pornește', 'Dettagli': 'Detalii', 'Condividi': 'Partajează', 'Quando': 'Când', 'Adesso': 'Acum',
+        'Cerca alternativa accessibile': 'Caută alternativă accesibilă',
+        'Alternativa accessibile': 'Alternativă accesibilă',
+        'Usa questa alternativa': 'Folosește această alternativă',
+        'Salita · fermata più vicina a te': 'Urcare · stația cea mai apropiată de tine',
+        'Discesa · fermata più vicina alla destinazione': 'Coborâre · stația cea mai apropiată de destinație',
+        'Fermate step-free più vicine dalla tua posizione e vicino alla destinazione.':
+          'Cele mai apropiate stații fără bariere de poziția ta și de destinație.',
+        'Salva per offline': 'Salvează pentru offline',
+        'Preferenze bici': 'Preferințe bicicletă',
+        'Evita scalini e gradini': 'Evită treptele și scările',
+        'Evita sanpietrini e strade rovinate': 'Evită pavelele și drumurile deteriorate',
+        'Preferisci piste e strade tranquille': 'Preferă pistele și străzile liniștite',
+        'Viaggi offline': 'Călătorii offline',
+        'Nessun viaggio salvato. Apri un percorso e tocca «Salva per offline».':
+          'Nicio călătorie salvată. Deschide un traseu și apasă „Salvează pentru offline”.',
+        'Segnala ostacolo': 'Semnalizează un obstacol', 'Segnala un ostacolo': 'Semnalizează un obstacol',
+        'Nota facoltativa (es. lato strada)': 'Notă opțională (de ex. partea drumului)',
+        'Nota facoltativa': 'Notă opțională', 'Conferma': 'Confirmă',
+        'Posti liberi': 'Locuri libere', 'In piedi': 'În picioare', 'Pieno': 'Plin',
+        'Affollamento': 'Aglomerare', 'Affollamento segnalato': 'Aglomerare semnalată',
+        'Marciapiede bloccato': 'Trotuar blocat', 'Ascensore guasto': 'Lift defect',
+        'Rampa mancante': 'Rampă lipsă', 'Lavori sul marciapiede': 'Lucrări pe trotuar',
+        'Ostacolo sul percorso': 'Obstacol pe traseu', 'Ostacolo': 'Obstacol',
+        'Com\'è andato il viaggio?': 'Cum a fost călătoria?',
+        'Sì': 'Da', 'No': 'Nu', 'Non usato': 'Neutilizat',
+        'Grazie per il feedback': 'Mulțumim pentru părere',
+        'Ascensore segnalato guasto': 'Lift semnalat ca defect',
+        'Ascensore segnalato funzionante': 'Lift semnalat ca funcțional',
+        'Segnalazione registrata: serve un\'altra conferma': 'Semnalare înregistrată: mai e nevoie de o confirmare',
+        'Trova il tuo percorso': 'Găsește traseul tău', 'Dove vai?': 'Unde mergi?',
+        'Cerca fermata o luogo': 'Caută stație sau loc', 'Cerca linea': 'Caută linie',
+        'Azzera': 'Șterge', 'Chiudi ricerca': 'Închide căutarea', 'Nessun risultato': 'Niciun rezultat',
+        'Le mie linee': 'Liniile mele', 'Preferiti': 'Preferate', 'Casa': 'Acasă', 'Lavoro': 'Muncă'
+      },
+      modelli: [
+        [/^Linea (.+) · (.+) · come è il bus\?$/, 'Linia $1 · $2 · cum este autobuzul?'],
+        [/^Affollamento segnalato: linea (.+) · (.+) \((\d+) conferme\)$/, 'Aglomerare semnalată: linia $1 · $2 ($3 confirmări)'],
+        [/^Affollamento confermato · linea (.+): (.+) \((\d+) conferme\)$/, 'Aglomerare confirmată · linia $1: $2 ($3 confirmări)'],
+        [/^L\'ascensore di (.+) funzionava\?$/, 'Liftul din $1 funcționa?'],
+        [/^Il bus della linea (.+) era pieno\?$/, 'Autobuzul liniei $1 era plin?'],
+        [/^Cerco un percorso step-free da (.+) a (.+)$/, 'Caut un traseu fără bariere de la $1 la $2'],
+        [/^Ostacolo sul percorso · (.+)$/, 'Obstacol pe traseu · $1'],
+        [/^Accessibilità · (.+)$/, 'Accesibilitate · $1']
+      ]
+    },
+    ur: {
+      diz: {
+        'Impostazioni': 'ترتیبات', 'Indietro': 'واپس', 'Avanti': 'آگے', 'Inizia': 'شروع کریں',
+        'Inizia subito': 'ابھی شروع کریں', 'Chiudi': 'بند کریں', 'Apri': 'کھولیں', 'Elimina': 'حذف کریں',
+        'Salva': 'محفوظ کریں', 'Cerca': 'تلاش کریں', 'Partenza': 'روانگی', 'Arrivo': 'آمد',
+        'Destinazione': 'منزل', 'Fermata': 'اسٹاپ', 'Fermate': 'اسٹاپس', 'Fermate vicine': 'قریبی اسٹاپس',
+        'Linea': 'لائن', 'Linee': 'لائنیں', 'Orari': 'اوقات', 'Mappa': 'نقشہ', 'Tempo reale': 'حقیقی وقت',
+        'Accessibilità': 'رسائی', 'Accessibilità del percorso': 'راستے کی رسائی',
+        'Avvia': 'شروع کریں', 'Dettagli': 'تفصیلات', 'Condividi': 'شیئر کریں', 'Quando': 'کب', 'Adesso': 'ابھی',
+        'Cerca alternativa accessibile': 'قابل رسائی متبادل تلاش کریں',
+        'Alternativa accessibile': 'قابل رسائی متبادل',
+        'Usa questa alternativa': 'یہ متبادل استعمال کریں',
+        'Salita · fermata più vicina a te': 'سوار ہونا · آپ کے قریب ترین اسٹاپ',
+        'Discesa · fermata più vicina alla destinazione': 'اترنا · منزل کے قریب ترین اسٹاپ',
+        'Fermate step-free più vicine dalla tua posizione e vicino alla destinazione.':
+          'آپ کی جگہ اور منزل کے قریب ترین بغیر رکاوٹ اسٹاپس۔',
+        'Salva per offline': 'آف لائن محفوظ کریں',
+        'Preferenze bici': 'سائیکل ترجیحات',
+        'Evita scalini e gradini': 'سیڑھیوں سے بچیں',
+        'Evita sanpietrini e strade rovinate': 'پتھروں اور خراب سڑکوں سے بچیں',
+        'Preferisci piste e strade tranquille': 'سائیکل لین اور پرسکون سڑکوں کو ترجیح دیں',
+        'Viaggi offline': 'آف لائن سفر',
+        'Nessun viaggio salvato. Apri un percorso e tocca «Salva per offline».':
+          'کوئی سفر محفوظ نہیں۔ راستہ کھولیں اور «آف لائن محفوظ کریں» دبائیں۔',
+        'Segnala ostacolo': 'رکاوٹ کی اطلاع دیں', 'Segnala un ostacolo': 'رکاوٹ کی اطلاع دیں',
+        'Nota facoltativa (es. lato strada)': 'اختیاری نوٹ (مثلاً سڑک کا رخ)',
+        'Nota facoltativa': 'اختیاری نوٹ', 'Conferma': 'تصدیق کریں',
+        'Posti liberi': 'خالی نشستیں', 'In piedi': 'کھڑے ہوئے', 'Pieno': 'بھرا ہوا',
+        'Affollamento': 'رش', 'Affollamento segnalato': 'رش کی اطلاع دی گئی',
+        'Marciapiede bloccato': 'فٹ پاتھ بند', 'Ascensore guasto': 'لفٹ خراب',
+        'Rampa mancante': 'ریمپ غائب', 'Lavori sul marciapiede': 'فٹ پاتھ پر تعمیراتی کام',
+        'Ostacolo sul percorso': 'راستے میں رکاوٹ', 'Ostacolo': 'رکاوٹ',
+        'Com\'è andato il viaggio?': 'سفر کیسا رہا؟',
+        'Sì': 'ہاں', 'No': 'نہیں', 'Non usato': 'استعمال نہیں کیا',
+        'Grazie per il feedback': 'رائے کا شکریہ',
+        'Ascensore segnalato guasto': 'لفٹ خراب ہونے کی اطلاع دی گئی',
+        'Ascensore segnalato funzionante': 'لفٹ چلنے کی اطلاع دی گئی',
+        'Segnalazione registrata: serve un\'altra conferma': 'اطلاع درج ہو گئی: ایک اور تصدیق درکار ہے',
+        'Trova il tuo percorso': 'اپنا راستہ تلاش کریں', 'Dove vai?': 'کہاں جانا ہے؟',
+        'Cerca fermata o luogo': 'اسٹاپ یا جگہ تلاش کریں', 'Cerca linea': 'لائن تلاش کریں',
+        'Azzera': 'صاف کریں', 'Chiudi ricerca': 'تلاش بند کریں', 'Nessun risultato': 'کوئی نتیجہ نہیں',
+        'Le mie linee': 'میری لائنیں', 'Preferiti': 'پسندیدہ', 'Casa': 'گھر', 'Lavoro': 'کام'
+      },
+      modelli: [
+        [/^Linea (.+) · (.+) · come è il bus\?$/, 'لائن $1 · $2 · بس کیسی ہے؟'],
+        [/^Affollamento segnalato: linea (.+) · (.+) \((\d+) conferme\)$/, 'رش کی اطلاع: لائن $1 · $2 ($3 تصدیقیں)'],
+        [/^Affollamento confermato · linea (.+): (.+) \((\d+) conferme\)$/, 'تصدیق شدہ رش · لائن $1: $2 ($3 تصدیقیں)'],
+        [/^L\'ascensore di (.+) funzionava\?$/, 'کیا $1 کی لفٹ چل رہی تھی؟'],
+        [/^Il bus della linea (.+) era pieno\?$/, 'کیا لائن $1 کی بس بھری ہوئی تھی؟'],
+        [/^Cerco un percorso step-free da (.+) a (.+)$/, '$1 سے $2 تک بغیر رکاوٹ راستہ تلاش کر رہا ہوں'],
+        [/^Ostacolo sul percorso · (.+)$/, 'راستے میں رکاوٹ · $1'],
+        [/^Accessibilità · (.+)$/, 'رسائی · $1']
+      ]
+    },
+    zh: {
+      diz: {
+        'Impostazioni': '设置', 'Indietro': '返回', 'Avanti': '下一步', 'Inizia': '开始',
+        'Inizia subito': '立即开始', 'Chiudi': '关闭', 'Apri': '打开', 'Elimina': '删除',
+        'Salva': '保存', 'Cerca': '搜索', 'Partenza': '出发', 'Arrivo': '到达',
+        'Destinazione': '目的地', 'Fermata': '车站', 'Fermate': '车站', 'Fermate vicine': '附近车站',
+        'Linea': '线路', 'Linee': '线路', 'Orari': '时刻表', 'Mappa': '地图', 'Tempo reale': '实时',
+        'Accessibilità': '无障碍', 'Accessibilità del percorso': '路线无障碍',
+        'Avvia': '开始', 'Dettagli': '详情', 'Condividi': '分享', 'Quando': '时间', 'Adesso': '现在',
+        'Cerca alternativa accessibile': '查找无障碍替代路线',
+        'Alternativa accessibile': '无障碍替代路线',
+        'Usa questa alternativa': '使用此替代路线',
+        'Salita · fermata più vicina a te': '上车 · 离你最近的车站',
+        'Discesa · fermata più vicina alla destinazione': '下车 · 离目的地最近的车站',
+        'Fermate step-free più vicine dalla tua posizione e vicino alla destinazione.':
+          '离你当前位置和目的地最近的无障碍车站。',
+        'Salva per offline': '保存以供离线使用',
+        'Preferenze bici': '自行车偏好',
+        'Evita scalini e gradini': '避开台阶',
+        'Evita sanpietrini e strade rovinate': '避开石板路和破损路面',
+        'Preferisci piste e strade tranquille': '优先选择自行车道和安静街道',
+        'Viaggi offline': '离线行程',
+        'Nessun viaggio salvato. Apri un percorso e tocca «Salva per offline».':
+          '尚未保存行程。打开路线并点击“保存以供离线使用”。',
+        'Segnala ostacolo': '报告障碍', 'Segnala un ostacolo': '报告障碍物',
+        'Nota facoltativa (es. lato strada)': '备注（可选，例如街道一侧）',
+        'Nota facoltativa': '备注（可选）', 'Conferma': '确认',
+        'Posti liberi': '有座位', 'In piedi': '站立', 'Pieno': '拥挤',
+        'Affollamento': '拥挤程度', 'Affollamento segnalato': '已报告拥挤程度',
+        'Marciapiede bloccato': '人行道受阻', 'Ascensore guasto': '电梯故障',
+        'Rampa mancante': '缺少坡道', 'Lavori sul marciapiede': '人行道施工',
+        'Ostacolo sul percorso': '路线上有障碍', 'Ostacolo': '障碍',
+        'Com\'è andato il viaggio?': '这次行程怎么样？',
+        'Sì': '是', 'No': '否', 'Non usato': '未使用',
+        'Grazie per il feedback': '感谢反馈',
+        'Ascensore segnalato guasto': '已报告电梯故障',
+        'Ascensore segnalato funzionante': '已报告电梯正常',
+        'Segnalazione registrata: serve un\'altra conferma': '已记录报告：还需要一次确认',
+        'Trova il tuo percorso': '查找路线', 'Dove vai?': '去哪里？',
+        'Cerca fermata o luogo': '搜索车站或地点', 'Cerca linea': '搜索线路',
+        'Azzera': '清除', 'Chiudi ricerca': '关闭搜索', 'Nessun risultato': '没有结果',
+        'Le mie linee': '我的线路', 'Preferiti': '收藏', 'Casa': '家', 'Lavoro': '工作'
+      },
+      modelli: [
+        [/^Linea (.+) · (.+) · come è il bus\?$/, '线路 $1 · $2 · 公交车挤吗？'],
+        [/^Affollamento segnalato: linea (.+) · (.+) \((\d+) conferme\)$/, '已报告拥挤：线路 $1 · $2（$3 次确认）'],
+        [/^Affollamento confermato · linea (.+): (.+) \((\d+) conferme\)$/, '已确认拥挤 · 线路 $1：$2（$3 次确认）'],
+        [/^L\'ascensore di (.+) funzionava\?$/, '$1 的电梯正常吗？'],
+        [/^Il bus della linea (.+) era pieno\?$/, '线路 $1 的公交车拥挤吗？'],
+        [/^Cerco un percorso step-free da (.+) a (.+)$/, '正在查找从 $1 到 $2 的无障碍路线'],
+        [/^Ostacolo sul percorso · (.+)$/, '路线上有障碍 · $1'],
+        [/^Accessibilità · (.+)$/, '无障碍 · $1']
+      ]
+    }
+  };
+
+  function traduci(testo, codice) {
+    if (typeof testo !== 'string' || !testo.trim()) return testo;
+    const senzaBrowser = typeof window === 'undefined' && typeof document === 'undefined';
+    const scelta = codice && LINGUE.indexOf(codice) >= 0 ? codice : (senzaBrowser ? 'en' : lingua());
+    if (scelta === 'it') return testo;
+    if (scelta === 'en') return traduciInglese(testo);
+    const extra = EXTRA[scelta];
+    if (extra) {
+      const chiave = testo.trim();
+      if (Object.prototype.hasOwnProperty.call(extra.diz, chiave)) {
+        const inizio = testo.indexOf(chiave);
+        return testo.slice(0, inizio) + extra.diz[chiave] + testo.slice(inizio + chiave.length);
+      }
+      let risultato = chiave;
+      let toccato = false;
+      extra.modelli.forEach((voce) => {
+        const modello = voce[0];
+        modello.lastIndex = 0;
+        if (!modello.test(risultato)) return;
+        modello.lastIndex = 0;
+        risultato = risultato.replace(modello, voce[1]);
+        toccato = true;
+      });
+      if (toccato) {
+        const inizio = testo.indexOf(chiave);
+        return testo.slice(0, inizio) + risultato + testo.slice(inizio + chiave.length);
+      }
+    }
+    return traduciInglese(testo);
   }
 
   const ATTRIBUTI = ['placeholder', 'aria-label', 'title', 'alt'];
@@ -1459,7 +1716,7 @@ const Modulo = (function (globale) {
   function traduciAlbero(nodo) {
     if (!nodo) return;
     // L'etichetta della lingua non si traduce: è il nome della lingua stessa.
-    if (nodo.nodeType === 1 && nodo.id === 'menu-lingua-riga') return;
+    if (nodo.nodeType === 1 && (nodo.id === 'menu-lingua-riga' || nodo.id === 'menu-lingua-scelta')) return;
     if (dentroContenuto(nodo)) return;
     traduciElemento(nodo);
   }
@@ -1492,20 +1749,34 @@ const Modulo = (function (globale) {
   function lingua() {
     try {
       const salvata = localStorage.getItem(K_LINGUA);
-      if (salvata === 'en' || salvata === 'it') return salvata;
+      if (LINGUE.indexOf(salvata) >= 0) return salvata;
     } catch (errore) { /* storage negato: si resta in italiano */ }
-    // Prima apertura: segue la lingua del telefono solo se è inglese.
+    // Prima apertura: segue la lingua del telefono se è una di quelle gestite.
     const nav = (typeof navigator !== 'undefined' && (navigator.language || '')) || '';
+    const base = nav.toLowerCase().split(/[-_]/)[0];
+    if (LINGUE.indexOf(base) >= 0) return base;
     return /^en\b/i.test(nav) ? 'en' : 'it';
   }
 
   function applica(scelta) {
-    document.documentElement.setAttribute('lang', scelta === 'en' ? 'en' : 'it');
+    const codice = LINGUE.indexOf(scelta) >= 0 ? scelta : 'it';
+    document.documentElement.setAttribute('lang', codice);
+    document.documentElement.setAttribute('dir', RTL.indexOf(codice) >= 0 ? 'rtl' : 'ltr');
+    let stile = document.getElementById('stile-rtl-lingua');
+    if (RTL.indexOf(codice) >= 0) {
+      if (!stile) {
+        stile = document.createElement('style');
+        stile.id = 'stile-rtl-lingua';
+        stile.textContent = 'html[dir="rtl"] body{direction:rtl;text-align:right}html[dir="rtl"] input,html[dir="rtl"] textarea{direction:rtl}html[dir="rtl"] .maplibregl-map{direction:ltr}html[dir="rtl"] .nav,html[dir="rtl"] .orari-testa,html[dir="rtl"] .menu-sezione,html[dir="rtl"] label{text-align:right}html[dir="rtl"] .riep-azioni,html[dir="rtl"] .nav-destra{flex-direction:row-reverse}';
+        document.head.appendChild(stile);
+      }
+    } else if (stile) stile.remove();
   }
 
   function imposta(scelta) {
+    const codice = LINGUE.indexOf(scelta) >= 0 ? scelta : 'it';
     try {
-      localStorage.setItem(K_LINGUA, scelta === 'en' ? 'en' : 'it');
+      localStorage.setItem(K_LINGUA, codice);
     } catch (errore) { /* niente storage: vale per questa sessione */ }
     // Le stringhe nascono in italiano: il modo sicuro per tornare indietro è
     // ricaricare, non tradurre al contrario un DOM già tradotto.
@@ -1523,7 +1794,7 @@ const Modulo = (function (globale) {
       riga.checked = scelta === 'en';
       riga.addEventListener('change', () => imposta(riga.checked ? 'en' : 'it'));
     }
-    if (scelta !== 'en') return;
+    if (scelta === 'it') return;
     traduciAlbero(document.body);
     osserva();
   }
@@ -1532,6 +1803,10 @@ const Modulo = (function (globale) {
     lingua: lingua,
     imposta: imposta,
     traduci: traduci,
+    traduceTesto: traduci,
+    avvia: avvia,
+    lingue: LINGUE,
+    rtl: RTL,
     dizionario: DIZIONARIO
   };
 
@@ -1548,4 +1823,8 @@ export default Modulo;
 export const lingua = Modulo.lingua;
 export const imposta = Modulo.imposta;
 export const traduci = Modulo.traduci;
+export const traduceTesto = Modulo.traduceTesto;
+export const avvia = Modulo.avvia;
+export const lingue = Modulo.lingue;
+export const rtl = Modulo.rtl;
 export const dizionario = Modulo.dizionario;

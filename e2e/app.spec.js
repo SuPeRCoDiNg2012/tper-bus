@@ -3063,3 +3063,295 @@ test('Prossimi passaggi senza GPS ripiega sulla fermata di Casa', async ({ page 
   await expect(page.locator('#vista-orari')).toBeVisible({ timeout: 20000 });
   await expect(page.locator('.orari-nome')).toContainText('Piazza Maggiore');
 });
+
+test('l’avviso di accessibilità in navigazione offre l’alternativa step-free più vicina', async ({ page }) => {
+  await percorsoFisso(page);
+  await senzaRete(page);
+  await gpsFinto(page);
+  await page.addInitScript(() => {
+    try { localStorage.setItem('tperzc_avvisi_visivi_v1', '1'); } catch (errore) { /* storage pieno */ }
+  });
+  await page.route('**/data/cantieri.json*', (route) => route.fulfill({
+    status: 200, contentType: 'application/json',
+    body: JSON.stringify({ schema: 1, fonte: 'Test', fonteUrl: 'https://example.test', aggiornato: '2026-12-21', cantieri: [] })
+  }));
+  const completa = (id, nome, livello) => ({
+    id: id, nome: nome, livello: livello, fonte: 'Comune di Bologna',
+    fonteUrl: 'https://example.test', verificato: '2026-11-30', caratteristiche: {}
+  });
+  await page.route('**/data/accessibilita.json*', (route) => route.fulfill({
+    status: 200, contentType: 'application/json',
+    body: JSON.stringify({ schema: 2, aggiornato: '2026-12-01', fermate: [
+      completa('10002', 'San Lazzaro di Savena - Idice', 'non-accessibile'),
+      completa('1', 'Bologna - Stazione Centrale', 'accessibile'),
+      completa('463', 'Bologna - Mille', 'accessibile'),
+      completa('7', 'Bologna - Stazione Centrale', 'accessibile')
+    ] })
+  }));
+  await page.route('**/data/accessibilita-live.json*', (route) => route.fulfill({
+    status: 200, contentType: 'application/json',
+    body: JSON.stringify({ schema: 1, fonte: 'Test', stati: [
+      { id: '10002', ascensore: 'guasto', accesso: 'ok', fonte: 'Segnalazione di prova', ts: Date.now() }
+    ] })
+  }));
+  await page.goto('/?da=10002&a=1&g=2026-11-28&o=09:00');
+  await expect(page.locator('.opzione-riga').first()).toBeVisible({ timeout: 20000 });
+  await page.locator('.riep-azioni [data-azione="avvia-navigazione"]').click();
+  await expect(page.locator('#nav')).toBeVisible();
+  const azione = page.locator('#avviso-accessibile');
+  await expect(azione).toBeVisible({ timeout: 20000 });
+  await expect(azione).toHaveText('Cerca alternativa accessibile');
+  await azione.click();
+  const pannello = page.locator('#pannello-accessibile');
+  await expect(pannello).toBeVisible();
+  await expect(pannello).toContainText('Alternativa accessibile');
+  await expect(pannello).toContainText('Mille');
+  await expect(pannello).toContainText('Stazione Centrale');
+  await expect(pannello).toContainText('step-free verificato');
+  await page.locator('#accessibile-usa').click();
+  await expect.poll(async () => page.evaluate(() => localStorage.getItem('tperzc_step_free_v1'))).toBe('1');
+  await expect(page.locator('#pannello-accessibile')).toHaveCount(0);
+  await expect.poll(async () => page.evaluate(() => decodeURIComponent(location.search))).toContain('da=463');
+});
+
+test('la navigazione in bici usa le manovre, le preferenze e la cache locale', async ({ page }) => {
+  await percorsoFisso(page);
+  await senzaRete(page);
+  await gpsFinto(page);
+  await page.addInitScript(() => {
+    try {
+      localStorage.setItem('tperzc_bici_pref_v1', JSON.stringify({ evitaScalini: true, evitaSanPietrini: true, evitaStradeAffollate: true }));
+      localStorage.setItem('tperzc_avvisi_visivi_v1', '1');
+    } catch (errore) { /* storage pieno */ }
+  });
+  let corpoBici = null;
+  await page.route('https://valhalla1.openstreetmap.de/route', async (route) => {
+    corpoBici = route.request().postDataJSON();
+    await route.fulfill({
+      status: 200, contentType: 'application/json',
+      body: JSON.stringify({ trip: { summary: { time: 1900 }, legs: [{
+        shape: 'odi{sAwymsTog@nr@_Xg^cb@bqB',
+        maneuvers: [
+          { type: 1, instruction: 'Svolta a destra in Via Indipendenza', street_names: ['Via Indipendenza'], begin_shape_index: 0, end_shape_index: 1 },
+          { type: 2, instruction: 'Svolta a sinistra in Via Rizzoli', street_names: ['Via Rizzoli'], begin_shape_index: 1, end_shape_index: 2 },
+          { type: 4, instruction: 'Arrivo', begin_shape_index: 2, end_shape_index: 3 }
+        ]
+      }] } })
+    });
+  });
+  await page.goto('/?da=10002&a=4305&g=2026-11-28&o=09:00');
+  const bici = page.locator('[data-opzione="bici"]');
+  await expect(bici).toBeVisible({ timeout: 20000 });
+  await apriImpostazioni(page);
+  await expect(page.locator('#impostazioni')).toContainText('Preferenze bici');
+  await expect(page.locator('#bici-evita-scalini')).toBeChecked();
+  await page.locator('#impostazioni-chiudi').click();
+  await expect(page.locator('#impostazioni')).toBeHidden();
+  await bici.click();
+  await expect.poll(() => !!corpoBici).toBe(true);
+  assert.equal(corpoBici.costing, 'bicycle');
+  assert.equal(corpoBici.costing_options.bicycle.steps_factor, 1000);
+  assert.equal(corpoBici.costing_options.bicycle.avoid_bad_surfaces, 0.9);
+  assert.equal(corpoBici.costing_options.bicycle.use_roads, 0.1);
+  const cache = await page.evaluate(() => JSON.parse(localStorage.getItem('tperzc_bici_v2') || '[]'));
+  assert.ok(cache.length >= 1);
+  assert.equal(cache[0][1].manovre.length, 2);
+  const avvia = page.locator('.avviso-app-info [data-azione="avvia-navigazione"]');
+  await expect(avvia).toBeVisible({ timeout: 20000 });
+  await avvia.click();
+  await expect(page.locator('#nav')).toBeVisible();
+  await expect(page.locator('#nav-titolo')).toHaveText('Svolta a destra in Via Indipendenza', { timeout: 10000 });
+  await expect(page.locator('#nav-sotto')).toContainText('In bici ·');
+});
+
+test('Salva per offline conserva percorso, istruzioni, orari, biglietto e riapre il viaggio', async ({ page }) => {
+  await percorsoFisso(page);
+  await senzaRete(page);
+  await page.goto('/?da=10002&a=4305&g=2026-11-28&o=09:00');
+  await expect(page.locator('.riepilogo')).toBeVisible({ timeout: 20000 });
+  const salva = page.locator('#offline-salva');
+  await expect(salva).toBeVisible();
+  await expect(salva).toHaveText('Salva per offline');
+  await salva.click();
+  await expect.poll(async () => page.evaluate(() => {
+    const packs = JSON.parse(localStorage.getItem('tperzc_offline_pack_v1') || '[]');
+    return packs.length;
+  })).toBe(1);
+  const pack = await page.evaluate(() => JSON.parse(localStorage.getItem('tperzc_offline_pack_v1'))[0]);
+  assert.ok(pack.esito && pack.esito.tappe.length >= 2);
+  assert.ok(Array.isArray(pack.orari) && pack.orari.length >= 1);
+  assert.ok(pack.biglietto && pack.biglietto.testo);
+  assert.ok(pack.passi.length >= 1);
+  await apriImpostazioni(page);
+  await expect(page.locator('#impostazioni')).toContainText('Viaggi offline');
+  await expect(page.locator('#impostazioni')).toContainText('Preferenze bici');
+  const apri = page.locator('[data-pack-apri]').first();
+  await expect(apri).toBeVisible();
+  await apri.click();
+  await expect(page.locator('#impostazioni')).toBeHidden();
+  await expect(page.locator('.riepilogo')).toBeVisible({ timeout: 10000 });
+  await expect.poll(async () => page.evaluate(() => decodeURIComponent(location.search))).toContain('da=10002');
+});
+
+test('l’affollamento confermato compare nel viaggio e nella fermata', async ({ page }) => {
+  await percorsoFisso(page);
+  await senzaRete(page);
+  await page.addInitScript(() => {
+    try {
+      localStorage.setItem('tperzc_affollamento_dati_v1', JSON.stringify([
+        { fermata: '10002', linea: '25', livello: 'pieno', ts: Date.now(), conferme: 3 }
+      ]));
+    } catch (errore) { /* storage pieno */ }
+  });
+  await page.goto('/?da=10002&a=4305&g=2026-11-28&o=09:00');
+  await expect(page.locator('.riepilogo')).toBeVisible({ timeout: 20000 });
+  const riga = page.locator('#affollamento-percorso');
+  await expect(riga).toBeVisible();
+  await expect(riga).toContainText('Pieno');
+  await expect(riga).toContainText('3 conferme');
+  await expect(page.locator('.affollamento-opzione').first()).toBeVisible();
+  await page.goto('/?fermata=10002');
+  await expect(page.locator('#extra-fermata')).toBeVisible({ timeout: 20000 });
+  await expect(page.locator('#extra-fermata')).toContainText('Affollamento confermato · linea 25: Pieno');
+  const report = page.locator('#extra-fermata [data-affollamento="in-piedi"]');
+  await expect(report).toBeVisible();
+  const lineaReport = await report.getAttribute('data-linea');
+  await report.click();
+  await expect.poll(async () => page.evaluate((linea) => {
+    const dati = JSON.parse(localStorage.getItem('tperzc_affollamento_dati_v1') || '[]');
+    return dati.some((v) => v && v.fermata === '10002' && String(v.linea).toUpperCase() === String(linea).toUpperCase() && v.livello === 'in-piedi');
+  }, lineaReport)).toBe(true);
+});
+
+test('gli ostacoli attivi compaiono nel riepilogo, in mappa e nella navigazione a piedi', async ({ page }) => {
+  await percorsoFisso(page);
+  await senzaRete(page);
+  await page.addInitScript(() => {
+    try {
+      localStorage.setItem('tperzc_ostacoli_dati_v1', JSON.stringify([
+        { id: 'test-asc', tipo: 'ascensore', lat: 44.505762, lon: 11.343174, fermata: '1', nota: 'prova', ts: Date.now(), scadenza: Date.now() + 86400000, conferme: 1 }
+      ]));
+      localStorage.setItem('tperzc_avvisi_visivi_v1', '1');
+    } catch (errore) { /* storage pieno */ }
+  });
+  await gpsFinto(page);
+  await page.goto('/?da=10002&a=4305&g=2026-11-28&o=09:00');
+  await expect(page.locator('.riepilogo')).toBeVisible({ timeout: 20000 });
+  await expect(page.locator('.riepilogo')).toContainText('Ascensore guasto');
+  await expect(page.locator('.ostacolo-marker')).toHaveCount(1);
+  await page.route('https://valhalla1.openstreetmap.de/route', (route) => route.fulfill({
+    status: 200, contentType: 'application/json',
+    body: JSON.stringify({ trip: { legs: [{
+      shape: 'odi{sAwymsTog@nr@_Xg^cb@bqB',
+      maneuvers: [
+        { type: 1, instruction: 'Svolta a destra in Via Indipendenza', begin_shape_index: 0, end_shape_index: 1 },
+        { type: 2, instruction: 'Svolta a sinistra in Via Rizzoli', begin_shape_index: 1, end_shape_index: 2 },
+        { type: 4, instruction: 'Arrivo', begin_shape_index: 2, end_shape_index: 3 }
+      ]
+    }] } })
+  }));
+  await page.goto('/?da=411&a=1&g=2026-11-28&o=09:00');
+  await expect(page.locator('.avviso-app-info')).toBeVisible({ timeout: 20000 });
+  await page.locator('[data-azione="avvia-navigazione"]').first().click();
+  await expect(page.locator('#nav')).toBeVisible();
+  const avviso = page.locator('#avviso-visivo');
+  await expect(avviso).toBeVisible({ timeout: 10000 });
+  await expect(avviso).toHaveAttribute('data-tipo', 'ostacolo');
+  await page.locator('#avviso-visivo-ok').click();
+  const barra = page.locator('#nav-ostacolo');
+  await expect(barra).toBeVisible();
+  await expect(barra).toContainText('Ascensore guasto');
+});
+
+test('la lingua araba carica il bundle separato e applica il layout da destra a sinistra', async ({ page }) => {
+  await senzaRete(page, { inglese: true });
+  await page.addInitScript(() => {
+    try {
+      localStorage.setItem('tperzc_lingua_v1', 'ar');
+      localStorage.setItem('tperzc_onboarding_visto_v1', '1');
+    } catch (errore) { /* storage pieno */ }
+  });
+  await page.goto('/');
+  await expect(page.locator('html')).toHaveAttribute('lang', 'ar');
+  await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
+  await page.locator('#btn-menu').click();
+  await expect(page.locator('#drawer')).toContainText('الإعدادات', { timeout: 10000 });
+  await page.locator('#menu-impostazioni').click();
+  const impostazioni = page.locator('#impostazioni');
+  await expect(impostazioni).toBeVisible();
+  await expect(page.locator('#menu-lingua-scelta')).toBeVisible();
+  await expect(page.locator('#menu-lingua-scelta')).toHaveValue('ar');
+  await expect(impostazioni).toContainText('رحلات دون اتصال');
+  await expect(page.locator('#bici-evita-scalini')).toBeVisible();
+});
+
+test('a fine viaggio il feedback chiede ascensore e affollamento e aggiorna le segnalazioni', async ({ page }) => {
+  await percorsoFisso(page);
+  await senzaRete(page);
+  await page.route('https://muovi-bologna-push.zeno-astolfi12.workers.dev/**', async (route) => {
+    const url = route.request().url();
+    const metodo = route.request().method();
+    let corpo = {};
+    try { corpo = route.request().postDataJSON() || {}; } catch (errore) { corpo = {}; }
+    if (url.endsWith('/affollamento') && metodo === 'GET') return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ segnalazioni: [] }) });
+    if (url.endsWith('/affollamento') && metodo === 'POST') return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, segnalazione: { fermata: corpo.fermata, linea: corpo.linea, livello: corpo.livello, ts: Date.now(), conferme: 2 } }) });
+    if (url.endsWith('/ostacoli') && metodo === 'GET') return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ostacoli: [] }) });
+    if (url.endsWith('/accessibilita') && metodo === 'POST') return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true }) });
+    if (url.endsWith('/accessibilita')) return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ stati: [] }) });
+    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true }) });
+  });
+  await page.route('**/data/accessibilita.json*', (route) => route.fulfill({
+    status: 200, contentType: 'application/json',
+    body: JSON.stringify({ schema: 2, aggiornato: '2026-12-01', fermate: [
+      { id: '10002', nome: 'San Lazzaro di Savena - Idice', livello: 'accessibile', fonte: 'Comune di Bologna', fonteUrl: 'https://example.test', verificato: '2026-11-30', caratteristiche: { ascensore: true } }
+    ] })
+  }));
+  await page.route('**/data/accessibilita-live.json*', (route) => route.fulfill({
+    status: 200, contentType: 'application/json', body: JSON.stringify({ schema: 1, fonte: 'Test', stati: [] })
+  }));
+  await page.addInitScript(() => {
+    try { localStorage.setItem('tperzc_avvisi_visivi_v1', '1'); } catch (errore) { /* storage pieno */ }
+    let watch = null;
+    const punto = { coords: { latitude: 44.5012, longitude: 11.3421, accuracy: 8 }, timestamp: Date.now() };
+    Object.defineProperty(navigator, 'geolocation', {
+      configurable: true,
+      value: {
+        getCurrentPosition: (ok) => setTimeout(() => ok(punto), 50),
+        watchPosition: (ok) => { watch = ok; setTimeout(() => ok(punto), 100); return 1; },
+        clearWatch: () => { watch = null; }
+      }
+    });
+    window.__gpsMuovi = (lat, lon) => {
+      if (watch) watch({ coords: { latitude: lat, longitude: lon, accuracy: 8 }, timestamp: Date.now() });
+    };
+  });
+  await page.goto('/?da=10002&a=4305&g=2026-11-28&o=09:00');
+  await expect(page.locator('.riepilogo')).toBeVisible({ timeout: 20000 });
+  await page.locator('.riep-azioni [data-azione="avvia-navigazione"]').click();
+  await expect(page.locator('#nav')).toBeVisible();
+  await page.evaluate(() => window.__gpsMuovi(44.505762, 11.343174));
+  await page.waitForTimeout(400);
+  await page.evaluate(() => window.__gpsMuovi(44.514687, 11.353094));
+  await expect(page.locator('#nav-titolo')).toHaveText('Sei arrivato', { timeout: 10000 });
+  for (let i = 0; i < 4; i += 1) {
+    await page.waitForTimeout(350);
+    if (await page.locator('#avviso-visivo').isVisible().catch(() => false)) await page.locator('#avviso-visivo-ok').click();
+  }
+  const feedback = page.locator('#feedback-viaggio');
+  await expect(feedback).toBeVisible();
+  const testoFeedback = await feedback.innerText();
+  assert.match(testoFeedback, /L'ascensore di .+ funzionava\?/);
+  const trovataLinea = testoFeedback.match(/Il bus della linea (\S+) era pieno\?/);
+  assert.ok(trovataLinea);
+  const lineaBus = trovataLinea[1];
+  await feedback.locator('[data-feedback="ascensore-no"]').click();
+  await feedback.locator('[data-feedback="bus-pieno"]').click();
+  await expect.poll(async () => page.evaluate(() => {
+    const live = JSON.parse(localStorage.getItem('tperzc_accessibilita_live_v1') || '{}');
+    return !!(live.dati && live.dati.stati && live.dati.stati.some((v) => v.id === '10002' && v.stato === 'guasto'));
+  })).toBe(true);
+  await expect.poll(async () => page.evaluate((linea) => {
+    const dati = JSON.parse(localStorage.getItem('tperzc_affollamento_dati_v1') || '[]');
+    return dati.some((v) => v && v.fermata === '10002' && String(v.linea).toUpperCase() === String(linea).toUpperCase() && v.livello === 'pieno');
+  }, lineaBus)).toBe(true);
+});

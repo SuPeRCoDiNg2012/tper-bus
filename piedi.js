@@ -21,8 +21,8 @@ const Modulo = (function (globale) {
   // Corpo POST: Valhalla non accetta le coordinate in query come OSRM.
   // Lo stesso contratto vale per la bici: cambia solo il profilo di costo.
   // `lingua` decide la lingua delle istruzioni di svolta (default italiano).
-  function corpoProfilo(da, a, costing, lingua) {
-    return JSON.stringify({
+  function corpoProfilo(da, a, costing, lingua, opzioni) {
+    const corpo = {
       locations: [
         { lat: da[1], lon: da[0] },
         { lat: a[1], lon: a[0] }
@@ -30,15 +30,34 @@ const Modulo = (function (globale) {
       costing: costing,
       units: 'meters',
       language: lingua === 'en' ? 'en-US' : 'it-IT'
-    });
+    };
+    if (opzioni && Object.keys(opzioni).length) {
+      corpo.costing_options = {};
+      corpo.costing_options[costing] = opzioni;
+    }
+    return JSON.stringify(corpo);
   }
 
   function corpo(da, a, lingua) {
     return corpoProfilo(da, a, 'pedestrian', lingua);
   }
 
-  function corpoBici(da, a, lingua) {
-    return corpoProfilo(da, a, 'bicycle', lingua);
+  // Preferenze bici: Valhalla non ha un interruttore per i sanpietrini, ma
+  // avoid_bad_surfaces li penalizza; use_roads basso evita le strade trafficate.
+  function opzioniBici(preferenze) {
+    const p = preferenze && typeof preferenze === 'object' ? preferenze : {};
+    const opzioni = {};
+    if (p.evitaScalini) opzioni.steps_factor = 1000;
+    if (p.evitaSanPietrini) opzioni.avoid_bad_surfaces = 0.9;
+    if (p.evitaStradeAffollate) {
+      opzioni.use_roads = 0.1;
+      opzioni.use_living_streets = 0.9;
+    }
+    return opzioni;
+  }
+
+  function corpoBici(da, a, lingua, preferenze) {
+    return corpoProfilo(da, a, 'bicycle', lingua, opzioniBici(preferenze));
   }
 
   function intestazioni() {

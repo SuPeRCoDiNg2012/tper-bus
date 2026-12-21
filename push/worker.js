@@ -100,6 +100,24 @@ const OUTBOX_MAX_TENTATIVI = 5;
 const OUTBOX_ATTESE = [60, 120, 300, 600, 1200]; // secondi
 const INDICE = 'indice';
 const ACCESSIBILITA_KEY = 'accessibilita-live';
+const AFFOLLAMENTO_KEY = 'affollamento-live';
+const OSTACOLI_KEY = 'ostacoli-live';
+const AFFOLLAMENTO_TTL = 20 * 60 * 1000;
+const OSTACOLI_DURATA = { marciapiede: 24 * 3600 * 1000, ascensore: 24 * 3600 * 1000, rampa: 24 * 3600 * 1000, lavori: 72 * 3600 * 1000 };
+
+function dispositivoValido(valore) {
+  return /^[A-Za-z0-9_-]{8,64}$/.test(String(valore || ''));
+}
+
+async function improntaDispositivo(dispositivo) {
+  return (await improntaTesto('dispositivo:' + String(dispositivo))).slice(0, 20);
+}
+
+function numeroValido(valore, limite) {
+  if (valore === null || valore === undefined || valore === '') return null;
+  const n = Number(valore);
+  return Number.isFinite(n) && Math.abs(n) <= limite ? n : null;
+}
 // Silenzio dei push: la fascia è scelta dall'app, questa è solo la default
 // per i telefoni che non l'hanno ancora inviata. L'ultima corsa e il
 // promemoria feriale restano eccezioni: sono a un'ora scelta.
@@ -2046,6 +2064,168 @@ export default {
       }
 
       return json({ errore: 'rotta' }, 404, env);
+    }
+    // Affollamento segnalato dai passeggeri: un livello per fermata e linea,
+    // con scadenza breve e conferme di dispositivi distinti.
+    if (url.pathname === '/affollamento') {
+      if (richiesta.method === 'GET') {
+        const salvato = await env.PUSH_KV.get(AFFOLLAMENTO_KEY, 'json');
+        const adesso = Date.now();
+        const voci = salvato && salvato.voci && typeof salvato.voci === 'object'
+          ? Object.values(salvato.voci) : [];
+        const segnalazioni = voci
+          .filter((voce) => voce && voce.fermata && voce.linea && voce.livello &&
+            Number(voce.ts) > adesso - AFFOLLAMENTO_TTL)
+          .map((voce) => ({
+            fermata: voce.fermata,
+            linea: voce.linea,
+            livello: voce.livello,
+            ts: Number(voce.ts) || 0,
+            conferme: voce.dispositivi && typeof voce.dispositivi === 'object'
+              ? Object.keys(voce.dispositivi).length : (Number(voce.conferme) || 0)
+          }));
+        return json({ segnalazioni: segnalazioni }, 200, env);
+      }
+      if (richiesta.method !== 'POST') return json({ errore: 'metodo' }, 405, env);
+      if (!origineConsentita(env, richiesta)) return json({ errore: 'origine' }, 403, env);
+      if (troppoTaffrico(richiesta)) return json({ errore: 'troppe-richieste' }, 429, env);
+      let corpo;
+      try { corpo = await richiesta.json(); } catch (errore) { return json({ errore: 'json' }, 400, env); }
+      const fermata = String(corpo && corpo.fermata || '').trim().slice(0, 32);
+      const linea = String(corpo && corpo.linea || '').trim().toUpperCase().slice(0, 8);
+      const livello = String(corpo && corpo.livello || '').trim().toLowerCase();
+      const dispositivo = String(corpo && corpo.dispositivo || '').trim();
+      if (!/^[A-Za-z0-9_-]{1,32}$/.test(fermata)) return json({ errore: 'fermata' }, 400, env);
+      if (!/^[A-Za-z0-9]{1,8}$/.test(linea)) return json({ errore: 'linea' }, 400, env);
+      if (['liberi', 'in-piedi', 'pieno'].indexOf(livello) === -1) return json({ errore: 'livello' }, 400, env);
+      if (!dispositivoValido(dispositivo)) return json({ errore: 'dispositivo' }, 400, env);
+      const impronta = await improntaDispositivo(dispositivo);
+      const salvato = await env.PUSH_KV.get(AFFOLLAMENTO_KEY, 'json');
+      const adesso = Date.now();
+      const voci = salvato && salvato.voci && typeof salvato.voci === 'object'
+        ? Object.assign({}, salvato.voci) : {};
+      // Una sola voce attiva per dispositivo, fermata e linea: cambiare idea
+      // sostituisce il livello precedente invece di confermarlo due volte.
+      Object.keys(voci).forEach((chiave) => {
+        const voce = voci[chiave];
+        if (!voce || voce.fermata !== fermata || voce.linea !== linea) return;
+        if (!voce.dispositivi || typeof voce.dispositivi !== 'object') return;
+        if (voce.dispositivi[impronta] != null) {
+          const copia = Object.assign({}, voce.dispositivi);
+          delete copia[impronta];
+          if (!Object.keys(copia).length) delete voci[chiave];
+          else voci[chiave] = Object.assign({}, voce, { dispositivi: copia });
+        }
+      });
+      const chiave = fermata + '|' + linea + '|' + livello;
+      const esistente = voci[chiave] && voci[chiave].dispositivi ? voci[chiave] : null;
+      const dispositivi = esistente ? Object.assign({}, esistente.dispositivi) : {};
+      if (dispositivoValido(dispositivo)) {
+        if (!dispositivi[impronta]) dispositivi[impronta] = adesso;
+      }
+      voci[chiave] = {
+        fermata: fermata,
+        linea: linea,
+        livello: livello,
+        ts: adesso,
+        dispositivi: dispositivi
+      };
+      const recenti = Object.values(voci)
+        .filter((voce) => voce && Number(voce.ts) > adesso - AFFOLLAMENTO_TTL)
+        .sort((a, b) => Number(b.ts) - Number(a.ts))
+        .slice(0, 200);
+      const compattate = {};
+      recenti.forEach((voce) => { compattate[voce.fermata + '|' + voce.linea + '|' + voce.livello] = voce; });
+      await env.PUSH_KV.put(AFFOLLAMENTO_KEY, JSON.stringify({ aggiornato: adesso, voci: compattate }));
+      const voce = compattate[chiave];
+      return json({ ok: true, segnalazione: {
+        fermata: voce.fermata, linea: voce.linea, livello: voce.livello,
+        ts: voce.ts, conferme: Object.keys(voce.dispositivi).length
+      } }, 200, env);
+    }
+    // Ostacoli sul percorso: segnalazione con scadenza e conferma di un
+    // altro dispositivo. La lettura è pubblica, la scrittura controllata.
+    if (url.pathname === '/ostacoli') {
+      if (richiesta.method === 'GET') {
+        const salvato = await env.PUSH_KV.get(OSTACOLI_KEY, 'json');
+        const adesso = Date.now();
+        const mappa = salvato && salvato.ostacoli && typeof salvato.ostacoli === 'object'
+          ? Object.values(salvato.ostacoli) : [];
+        const ostacoli = mappa.filter((voce) => voce && Number(voce.scadenza) > adesso)
+          .map((voce) => ({
+            id: voce.id, tipo: voce.tipo, lat: voce.lat, lon: voce.lon,
+            fermata: voce.fermata || '', nota: voce.nota || '',
+            ts: Number(voce.ts) || 0, scadenza: Number(voce.scadenza) || 0,
+            conferme: Number(voce.conferme) || 1
+          }));
+        return json({ ostacoli: ostacoli }, 200, env);
+      }
+      if (richiesta.method !== 'POST') return json({ errore: 'metodo' }, 405, env);
+      if (!origineConsentita(env, richiesta)) return json({ errore: 'origine' }, 403, env);
+      if (troppoTaffrico(richiesta)) return json({ errore: 'troppe-richieste' }, 429, env);
+      let corpo;
+      try { corpo = await richiesta.json(); } catch (errore) { return json({ errore: 'json' }, 400, env); }
+      const dispositivo = String(corpo && corpo.dispositivo || '').trim();
+      if (!dispositivoValido(dispositivo)) return json({ errore: 'dispositivo' }, 400, env);
+      const impronta = await improntaDispositivo(dispositivo);
+      const salvato = await env.PUSH_KV.get(OSTACOLI_KEY, 'json');
+      const adesso = Date.now();
+      const mappa = salvato && salvato.ostacoli && typeof salvato.ostacoli === 'object'
+        ? Object.assign({}, salvato.ostacoli) : {};
+      Object.keys(mappa).forEach((id) => {
+        if (!mappa[id] || !(Number(mappa[id].scadenza) > adesso)) delete mappa[id];
+      });
+      const idConferma = String(corpo && corpo.id || '').trim().slice(0, 80);
+      if (corpo && (corpo.conferma === true || idConferma && corpo.conferma !== false)) {
+        const esistente = mappa[idConferma];
+        if (!esistente) return json({ errore: 'non-trovato' }, 404, env);
+        const dispositivoGia = Array.isArray(esistente.dispositivi) && esistente.dispositivi.indexOf(impronta) >= 0;
+        if (!dispositivoGia) {
+          esistente.dispositivi = (Array.isArray(esistente.dispositivi) ? esistente.dispositivi : []).concat([impronta]).slice(-20);
+          esistente.conferme = Math.min(20, (Number(esistente.conferme) || 1) + 1);
+        }
+        await env.PUSH_KV.put(OSTACOLI_KEY, JSON.stringify({ aggiornato: adesso, ostacoli: mappa }));
+        return json({ ok: true, ostacolo: esistente }, 200, env);
+      }
+      const tipo = String(corpo && corpo.tipo || '').trim().toLowerCase();
+      if (!OSTACOLI_DURATA[tipo]) return json({ errore: 'tipo' }, 400, env);
+      const lat = numeroValido(corpo && corpo.lat, 85);
+      const lon = numeroValido(corpo && corpo.lon, 180);
+      if (lat == null || lon == null) return json({ errore: 'coordinate' }, 400, env);
+      const fermata = String(corpo && corpo.fermata || '').trim().slice(0, 32);
+      const nota = String(corpo && corpo.nota || '').trim().slice(0, 160);
+      // Stessa segnalazione dello stesso dispositivo ravvicinata: si aggiorna
+      // invece di crearne una nuova a ogni tocco.
+      let trovato = null;
+      Object.values(mappa).forEach((voce) => {
+        if (trovato || !voce || voce.tipo !== tipo) return;
+        if (Array.isArray(voce.dispositivi) && voce.dispositivi.indexOf(impronta) >= 0 &&
+            Math.abs(Number(voce.lat) - lat) < 0.0003 && Math.abs(Number(voce.lon) - lon) < 0.0003) {
+          trovato = voce;
+        }
+      });
+      if (trovato) {
+        trovato.ts = adesso;
+        trovato.scadenza = adesso + OSTACOLI_DURATA[tipo];
+        if (nota) trovato.nota = nota;
+        await env.PUSH_KV.put(OSTACOLI_KEY, JSON.stringify({ aggiornato: adesso, ostacoli: mappa }));
+        return json({ ok: true, ostacolo: trovato }, 200, env);
+      }
+      const id = 'ost-' + adesso.toString(36) + '-' + impronta.slice(0, 6) + '-' + Math.random().toString(36).slice(2, 6);
+      const ostacolo = {
+        id: id, tipo: tipo, lat: lat, lon: lon, fermata: fermata, nota: nota,
+        ts: adesso, scadenza: adesso + OSTACOLI_DURATA[tipo],
+        conferme: 1, dispositivi: [impronta]
+      };
+      mappa[id] = ostacolo;
+      const recenti = Object.values(mappa)
+        .filter((voce) => voce && Number(voce.scadenza) > adesso)
+        .sort((a, b) => Number(b.ts) - Number(a.ts))
+        .slice(0, 200);
+      const compattati = {};
+      recenti.forEach((voce) => { compattati[voce.id] = voce; });
+      await env.PUSH_KV.put(OSTACOLI_KEY, JSON.stringify({ aggiornato: adesso, ostacoli: compattati }));
+      return json({ ok: true, ostacolo: ostacolo }, 200, env);
     }
     // Accessibilità live condivisa: stato recente per fermata. Non richiede
     // una sottoscrizione push, ma resta sullo stesso Worker e nello stesso KV.

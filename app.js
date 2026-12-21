@@ -2,6 +2,8 @@ import Utilita from './utilita.js';
 import Hellobus from './hellobus.js';
 import Avvisi from './avvisi.js';
 import Accessibilita from './accessibilita.js';
+import Affollamento from './affollamento.js';
+import Ostacoli from './ostacoli.js';
 import Cantieri from './cantieri.js';
 import Rivendite from './rivendite.js';
 import Migliorie from './migliorie.js';
@@ -132,6 +134,13 @@ import Tempo from './tempo.js';
   const K_BRIEFING = 'tperzc_briefing_v1';
   const K_NAV = 'tperzc_navigazione_v1';
   const K_MAPPA_AGGIORNATA = 'tperzc_mappa_aggiornata_v1';
+  const K_BICI = 'tperzc_bici_v2';
+  const K_BICI_PREF = 'tperzc_bici_pref_v1';
+  const K_OFFLINE = 'tperzc_offline_pack_v1';
+  const K_DISPOSITIVO = 'tperzc_dispositivo_v1';
+  const K_AFFOLLAMENTO_DATI = 'tperzc_affollamento_dati_v1';
+  const K_OSTACOLI_DATI = 'tperzc_ostacoli_dati_v1';
+  const K_BICI_NON_PRONTO = 'tperzc_bici_lingua_v1';
   // Livello delle zone: l'unica scelta di visualizzazione che l'utente fa a
   // mano. Resta nel telefono, senza account.
   const K_ZONE = 'tperzc_zone_v1';
@@ -194,6 +203,11 @@ import Tempo from './tempo.js';
   const cantieriStato = { stato: 'idle', dati: null, ts: 0, errore: null };
   const rivenditeStato = { stato: 'idle', dati: null, ts: 0, errore: null };
   const accessibilitaStato = { stato: 'idle', dati: null, ts: 0, errore: null, live: null, liveTs: 0, liveErrore: null };
+  const affollamentoStato = { stato: 'idle', segnalazioni: [], ts: 0 };
+  const ostacoliStato = { stato: 'idle', elenco: [], ts: 0 };
+  let ostacoliMarker = [];
+  let biciCache = null;
+  const biciPreferenze = { evitaScalini: false, evitaSanPietrini: false, evitaStradeAffollate: false };
   const voceNavigazione = { ultimo: null };
   let coloriLinee = {};
   let aggiornato = null;
@@ -218,41 +232,86 @@ import Tempo from './tempo.js';
   // lingua del telefono). Serve anche quando il dizionario inglese non è ancora
   // caricato: ui/lingua.js arriva solo se la lingua è inglese.
   const K_LINGUA = 'tperzc_lingua_v1';
+  const LINGUE_APP = ['it', 'en', 'ar', 'ro', 'ur', 'zh'];
   function linguaScelta() {
     try {
       const salvata = localStorage.getItem(K_LINGUA);
-      if (salvata === 'en' || salvata === 'it') return salvata;
+      if (LINGUE_APP.indexOf(salvata) >= 0) return salvata;
     } catch (errore) { /* storage negato: si resta in italiano */ }
     const nav = (typeof navigator !== 'undefined' && (navigator.language || '')) || '';
+    const base = nav.toLowerCase().split(/[-_]/)[0];
+    if (LINGUE_APP.indexOf(base) >= 0) return base;
     return /^en\b/i.test(nav) ? 'en' : 'it';
   }
 
-  // Interruttore lingua e caricamento del dizionario inglese solo se serve.
+  // La lingua non italiana (inglese o arabo, romeno, urdu, cinese) arriva da
+  // ui/lingua.js solo quando serve: l'avvio in italiano non la scarica.
   function avviaLingua() {
     const scelta = linguaScelta();
+    const rtl = scelta === 'ar' || scelta === 'ur';
     document.documentElement.setAttribute('lang', scelta);
+    document.documentElement.setAttribute('dir', rtl ? 'rtl' : 'ltr');
     const riga = document.getElementById('menu-lingua');
     if (riga && !riga.dataset.linguaCollegata) {
       riga.dataset.linguaCollegata = '1';
       riga.checked = scelta === 'en';
       riga.addEventListener('change', () => {
-        try {
-          localStorage.setItem(K_LINGUA, riga.checked ? 'en' : 'it');
-        } catch (errore) { /* niente storage: vale per questa sessione */ }
-        location.reload();
+        cambiaLingua(riga.checked ? 'en' : 'it');
       });
     }
-    if (scelta !== 'en' || (window.Lingua && typeof window.Lingua.traduci === 'function')) return;
+    collegaSceltaLingua();
+    if (scelta === 'it' || (window.Lingua && typeof window.Lingua.traduci === 'function')) return;
     const script = document.createElement('script');
     script.type = 'module';
     script.src = './ui/lingua.js';
+    script.onload = () => { if (window.Lingua && window.Lingua.avvia) { try { window.Lingua.avvia(); } catch (e) { /* già avviato */ } } };
     document.head.appendChild(script);
+  }
+
+  function cambiaLingua(valore) {
+    const scelta = LINGUE_APP.indexOf(valore) >= 0 ? valore : 'it';
+    try { localStorage.setItem(K_LINGUA, scelta); } catch (errore) { /* niente storage */ }
+    location.reload();
+  }
+
+  function collegaSceltaLingua() {
+    const riga = $('menu-lingua-riga');
+    if (!riga) return;
+    let scelta = $('menu-lingua-scelta');
+    if (!scelta) {
+      scelta = document.createElement('select');
+      scelta.id = 'menu-lingua-scelta';
+      scelta.setAttribute('aria-label', 'Lingua');
+      scelta.style.cssText = 'width:100%;padding:10px 12px;border-radius:12px;border:1px solid currentColor;background:transparent;color:inherit;font:inherit;margin:6px 0;';
+      [['it', 'Italiano'], ['en', 'English'], ['ar', 'العربية'], ['ro', 'Română'], ['ur', 'اردو'], ['zh', '中文']].forEach((voce) => {
+        const opzione = document.createElement('option');
+        opzione.value = voce[0];
+        opzione.textContent = voce[1];
+        scelta.appendChild(opzione);
+      });
+      scelta.addEventListener('change', () => cambiaLingua(scelta.value));
+      riga.parentNode.insertBefore(scelta, riga);
+    }
+    const attuale = linguaScelta();
+    if (scelta.value !== attuale) scelta.value = attuale;
+    const checkbox = $('menu-lingua');
+    if (checkbox) {
+      checkbox.checked = attuale === 'en';
+      const rigaLabel = checkbox.closest('label');
+      if (rigaLabel) rigaLabel.style.display = '';
+    }
   }
 
   // Le finestre di sistema (prompt) non passano dal dizionario del DOM.
   function testoUI(italiano, inglese) {
     try {
-      return linguaScelta() === 'en' ? inglese : italiano;
+      const lingua = linguaScelta();
+      if (lingua === 'it') return italiano;
+      if (lingua === 'en') return inglese;
+      if (window.Lingua && typeof window.Lingua.traduci === 'function' && typeof window.Lingua.traduceTesto === 'function') {
+        return window.Lingua.traduceTesto(italiano) || inglese;
+      }
+      return italiano;
     } catch (errore) {
       return italiano;
     }
@@ -1862,7 +1921,7 @@ import Tempo from './tempo.js';
   function esclusioniPercorso() {
     const base = (accessibilitaPreferita() || stepFreePreferito()) ? fermateNonAccessibili() : [];
     if (!stepFreePreferito()) return base;
-    return base.concat(fermateLiveNonStepFree());
+    return base.concat(fermateLiveNonStepFree(), fermateOstacolate());
   }
 
   function opzioniFermate() {
@@ -1961,6 +2020,11 @@ import Tempo from './tempo.js';
         (liveGuaste.length === 1 ? ' fermata con ascensore o accesso guasto.' : ' fermate con ascensore o accesso guasto.');
     } else if (stepFreePreferito()) {
       testo += ' Step-free: nessun guasto live recente sulle fermate del percorso; le fermate senza dato restano neutre.';
+    }
+    const ostacoli = typeof ostacoliPercorso === 'function' ? ostacoliPercorso(esito) : [];
+    if (ostacoli.length) {
+      testo += ' Ostacoli attivi sul percorso: ' + ostacoli.slice(0, 3).map((o) => Ostacoli.testoBreve(o)).join('; ') +
+        (ostacoli.length > 3 ? ' e altri ' + (ostacoli.length - 3) : '') + '.';
     }
     return testo;
   }
@@ -2576,6 +2640,7 @@ import Tempo from './tempo.js';
       schiarisciMappaScura();
       aggiungiLivelliPercorso();
       aggiornaMarker();
+      aggiornaOstacoliMappa();
       aggiornaInterruzioni();
       aggiornaCantieriMappa();
       aggiornaRivenditeMappa();
@@ -4263,7 +4328,18 @@ import Tempo from './tempo.js';
   }
 
   function manovreDelPasso(passo) {
-    if (!passo || passo.azione !== 'cammina' || !passo.da || !passo.punto) return [];
+    if (!passo) return [];
+    if (passo.modo === 'bici') {
+      if (routing.bici && Array.isArray(routing.bici.manovre) && routing.bici.manovre.length) {
+        return routing.bici.manovre;
+      }
+      if (passo.da && passo.punto) {
+        const voce = biciVoce(passo.da, passo.punto);
+        return voce && Array.isArray(voce.manovre) ? voce.manovre : [];
+      }
+      return [];
+    }
+    if (passo.azione !== 'cammina' || !passo.da || !passo.punto) return [];
     return manovrePiedi(passo.da, passo.punto);
   }
 
@@ -4280,7 +4356,7 @@ import Tempo from './tempo.js';
     const passi = navigazione.passi || [];
     const indice = Math.min(navigazione.indice, passi.length - 1);
     const passo = passi[indice];
-    if (!passo || passo.azione !== 'cammina') return;
+    if (!passo || (passo.azione !== 'cammina' && passo.modo !== 'bici')) return;
     const manovre = manovreDelPasso(passo);
     if (!manovre.length) return;
     if (navigazione.manovraPasso !== navigazione.indice) {
@@ -4386,11 +4462,9 @@ import Tempo from './tempo.js';
     const esito = routing.esito;
     const tappe = esito && Array.isArray(esito.tappe) ? esito.tappe : [];
     const senza = { nav: { conAccessibilita: false, accessibilita: { visibile: false, testo: '' } } };
-    if (typeof Accessibilita === 'undefined' || typeof Accessibilita.problemi !== 'function') {
-      aggiornaShell(senza);
-      return;
-    }
+    const haAccessibilita = typeof Accessibilita !== 'undefined' && typeof Accessibilita.problemi === 'function';
     const problemiDi = (tappa, soloSalita) => {
+      if (!haAccessibilita) return [];
       if (!tappa || !tappa.accessibilita) return [];
       const elenco = Accessibilita.problemi(tappa.accessibilita, {
         da: tappa.da != null ? nomeFermata(tappa.da) : '',
@@ -4399,12 +4473,26 @@ import Tempo from './tempo.js';
       return soloSalita ? elenco.filter((p) => p.fase === 'salita') : elenco;
     };
     let problemi = [];
+    let ostacoliNav = [];
+    if (passo && (passo.azione === 'cammina' || passo.modo === 'bici')) {
+      const geometrie = typeof geometrieCantierePasso === 'function' ? geometrieCantierePasso(passo) : [];
+      geometrie.forEach((g) => {
+        if (Array.isArray(g) && g.length) ostacoliNav = ostacoliNav.concat(Ostacoli.lungoPercorso(ostacoliStato.elenco, g, 35, Date.now()));
+      });
+      if (Array.isArray(passo.punto)) ostacoliNav = ostacoliNav.concat(Ostacoli.viciniA(ostacoliStato.elenco, { lat: passo.punto[1], lon: passo.punto[0] }, 45, Date.now()));
+    }
     if (passo && passo.azione === 'corsa') {
       const tappa = tappe[passo.tappaIndice];
       const precedente = passi[indice - 1];
       const soloDiscesa = !!(precedente && precedente.azione === 'cammina');
       const elenco = problemiDi(tappa, false);
       problemi = soloDiscesa ? elenco.filter((p) => p.fase === 'discesa') : elenco;
+      if (tappa) {
+        [tappa.da, tappa.a].forEach((ref) => {
+          const f = typeof ref === 'object' ? ref : fermataPerId(ref);
+          if (f) ostacoliNav = ostacoliNav.concat(Ostacoli.perFermata(ostacoliStato.elenco, f, 60, Date.now()));
+        });
+      }
     } else if (passo && passo.azione === 'cammina' && passo.punto) {
       // Cammino verso una fermata: avvisa dei problemi di salita solo se la
       // fermata di arrivo del cammino è quella di salita della corsa dopo.
@@ -4418,16 +4506,23 @@ import Tempo from './tempo.js';
         break;
       }
     }
-    if (!problemi.length) {
+    const vistiOst = [];
+    ostacoliNav.forEach((o) => { if (o && !vistiOst.some((v) => v.id === o.id)) vistiOst.push(o); });
+    if (!problemi.length && !vistiOst.length) {
       aggiornaShell(senza);
+      mostraAzioneAccessibile(false);
       return;
     }
-    const testo = 'Accessibilità · ' + problemi.map((p) => p.testo).join(' · ');
+    const parti = problemi.map((p) => p.testo);
+    vistiOst.forEach((o) => parti.push('Ostacolo · ' + Ostacoli.testoBreve(o)));
+    const testo = 'Accessibilità · ' + parti.join(' · ');
     aggiornaShell({ nav: { conAccessibilita: true, accessibilita: { visibile: true, testo: testo } } });
+    mostraAzioneAccessibile(true);
+    if (!problemi.length) return;
     const chiave = 'accessibilita-' + navigazione.indice;
     if (navigazione.avvisiFatti[chiave]) return;
     const titolo = 'Accessibilità del percorso';
-    const mostrato = avvisoViaggio('accessibilita', titolo, testo,
+    const mostrato = avvisoViaggio('accessibilita', titolo, 'Accessibilità · ' + problemi.map((p) => p.testo).join(' · '),
       'Resta finché non tocchi «Ho capito».', chiave);
     navigazione.avvisiFatti[chiave] = true;
     if (mostrato) return;
@@ -4827,6 +4922,22 @@ import Tempo from './tempo.js';
         { requireInteraction: true, silent: true, renotify: true });
     }
     const ok = $('avviso-visivo-ok');
+    setTimeout(() => {
+      const contenitore = document.querySelector('#avviso-visivo .avviso-visivo-box');
+      const vecchio = $('avviso-accessibile');
+      if (vecchio) vecchio.remove();
+      if (!contenitore || !$('avviso-visivo') || $('avviso-visivo').hidden) return;
+      if (opzioni.tipo === 'accessibilita' || opzioni.tipo === 'ostacolo') {
+        const azione = creaNodo('button', 'margin-top:8px;width:100%;border:0;border-radius:12px;padding:11px 12px;font-weight:800;font-size:14px;cursor:pointer;background:#0b6b3a;color:#fff;', 'Cerca alternativa accessibile');
+        azione.type = 'button';
+        azione.id = 'avviso-accessibile';
+        azione.addEventListener('click', () => {
+          chiudiAvvisoVisivo(true);
+          mostraAlternativaAccessibile();
+        });
+        contenitore.appendChild(azione);
+      }
+    }, 30);
     if (ok) {
       setTimeout(() => {
         if ($('avviso-visivo').hidden) return;
@@ -4900,7 +5011,9 @@ import Tempo from './tempo.js';
     const ultimo = indice >= passi.length - 1;
     const arrivato = ultimo && navigazione.ultima != null && distanza != null && distanza < NAV_SOGLIA;
     if (!arrivato && passo.azione === 'cammina') aggiornaManovra(navigazione.ultima);
-    const manovra = !arrivato && passo.azione === 'cammina' ? manovraCorrente(passo) : null;
+    const passoBici = passo.modo === 'bici';
+    if (!arrivato && passoBici) aggiornaManovra(navigazione.ultima);
+    const manovra = !arrivato && (passo.azione === 'cammina' || passoBici) ? manovraCorrente(passo) : null;
     const distanzaManovra = manovra ? distanzaInMetri(navigazione.ultima, manovra.punto) : null;
     const inCorsa = passo.azione === 'corsa';
     const distanzaSalita = inCorsa && passo.salita && navigazione.ultima
@@ -4929,10 +5042,20 @@ import Tempo from './tempo.js';
         navigazione.arrivato = true;
         if (navigator.vibrate) { try { navigator.vibrate([90, 60, 90]); } catch (errore) { /* niente */ } }
       }
-    } else if (passo.modo === 'bici') {
-      titolo = 'In bici fino a';
-      sotto = nomeFermataBreve(passo.nome, passo.modo);
-      destra = navigazione.ultima ? metriTesto(distanza) : '…';
+      if (!navigazione.feedbackMostrato) {
+        navigazione.feedbackMostrato = true;
+        setTimeout(() => { if (navigazione.attiva) mostraFeedbackViaggio(); }, 500);
+      }
+    } else if (passoBici) {
+      if (manovra) {
+        titolo = manovra.istruzione;
+        sotto = 'In bici · ' + nomeFermataBreve(passo.nome, passo.modo);
+        destra = navigazione.ultima ? metriTesto(distanzaManovra) : '…';
+      } else {
+        titolo = 'In bici fino a';
+        sotto = nomeFermataBreve(passo.nome, passo.modo);
+        destra = navigazione.ultima ? metriTesto(distanza) : '…';
+      }
       icona = { nome: 'bike', dim: 20 };
     } else if (!inCorsa) {
       if (manovra) {
@@ -5009,6 +5132,7 @@ import Tempo from './tempo.js';
     aggiornaBusNav();
     aggiornaCantiereNav();
     aggiornaAccessibilitaNav();
+    aggiornaOstacoliNav(passo);
     try {
       scrivi(K_NAV, JSON.stringify({
         attiva: true,
@@ -5678,9 +5802,11 @@ import Tempo from './tempo.js';
     navigazione.ultima = posizioneUtente ? { lat: posizioneUtente.lat, lon: posizioneUtente.lon } : null;
     navigazione.ultimoVolo = 0;
     navigazione.arrivato = false;
+    navigazione.feedbackMostrato = false;
     navigazione.arrivo = arrivoPrevisto(passi);
     if (routing.esito) annotaAccessibilitaPercorso(routing.esito);
     chiudiOverlay();
+    chiudiFeedbackViaggio();
     aggiornaShell({ bodyClassi: { inNavigazione: true } });
     impostaContesto('navigazione');
     // La scheda è nascosta: FAB, sfumatura e attribution seguono il pannello.
@@ -5747,6 +5873,10 @@ import Tempo from './tempo.js';
     reroute.calcolo = false;
     nascondiReroute();
     chiudiAvvisoVisivo(true);
+    chiudiFeedbackViaggio();
+    mostraAzioneAccessibile(false);
+    const nodoOstacoloNav = $('nav-ostacolo');
+    if (nodoOstacoloNav) nodoOstacoloNav.hidden = true;
     spegniVoce();
     navigazione.arrivato = false;
     navigazione.inquadrato = false;
@@ -10681,7 +10811,7 @@ import Tempo from './tempo.js';
         .filter((tappa) => tappa && tappa.linea)
         .map((tappa) => 'linea ' + tappa.linea);
       const piediSoluzione = Math.round(((e.camminoIniziale || 0) + (e.camminoFinale || 0)) / 60);
-      const etichettaOpzione = 'Soluzione ' + (indice + 1) + ': dalle ' + hhmm(uscita) +
+      let etichettaOpzione = 'Soluzione ' + (indice + 1) + ': dalle ' + hhmm(uscita) +
         ' alle ' + hhmm(arrivo) + ', ' + durataSoluzione +
         (durataSoluzione === 1 ? ' minuto' : ' minuti') +
         (piediSoluzione > 0 ? ', a piedi ' + piediSoluzione +
@@ -10689,10 +10819,13 @@ import Tempo from './tempo.js';
         (lineeSoluzione.length ? ', ' + lineeSoluzione.join(', poi ') : '') +
         (e.cambi ? ', ' + (e.cambi === 1 ? '1 cambio' : e.cambi + ' cambi') : ', senza cambi') +
         (consigliata ? ', consigliata' : '');
+      const affollamento = affollamentoEsito(e);
+      if (affollamento) etichettaOpzione += ', affollamento ' + affollamento.etichetta;
       const base = {
         indice,
         scelta,
         consigliata,
+        affollamento,
         uscita: hhmm(uscita),
         arrivo: hhmm(arrivo),
         durataSoluzione,
@@ -10760,10 +10893,27 @@ import Tempo from './tempo.js';
     if (!offerta || !sel.partenza || !sel.destinazione) return;
     if (sel.partenza.lat == null || sel.destinazione.lat == null) return;
     routing.stato = 'bici';
+    const da = [sel.partenza.lon, sel.partenza.lat];
+    const a = [sel.destinazione.lon, sel.destinazione.lat];
+    const salvata = biciVoce(da, a);
+    if (salvata) {
+      const metri = Math.round(Piedi.lunghezza(salvata.punti));
+      routing.bici = {
+        metri: metri,
+        minuti: Math.max(1, Math.round(metri / BICI_VELOCITA_MS / 60)),
+        geometria: salvata.punti,
+        manovre: salvata.manovre || [],
+        stimato: false
+      };
+      routing.biciRichiesta += 1;
+      disegnaPercorso();
+      return;
+    }
     routing.bici = {
       metri: offerta.metri,
       minuti: offerta.minuti,
       geometria: null,
+      manovre: [],
       stimato: true
     };
     routing.biciRichiesta += 1;
@@ -10772,15 +10922,34 @@ import Tempo from './tempo.js';
   }
 
   function caricaBiciPercorso(richiesta) {
-    if (typeof Piedi === 'undefined' || !Piedi.corpoBici || !navigator.onLine) return;
+    if (typeof Piedi === 'undefined' || !Piedi.corpoBici) return;
     const da = [sel.partenza.lon, sel.partenza.lat];
     const a = [sel.destinazione.lon, sel.destinazione.lat];
+    const chiave = biciChiave(da, a);
+    const applica = (punti, manovre, secondi) => {
+      const metri = Math.round(Piedi.lunghezza(punti));
+      routing.bici = {
+        metri: metri,
+        minuti: Math.max(1, Math.round((secondi > 0 ? secondi : metri / BICI_VELOCITA_MS) / 60)),
+        geometria: punti,
+        manovre: manovre || [],
+        stimato: false
+      };
+      disegnaPercorso();
+      if (navigazione.attiva) disegnaNavigazione();
+    };
+    const salvata = biciVoce(da, a);
+    if (salvata) {
+      if (richiesta === routing.biciRichiesta && routing.stato === 'bici') applica(salvata.punti, salvata.manovre, 0);
+      return;
+    }
+    if (!navigator.onLine) return;
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), TIMEOUT_OSRM);
     fetch(Piedi.url(), {
       method: 'POST',
       headers: Piedi.intestazioni(),
-      body: Piedi.corpoBici(da, a),
+      body: Piedi.corpoBici(da, a, linguaPiedi(), biciPreferenze),
       signal: controller.signal
     })
       .then((risposta) => {
@@ -10788,19 +10957,15 @@ import Tempo from './tempo.js';
         return risposta.json();
       })
       .then((dati) => {
-        if (richiesta !== routing.biciRichiesta || routing.stato !== 'bici') return;
-        const geometria = Piedi.geometriaRisposta(dati);
+        const percorso = Piedi.percorsoRisposta(dati);
+        const geometria = percorso ? percorso.geometria : null;
         if (!geometria || !Piedi.valida(geometria, BICI_MAX_METRI * 1.6)) return;
-        const metri = Math.round(Piedi.lunghezza(geometria));
+        const manovre = percorso.manovre || [];
+        biciCaricati().set(chiave, { punti: geometria, manovre: manovre });
+        biciSalvati();
+        if (richiesta !== routing.biciRichiesta || routing.stato !== 'bici') return;
         const secondi = dati && dati.trip && dati.trip.summary && Number(dati.trip.summary.time);
-        routing.bici = {
-          metri: metri,
-          minuti: Math.max(1, Math.round((secondi > 0 ? secondi : metri / BICI_VELOCITA_MS) / 60)),
-          geometria: geometria,
-          stimato: false
-        };
-        disegnaPercorso();
-        if (navigazione.attiva) disegnaNavigazione();
+        applica(geometria, manovre, secondi);
       })
       .catch(() => { /* resta la stima e il segmento dritto */ })
       .finally(() => clearTimeout(timer));
@@ -12331,7 +12496,10 @@ import Tempo from './tempo.js';
 
   function avvisiPercorsoDati(esito) {
     const segnalazioni = segnalazioniEsito(esito);
-    if (!segnalazioni.avvisi.length && !segnalazioni.deviazioni.length && !segnalazioni.cantieri.length) return null;
+    const ostacoliRoute = typeof ostacoliPercorso === 'function' ? ostacoliPercorso(esito) : [];
+    const affollamentoRoute = typeof affollamentoEsito === 'function' ? affollamentoEsito(esito) : null;
+    if (!segnalazioni.avvisi.length && !segnalazioni.deviazioni.length && !segnalazioni.cantieri.length &&
+        !ostacoliRoute.length && !affollamentoRoute) return null;
     const righe = [];
     const chiaveLinea = (valore) =>
       typeof VistaPercorso !== 'undefined' && VistaPercorso.chiaveLinea
@@ -12371,6 +12539,24 @@ import Tempo from './tempo.js';
         alternativa: alternativaPer(d.linea)
       });
     });
+    ostacoliRoute.forEach((o) => {
+      const fine = new Date(o.scadenza);
+      const oraFine = String(fine.getHours()).padStart(2, '0') + ':' + String(fine.getMinutes()).padStart(2, '0');
+      righe.push({
+        tipo: 'ostacolo', grave: false, badge: 'Ostacolo',
+        titolo: Ostacoli.testoBreve(o),
+        testo: 'Segnalazione attiva fino alle ' + oraFine + ' · ' + o.conferme + ' conferme',
+        link: '', alternativa: null
+      });
+    });
+    if (affollamentoRoute) {
+      righe.push({
+        tipo: 'affollamento', grave: affollamentoRoute.livello === 'pieno', badge: 'Affollamento',
+        titolo: 'Linea ' + affollamentoRoute.linea + ' · ' + affollamentoRoute.etichetta,
+        testo: 'Confermato da ' + affollamentoRoute.conferme + ' segnalazioni recenti',
+        link: '', alternativa: null
+      });
+    }
     segnalazioni.cantieri.forEach((c) => {
       const fonte = (cantieriStato && cantieriStato.dati && cantieriStato.dati.fonteUrl) ||
         (typeof Cantieri !== 'undefined' ? Cantieri.FONTE_URL : '');
@@ -12797,6 +12983,7 @@ import Tempo from './tempo.js';
     preparaProposteTratte();
     const r = tariffaCorrente();
     window.Interfaccia.monta(box, 'RisultatoPercorso', risultatoPercorsoProps(r));
+    aggiornaExtraPercorso();
     aggiornaBigliettoUI();
     if (pannelloCorpo && scrollPannello) setTimeout(() => {
       if (pannelloCorpo.isConnected) pannelloCorpo.scrollTop = scrollPannello;
@@ -15387,6 +15574,7 @@ import Tempo from './tempo.js';
       };
     }
     window.Interfaccia.monta(box, 'VistaOrari', { testa, dati });
+    if (fermata) aggiornaExtraOrari(fermata);
     if (vistaAttiva === 'orari' && fermata) aggiornaBusMappa(fermata);
     aggiornaBannerAvvisi();
   }
@@ -18848,6 +19036,8 @@ import Tempo from './tempo.js';
 
   async function avvia() {
     avviaLingua();
+    caricaPreferenzeBici();
+    caricaExtraDaStorage();
     // Tema prima della mappa: così all'apertura non si vede un lampo bianco.
     applicaTema(temaPreferito(), false);
     applicaTesto(testoPreferito(), false);
@@ -18860,6 +19050,7 @@ import Tempo from './tempo.js';
     pulisciCacheSeNecessario();
     collegaErrori();
     initMappa();
+    aggiornaOstacoliMappa();
     collegaEventi();
     avviaDiagnostica();
     avviaOrologio();
@@ -18878,9 +19069,16 @@ import Tempo from './tempo.js';
     caricaAvvisi();
     caricaAccessibilita();
     caricaAccessibilitaLive();
+    caricaAffollamento();
+    caricaOstacoli();
     caricaCantieri();
     caricaRivendite();
     aggiornaControlliVoce();
+    installaExtraImpostazioni();
+    collegaSceltaLingua();
+    document.addEventListener('click', () => {
+      setTimeout(() => { installaExtraImpostazioni(); collegaSceltaLingua(); }, 0);
+    }, true);
     // La home non riapre il viaggio precedente: solo fermate e, se il browser
     // lo consente, la posizione attuale come partenza.
     const parametri = leggiUrl();
@@ -18939,6 +19137,8 @@ import Tempo from './tempo.js';
       aggiornaDatiGiornalieri();
       // Se il primo tentativo era fallito senza rete, si riprova ora.
       caricaOrariInSottofondo();
+      caricaAffollamento();
+      caricaOstacoli();
       if (navigazione.attiva) void controllaReroute();
     });
     window.addEventListener('offline', aggiornaStatoRete);
@@ -18952,6 +19152,8 @@ import Tempo from './tempo.js';
       if (Date.now() - avvisiStato.ts > AVVISI_TTL) caricaAvvisi();
       if (Date.now() - accessibilitaStato.ts > ACCESSIBILITA_TTL) caricaAccessibilita();
       if (Date.now() - accessibilitaStato.liveTs > ACCESSIBILITA_LIVE_TTL) caricaAccessibilitaLive();
+      if (Date.now() - affollamentoStato.ts > 5 * 60 * 1000) caricaAffollamento();
+      if (Date.now() - ostacoliStato.ts > 5 * 60 * 1000) caricaOstacoli();
       if (Date.now() - cantieriStato.ts > CANTIERI_TTL) caricaCantieri();
     });
     mostraOnboarding();
@@ -18969,6 +19171,1069 @@ import Tempo from './tempo.js';
 
   // Con la tastiera chiusa i campi sono già leggibili senza aprire il pannello:
   // il punto di partenza è il PEEK, non il pannello a metà schermo.
+  /* ------------------------------------------------------------------ *
+   * Funzioni extra: bici, affollamento, ostacoli, offline, feedback
+   * ------------------------------------------------------------------ */
+  function dispositivoId() {
+    try {
+      let id = localStorage.getItem(K_DISPOSITIVO);
+      if (!/^[A-Za-z0-9_-]{8,64}$/.test(String(id || ''))) {
+        id = 'dev-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 12);
+        localStorage.setItem(K_DISPOSITIVO, id);
+      }
+      return id;
+    } catch (errore) {
+      if (!dispositivoId.temp) dispositivoId.temp = 'dev-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 12);
+      return dispositivoId.temp;
+    }
+  }
+
+  function caricaPreferenzeBici() {
+    const salvato = leggiJSON(K_BICI_PREF);
+    if (!salvato || typeof salvato !== 'object') return;
+    biciPreferenze.evitaScalini = salvato.evitaScalini === true;
+    biciPreferenze.evitaSanPietrini = salvato.evitaSanPietrini === true;
+    biciPreferenze.evitaStradeAffollate = salvato.evitaStradeAffollate === true;
+  }
+
+  function salvaPreferenzeBici() {
+    try { scrivi(K_BICI_PREF, JSON.stringify(biciPreferenze)); } catch (errore) { /* storage pieno */ }
+  }
+
+  function biciCaricati() {
+    if (biciCache) return biciCache;
+    biciCache = new Map();
+    const salvate = leggiJSON(K_BICI);
+    if (Array.isArray(salvate)) salvate.forEach((voce) => {
+      if (!voce || !voce[0]) return;
+      const valore = voce[1];
+      const punti = valore && (Array.isArray(valore) ? valore : valore.punti);
+      if (!Piedi || typeof Piedi.valida !== 'function' || !Piedi.valida(punti, 20000)) return;
+      const manovre = valore && Array.isArray(valore.manovre) ? valore.manovre.filter((m) =>
+        m && typeof m.istruzione === 'string' && Array.isArray(m.punto) && m.punto.length === 2) : [];
+      biciCache.set(voce[0], { punti: punti, manovre: manovre });
+    });
+    return biciCache;
+  }
+
+  function biciSalvati() {
+    if (!biciCache) return;
+    const voci = Array.from(biciCache.entries()).slice(-60);
+    const testo = JSON.stringify(voci);
+    if (testo.length < 1200000) {
+      try { scrivi(K_BICI, testo); } catch (errore) { /* storage pieno */ }
+    }
+  }
+
+  function biciChiave(da, a) {
+    const ling = linguaPiedi();
+    const p = biciPreferenze;
+    return Piedi.chiave(da, a) + '|' + ling + '|' +
+      (p.evitaScalini ? '1' : '0') + (p.evitaSanPietrini ? '1' : '0') + (p.evitaStradeAffollate ? '1' : '0');
+  }
+
+  function biciVoce(da, a) {
+    if (!da || !a) return null;
+    return biciCaricati().get(biciChiave(da, a)) || null;
+  }
+
+  function aggiornaBiciDopoPreferenze() {
+    if (!sel.partenza || !sel.destinazione || sel.partenza.lat == null || sel.destinazione.lat == null) return;
+    if (routing.stato !== 'bici') return;
+    const offerta = routing.opzioneBici;
+    if (!offerta) return;
+    routing.bici = {
+      metri: offerta.metri, minuti: offerta.minuti,
+      geometria: null, manovre: [], stimato: true
+    };
+    routing.biciRichiesta += 1;
+    disegnaPercorso();
+    caricaBiciPercorso(routing.biciRichiesta);
+  }
+
+  // --- Affollamento e ostacoli ---
+  function caricaExtraDaStorage() {
+    const aff = leggiJSON(K_AFFOLLAMENTO_DATI);
+    if (Array.isArray(aff)) {
+      affollamentoStato.segnalazioni = aff.filter((v) => v && typeof v === 'object');
+      affollamentoStato.ts = Date.now();
+    }
+    const ost = leggiJSON(K_OSTACOLI_DATI);
+    if (Array.isArray(ost) && Ostacoli) {
+      ostacoliStato.elenco = Ostacoli.attivi(ost, Date.now());
+      ostacoliStato.ts = Date.now();
+    }
+  }
+
+  function salvaExtraSuStorage() {
+    try { scrivi(K_AFFOLLAMENTO_DATI, JSON.stringify(affollamentoStato.segnalazioni.slice(-200))); } catch (errore) { /* pieno */ }
+    try { scrivi(K_OSTACOLI_DATI, JSON.stringify(ostacoliStato.elenco.slice(-200))); } catch (errore) { /* pieno */ }
+  }
+
+  async function caricaAffollamento() {
+    if (!Push || typeof Push.statoAffollamento !== 'function') return;
+    try {
+      const esito = await Push.statoAffollamento();
+      if (!esito || esito.esito !== 'ok') return;
+      const locali = affollamentoStato.segnalazioni.filter((v) => v && v.dispositivo && !v.conferme);
+      const unite = (Array.isArray(esito.segnalazioni) ? esito.segnalazioni : []).slice();
+      locali.forEach((voce) => {
+        if (!unite.some((v) => v.fermata === voce.fermata && v.linea === voce.linea && v.livello === voce.livello)) unite.push(voce);
+      });
+      affollamentoStato.segnalazioni = unite;
+      affollamentoStato.stato = 'ok';
+      affollamentoStato.ts = Date.now();
+      salvaExtraSuStorage();
+      aggiornaDopoDatiLive();
+    } catch (errore) { /* resta il dato locale */ }
+  }
+
+  async function reportAffollamento(fermataId, linea, livello) {
+    const l = Affollamento && Affollamento.livello ? Affollamento.livello(livello) : null;
+    if (!fermataId || !linea || !l) return;
+    const dispositivo = dispositivoId();
+    const nuova = {
+      fermata: String(fermataId), linea: String(linea).toUpperCase(), livello: l,
+      ts: Date.now(), dispositivo: dispositivo
+    };
+    affollamentoStato.segnalazioni = affollamentoStato.segnalazioni
+      .filter((v) => !(v && String(v.fermata) === nuova.fermata && String(v.linea).toUpperCase() === nuova.linea && v.dispositivo === dispositivo))
+      .concat([nuova]);
+    salvaExtraSuStorage();
+    aggiornaDopoDatiLive();
+    let confermata = false;
+    if (Push && typeof Push.segnalaAffollamento === 'function') {
+      try {
+        const esito = await Push.segnalaAffollamento(nuova.fermata, nuova.linea, l, dispositivo);
+        if (esito && esito.esito === 'ok' && esito.segnalazione) {
+          const s = esito.segnalazione;
+          affollamentoStato.segnalazioni = affollamentoStato.segnalazioni
+            .filter((v) => !(v && String(v.fermata) === nuova.fermata && String(v.linea).toUpperCase() === nuova.linea && v.dispositivo === dispositivo))
+            .concat([{ fermata: s.fermata, linea: s.linea, livello: s.livello, ts: s.ts || Date.now(), conferme: s.conferme, dispositivo: dispositivo }]);
+          confermata = Number(s.conferme) >= 2;
+          salvaExtraSuStorage();
+          aggiornaDopoDatiLive();
+        }
+      } catch (errore) { /* la segnalazione resta locale */ }
+    }
+    mostraToast(confermata ? 'Affollamento segnalato' : 'Segnalazione registrata: serve un\'altra conferma');
+  }
+
+  async function caricaOstacoli() {
+    const locali = Ostacoli ? Ostacoli.attivi(ostacoliStato.elenco, Date.now()) : [];
+    if (!Push || typeof Push.statoOstacoli !== 'function') return;
+    try {
+      const esito = await Push.statoOstacoli();
+      if (!esito || esito.esito !== 'ok') return;
+      const server = Array.isArray(esito.ostacoli) ? esito.ostacoli : [];
+      const uniti = server.slice();
+      locali.forEach((voce) => {
+        if (!uniti.some((v) => v.id === voce.id)) uniti.push(voce);
+      });
+      ostacoliStato.elenco = Ostacoli ? Ostacoli.attivi(uniti, Date.now()) : uniti;
+      ostacoliStato.stato = 'ok';
+      ostacoliStato.ts = Date.now();
+      salvaExtraSuStorage();
+      aggiornaDopoDatiLive();
+    } catch (errore) { /* resta il dato locale */ }
+  }
+
+  function ostacoloLocaleAggiunto(ostacolo) {
+    if (!ostacolo || !Ostacoli) return;
+    if (ostacolo.id) {
+      ostacoliStato.elenco = ostacoliStato.elenco.filter((v) => v && v.id !== ostacolo.id);
+    }
+    const nuovo = Ostacoli.normalizza(ostacolo, Date.now());
+    if (!nuovo) return;
+    ostacoliStato.elenco = Ostacoli.attivi(ostacoliStato.elenco.concat([nuovo]), Date.now());
+    salvaExtraSuStorage();
+    aggiornaDopoDatiLive();
+  }
+
+  async function inviaOstacolo(tipo, fermata, lat, lon, nota) {
+    const t = Ostacoli ? Ostacoli.tipo(tipo) : null;
+    if (!t) return;
+    const dispositivo = dispositivoId();
+    const adesso = Date.now();
+    const locale = {
+      id: 'locale-' + adesso.toString(36) + '-' + Math.random().toString(36).slice(2, 6),
+      tipo: t, lat: Number(lat), lon: Number(lon), fermata: fermata ? String(fermata.id || fermata) : '',
+      nota: nota || '', ts: adesso, scadenza: Ostacoli.scadenza(t, adesso),
+      conferme: 1, dispositivo: dispositivo
+    };
+    ostacoloLocaleAggiunto(locale);
+    mostraToast('Ostacolo segnalato');
+    if (Push && typeof Push.segnalaOstacolo === 'function') {
+      try {
+        const esito = await Push.segnalaOstacolo({
+          tipo: t, lat: Number(lat), lon: Number(lon),
+          fermata: locale.fermata, nota: locale.nota || undefined, dispositivo: dispositivo
+        });
+        if (esito && esito.esito === 'ok' && esito.ostacolo) {
+          const s = esito.ostacolo;
+          ostacoliStato.elenco = ostacoliStato.elenco.filter((v) => v && v.id !== locale.id && v.id !== s.id);
+          ostacoloLocaleAggiunto(Object.assign({}, s, { dispositivo: dispositivo }));
+        }
+      } catch (errore) { /* la segnalazione resta locale */ }
+    }
+  }
+
+  async function confermaOstacolo(id) {
+    const trovato = ostacoliStato.elenco.filter((v) => v && v.id === id)[0];
+    if (!trovato || !Ostacoli) return;
+    const dispositivo = dispositivoId();
+    const aggiornato = Object.assign({}, trovato, { conferme: Math.min(20, (Number(trovato.conferme) || 1) + 1) });
+    ostacoliStato.elenco = ostacoliStato.elenco.map((v) => (v && v.id === id ? aggiornato : v));
+    salvaExtraSuStorage();
+    aggiornaDopoDatiLive();
+    if (Push && typeof Push.segnalaOstacolo === 'function') {
+      try { await Push.segnalaOstacolo({ id: id, conferma: true, dispositivo: dispositivo }); } catch (errore) { /* locale */ }
+    }
+    mostraToast('Ostacolo confermato');
+  }
+
+  function aggiornaOstacoliMappa() {
+    ostacoliMarker.forEach((m) => { try { m.remove(); } catch (e) { /* già rimosso */ } });
+    ostacoliMarker = [];
+    if (!mappa || !window.maplibregl || !Ostacoli) return;
+    const attivi = Ostacoli.attivi(ostacoliStato.elenco, Date.now());
+    attivi.forEach((o) => {
+      const nodo = document.createElement('button');
+      nodo.type = 'button';
+      nodo.className = 'ostacolo-marker';
+      nodo.setAttribute('aria-label', Ostacoli.testoBreve(o));
+      nodo.title = Ostacoli.testoBreve(o);
+      nodo.textContent = '!';
+      const colore = o.tipo === 'lavori' ? '#b54708' : (o.tipo === 'ascensore' ? '#7a2e8a' : '#b42318');
+      nodo.style.cssText = 'width:26px;height:26px;border-radius:50%;border:2px solid #fff;background:' + colore +
+        ';color:#fff;font-weight:800;font-size:15px;line-height:22px;text-align:center;padding:0;box-shadow:0 2px 6px rgba(0,0,0,.35);cursor:pointer;';
+      nodo.addEventListener('click', (evento) => {
+        evento.stopPropagation();
+        const fine = new Date(o.scadenza);
+        const oraFine = String(fine.getHours()).padStart(2, '0') + ':' + String(fine.getMinutes()).padStart(2, '0');
+        mostraToast(Ostacoli.testoBreve(o) + ' · attivo fino alle ' + oraFine + ' · conferme ' + o.conferme);
+      });
+      const marker = new maplibregl.Marker({ element: nodo, anchor: 'center' })
+        .setLngLat([o.lon, o.lat]).addTo(mappa);
+      ostacoliMarker.push(marker);
+    });
+  }
+
+  function fermateOstacolate() {
+    if (!Ostacoli || !Array.isArray(ostacoliStato.elenco) || !ostacoliStato.elenco.length) return [];
+    const attivi = Ostacoli.attivi(ostacoliStato.elenco, Date.now());
+    const ids = [];
+    const aggiungi = (id) => { if (id && ids.indexOf(String(id)) < 0) ids.push(String(id)); };
+    attivi.forEach((o) => {
+      if (o.fermata) aggiungi(o.fermata);
+      if (o.lat == null || o.lon == null) return;
+      (typeof fermateVicine === 'function' ? fermateVicine(o.lat, o.lon, 4) : []).forEach((f) => {
+        const d = Ostacoli.distanzaMetri(o, f);
+        if (d != null && d <= 80) aggiungi(f.id);
+      });
+    });
+    return ids;
+  }
+
+  function ostacoliPercorso(esito) {
+    if (!Ostacoli || !ostacoliStato.elenco.length) return [];
+    const adesso = Date.now();
+    const trovati = [];
+    const aggiungi = (elenco) => elenco.forEach((o) => { if (!trovati.some((v) => v.id === o.id)) trovati.push(o); });
+    const segmenti = [];
+    const fermateIds = esito && Array.isArray(esito.tappe) ? idsPercorso(esito) : [];
+    if (fermateIds.length) {
+      (esito.tappe || []).forEach((tappa) => {
+        [tappa.da, tappa.a].forEach((ref) => {
+          const f = typeof ref === 'object' ? ref : fermataPerId(ref);
+          if (f && f.lat != null) aggiungi(Ostacoli.perFermata(ostacoliStato.elenco, f, 60, adesso));
+        });
+      });
+    }
+    if (routing.stato === 'piedi' || routing.stato === 'bici' || fermateIds.length) {
+      passiNavigazione().forEach((passo) => {
+        if (!passo || (passo.azione !== 'cammina' && passo.modo !== 'bici')) return;
+        const geometrie = typeof geometrieCantierePasso === 'function' ? geometrieCantierePasso(passo) : [];
+        geometrie.forEach((g) => {
+          if (Array.isArray(g) && g.length) aggiungi(Ostacoli.lungoPercorso(ostacoliStato.elenco, g, 35, adesso));
+        });
+        if (passo.da && passo.punto) segmenti.push([passo.da, passo.punto]);
+      });
+    }
+    if (sel.partenza && sel.partenza.lat != null) aggiungi(Ostacoli.viciniA(ostacoliStato.elenco, sel.partenza, 50, adesso));
+    if (sel.destinazione && sel.destinazione.lat != null) aggiungi(Ostacoli.viciniA(ostacoliStato.elenco, sel.destinazione, 50, adesso));
+    return trovati;
+  }
+
+  function affollamentoEsito(esito) {
+    if (!Affollamento || !esito || !Array.isArray(esito.tappe) || !esito.tappe.length) return null;
+    const tappa = esito.tappe[0];
+    if (!tappa) return null;
+    const fermata = typeof tappa.da === 'object' ? tappa.da.id : tappa.da;
+    return Affollamento.perTratta(affollamentoStato.segnalazioni, fermata, tappa.linea, Date.now());
+  }
+
+  // --- Viaggi offline ---
+  function leggiPacksOffline() {
+    const salvati = leggiJSON(K_OFFLINE);
+    return Array.isArray(salvati) ? salvati.filter((p) => p && typeof p === 'object' && p.id) : [];
+  }
+
+  function salvaPacksOffline(elenco) {
+    try { scrivi(K_OFFLINE, JSON.stringify((elenco || []).slice(0, 8))); } catch (errore) { /* storage pieno */ }
+  }
+
+  function packOfflineDati() {
+    if (!sel.partenza || !sel.destinazione) return null;
+    if (!['ok', 'piedi', 'bici'].includes(routing.stato)) return null;
+    const passi = passiNavigazione();
+    const piediVoci = [];
+    const chiaviViste = new Set();
+    const aggiungiPiedi = (da, a) => {
+      if (!da || !a) return;
+      const chiave = piediChiave(da, a);
+      if (chiaviViste.has(chiave)) return;
+      const voce = piediCaricati().get(chiave);
+      if (voce) { chiaviViste.add(chiave); piediVoci.push([chiave, voce]); }
+    };
+    passi.forEach((p) => { if (p && p.azione === 'cammina') aggiungiPiedi(p.da, p.punto); });
+    if (routing.piedi && Array.isArray(routing.piedi.geometria)) {
+      aggiungiPiedi(coordinataDi(sel.partenza), coordinataDi(sel.destinazione));
+      if (!piediVoci.length) {
+        const chiave = routing.piedi.chiave || piediChiave(coordinataDi(sel.partenza), coordinataDi(sel.destinazione));
+        piediVoci.push([chiave, { punti: routing.piedi.geometria, manovre: routing.piedi.manovre || [] }]);
+      }
+    }
+    const biciVoci = [];
+    if (routing.bici) {
+      const da = coordinataDi(sel.partenza);
+      const a = coordinataDi(sel.destinazione);
+      if (da && a && routing.bici.geometria) {
+        biciVoci.push([biciChiave(da, a), { punti: routing.bici.geometria, manovre: routing.bici.manovre || [] }]);
+      }
+    }
+    const fermateRoute = [];
+    const aggiungiFermata = (id) => {
+      const f = fermataPerId(id);
+      if (f && fermateRoute.indexOf(f.id) < 0 && fermateRoute.length < 5) fermateRoute.push(f.id);
+    };
+    (routing.esito && Array.isArray(routing.esito.tappe) ? routing.esito.tappe : []).forEach((t) => {
+      aggiungiFermata(typeof t.da === 'object' ? t.da.id : t.da);
+      aggiungiFermata(typeof t.a === 'object' ? t.a.id : t.a);
+    });
+    if (!fermateRoute.length) {
+      if (sel.partenza.id) aggiungiFermata(sel.partenza.id);
+      if (sel.destinazione.id) aggiungiFermata(sel.destinazione.id);
+    }
+    const orari = fermateRoute.map((id) => {
+      const f = fermataPerId(id);
+      let corse = [];
+      try {
+        corse = (partenzeDelGiorno(f) || []).slice(0, 16).map((v) => ({
+          linea: v.linea, ora: hhmm(v.orario), capolinea: v.capolinea || ''
+        }));
+      } catch (errore) { corse = []; }
+      if (!corse.length && live.stopId === id && Array.isArray(live.items)) {
+        corse = live.items.filter((v) => !v.cancellato).slice(0, 12).map((v) => ({
+          linea: v.linea, ora: v.ora, capolinea: v.destinazione || ''
+        }));
+      }
+      return { fermata: String(id), nome: f ? nomeFermataBreve(f.nome, f.tipo) : String(id), corse: corse };
+    });
+    const punti = [];
+    const aggiungiPunto = (lat, lon) => {
+      if (lat == null || lon == null || punti.length >= 140) return;
+      if (!Number.isFinite(Number(lat)) || !Number.isFinite(Number(lon))) return;
+      punti.push({ lat: Number(lat), lon: Number(lon) });
+    };
+    if (routing.piedi && Array.isArray(routing.piedi.geometria)) {
+      (MappaCache && MappaCache.campionaPercorso ? MappaCache.campionaPercorso(
+        routing.piedi.geometria.map((c) => ({ lat: c[1], lon: c[0] })), 3) : []).forEach((p) => aggiungiPunto(p.lat, p.lon));
+    }
+    if (routing.bici && Array.isArray(routing.bici.geometria)) {
+      (MappaCache && MappaCache.campionaPercorso ? MappaCache.campionaPercorso(
+        routing.bici.geometria.map((c) => ({ lat: c[1], lon: c[0] })), 3) : []).forEach((p) => aggiungiPunto(p.lat, p.lon));
+    }
+    passi.forEach((passo) => {
+      const geometrie = typeof geometrieCantierePasso === 'function' ? geometrieCantierePasso(passo) : [];
+      geometrie.forEach((g) => {
+        (MappaCache && MappaCache.campionaPercorso ? MappaCache.campionaPercorso(
+          g.map((c) => ({ lat: c[1], lon: c[0] })), 4) : []).forEach((p) => aggiungiPunto(p.lat, p.lon));
+      });
+      if (Array.isArray(passo.da)) aggiungiPunto(passo.da[1], passo.da[0]);
+      if (Array.isArray(passo.punto)) aggiungiPunto(passo.punto[1], passo.punto[0]);
+    });
+    if (sel.partenza.lat != null) aggiungiPunto(sel.partenza.lat, sel.partenza.lon);
+    if (sel.destinazione.lat != null) aggiungiPunto(sel.destinazione.lat, sel.destinazione.lon);
+    const tariffa = tariffaCorrente();
+    const biglietto = tariffa ? {
+      prodotto: tariffa.prodotto || tariffa.titolo || '',
+      prezzo: tariffa.prezzo, prezzoTotale: tariffa.prezzoTotale,
+      validita: tariffa.validita || 0, quantita: tariffa.quantita || 1,
+      testo: tariffa.prezzo === 0 ? 'Coperto dall\'abbonamento' : (tariffa.prodotto || '')
+    } : null;
+    return {
+      id: 'pack-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 6),
+      creato: Date.now(),
+      partenza: sel.partenza, destinazione: sel.destinazione,
+      stato: routing.stato, esito: routing.esito || null,
+      opzioni: routing.opzioni || [], aperto: routing.aperto,
+      quando: { giorno: routing.giorno, orario: routing.orario, modo: routing.modo },
+      piedi: routing.piedi ? {
+        metri: routing.piedi.metri, minuti: routing.piedi.minuti,
+        chiave: routing.piedi.chiave || (coordinataDi(sel.partenza) && coordinataDi(sel.destinazione)
+          ? piediChiave(coordinataDi(sel.partenza), coordinataDi(sel.destinazione)) : ''),
+        geometria: routing.piedi.geometria || null, manovre: routing.piedi.manovre || []
+      } : (routing.stato === 'piedi' && piediGeometriaPack() ? piediGeometriaPack() : null),
+      bici: routing.bici ? {
+        metri: routing.bici.metri, minuti: routing.bici.minuti,
+        geometria: routing.bici.geometria || null, manovre: routing.bici.manovre || [],
+        stimato: !!routing.bici.stimato
+      } : null,
+      passi: passi.map((p) => ({
+        modo: p.modo, azione: p.azione, nome: p.nome, linea: p.linea,
+        fermata: p.fermata, da: p.da, punto: p.punto, fermate: p.fermate
+      })),
+      piediCache: piediVoci, biciCache: biciVoci,
+      orari: orari, biglietto: biglietto, puntiMappa: punti,
+      tasselli: false
+    };
+  }
+
+  function piediGeometriaPack() {
+    if (routing.stato !== 'piedi') return null;
+    const da = coordinataDi(sel.partenza);
+    const a = coordinataDi(sel.destinazione);
+    if (!da || !a) return null;
+    const voce = piediVoce(da, a);
+    if (!voce) return null;
+    return {
+      metri: routing.piedi ? routing.piedi.metri : Math.round(Piedi.lunghezza(voce.punti)),
+      minuti: routing.piedi ? routing.piedi.minuti : 1,
+      chiave: piediChiave(da, a), geometria: voce.punti, manovre: voce.manovre || []
+    };
+  }
+
+  async function salvaPackOffline() {
+    const pack = packOfflineDati();
+    if (!pack) {
+      mostraToast('Calcola un percorso prima di salvarlo');
+      return;
+    }
+    // Prima si conservano dati e istruzioni: il download dei tasselli può
+    // durare o fallire senza perdere il viaggio.
+    const esistenti = leggiPacksOffline().filter((p) =>
+      !(p.partenza && p.destinazione && pack.partenza && pack.destinazione &&
+        String(p.partenza.id) === String(pack.partenza.id) &&
+        String(p.destinazione.id) === String(pack.destinazione.id) && p.stato === pack.stato));
+    salvaPacksOffline([pack].concat(esistenti));
+    mostraToast('Viaggio salvato per offline');
+    installaExtraImpostazioni(true);
+    if (typeof caches !== 'undefined' && pack.puntiMappa && pack.puntiMappa.length) {
+      try {
+        await scaricaMappaZone(pack.puntiMappa, 1, 'il viaggio', 'Mappa del viaggio salvata');
+        pack.tasselli = true;
+        const packs = leggiPacksOffline().map((p) => (p.id === pack.id ? Object.assign({}, p, { tasselli: true }) : p));
+        salvaPacksOffline(packs);
+        installaExtraImpostazioni(true);
+      } catch (errore) { /* il viaggio resta salvato anche senza tasselli */ }
+    }
+  }
+
+  function apriPackOffline(id) {
+    const pack = leggiPacksOffline().filter((p) => p && p.id === id)[0];
+    if (!pack || !pack.partenza || !pack.destinazione) {
+      mostraToast('Viaggio offline non trovato');
+      return;
+    }
+    if (navigazione.attiva) fermaNavigazione(true);
+    try { chiudiImpostazioni(); } catch (errore) { /* pannello non aperto */ }
+    sel.partenza = fermataPerId(pack.partenza.id) || pack.partenza;
+    sel.destinazione = fermataPerId(pack.destinazione.id) || pack.destinazione;
+    if (pack.quando) {
+      routing.giorno = pack.quando.giorno || oggiISO();
+      routing.orario = pack.quando.orario || oraAdesso();
+      routing.modo = pack.quando.modo || 'partenza';
+    }
+    const cachePiedi = piediCaricati();
+    (Array.isArray(pack.piediCache) ? pack.piediCache : []).forEach((voce) => {
+      if (voce && voce[0] && voce[1]) cachePiedi.set(voce[0], voce[1]);
+    });
+    if (pack.piedi && Array.isArray(pack.piedi.geometria) && pack.piedi.chiave) {
+      cachePiedi.set(pack.piedi.chiave, { punti: pack.piedi.geometria, manovre: pack.piedi.manovre || [] });
+    }
+    const cacheBici = biciCaricati();
+    (Array.isArray(pack.biciCache) ? pack.biciCache : []).forEach((voce) => {
+      if (voce && voce[0] && voce[1]) cacheBici.set(voce[0], voce[1]);
+    });
+    routing.stato = pack.stato || (pack.esito ? 'ok' : 'piedi');
+    routing.esito = pack.esito || null;
+    routing.opzioni = Array.isArray(pack.opzioni) && pack.opzioni.length ? pack.opzioni : (pack.esito ? [pack.esito] : []);
+    routing.aperto = pack.aperto != null ? pack.aperto : 0;
+    routing.piedi = pack.piedi || null;
+    routing.bici = pack.bici || null;
+    routing.errore = null;
+    routing.chiave = null;
+    routing.avvisoRitardo = '';
+    routing.suggerimento = null;
+    impostaInput('partenza');
+    impostaInput('destinazione');
+    aggiornaMarker();
+    mostraVista('percorso');
+    impostaSheet('meta');
+    renderPercorso();
+    disegnaPercorso();
+    try { inquadra(false); } catch (errore) { /* mappa non pronta */ }
+    try { aggiornaUrl('replace'); } catch (errore) { /* URL non aggiornabile */ }
+    mostraToast('Viaggio offline aperto');
+  }
+
+  function eliminaPackOffline(id) {
+    salvaPacksOffline(leggiPacksOffline().filter((p) => p && p.id !== id));
+    installaExtraImpostazioni(true);
+    mostraToast('Viaggio offline eliminato');
+  }
+
+  function aggiornaDopoDatiLive() {
+    try { aggiornaOstacoliMappa(); } catch (errore) { /* mappa non pronta */ }
+    if (vistaAttiva === 'orari') renderLive();
+    if (vistaAttiva === 'percorso') {
+      const r = tariffaCorrente();
+      try { disegnaPercorso(); } catch (errore) { /* vista non pronta */ }
+      void r;
+    }
+    if (navigazione.attiva) {
+      try { disegnaNavigazione(); } catch (errore) { /* navigazione non pronta */ }
+    }
+  }
+
+  function creaNodo(tag, css, testo) {
+    const nodo = document.createElement(tag);
+    if (css) nodo.style.cssText = css;
+    if (testo != null) nodo.textContent = testo;
+    return nodo;
+  }
+
+  function installaExtraImpostazioni(forza) {
+    const riga = $('menu-lingua-riga');
+    if (!riga || !riga.parentNode) return;
+    const impostazioni = $('impostazioni');
+    if (impostazioni && impostazioni.hidden) return;
+    let extra = $('extra-impostazioni');
+    if (extra && !forza) return;
+    if (!extra) {
+      extra = creaNodo('div', 'margin:8px 0 4px;display:flex;flex-direction:column;gap:4px;');
+      extra.id = 'extra-impostazioni';
+      riga.parentNode.insertBefore(extra, $('menu-lingua-scelta') || riga);
+    }
+    extra.textContent = '';
+    const sezione = (testo) => extra.appendChild(creaNodo('div', 'font-size:12px;font-weight:700;opacity:.7;margin:8px 0 2px;', testo));
+    const voce = (testo, id, controllo) => {
+      const label = creaNodo('label', 'display:flex;align-items:center;gap:8px;padding:8px 2px;cursor:pointer;font-size:14px;');
+      label.htmlFor = id;
+      label.appendChild(controllo);
+      label.appendChild(creaNodo('span', '', testo));
+      return label;
+    };
+    sezione('Preferenze bici');
+    [
+      ['evitaScalini', 'bici-evita-scalini', 'Evita scalini e gradini'],
+      ['evitaSanPietrini', 'bici-evita-sanpietrini', 'Evita sanpietrini e strade rovinate'],
+      ['evitaStradeAffollate', 'bici-evita-strade', 'Preferisci piste e strade tranquille']
+    ].forEach((vocePref) => {
+      const check = document.createElement('input');
+      check.type = 'checkbox';
+      check.id = vocePref[1];
+      check.checked = !!biciPreferenze[vocePref[0]];
+      check.addEventListener('change', () => {
+        biciPreferenze[vocePref[0]] = check.checked;
+        salvaPreferenzeBici();
+        aggiornaBiciDopoPreferenze();
+        mostraToast('Preferenze bici aggiornate');
+      });
+      extra.appendChild(voce(vocePref[2], vocePref[1], check));
+    });
+    sezione('Viaggi offline');
+    const packs = leggiPacksOffline();
+    if (!packs.length) {
+      extra.appendChild(creaNodo('p', 'margin:2px 2px 6px;font-size:13px;opacity:.75;', 'Nessun viaggio salvato. Apri un percorso e tocca «Salva per offline».'));
+    } else {
+      packs.forEach((pack) => {
+        const rigaPack = creaNodo('div', 'display:flex;align-items:center;gap:6px;padding:4px 0;border-bottom:1px solid rgba(127,127,127,.18);');
+        const testoPack = creaNodo('div', 'flex:1;min-width:0;font-size:13px;');
+        const da = pack.partenza ? nomeLuogo(pack.partenza) : '';
+        const a = pack.destinazione ? nomeLuogo(pack.destinazione) : '';
+        testoPack.appendChild(creaNodo('div', 'font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;', da + ' → ' + a));
+        const quando = pack.creato ? new Date(pack.creato) : null;
+        const dataTesto = quando ? quando.toLocaleDateString('it-IT') + ' ' + quando.toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' }) : '';
+        const orariSalvati = Array.isArray(pack.orari) ? pack.orari.reduce((n, o) => n + (o.corse ? o.corse.length : 0), 0) : 0;
+        testoPack.appendChild(creaNodo('div', 'font-size:11px;opacity:.75;', dataTesto + ' · ' + (pack.tasselli ? 'mappa salvata' : 'senza mappa') + ' · ' + orariSalvati + ' corse'));
+        rigaPack.appendChild(testoPack);
+        const apri = creaNodo('button', 'border:0;border-radius:9px;padding:6px 10px;font-weight:700;cursor:pointer;background:#0b6b3a;color:#fff;font-size:12px;', 'Apri');
+        apri.type = 'button';
+        apri.setAttribute('data-pack-apri', pack.id);
+        apri.addEventListener('click', () => apriPackOffline(pack.id));
+        rigaPack.appendChild(apri);
+        const elimina = creaNodo('button', 'border:0;border-radius:9px;padding:6px 8px;cursor:pointer;background:rgba(127,127,127,.18);color:inherit;font-size:12px;', 'Elimina');
+        elimina.type = 'button';
+        elimina.setAttribute('data-pack-elimina', pack.id);
+        elimina.addEventListener('click', () => eliminaPackOffline(pack.id));
+        rigaPack.appendChild(elimina);
+        extra.appendChild(rigaPack);
+      });
+    }
+  }
+
+  function aggiornaExtraPercorso() {
+    const riepilogo = document.querySelector('#vista-risultato .riepilogo');
+    if (!riepilogo || !sel.partenza || !sel.destinazione) return;
+    const azioni = riepilogo.querySelector('.riep-azioni');
+    if (azioni && !document.getElementById('offline-salva')) {
+      const extra = creaNodo('div', 'display:flex;gap:8px;margin-top:8px;flex-wrap:wrap;');
+      extra.id = 'riep-extra';
+      const salva = creaNodo('button', 'flex:1;min-height:40px;border-radius:12px;border:0;cursor:pointer;font-weight:700;font-size:13px;background:rgba(127,127,127,.16);color:inherit;padding:8px 10px;', 'Salva per offline');
+      salva.type = 'button';
+      salva.id = 'offline-salva';
+      salva.addEventListener('click', () => { void salvaPackOffline(); });
+      extra.appendChild(salva);
+      azioni.parentNode.insertBefore(extra, azioni.nextSibling);
+    }
+    let rigaAff = document.getElementById('affollamento-percorso');
+    const aff = affollamentoEsito(routing.esito);
+    if (aff) {
+      if (!rigaAff) {
+        rigaAff = creaNodo('p', 'margin:6px 0;font-size:13px;font-weight:600;', '');
+        rigaAff.id = 'affollamento-percorso';
+        if (azioni) azioni.parentNode.insertBefore(rigaAff, azioni);
+        else riepilogo.appendChild(rigaAff);
+      }
+      rigaAff.textContent = 'Affollamento segnalato: linea ' + aff.linea + ' · ' + aff.etichetta + ' (' + aff.conferme + ' conferme)';
+    } else if (rigaAff) rigaAff.remove();
+    const opzioni = routing.opzioni || [];
+    Array.from(document.querySelectorAll('#vista-risultato [data-opzione]')).forEach((bottone) => {
+      const indice = Number(bottone.getAttribute('data-opzione'));
+      const corpo = bottone.querySelector('.opzione-corpo');
+      if (!corpo) return;
+      const vecchio = corpo.querySelector('.affollamento-opzione');
+      if (vecchio) vecchio.remove();
+      const scelta = opzioni[indice];
+      const crowd = scelta ? affollamentoEsito(scelta) : null;
+      if (!crowd) return;
+      const span = creaNodo('span', 'display:block;font-size:12px;font-weight:700;color:#8a3b00;', 'Affollamento: ' + crowd.etichetta);
+      span.className = 'opzione-info affollamento-opzione';
+      span.setAttribute('data-livello', crowd.livello);
+      corpo.appendChild(span);
+    });
+  }
+
+  function aggiornaExtraOrari(fermata) {
+    const box = $('vista-orari');
+    if (!box) return;
+    Array.from(box.querySelectorAll('.arrivo-affollamento')).forEach((n) => n.remove());
+    const panel = $('pannello-fermata-orari');
+    const vecchio = $('extra-fermata');
+    if (vecchio) vecchio.remove();
+    if (!fermata || !panel || !Affollamento || !Ostacoli) return;
+    const extra = creaNodo('div', 'margin:8px 0 10px;padding:10px 12px;border-radius:12px;background:rgba(127,127,127,.08);font-size:13px;');
+    extra.id = 'extra-fermata';
+    const adesso = Date.now();
+    const perLinea = Affollamento.perFermata(affollamentoStato.segnalazioni, fermata.id, adesso);
+    const prossimo = (live.items || []).filter((v) => v && !v.cancellato)[0];
+    const linee = lineeDellaFermata(fermata);
+    const linea = prossimo ? prossimo.linea : (linee[0] ? linee[0].nome : '');
+    if (linea) {
+      const titolo = creaNodo('p', 'margin:0 0 6px;font-weight:700;',
+        'Linea ' + linea + (prossimo ? ' · ' + prossimo.ora : '') + ' · come è il bus?');
+      extra.appendChild(titolo);
+      const rigaBottoni = creaNodo('div', 'display:flex;gap:6px;flex-wrap:wrap;');
+      const proprio = affollamentoStato.segnalazioni.filter((v) => v && String(v.fermata) === String(fermata.id) &&
+        Affollamento.chiave(v.fermata, v.linea) === Affollamento.chiave(fermata.id, linea) &&
+        v.dispositivo === dispositivoId())[0];
+      Affollamento.LIVELLI.forEach((liv) => {
+        const b = creaNodo('button', 'border:1px solid rgba(127,127,127,.35);border-radius:999px;padding:7px 11px;font-size:12px;font-weight:700;cursor:pointer;background:' +
+          (proprio && proprio.livello === liv ? '#0b6b3a;color:#fff;' : 'transparent;color:inherit;'), Affollamento.etichetta(liv));
+        b.type = 'button';
+        b.setAttribute('data-affollamento', liv);
+        b.setAttribute('data-fermata', String(fermata.id));
+        b.setAttribute('data-linea', String(linea));
+        b.setAttribute('aria-pressed', proprio && proprio.livello === liv ? 'true' : 'false');
+        b.addEventListener('click', () => { void reportAffollamento(fermata.id, linea, liv); });
+        rigaBottoni.appendChild(b);
+      });
+      extra.appendChild(rigaBottoni);
+    }
+    Object.keys(perLinea).forEach((nomeLinea) => {
+      const voce = perLinea[nomeLinea];
+      const p = creaNodo('p', 'margin:6px 0 0;font-weight:700;',
+        'Affollamento confermato · linea ' + voce.linea + ': ' + voce.etichetta + ' (' + voce.conferme + ' conferme)');
+      p.className = 'affollamento-confermato';
+      p.setAttribute('data-linea', voce.linea);
+      p.setAttribute('data-livello', voce.livello);
+      extra.appendChild(p);
+    });
+    const ostacoliQui = Ostacoli.perFermata(ostacoliStato.elenco, fermata, 80, adesso);
+    const rigaOst = creaNodo('div', 'margin-top:8px;padding-top:8px;border-top:1px solid rgba(127,127,127,.2);');
+    const segnala = creaNodo('button', 'border:0;border-radius:9px;padding:7px 10px;font-weight:700;font-size:12px;cursor:pointer;background:#b42318;color:#fff;', 'Segnala ostacolo');
+    segnala.type = 'button';
+    segnala.id = 'ostacolo-segnala';
+    segnala.addEventListener('click', () => mostraPannelloOstacolo(fermata));
+    rigaOst.appendChild(segnala);
+    ostacoliQui.forEach((o) => {
+      const fine = new Date(o.scadenza);
+      const ora = String(fine.getHours()).padStart(2, '0') + ':' + String(fine.getMinutes()).padStart(2, '0');
+      const riga = creaNodo('div', 'display:flex;align-items:center;gap:6px;margin-top:6px;');
+      riga.appendChild(creaNodo('span', 'flex:1;min-width:0;', Ostacoli.testoBreve(o) + ' · fino alle ' + ora + ' · ' + o.conferme + ' conferme'));
+      const conferma = creaNodo('button', 'border:1px solid currentColor;border-radius:8px;padding:4px 7px;font-size:11px;cursor:pointer;background:transparent;color:inherit;', 'Conferma');
+      conferma.type = 'button';
+      conferma.setAttribute('data-ostacolo-conferma', o.id);
+      conferma.addEventListener('click', () => { void confermaOstacolo(o.id); });
+      riga.appendChild(conferma);
+      rigaOst.appendChild(riga);
+    });
+    extra.appendChild(rigaOst);
+    panel.insertBefore(extra, panel.firstChild);
+    Array.from(box.querySelectorAll('.arrivo-item')).forEach((riga) => {
+      const bottone = riga.querySelector('[data-linea-arrivo]');
+      if (!bottone) return;
+      const nomeLinea = String(bottone.getAttribute('data-linea-arrivo') || '').toUpperCase();
+      const crowd = perLinea[nomeLinea];
+      if (!crowd) return;
+      const dest = bottone.querySelector('.arrivo-dest');
+      if (!dest) return;
+      const badge = creaNodo('span', 'display:inline-block;margin-left:6px;padding:1px 6px;border-radius:999px;font-size:10px;font-weight:800;background:' +
+        (crowd.livello === 'pieno' ? '#b42318' : (crowd.livello === 'in-piedi' ? '#b54708' : '#0b6b3a')) + ';color:#fff;', crowd.etichetta);
+      badge.className = 'arrivo-affollamento';
+      badge.setAttribute('data-livello', crowd.livello);
+      badge.title = 'Affollamento segnalato: ' + crowd.etichetta + ' (' + crowd.conferme + ' conferme)';
+      dest.appendChild(badge);
+    });
+  }
+
+  function mostraPannelloOstacolo(fermata) {
+    const vecchio = $('pannello-ostacolo');
+    if (vecchio) vecchio.remove();
+    const velo = creaNodo('div', 'position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:140;display:flex;align-items:center;justify-content:center;padding:16px;');
+    velo.id = 'pannello-ostacolo';
+    velo.addEventListener('click', (evento) => { if (evento.target === velo) velo.remove(); });
+    const card = creaNodo('div', 'background:var(--sfondo, #fff);color:var(--testo, #111);max-width:360px;width:100%;border-radius:16px;padding:16px;box-shadow:0 8px 30px rgba(0,0,0,.35);font-size:14px;display:flex;flex-direction:column;gap:8px;');
+    card.setAttribute('role', 'dialog');
+    card.setAttribute('aria-label', 'Segnala un ostacolo');
+    card.appendChild(creaNodo('h2', 'margin:0;font-size:17px;', 'Segnala un ostacolo'));
+    card.appendChild(creaNodo('p', 'margin:0;opacity:.8;font-size:13px;', (fermata ? nomeFermataBreve(fermata.nome, fermata.tipo) : 'Posizione attuale') + ' · la segnalazione scade da sola.'));
+    const nota = document.createElement('input');
+    nota.type = 'text';
+    nota.maxLength = 160;
+    nota.placeholder = 'Nota facoltativa (es. lato strada)';
+    nota.setAttribute('aria-label', 'Nota facoltativa');
+    nota.style.cssText = 'padding:8px 10px;border-radius:10px;border:1px solid rgba(127,127,127,.45);background:transparent;color:inherit;font:inherit;';
+    card.appendChild(nota);
+    const punto = fermata && fermata.lat != null ? { lat: fermata.lat, lon: fermata.lon }
+      : (posizioneUtente ? { lat: posizioneUtente.lat, lon: posizioneUtente.lon }
+        : (mappa && mappa.getCenter ? { lat: mappa.getCenter().lat, lon: mappa.getCenter().lng } : { lat: 44.4949, lon: 11.3426 }));
+    Ostacoli.TIPI.forEach((tipoOst) => {
+      const b = creaNodo('button', 'text-align:left;border:1px solid rgba(127,127,127,.35);border-radius:10px;padding:10px 12px;font-weight:700;cursor:pointer;background:transparent;color:inherit;font-size:14px;', tipoOst.it);
+      b.type = 'button';
+      b.setAttribute('data-ostacolo-tipo', tipoOst.id);
+      b.addEventListener('click', () => {
+        velo.remove();
+        void inviaOstacolo(tipoOst.id, fermata, punto.lat, punto.lon, nota.value.trim());
+      });
+      card.appendChild(b);
+    });
+    const chiudi = creaNodo('button', 'border:0;border-radius:10px;padding:9px 12px;font-weight:700;cursor:pointer;background:rgba(127,127,127,.18);color:inherit;', 'Chiudi');
+    chiudi.type = 'button';
+    chiudi.addEventListener('click', () => velo.remove());
+    card.appendChild(chiudi);
+    velo.appendChild(card);
+    document.body.appendChild(velo);
+  }
+
+  function aggiornaOstacoliNav(passo) {
+    const nav = $('nav');
+    let nodo = $('nav-ostacolo');
+    if (!nav || !navigazione.attiva || !passo || !Ostacoli) {
+      if (nodo) nodo.hidden = true;
+      return;
+    }
+    const adesso = Date.now();
+    const trovati = [];
+    const aggiungi = (elenco) => elenco.forEach((o) => { if (!trovati.some((v) => v.id === o.id)) trovati.push(o); });
+    if (passo.azione === 'cammina' || passo.modo === 'bici') {
+      const geometrie = typeof geometrieCantierePasso === 'function' ? geometrieCantierePasso(passo) : [];
+      geometrie.forEach((g) => {
+        if (Array.isArray(g) && g.length) aggiungi(Ostacoli.lungoPercorso(ostacoliStato.elenco, g, 30, adesso));
+      });
+      if (Array.isArray(passo.punto)) aggiungi(Ostacoli.viciniA(ostacoliStato.elenco, { lat: passo.punto[1], lon: passo.punto[0] }, 45, adesso));
+    } else if (passo.azione === 'corsa') {
+      const esito = routing.esito;
+      const tappa = esito && esito.tappe ? esito.tappe[passo.tappaIndice] : null;
+      if (tappa) {
+        const f = fermataPerId(tappa.da);
+        if (f) aggiungi(Ostacoli.perFermata(ostacoliStato.elenco, f, 60, adesso));
+      }
+    }
+    if (!trovati.length) {
+      if (nodo) nodo.hidden = true;
+      return;
+    }
+    if (!nodo) {
+      nodo = creaNodo('div', 'margin:6px 12px 0;padding:8px 10px;border-radius:10px;background:#fff3cd;color:#5c3a00;font-size:13px;font-weight:700;box-shadow:0 2px 8px rgba(0,0,0,.18);');
+      nodo.id = 'nav-ostacolo';
+      nodo.setAttribute('role', 'status');
+      const base = $('nav-accessibilita');
+      if (base && base.parentNode) base.parentNode.insertBefore(nodo, base.nextSibling);
+      else nav.parentNode.insertBefore(nodo, nav.nextSibling);
+    }
+    nodo.hidden = false;
+    const primo = trovati[0];
+    nodo.textContent = 'Ostacolo sul percorso · ' + Ostacoli.testoBreve(primo) +
+      (trovati.length > 1 ? ' (+' + (trovati.length - 1) + ')' : '') + ' · ' + ometriBreve(primo);
+    const chiave = 'ostacolo-' + navigazione.indice + '-' + primo.id;
+    if (!navigazione.avvisiFatti[chiave]) {
+      avvisoViaggio('ostacolo', 'Ostacolo sul percorso', Ostacoli.testoBreve(primo),
+        'Resta finché non tocchi «Ho capito».', chiave);
+    }
+  }
+
+  function ometriBreve(o) {
+    if (!o) return '';
+    if (posizioneUtente && o.lat != null) {
+      const d = Ostacoli.distanzaMetri(posizioneUtente, o);
+      if (d != null) return metriTesto(d);
+    }
+    return 'attivo';
+  }
+
+  // --- Alternativa accessibile ---
+  function fermateStepFreeVicine(punto, limite) {
+    if (!punto || !Array.isArray(fermate)) return { verificate: [], candidate: [], soloVerificate: false };
+    const ostacolate = fermateOstacolate();
+    const elenco = fermate
+      .filter((f) => f && f.lat != null && f.lon != null)
+      .map((f) => {
+        const record = Accessibilita ? Accessibilita.record(accessibilitaStato.dati, f.id) : null;
+        const live = accessibilitaLiveFermata(f.id);
+        const nonAccessibile = (record && record.livello === 'non-accessibile') ||
+          (live && Migliorie && Migliorie.stepFree(live) === false);
+        const verificata = (record && record.livello === 'accessibile') ||
+          (live && Migliorie && Migliorie.stepFree(live) === true);
+        const ostacolo = ostacolate.indexOf(String(f.id)) >= 0;
+        return {
+          fermata: f,
+          distanza: distanzaMetri(punto, f),
+          verificata: verificata && !nonAccessibile && !ostacolo,
+          libera: !nonAccessibile && !ostacolo
+        };
+      })
+      .filter((v) => v.verificata || v.libera)
+      .sort((a, b) => a.distanza - b.distanza);
+    const verificate = elenco.filter((v) => v.verificata);
+    const quanti = Math.max(1, limite || 3);
+    return {
+      verificate: verificate.slice(0, quanti),
+      candidate: (verificate.length ? verificate : elenco).slice(0, quanti),
+      soloVerificate: verificate.length > 0
+    };
+  }
+
+  function mostraAzioneAccessibile(visibile) {
+    let bottone = $('azione-alternativa-accessibile');
+    if (!visibile) {
+      if (bottone) bottone.hidden = true;
+      return;
+    }
+    if (!bottone) {
+      bottone = creaNodo('button', 'position:fixed;left:50%;transform:translateX(-50%);bottom:calc(96px + env(safe-area-inset-bottom, 0px));z-index:115;border:0;border-radius:999px;padding:12px 18px;font-weight:800;font-size:14px;cursor:pointer;background:#0b6b3a;color:#fff;box-shadow:0 4px 16px rgba(0,0,0,.35);', 'Cerca alternativa accessibile');
+      bottone.type = 'button';
+      bottone.id = 'azione-alternativa-accessibile';
+      bottone.addEventListener('click', mostraAlternativaAccessibile);
+      document.body.appendChild(bottone);
+    }
+    bottone.hidden = false;
+  }
+
+  function mostraAlternativaAccessibile() {
+    const vecchio = $('pannello-accessibile');
+    if (vecchio) vecchio.remove();
+    const posizione = (navigazione && navigazione.ultima)
+      ? { lat: navigazione.ultima.lat, lon: navigazione.ultima.lon }
+      : (posizioneUtente ? { lat: posizioneUtente.lat, lon: posizioneUtente.lon }
+        : (sel.partenza && sel.partenza.lat != null ? { lat: sel.partenza.lat, lon: sel.partenza.lon } : { lat: 44.4949, lon: 11.3426 }));
+    const destinazione = coordinataDi(sel.destinazione);
+    const puntoArrivo = destinazione ? { lat: destinazione[1], lon: destinazione[0] } : posizione;
+    const salita = fermateStepFreeVicine(posizione, 3);
+    const discesa = fermateStepFreeVicine(puntoArrivo, 3);
+    const scelta = {
+      salita: salita.candidate[0] || null,
+      discesa: discesa.candidate[0] || null
+    };
+    const velo = creaNodo('div', 'position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:145;display:flex;align-items:center;justify-content:center;padding:16px;');
+    velo.id = 'pannello-accessibile';
+    velo.addEventListener('click', (evento) => { if (evento.target === velo) velo.remove(); });
+    const card = creaNodo('div', 'background:var(--sfondo, #fff);color:var(--testo, #111);max-width:420px;width:100%;max-height:88vh;overflow:auto;border-radius:16px;padding:16px;box-shadow:0 8px 30px rgba(0,0,0,.35);font-size:14px;display:flex;flex-direction:column;gap:10px;');
+    card.setAttribute('role', 'dialog');
+    card.setAttribute('aria-label', 'Alternativa accessibile');
+    card.appendChild(creaNodo('h2', 'margin:0;font-size:18px;', 'Alternativa accessibile'));
+    card.appendChild(creaNodo('p', 'margin:0;opacity:.82;font-size:13px;', 'Fermate step-free più vicine dalla tua posizione e vicino alla destinazione.'));
+    const costruisciLista = (titolo, dati, chiave) => {
+      card.appendChild(creaNodo('h3', 'margin:4px 0 0;font-size:14px;', titolo));
+      if (!dati.candidate.length) {
+        card.appendChild(creaNodo('p', 'margin:0;opacity:.8;', 'Nessuna fermata utilizzabile trovata.'));
+        return;
+      }
+      if (!dati.soloVerificate) {
+        card.appendChild(creaNodo('p', 'margin:0;font-size:12px;opacity:.8;', 'Nessun dato step-free verificato: mostro le fermate vicine senza divieti noti.'));
+      }
+      dati.candidate.forEach((voce, indice) => {
+        const attivo = scelta[chiave] === voce;
+        const b = creaNodo('button', 'display:flex;justify-content:space-between;gap:8px;align-items:center;width:100%;text-align:left;border:2px solid ' + (attivo ? '#0b6b3a' : 'rgba(127,127,127,.3)') + ';border-radius:11px;padding:9px 10px;cursor:pointer;background:' + (attivo ? 'rgba(11,107,58,.12)' : 'transparent') + ';color:inherit;font-size:13px;');
+        b.type = 'button';
+        b.setAttribute('data-accessibile-' + chiave, String(voce.fermata.id));
+        const nome = creaNodo('span', 'font-weight:700;min-width:0;', nomeFermataBreve(voce.fermata.nome, voce.fermata.tipo) + (voce.verificata ? ' · step-free verificato' : ''));
+        b.appendChild(nome);
+        b.appendChild(creaNodo('span', 'white-space:nowrap;font-weight:700;', metriTesto(voce.distanza)));
+        b.addEventListener('click', () => {
+          scelta[chiave] = voce;
+          Array.from(card.querySelectorAll('[data-accessibile-' + chiave + ']')).forEach((altro) => {
+            altro.style.borderColor = 'rgba(127,127,127,.3)';
+            altro.style.background = 'transparent';
+          });
+          b.style.borderColor = '#0b6b3a';
+          b.style.background = 'rgba(11,107,58,.12)';
+        });
+        card.appendChild(b);
+      });
+    };
+    costruisciLista('Salita · fermata più vicina a te', salita, 'salita');
+    costruisciLista('Discesa · fermata più vicina alla destinazione', discesa, 'discesa');
+    const riga = creaNodo('div', 'display:flex;gap:8px;margin-top:4px;');
+    const usa = creaNodo('button', 'flex:1;border:0;border-radius:10px;padding:11px 12px;font-weight:800;cursor:pointer;background:#0b6b3a;color:#fff;font-size:14px;', 'Usa questa alternativa');
+    usa.type = 'button';
+    usa.id = 'accessibile-usa';
+    usa.disabled = !(scelta.salita && scelta.discesa);
+    usa.addEventListener('click', () => {
+      if (!scelta.salita || !scelta.discesa) return;
+      velo.remove();
+      applicaAlternativaAccessibile(scelta.salita.fermata, scelta.discesa.fermata);
+    });
+    riga.appendChild(usa);
+    const chiudi = creaNodo('button', 'border:0;border-radius:10px;padding:11px 12px;font-weight:700;cursor:pointer;background:rgba(127,127,127,.18);color:inherit;', 'Chiudi');
+    chiudi.type = 'button';
+    chiudi.addEventListener('click', () => velo.remove());
+    riga.appendChild(chiudi);
+    card.appendChild(riga);
+    velo.appendChild(card);
+    document.body.appendChild(velo);
+  }
+
+  function applicaAlternativaAccessibile(salita, discesa) {
+    if (!salita || !discesa) return;
+    if (navigazione.attiva) fermaNavigazione(true);
+    sel.partenza = salita;
+    sel.destinazione = discesa;
+    scrivi(K_STEP_FREE, '1');
+    const check = $('check-step-free');
+    if (check) check.checked = true;
+    const menu = $('menu-accessibilita');
+    if (menu) menu.checked = true;
+    routing.chiave = null;
+    routing.recupero = null;
+    routing.recuperoChiave = null;
+    impostaInput('partenza');
+    impostaInput('destinazione');
+    aggiornaMarker();
+    mostraVista('percorso');
+    impostaSheet('meta');
+    renderPercorso();
+    try { inquadra(false); } catch (errore) { /* mappa non pronta */ }
+    calcolaPercorso();
+    try { aggiornaUrl('replace'); } catch (errore) { /* URL non aggiornabile */ }
+    mostraToast('Cerco un percorso step-free da ' + nomeFermata(salita.id) + ' a ' + nomeFermata(discesa.id));
+  }
+
+  // --- Feedback di fine viaggio ---
+  function chiudiFeedbackViaggio() {
+    const card = $('feedback-viaggio');
+    if (card) card.remove();
+  }
+
+  function mostraFeedbackViaggio() {
+    if ($('feedback-viaggio')) return;
+    if (routing.stato !== 'ok') return;
+    const scelta = percorsoScelto();
+    const tappe = scelta && Array.isArray(scelta.tappe) ? scelta.tappe : [];
+    if (!tappe.length) return;
+    let fermataAscensore = null;
+    tappe.forEach((tappa) => {
+      if (!tappa || fermataAscensore) return;
+      [tappa.da, tappa.a].forEach((ref) => {
+        if (fermataAscensore) return;
+        const f = typeof ref === 'object' ? ref : fermataPerId(ref);
+        if (!f) return;
+        const rec = Accessibilita ? Accessibilita.record(accessibilitaStato.dati, f.id) : null;
+        const st = rec && rec.stazione;
+        const haAscensore = rec && ((rec.caratteristiche && rec.caratteristiche.ascensore != null) ||
+          (st && (st.ascensori.length || st.stepFree != null)));
+        if (haAscensore) fermataAscensore = f;
+      });
+    });
+    const prima = tappe[0];
+    const fermataBus = prima ? (typeof prima.da === 'object' ? prima.da : fermataPerId(prima.da)) : null;
+    const lineaBus = prima ? String(prima.linea || '') : '';
+    if (!fermataAscensore && !(fermataBus && lineaBus)) return;
+    const card = creaNodo('div', 'position:fixed;left:50%;transform:translateX(-50%);bottom:calc(170px + env(safe-area-inset-bottom, 0px));z-index:160;width:min(420px,calc(100% - 24px));background:var(--sfondo, #fff);color:var(--testo, #111);border-radius:16px;padding:14px 16px;box-shadow:0 8px 28px rgba(0,0,0,.35);font-size:14px;display:flex;flex-direction:column;gap:10px;');
+    card.id = 'feedback-viaggio';
+    card.setAttribute('role', 'dialog');
+    card.setAttribute('aria-label', 'Feedback di fine viaggio');
+    const testa = creaNodo('div', 'display:flex;align-items:center;justify-content:space-between;gap:8px;');
+    testa.appendChild(creaNodo('h2', 'margin:0;font-size:16px;', 'Com\'è andato il viaggio?'));
+    const x = creaNodo('button', 'border:0;background:transparent;color:inherit;font-size:18px;cursor:pointer;padding:4px 8px;', '×');
+    x.type = 'button';
+    x.setAttribute('aria-label', 'Chiudi feedback');
+    x.addEventListener('click', chiudiFeedbackViaggio);
+    testa.appendChild(x);
+    card.appendChild(testa);
+    const domande = [];
+    const aggiornaChiusura = () => {
+      const rimaste = domande.filter((d) => !d.risposta).length;
+      if (rimaste === 0) setTimeout(chiudiFeedbackViaggio, 650);
+    };
+    const rigaDomanda = (testo, risposte, quandoRisposta) => {
+      const contenitore = creaNodo('div', '');
+      contenitore.appendChild(creaNodo('p', 'margin:0 0 6px;font-weight:700;font-size:13px;', testo));
+      const bottoni = creaNodo('div', 'display:flex;gap:6px;flex-wrap:wrap;');
+      const stato = { risposta: false };
+      risposte.forEach((r) => {
+        const b = creaNodo('button', 'border:1px solid rgba(127,127,127,.4);border-radius:999px;padding:7px 12px;font-size:12px;font-weight:700;cursor:pointer;background:transparent;color:inherit;', r[0]);
+        b.type = 'button';
+        b.setAttribute('data-feedback', r[2]);
+        b.addEventListener('click', () => {
+          if (stato.risposta) return;
+          stato.risposta = true;
+          contenitore.style.opacity = '0.65';
+          Array.from(bottoni.querySelectorAll('button')).forEach((altro) => { altro.disabled = true; });
+          quandoRisposta(r[1]);
+          aggiornaChiusura();
+        });
+        bottoni.appendChild(b);
+      });
+      contenitore.appendChild(bottoni);
+      domande.push(stato);
+      card.appendChild(contenitore);
+    };
+    if (fermataAscensore) {
+      rigaDomanda('L\'ascensore di ' + nomeFermataBreve(fermataAscensore.nome, fermataAscensore.tipo) + ' funzionava?',
+        [['Sì', 'ok', 'ascensore-si'], ['No', 'guasto', 'ascensore-no'], ['Non usato', null, 'ascensore-non-usato']],
+        (stato) => { if (stato) void segnalaAccessibilita(fermataAscensore, stato); });
+    }
+    if (fermataBus && lineaBus) {
+      rigaDomanda('Il bus della linea ' + lineaBus + ' era pieno?',
+        [['Sì', 'pieno', 'bus-pieno'], ['No', 'liberi', 'bus-libero']],
+        (livello) => { void reportAffollamento(fermataBus.id, lineaBus, livello); });
+    }
+    document.body.appendChild(card);
+  }
+
   function disposizioneIniziale() {
     adattaAltezzaSheet();
     applicaTrasformazione(traslazionePer(statoSheet), false);
