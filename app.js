@@ -298,7 +298,7 @@ import Tempo from './tempo.js';
     if (checkbox) {
       checkbox.checked = attuale === 'en';
       const rigaLabel = checkbox.closest('label');
-      if (rigaLabel) rigaLabel.style.display = '';
+      if (rigaLabel) rigaLabel.style.display = 'none';
     }
   }
 
@@ -876,8 +876,8 @@ import Tempo from './tempo.js';
 
   function lineaDi(fermata) {
     const ufficiali = lineePerFermata[fermata.id] || [];
-    const daOrari = lineeDaOrariAllaFermata(fermata);
-    if (!daOrari || !daOrari.length || typeof Linee.allineaLinee !== 'function') return ufficiali;
+    const daOrari = (lineeDaOrariAllaFermata(fermata) || []).filter((nome) => !servizioSpecialePerNome(nome));
+    if (!daOrari.length || typeof Linee.allineaLinee !== 'function') return ufficiali;
     return Linee.allineaLinee(ufficiali, daOrari);
   }
 
@@ -2322,14 +2322,18 @@ import Tempo from './tempo.js';
     const inizio = [];
     const dentro = [];
     const tolleranti = [];
+    const paroleQ = q.split(' ').filter((p) => p.length >= 3);
     fermate.forEach((f) => {
       const nome = normalizza(f.nome);
       if (nome.startsWith(q)) inizio.push(f);
       else if (nome.includes(q)) dentro.push(f);
       // Un errore di battitura o un'abbreviazione non devono dare «nessun
       // risultato»: la distanza di edit resta confinata a chi non ha già
-      // trovato la fermata per prefisso o sottostringa.
-      else if (Utilita.vicina && q.length >= 4 && Utilita.vicina(nome, q)) tolleranti.push(f);
+      // trovato la fermata per prefisso o sottostringa. Vale anche per i
+      // nomi di più parole («piazza magiore»).
+      else if (Utilita.vicina && q.length >= 4 && (Utilita.vicina(nome, q) ||
+        (paroleQ.length > 1 && paroleQ.some((p) => p.length >= 4) &&
+          paroleQ.every((p) => nome.split(' ').some((n) => n.startsWith(p) || (p.length >= 4 && Utilita.vicina(n, p))))))) tolleranti.push(f);
     });
     // Le fermate simboliche non stanno nel dataset: si cercano solo quando
     // il loro servizio è dentro la finestra.
@@ -7073,6 +7077,8 @@ import Tempo from './tempo.js';
   }
 
   function chiudiSelettoreQuando() {
+    const errore = $('qm-errore'); if (errore) errore.remove();
+    const campoData = $('qm-data'); if (campoData) campoData.removeAttribute('aria-invalid');
     aggiornaShell({ quando: { aperta: false } });
     const focus = quandoFocusPrecedente;
     quandoFocusPrecedente = null;
@@ -7080,12 +7086,22 @@ import Tempo from './tempo.js';
   }
 
   function applicaSelettoreQuando() {
-    const giorno = qmData || oggiISO();
-    const orario = qmOra || oraAdesso();
+    const campo = $('qm-data');
+    if (!qmData) {
+      let errore = $('qm-errore');
+      if (!errore && campo && campo.parentNode) {
+        errore = creaNodo('p', 'margin:4px 0 0;font-size:12px;color:#b42318;', 'Scegli una data');
+        errore.id = 'qm-errore';
+        errore.setAttribute('role', 'alert');
+        campo.parentNode.appendChild(errore);
+      }
+      if (campo) { campo.setAttribute('aria-invalid', 'true'); campo.focus(); }
+      return;
+    }
     chiudiSelettoreQuando();
     routing.modo = qmModo;
     routing.adesso = false;
-    aggiornaQuando(giorno, orario, false);
+    aggiornaQuando(qmData, qmOra || oraAdesso(), false);
     renderPercorso();
   }
 
@@ -7933,6 +7949,9 @@ import Tempo from './tempo.js';
       return;
     }
     scriviFeriale({ viaggio: { da: da, a: a }, attivo: true });
+    // Il viaggio appena salvato non deve far comparire subito il briefing
+    // del mattino sopra il pannello: si mostrerà dal prossimo giorno.
+    scrivi(K_BRIEFING, oggiISO());
     renderFeriale();
     renderPendolarismo();
     sincronizzaPush();
@@ -11156,7 +11175,9 @@ import Tempo from './tempo.js';
       const codice = routing.esito && routing.esito.errore;
       props.errore = codice === 'senza-orari'
         ? 'Nessuna fermata con orari entro ' + camminata + ' min a piedi. Prova ad aumentare i minuti a piedi.'
-        : 'Percorso non disponibile per queste fermate.';
+        : codice === 'coincidono'
+          ? 'Partenza e destinazione coincidono: scegli due luoghi diversi.'
+          : 'Percorso non disponibile per queste fermate.';
       return props;
     }
     if (stato === 'nessuno') {
@@ -11771,8 +11792,13 @@ import Tempo from './tempo.js';
   function leggiUrl() {
     const p = new URLSearchParams(location.search);
     let usato = false;
-    const da = luogoDaParam(p.get('da'));
-    const a = luogoDaParam(p.get('a'));
+    const daTesto = p.get('da');
+    const aTesto = p.get('a');
+    const da = luogoDaParam(daTesto);
+    const a = luogoDaParam(aTesto);
+    if ((daTesto && !da) || (aTesto && !a)) {
+      setTimeout(() => mostraToast('Fermata non trovata: il link non è valido', 6000), 500);
+    }
     if (da) { sel.partenza = da; usato = true; }
     if (a) { sel.destinazione = a; usato = true; }
     const g = p.get('g');
@@ -13044,6 +13070,13 @@ import Tempo from './tempo.js';
     routing.recupero = null;
     routing.recuperoCaricamento = false;
     routing.recuperoChiave = null;
+
+    if (sel.partenza.id === sel.destinazione.id) {
+      routing.stato = 'messaggio';
+      routing.esito = { errore: 'coincidono' };
+      disegnaPercorso();
+      return;
+    }
 
     if (distanza != null && distanza < 400) {
       routing.stato = 'piedi';
@@ -19735,6 +19768,13 @@ import Tempo from './tempo.js';
       label.appendChild(creaNodo('span', '', testo));
       return label;
     };
+    sezione('Biglietti');
+    const acquista = creaNodo('a', 'display:flex;margin:6px 0;text-decoration:none;', 'Compra biglietto');
+    acquista.className = 'btn btn-primario';
+    acquista.href = 'https://rogerapp.it/';
+    acquista.target = '_blank';
+    acquista.rel = 'noopener';
+    extra.appendChild(acquista);
     sezione('Preferenze bici');
     [
       ['evitaScalini', 'bici-evita-scalini', 'Evita scalini e gradini'],
@@ -19839,7 +19879,7 @@ import Tempo from './tempo.js';
     const adesso = Date.now();
     const perLinea = Affollamento.perFermata(affollamentoStato.segnalazioni, fermata.id, adesso);
     const prossimo = (live.items || []).filter((v) => v && !v.cancellato)[0];
-    const linee = lineeDellaFermata(fermata);
+    const linee = lineeDellaFermata(fermata).filter((l) => !servizioSpecialePerNome(l.nome));
     const linea = prossimo ? prossimo.linea : (linee[0] ? linee[0].nome : '');
     if (linea) {
       const titolo = creaNodo('p', 'margin:0 0 6px;font-weight:700;',

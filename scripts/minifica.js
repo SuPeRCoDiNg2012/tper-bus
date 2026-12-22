@@ -29,9 +29,7 @@ async function main() {
   const temporaneo = path.join(radice, '.tmp-motore', 'app.min.js');
   const bundle = fs.readFileSync(temporaneo, 'utf8');
   fs.rmSync(path.join(radice, '.tmp-motore'), { recursive: true, force: true });
-  const testa = '/* app.min.js — generato da app.js con `npm run minifica`. Non modificare a mano.\n' +
-    ' * app.js: ' + Buffer.byteLength(codice) + ' byte, impronta ' + firma + '.\n' +
-    ' * app.min.js: ' + Buffer.byteLength(bundle) + ' byte. */\n';
+  const testa = '/* app.min.js · app.js ' + Buffer.byteLength(codice) + ' B · impronta ' + firma + ' */\n';
   fs.writeFileSync(destinazione, testa + bundle);
   console.log('app.js      ' + Buffer.byteLength(codice) + ' byte · impronta ' + firma);
   console.log('app.min.js  ' + Buffer.byteLength(testa + bundle) + ' byte');

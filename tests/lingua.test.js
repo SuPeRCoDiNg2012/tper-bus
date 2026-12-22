@@ -100,3 +100,15 @@ test('i contenuti TPER in italiano non vengono spezzati a metà', () => {
   const titolo = 'Sciopero generale nazionale di venerdì 4 dicembre: modalità per i servizi Tper';
   assert.equal(Lingua.traduci(titolo), titolo);
 });
+
+test('traduce in inglese e nelle lingue extra i testi di affollamento, percorso e fermata', () => {
+  assert.equal(Lingua.traduci('Posti liberi', 'en'), 'Seats available');
+  assert.equal(Lingua.traduci('Segnala ostacolo', 'en'), 'Report an obstacle');
+  assert.equal(Lingua.traduci('6 min a piedi · qualche ritardo', 'ar'), '6 دقيقة مشي · بعض التأخير');
+  assert.equal(Lingua.traduci('09:10 da Bologna - Farini', 'ur'), '09:10 سے Bologna - Farini');
+  assert.equal(Lingua.traduci('· stima', 'zh'), '· 估计');
+  assert.equal(Lingua.traduci('La pedana è del mezzo, non della fermata: «non dichiarata» non significa assente.', 'zh'),
+    '坡道属于车辆，不属于车站：“未声明”并不代表没有。');
+  assert.equal(Lingua.traduci('5 fermate · 11 min', 'zh'), '5 站 · 11 min');
+  assert.equal(Lingua.traduci('6 min a piedi · qualche ritardo', 'ro'), '6 min pe jos · ușoare întârzieri');
+});

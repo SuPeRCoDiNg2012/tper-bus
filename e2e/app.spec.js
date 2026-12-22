@@ -3355,3 +3355,61 @@ test('a fine viaggio il feedback chiede ascensore e affollamento e aggiorna le s
     return dati.some((v) => v && v.fermata === '10002' && String(v.linea).toUpperCase() === String(linea).toUpperCase() && v.livello === 'pieno');
   }, lineaBus)).toBe(true);
 });
+
+test('data vuota, stesso luogo e link alla fermata rotto danno messaggi chiari', async ({ page }) => {
+  await percorsoFisso(page);
+  await senzaRete(page);
+  await page.goto('/?da=100&a=100&g=2026-11-28&o=09:00');
+  await expect(page.locator('#vista-percorso')).toContainText('Partenza e destinazione coincidono: scegli due luoghi diversi.', { timeout: 20000 });
+
+  await page.goto('/?da=100&a=4305&g=2026-11-28&o=09:00');
+  await expect(page.locator('.riepilogo')).toBeVisible({ timeout: 20000 });
+  await page.locator('#btn-quando').click();
+  await expect(page.locator('#quando-modale')).toBeVisible();
+  await page.locator('#qm-data').fill('');
+  await page.locator('#qm-imposta').click();
+  const errore = page.locator('#qm-errore');
+  await expect(errore).toBeVisible();
+  await expect(errore).toContainText('Scegli una data');
+  await expect(errore).toHaveAttribute('role', 'alert');
+  await expect(page.locator('#qm-data')).toHaveAttribute('aria-invalid', 'true');
+  await expect(page.locator('#qm-data')).toBeFocused();
+  await page.locator('#qm-annulla').click();
+  await expect(page.locator('#quando-modale')).toBeHidden();
+
+  await page.goto('/?da=NON-ESISTE&a=2&g=2026-11-28&o=09:00');
+  await expect(page.locator('#riga-stato')).toContainText('Fermata non trovata: il link non è valido', { timeout: 10000 });
+});
+
+test('la ricerca tollera errori multiparola e le impostazioni offrono Compra biglietto', async ({ page }) => {
+  await senzaRete(page);
+  await page.goto('/');
+  await expect(page.locator('#btn-menu')).toBeVisible({ timeout: 20000 });
+  await page.locator('#barra-percorso').click();
+  await expect(page.locator('#cerca')).toBeVisible();
+  await page.locator('#cerca-input').fill('piazza magiore');
+  await expect(page.locator('#overlay-lista')).toContainText('Piazza Maggiore', { timeout: 10000 });
+  await page.locator('#cerca-indietro').click();
+  await expect(page.locator('#cerca')).toBeHidden();
+  await page.locator('#btn-menu').click();
+  await page.locator('#menu-impostazioni').click();
+  await expect(page.locator('#impostazioni')).toBeVisible();
+  await expect(page.locator('#menu-lingua-scelta')).toBeVisible();
+  await expect(page.locator('#menu-lingua-riga')).toBeHidden();
+  const extra = page.locator('#extra-impostazioni');
+  await expect(extra).toBeVisible({ timeout: 6000 });
+  const compra = extra.locator('a.btn-primario', { hasText: 'Compra biglietto' });
+  await expect(compra).toBeVisible();
+  await expect(compra).toHaveAttribute('href', 'https://rogerapp.it/');
+});
+
+test('la fermata Idice mostra le linee ufficiali e il riquadro affollamento anche senza corse live', async ({ page }) => {
+  await senzaRete(page);
+  await page.goto('/?fermata=10002');
+  await expect(page.locator('#vista-orari')).toBeVisible({ timeout: 20000 });
+  await expect(page.locator('.chips-linea .chip-filtro[data-linea="19"]').first()).toBeVisible();
+  const extra = page.locator('#extra-fermata');
+  await expect(extra).toBeVisible();
+  await expect(extra).toContainText('come è il bus?');
+  await expect(extra.locator('[data-affollamento="in-piedi"]').first()).toBeVisible();
+});

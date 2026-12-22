@@ -87,7 +87,7 @@ export function SuggerimentiRicerca({
   caricamento, errore, query, chip
 }) {
   const haContenuto = partenza || gruppi.length || linee.length || luoghi.length ||
-    indirizzi.length || caricamento || errore;
+    indirizzi.length || caricamento;
   return (
     <>
       {partenza ? (

@@ -27,3 +27,16 @@ Nessun malus nella sessione.
 | Performance / Docs | Ok | Budget ok; documenti `.team` aggiornati; `qa-report/` non modificato. |
 
 Nessun malus in T-64.
+
+## T-65 — Venti persone simulate e fix dei loro problemi (22/12/2026)
+| Agente | Valutazione | Nota |
+|---|---|---|
+| Idea Maker / QA Persone | Ok | 20 profili P01–P20, 104 passi, errori plausibili inclusi; evidenza `.team/personas-raw.json`. |
+| Code Reviewer | Ok | Report con prove grezze e classificazione bug/harness/design; nessun blocco. |
+| Coder | Ok | Fix mirati in `app.js`, `src/app/ricerca.jsx`, `lingua.js`, script minifica/terser; 624/624 unitari. |
+| Tester | Ok | E2e nuovi telefono 6/6, desktop 8/8, inglese 7/7; rerun persone 20/20. |
+| Performance Optimizer | Ok | Budget rispettato: JS avvio 364.972/365.000 B gzip (28 B liberi). |
+| Docs Writer | Ok | `PERSONAS_REPORT.md`, STATUS, CHANGELOG, TEST_REPORT, DECISIONS, SCOREBOARD e malus_log aggiornati. |
+| Boss / Direttore Qualità | Ok | Gate superati; restano aperti i limiti residui tra cui deploy Worker non autorizzato. |
+
+Nessun malus in T-65.

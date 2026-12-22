@@ -639,6 +639,15 @@ const Modulo = (function (globale) {
     'senza pedana': 'without wheelchair ramp',
     'pedana non dichiarata': 'wheelchair ramp not declared',
     'pedana': 'wheelchair ramp',
+    'Posti liberi': 'Seats available',
+    'In piedi': 'Standing',
+    'Pieno': 'Full',
+    'Segnala ostacolo': 'Report an obstacle',
+    'Segnala un ostacolo': 'Report an obstacle',
+    'Affollamento segnalato': 'Crowding reported',
+    'Usa la mia posizione': 'Use my location',
+    'Ti chiediamo il permesso': 'We ask for permission',
+    'Preparo la mappa…': 'Preparing the map…',
     'qualche ritardo': 'some delays',
     'accessibile': 'accessible',
     'parziale': 'partly accessible',
@@ -981,7 +990,21 @@ const Modulo = (function (globale) {
     'Destinazione condivisa: ': 'Destination shared: ',
     'Ripristinate ': 'Restored ',
     'Backup pronto: ': 'Backup ready: ',
-    'Copia non riuscita': 'Copy failed'
+    'Copia non riuscita': 'Copy failed',
+    'Salva per offline': 'Save offline',
+    'Ostacolo segnalato': 'Obstacle reported',
+    "Segnalazione registrata: serve un'altra conferma": 'Report recorded: one more confirmation is needed',
+    'Marciapiede bloccato': 'Blocked sidewalk',
+    'Rampa mancante': 'Missing ramp',
+    'Lavori sul marciapiede': 'Roadworks on footpath',
+    'fino alle': 'until',
+    'Scegli una data': 'Choose a date',
+    'Partenza e destinazione coincidono: scegli due luoghi diversi.': 'Departure and destination are the same: choose two different places.',
+    'Fermata non trovata: il link non è valido': 'Stop not found: the link is not valid',
+    'Ricerca di luoghi e indirizzi non disponibile: le fermate qui sopra funzionano lo stesso.':
+      'Place and address search is unavailable: the stops above still work.',
+    'Nessun risultato per “': 'No results for “',
+    '”. Prova con:': '”. Try:'
   };
 
   const MESI_BREVI = {
@@ -997,6 +1020,11 @@ const Modulo = (function (globale) {
   // Sostituzioni per i testi composti: «Palina 100 · Zona 500 · 29».
   // Le voci con funzione servono per i testi che contengono altri pezzi da tradurre.
   const MODELLI = [
+    [/^Linea (.+) · (.+) · come è il bus\?$/, 'Line $1 · $2 · how full is the bus?'],
+    [/^(.+) · fino alle (\d{2}:\d{2}) · (\d+) conferme$/, function (tutto, tipo, ora, n) {
+      return traduciInglese(tipo) + ' · until ' + ora + ' · ' + n + ' confirmations';
+    }],
+    [/^(\d+) conferme$/, '$1 confirmations'],
     [/\bPalina (\S+)/g, 'Stop $1'],
     [/\bZona ([0-9A-Za-z]+)/g, 'Zone $1'],
     [/\bzona ([0-9A-Za-z]+)/g, 'zone $1'],
@@ -1389,6 +1417,14 @@ const Modulo = (function (globale) {
   // Dizionari delle altre lingue locali: coprono menu, navigazione e tutte le
   // funzioni nuove. Quello che manca ricade sull'inglese, mai su una stringa
   // rotta. Il bundle resta separato e si scarica solo quando serve.
+  // Modello comune per la riga «Tipo · fino alle HH:MM · N conferme».
+  function modelloOstacolo(lang) {
+    return [/^(.+) · fino alle (\d{2}:\d{2}) · (\d+) conferme$/, function (tutto, tipo, ora, n) {
+      const d = EXTRA[lang].diz;
+      return (d[tipo] || tipo) + ' · ' + (d['fino alle'] || 'fino alle') + ' ' + ora + ' · ' + n + ' ' + (d['conferme'] || 'conferme');
+    }];
+  }
+
   const EXTRA = {
     ar: {
       diz: {
@@ -1431,9 +1467,31 @@ const Modulo = (function (globale) {
         'Trova il tuo percorso': 'ابحث عن مسارك', 'Dove vai?': 'إلى أين؟',
         'Cerca fermata o luogo': 'ابحث عن موقف أو مكان', 'Cerca linea': 'ابحث عن خط',
         'Azzera': 'مسح', 'Chiudi ricerca': 'إغلاق البحث', 'Nessun risultato': 'لا توجد نتائج',
-        'Le mie linee': 'خطوطي', 'Preferiti': 'المفضلة', 'Casa': 'المنزل', 'Lavoro': 'العمل'
+        'Le mie linee': 'خطوطي', 'Preferiti': 'المفضلة', 'Casa': 'المنزل', 'Lavoro': 'العمل',
+        'Menu': 'القائمة', 'La mia posizione': 'موقعي', 'Modifica': 'تعديل',
+        'Privacy e note legali': 'الخصوصية والملاحظات القانونية',
+        'Recenti': 'الأخيرة', 'Vicine': 'القريبة', 'Vedi tutte': 'عرض الكل', 'Attiva il GPS': 'تفعيل GPS',
+        'Indicazioni': 'الاتجاهات', 'Tutte': 'الكل', 'In area': 'في المنطقة', 'Ovunque': 'في كل مكان',
+        'Oggi': 'اليوم', 'Domani': 'غداً', 'Consigliata': 'مُوصى به',
+        'Orario previsto:': 'الموعد المتوقع:', 'Anche orario previsto:': 'أيضاً الموعد المتوقع:',
+        'Tutte le soluzioni': 'كل الحلول', 'A piedi': 'سيراً', 'In bici': 'بالدراجة',
+        'Compra biglietto': 'شراء التذكرة', 'Salva come viaggio feriale': 'حفظ كرحلة أيام العمل',
+        'Biglietti': 'التذاكر', 'Biglietto urbano': 'تذكرة المدينة',
+        'Ostacolo segnalato': 'تم الإبلاغ عن العائق', 'Scegli una data': 'اختر تاريخاً',
+        'Fermata non trovata: il link non è valido': 'الموقف غير موجود: الرابط غير صالح',
+        'Partenza e destinazione coincidono: scegli due luoghi diversi.': 'الانطلاق والوجهة متطابقان: اختر مكانين مختلفين.',
+        'Ricerca di luoghi e indirizzi non disponibile: le fermate qui sopra funzionano lo stesso.': 'البحث عن الأماكن والعناوين غير متاح: المواقف أعلاه تعمل كما هي.',
+        'Nessun risultato per “': 'لا توجد نتائج لـ “', '”. Prova con:': '”. جرّب مع:',
+        'fino alle': 'حتى الساعة', 'conferme': 'تأكيدات',
+        'La pedana è del mezzo, non della fermata: «non dichiarata» non significa assente.': 'المنحدر خاص بالمركبة وليس بالموقف: «غير معلن» لا يعني غير موجود.'
       },
       modelli: [
+        modelloOstacolo('ar'),
+        [/^Partenza (Oggi|Domani) (\d{2}:\d{2})$/, function (t, g, o) { return 'الانطلاق ' + (g === 'Oggi' ? 'اليوم' : 'غداً') + ' ' + o; }],
+        [/^diretto · arrivo (\d{2}:\d{2})$/, 'مباشر · الوصول $1'],
+        [/\ba piedi (\d+) min\b/g, '$1 دقيقة مشي'],
+        [/\b(\d+) min a piedi\b/g, '$1 دقيقة مشي'],
+        [/^Orari della linea (.+)$/, 'مواعيد الخط $1'],
         [/^Linea (.+) · (.+) · come è il bus\?$/, 'الخط $1 · $2 · كيف حال الحافلة؟'],
         [/^Affollamento segnalato: linea (.+) · (.+) \((\d+) conferme\)$/, 'ازدحام مُبلّغ عنه: الخط $1 · $2 ($3 تأكيدات)'],
         [/^Affollamento confermato · linea (.+): (.+) \((\d+) conferme\)$/, 'ازدحام مؤكد · الخط $1: $2 ($3 تأكيدات)'],
@@ -1442,7 +1500,19 @@ const Modulo = (function (globale) {
         [/^Fermata (.+) · come è il bus\?$/, 'موقف $1 · كيف حال الحافلة؟'],
         [/^Cerco un percorso step-free da (.+) a (.+)$/, 'أبحث عن مسار خالٍ من العوائق من $1 إلى $2'],
         [/^Ostacolo sul percorso · (.+)$/, 'عائق في المسار · $1'],
-        [/^Accessibilità · (.+)$/, 'إمكانية الوصول · $1']
+        [/^Accessibilità · (.+)$/, 'إمكانية الوصول · $1'],
+        [/\bqualche ritardo\b/g, 'بعض التأخير'],
+        [/^Orario previsto: (\d{2}:\d{2}) da (.+)$/, 'الموعد المتوقع: $1 من $2'],
+        [/^(\d{2}:\d{2}) da (.+)$/, '$1 من $2'],
+        [/^da (.+)$/, 'من $1'],
+        [/· stima/g, '· تقدير'],
+        [/\ba (\d+) m\b/g, 'على بعد $1 م'],
+        [/\ba ([\d,]+) km\b/g, 'على بعد $1 كم'],
+        [/\b(\d+) fermate\b/g, '$1 مواقف'],
+        [/· conf\. (\d+)%/g, '· ثقة $1%'],
+        [/· età (\d+) s/g, '· تأخر $1 ث'],
+        [/\b(\d+) min di ritardo\b/g, 'تأخير $1 دقيقة'],
+        [/\bpedana non dichiarata\b/g, 'المنحدر غير معلن']
       ]
     },
     ro: {
@@ -1486,9 +1556,31 @@ const Modulo = (function (globale) {
         'Trova il tuo percorso': 'Găsește traseul tău', 'Dove vai?': 'Unde mergi?',
         'Cerca fermata o luogo': 'Caută stație sau loc', 'Cerca linea': 'Caută linie',
         'Azzera': 'Șterge', 'Chiudi ricerca': 'Închide căutarea', 'Nessun risultato': 'Niciun rezultat',
-        'Le mie linee': 'Liniile mele', 'Preferiti': 'Preferate', 'Casa': 'Acasă', 'Lavoro': 'Muncă'
+        'Le mie linee': 'Liniile mele', 'Preferiti': 'Preferate', 'Casa': 'Acasă', 'Lavoro': 'Muncă',
+        'Menu': 'Meniu', 'La mia posizione': 'Poziția mea', 'Modifica': 'Modifică',
+        'Privacy e note legali': 'Confidențialitate și note legale',
+        'Recenti': 'Recente', 'Vicine': 'Apropiate', 'Vedi tutte': 'Vezi toate', 'Attiva il GPS': 'Activează GPS',
+        'Indicazioni': 'Indicații', 'Tutte': 'Toate', 'In area': 'În zonă', 'Ovunque': 'Oriunde',
+        'Oggi': 'Astăzi', 'Domani': 'Mâine', 'Consigliata': 'Recomandat',
+        'Orario previsto:': 'Oră estimată:', 'Anche orario previsto:': 'Și oră estimată:',
+        'Tutte le soluzioni': 'Toate soluțiile', 'A piedi': 'Pe jos', 'In bici': 'Cu bicicleta',
+        'Compra biglietto': 'Cumpără bilet', 'Salva come viaggio feriale': 'Salvează ca navetă zilnică',
+        'Biglietti': 'Bilete', 'Biglietto urbano': 'Bilet urban',
+        'Ostacolo segnalato': 'Obstacol semnalat', 'Scegli una data': 'Alege o dată',
+        'Fermata non trovata: il link non è valido': 'Stația nu a fost găsită: linkul nu este valid',
+        'Partenza e destinazione coincidono: scegli due luoghi diversi.': 'Plecarea și destinația coincid: alege două locuri diferite.',
+        'Ricerca di luoghi e indirizzi non disponibile: le fermate qui sopra funzionano lo stesso.': 'Căutarea locurilor și adreselor nu este disponibilă: stațiile de mai sus funcționează în continuare.',
+        'Nessun risultato per “': 'Niciun rezultat pentru “', '”. Prova con:': '”. Încearcă:',
+        'fino alle': 'până la ora', 'conferme': 'confirmări',
+        'La pedana è del mezzo, non della fermata: «non dichiarata» non significa assente.': 'Rampa aparține vehiculului, nu stației: „nedeclarată” nu înseamnă lipsă.'
       },
       modelli: [
+        modelloOstacolo('ro'),
+        [/^Partenza (Oggi|Domani) (\d{2}:\d{2})$/, function (t, g, o) { return 'Plecare ' + (g === 'Oggi' ? 'Astăzi' : 'Mâine') + ' ' + o; }],
+        [/^diretto · arrivo (\d{2}:\d{2})$/, 'direct · sosire $1'],
+        [/\ba piedi (\d+) min\b/g, '$1 min pe jos'],
+        [/\b(\d+) min a piedi\b/g, '$1 min pe jos'],
+        [/^Orari della linea (.+)$/, 'Orarul liniei $1'],
         [/^Linea (.+) · (.+) · come è il bus\?$/, 'Linia $1 · $2 · cum este autobuzul?'],
         [/^Affollamento segnalato: linea (.+) · (.+) \((\d+) conferme\)$/, 'Aglomerare semnalată: linia $1 · $2 ($3 confirmări)'],
         [/^Affollamento confermato · linea (.+): (.+) \((\d+) conferme\)$/, 'Aglomerare confirmată · linia $1: $2 ($3 confirmări)'],
@@ -1496,7 +1588,19 @@ const Modulo = (function (globale) {
         [/^Il bus della linea (.+) era pieno\?$/, 'Autobuzul liniei $1 era plin?'],
         [/^Cerco un percorso step-free da (.+) a (.+)$/, 'Caut un traseu fără bariere de la $1 la $2'],
         [/^Ostacolo sul percorso · (.+)$/, 'Obstacol pe traseu · $1'],
-        [/^Accessibilità · (.+)$/, 'Accesibilitate · $1']
+        [/^Accessibilità · (.+)$/, 'Accesibilitate · $1'],
+        [/\bqualche ritardo\b/g, 'ușoare întârzieri'],
+        [/^Orario previsto: (\d{2}:\d{2}) da (.+)$/, 'Oră estimată: $1 de la $2'],
+        [/^(\d{2}:\d{2}) da (.+)$/, '$1 de la $2'],
+        [/^da (.+)$/, 'de la $1'],
+        [/· stima/g, '· estimare'],
+        [/\ba (\d+) m\b/g, 'la $1 m'],
+        [/\ba ([\d,]+) km\b/g, 'la $1 km'],
+        [/\b(\d+) fermate\b/g, '$1 stații'],
+        [/· conf\. (\d+)%/g, '· încredere $1%'],
+        [/· età (\d+) s/g, '· vechime $1 s'],
+        [/\b(\d+) min di ritardo\b/g, '$1 min întârziere'],
+        [/\bpedana non dichiarata\b/g, 'rampă nedeclarată']
       ]
     },
     ur: {
@@ -1540,9 +1644,31 @@ const Modulo = (function (globale) {
         'Trova il tuo percorso': 'اپنا راستہ تلاش کریں', 'Dove vai?': 'کہاں جانا ہے؟',
         'Cerca fermata o luogo': 'اسٹاپ یا جگہ تلاش کریں', 'Cerca linea': 'لائن تلاش کریں',
         'Azzera': 'صاف کریں', 'Chiudi ricerca': 'تلاش بند کریں', 'Nessun risultato': 'کوئی نتیجہ نہیں',
-        'Le mie linee': 'میری لائنیں', 'Preferiti': 'پسندیدہ', 'Casa': 'گھر', 'Lavoro': 'کام'
+        'Le mie linee': 'میری لائنیں', 'Preferiti': 'پسندیدہ', 'Casa': 'گھر', 'Lavoro': 'کام',
+        'Menu': 'مینو', 'La mia posizione': 'میری جگہ', 'Modifica': 'ترمیم',
+        'Privacy e note legali': 'رازداری اور قانونی نوٹس',
+        'Recenti': 'حالیہ', 'Vicine': 'قریبی', 'Vedi tutte': 'سب دیکھیں', 'Attiva il GPS': 'GPS چالو کریں',
+        'Indicazioni': 'ہدایات', 'Tutte': 'تمام', 'In area': 'علاقے میں', 'Ovunque': 'ہر جگہ',
+        'Oggi': 'آج', 'Domani': 'کل', 'Consigliata': 'تجویز کردہ',
+        'Orario previsto:': 'متوقع وقت:', 'Anche orario previsto:': 'مزید متوقع وقت:',
+        'Tutte le soluzioni': 'تمام حل', 'A piedi': 'پیدل', 'In bici': 'سائیکل سے',
+        'Compra biglietto': 'ٹکٹ خریدیں', 'Salva come viaggio feriale': 'ہفتہ وار سفر کے طور پر محفوظ کریں',
+        'Biglietti': 'ٹکٹیں', 'Biglietto urbano': 'شہری ٹکٹ',
+        'Ostacolo segnalato': 'رکاوٹ کی اطلاع دی گئی', 'Scegli una data': 'تاریخ منتخب کریں',
+        'Fermata non trovata: il link non è valido': 'اسٹاپ نہیں ملا: لنک درست نہیں ہے',
+        'Partenza e destinazione coincidono: scegli due luoghi diversi.': 'روانگی اور منزل ایک ہی ہیں: دو مختلف مقامات منتخب کریں۔',
+        'Ricerca di luoghi e indirizzi non disponibile: le fermate qui sopra funzionano lo stesso.': 'مقامات اور پتوں کی تلاش دستیاب نہیں: اوپر کے اسٹاپس پھر بھی کام کرتے ہیں۔',
+        'Nessun risultato per “': 'کوئی نتیجہ نہیں: “', '”. Prova con:': '”۔ یہ آزمائیں:',
+        'fino alle': 'تک وقت', 'conferme': 'تصدیقیں',
+        'La pedana è del mezzo, non della fermata: «non dichiarata» non significa assente.': 'ریمپ گاڑی کا حصہ ہے، اسٹاپ کا نہیں: «اعلان نہیں» کا مطلب غائب نہیں۔'
       },
       modelli: [
+        modelloOstacolo('ur'),
+        [/^Partenza (Oggi|Domani) (\d{2}:\d{2})$/, function (t, g, o) { return 'روانگی ' + (g === 'Oggi' ? 'آج' : 'کل') + ' ' + o; }],
+        [/^diretto · arrivo (\d{2}:\d{2})$/, 'براہ راست · آمد $1'],
+        [/\ba piedi (\d+) min\b/g, '$1 منٹ پیدل'],
+        [/\b(\d+) min a piedi\b/g, '$1 منٹ پیدل'],
+        [/^Orari della linea (.+)$/, 'لائن $1 کے اوقات'],
         [/^Linea (.+) · (.+) · come è il bus\?$/, 'لائن $1 · $2 · بس کیسی ہے؟'],
         [/^Affollamento segnalato: linea (.+) · (.+) \((\d+) conferme\)$/, 'رش کی اطلاع: لائن $1 · $2 ($3 تصدیقیں)'],
         [/^Affollamento confermato · linea (.+): (.+) \((\d+) conferme\)$/, 'تصدیق شدہ رش · لائن $1: $2 ($3 تصدیقیں)'],
@@ -1550,7 +1676,19 @@ const Modulo = (function (globale) {
         [/^Il bus della linea (.+) era pieno\?$/, 'کیا لائن $1 کی بس بھری ہوئی تھی؟'],
         [/^Cerco un percorso step-free da (.+) a (.+)$/, '$1 سے $2 تک بغیر رکاوٹ راستہ تلاش کر رہا ہوں'],
         [/^Ostacolo sul percorso · (.+)$/, 'راستے میں رکاوٹ · $1'],
-        [/^Accessibilità · (.+)$/, 'رسائی · $1']
+        [/^Accessibilità · (.+)$/, 'رسائی · $1'],
+        [/\bqualche ritardo\b/g, 'کچھ تاخیر'],
+        [/^Orario previsto: (\d{2}:\d{2}) da (.+)$/, 'متوقع وقت: $1 سے $2'],
+        [/^(\d{2}:\d{2}) da (.+)$/, '$1 سے $2'],
+        [/^da (.+)$/, 'سے $1'],
+        [/· stima/g, '· تخمینہ'],
+        [/\ba (\d+) m\b/g, '$1 میٹر'],
+        [/\ba ([\d,]+) km\b/g, '$1 کلومیٹر'],
+        [/\b(\d+) fermate\b/g, '$1 اسٹاپس'],
+        [/· conf\. (\d+)%/g, '· اعتماد $1%'],
+        [/· età (\d+) s/g, '· تاخیر $1 سیکنڈ'],
+        [/\b(\d+) min di ritardo\b/g, '$1 منٹ تاخیر'],
+        [/\bpedana non dichiarata\b/g, 'ریمپ کا اعلان نہیں']
       ]
     },
     zh: {
@@ -1594,9 +1732,31 @@ const Modulo = (function (globale) {
         'Trova il tuo percorso': '查找路线', 'Dove vai?': '去哪里？',
         'Cerca fermata o luogo': '搜索车站或地点', 'Cerca linea': '搜索线路',
         'Azzera': '清除', 'Chiudi ricerca': '关闭搜索', 'Nessun risultato': '没有结果',
-        'Le mie linee': '我的线路', 'Preferiti': '收藏', 'Casa': '家', 'Lavoro': '工作'
+        'Le mie linee': '我的线路', 'Preferiti': '收藏', 'Casa': '家', 'Lavoro': '工作',
+        'Menu': '菜单', 'La mia posizione': '我的位置', 'Modifica': '编辑',
+        'Privacy e note legali': '隐私和法律声明',
+        'Recenti': '最近', 'Vicine': '附近', 'Vedi tutte': '查看全部', 'Attiva il GPS': '开启 GPS',
+        'Indicazioni': '路线指引', 'Tutte': '全部', 'In area': '区域内', 'Ovunque': '全部区域',
+        'Oggi': '今天', 'Domani': '明天', 'Consigliata': '推荐',
+        'Orario previsto:': '预计时间：', 'Anche orario previsto:': '其他预计时间：',
+        'Tutte le soluzioni': '所有方案', 'A piedi': '步行', 'In bici': '骑自行车',
+        'Compra biglietto': '购买车票', 'Salva come viaggio feriale': '保存为工作日行程',
+        'Biglietti': '车票', 'Biglietto urbano': '市区车票',
+        'Ostacolo segnalato': '已报告障碍', 'Scegli una data': '请选择日期',
+        'Fermata non trovata: il link non è valido': '未找到车站：链接无效',
+        'Partenza e destinazione coincidono: scegli due luoghi diversi.': '出发地和目的地相同：请选择两个不同的地点。',
+        'Ricerca di luoghi e indirizzi non disponibile: le fermate qui sopra funzionano lo stesso.': '地点和地址搜索不可用：上方车站仍可使用。',
+        'Nessun risultato per “': '没有找到“', '”. Prova con:': '”的结果。试试：',
+        'fino alle': '截至', 'conferme': '次确认',
+        'La pedana è del mezzo, non della fermata: «non dichiarata» non significa assente.': '坡道属于车辆，不属于车站：“未声明”并不代表没有。'
       },
       modelli: [
+        modelloOstacolo('zh'),
+        [/^Partenza (Oggi|Domani) (\d{2}:\d{2})$/, function (t, g, o) { return '出发 ' + (g === 'Oggi' ? '今天' : '明天') + ' ' + o; }],
+        [/^diretto · arrivo (\d{2}:\d{2})$/, '直达 · 到达 $1'],
+        [/\ba piedi (\d+) min\b/g, '$1 分钟步行'],
+        [/\b(\d+) min a piedi\b/g, '$1 分钟步行'],
+        [/^Orari della linea (.+)$/, '线路 $1 时刻表'],
         [/^Linea (.+) · (.+) · come è il bus\?$/, '线路 $1 · $2 · 公交车挤吗？'],
         [/^Affollamento segnalato: linea (.+) · (.+) \((\d+) conferme\)$/, '已报告拥挤：线路 $1 · $2（$3 次确认）'],
         [/^Affollamento confermato · linea (.+): (.+) \((\d+) conferme\)$/, '已确认拥挤 · 线路 $1：$2（$3 次确认）'],
@@ -1604,7 +1764,26 @@ const Modulo = (function (globale) {
         [/^Il bus della linea (.+) era pieno\?$/, '线路 $1 的公交车拥挤吗？'],
         [/^Cerco un percorso step-free da (.+) a (.+)$/, '正在查找从 $1 到 $2 的无障碍路线'],
         [/^Ostacolo sul percorso · (.+)$/, '路线上有障碍 · $1'],
-        [/^Accessibilità · (.+)$/, '无障碍 · $1']
+        [/^Accessibilità · (.+)$/, '无障碍 · $1'],
+        [/\bqualche ritardo\b/g, '轻微延误'],
+        [/^Orario previsto: (\d{2}:\d{2}) da (.+)$/, '预计时间：$1 从 $2'],
+        [/^(\d{2}:\d{2}) da (.+)$/, '$1 从 $2'],
+        [/^da (.+)$/, '从 $1'],
+        [/· stima/g, '· 估计'],
+        [/\ba (\d+) m\b/g, '距离 $1 米'],
+        [/\ba ([\d,]+) km\b/g, '距离 $1 公里'],
+        [/\b(\d+) fermate\b/g, '$1 站'],
+        [/\b(\d+) fermata\b/g, '$1 站'],
+        [/· conf\. (\d+)%/g, '· 置信度 $1%'],
+        [/· età (\d+) s/g, '· 延迟 $1 秒'],
+        [/\b(\d+) min di ritardo\b/g, '晚 $1 分钟'],
+        [/\btra (\d+) min\b/g, '$1 分钟后'],
+        [/\balle (\d{2}:\d{2})\b/g, '$1 '],
+        [/\bpedana non dichiarata\b/g, '未声明轮椅坡道'],
+        [/\bLive\b/g, '实时'],
+        [/^LIVE$/, '实时'],
+        [/^alle$/, '于'],
+        [/\bstimato\b/g, '预计']
       ]
     }
   };

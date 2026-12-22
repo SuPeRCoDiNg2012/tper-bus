@@ -13,7 +13,7 @@ export default defineConfig({
     target: 'es2020',
     minify: 'terser',
     terserOptions: {
-      compress: true,
+      compress: { passes: 2 },
       mangle: true,
       format: { comments: false, ascii_only: true }
     },
