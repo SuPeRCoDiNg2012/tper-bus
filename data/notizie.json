@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "aggiornato": "2026-12-21",
+  "aggiornato": "2026-12-22",
   "fonti": [
     {
       "id": "prima-pagina",
@@ -36,6 +36,15 @@
     }
   ],
   "notizie": [
+    {
+      "id": "tper-155039da4211",
+      "titolo": "Responsabilità sociale: Tper ottiene la certificazione PAS 24000:2022",
+      "link": "https://www.tper.it/news/certificazione-pas-24000",
+      "data": "2026-12-21",
+      "fonte": "Prima pagina",
+      "fonteId": "prima-pagina",
+      "sommario": ""
+    },
     {
       "id": "tper-60bdf415d808",
       "titolo": "Chiusura punto Tper – Ferrara Stazione",
@@ -386,15 +395,6 @@
       "fonte": "Prima pagina",
       "fonteId": "prima-pagina",
       "sommario": "Redazione TPER Anche Tper partecipa all’edizione 2026 di M’illumino di Meno , la Giornata nazionale del risparmio energetico e degli stili di vita sostenibili promossa da Rai Radio 2 . Lo facciamo con alcuni gesti…"
-    },
-    {
-      "id": "tper-18d6dab2457b",
-      "titolo": "Chiusura punto Tper – Silla",
-      "link": "https://www.tper.it/news/chiusura-punto-tper-silla",
-      "data": "2026-02-16",
-      "fonte": "Prima pagina",
-      "fonteId": "prima-pagina",
-      "sommario": "Redazione TPER Si informa che il Punto Tper di Silla , nel Comune di Castel di Casio, resterà chiuso al pubblico il 18 dicembre 2026 . Il servizio riprenderà regolarmente dal primo giorno utile successivo , secondo i…"
     }
   ]
 }
