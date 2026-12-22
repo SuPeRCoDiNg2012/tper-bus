@@ -757,6 +757,7 @@
   /* ---------- Elenco fermate ---------- */
   .gruppo{font-size:11px;font-weight:600;color:var(--testo-2);margin:12px 0 2px;}
   .voce{width:100%;display:flex;align-items:center;gap:13px;min-height:56px;padding:8px 0;border:0;background:transparent;cursor:pointer;text-align:left;}
+  a.voce{color:inherit;text-decoration:none;}
   .voce + .voce{border-top:1px solid var(--bordo);}
   .voce-ico{width:34px;height:34px;border-radius:var(--r-s);background:var(--campo);color:var(--testo-2);display:flex;align-items:center;justify-content:center;flex:0 0 auto;}
   .voce-testo{flex:1;min-width:0;}

@@ -355,9 +355,9 @@ e2e mirati e rerun delle persone interessate.
    affollamento e biglietto sono tradotte.
 3. **Nomi propri e ricerca in lingua**: fermate e linee restano in italiano (scelta di progetto);
    «محطة» in arabo non trova fermate e Nominatim non è disponibile nei mock.
-4. **Biglietti scopribili**: «Compra biglietto» è in Impostazioni (e nel riepilogo percorso), ma
-   la ricerca «tabaccheria» non porta alle rivendite né al link; migliorare l'alias di ricerca
-   resta un'idea per una passata futura.
+4. **Biglietti scopribili** *(risolto il 22/12/2026 nella passata successiva)*: ora la ricerca
+   «tabaccheria»/«rivendite» (e sinonimi) mostra «Compra biglietto» e «Rivendite TPER vicine»
+   anche senza aprire un percorso.
 5. **Target «grab»**: l'harness misura 388×18 px; l'area cliccabile è estesa da `.grab::before`,
    ma va verificata con touch reale. Analogamente il titolo «Orario previsto…» è troncato con
    ellissi in P01/P14/P16.

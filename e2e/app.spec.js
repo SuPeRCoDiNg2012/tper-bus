@@ -1908,6 +1908,12 @@ test('senza risposta live il ritardo arriva dallo storico ed è dichiarato stima
   await expect(page.locator('.riep-meta')).toContainText('ritardo stimato');
   // Niente verdetto live su una corsa che non ha risposto.
   await expect(page.locator('.riep-meta')).not.toContainText('in orario');
+  // I livelli 4 e 6 usano lo stesso storico: previsione con banda e uscita
+  // consigliata, dichiarate come stima e non come dato live.
+  const nota = page.locator('.riepilogo .nota-percorso');
+  await expect(nota).toContainText('Arrivo previsto', { timeout: 20000 });
+  await expect(nota).toContainText('fiducia');
+  await expect(nota).toContainText('Esci alle 09:06 (1 min dopo)');
 });
 
 test('una fermata NO_DATA vicina mostra Live non ancora disponibile invece di una stima live', async ({ page }) => {
@@ -3412,4 +3418,71 @@ test('la fermata Idice mostra le linee ufficiali e il riquadro affollamento anch
   await expect(extra).toBeVisible();
   await expect(extra).toContainText('come è il bus?');
   await expect(extra.locator('[data-affollamento="in-piedi"]').first()).toBeVisible();
+});
+
+test('cercare tabaccheria o rivendite porta a Compra biglietto e alle rivendite', async ({ page }) => {
+  await senzaRete(page);
+  await page.route((url) => url.href.includes('tiles.openfreemap.org'), (route) => {
+    const url = route.request().url();
+    const headers = { 'access-control-allow-origin': '*' };
+    if (url.includes('/styles/liberty')) {
+      return route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        headers,
+        body: JSON.stringify({
+          version: 8,
+          sources: { openmaptiles: { type: 'vector', url: 'https://tiles.openfreemap.org/planet' } },
+          sprite: 'https://tiles.openfreemap.org/sprites/test/sprite',
+          glyphs: 'https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf',
+          layers: [{ id: 'sfondo', type: 'background', paint: { 'background-color': '#ffffff' } }]
+        })
+      });
+    }
+    if (url.endsWith('/planet')) {
+      return route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        headers,
+        body: JSON.stringify({ tiles: ['https://tiles.openfreemap.org/tiles/{z}/{x}/{y}.pbf'] })
+      });
+    }
+    return route.fulfill({ status: 200, headers, body: '' });
+  });
+  await page.route('**/data/rivendite.json*', (route) => route.fulfill({
+    status: 200,
+    contentType: 'application/json',
+    body: JSON.stringify({
+      schema: 1, fonte: 'TPER — Rivendite', fonteUrl: 'https://example.test/rivendite',
+      licenza: 'CC BY 4.0', aggiornato: '2026-12-21',
+      rivendite: [
+        { id: 'centro-1', nome: 'TABACCHERIA CENTRO', indirizzo: 'VIA CENTRO 1', cap: '40121', comune: 'BOLOGNA', lat: 44.4949, lon: 11.3426, chiusura: '', mattino: '07:00 - 19:30', pomeriggio: '', sosta: true },
+        { id: 'centro-2', nome: 'EDICOLA CENTRO', indirizzo: 'VIA CENTRO 2', cap: '40121', comune: 'BOLOGNA', lat: 44.4952, lon: 11.3430, chiusura: '', mattino: '', pomeriggio: '', sosta: false },
+        { id: 'centro-3', nome: 'BAR CENTRO', indirizzo: 'VIA CENTRO 3', cap: '40121', comune: 'BOLOGNA', lat: 44.4945, lon: 11.3420, chiusura: '', mattino: '', pomeriggio: '', sosta: false },
+        { id: 'lontana', nome: 'RIVENDITA LONTANA', indirizzo: 'VIA LONTANA 9', cap: '40121', comune: 'BOLOGNA', lat: 44.6, lon: 11.5, chiusura: '', mattino: '', pomeriggio: '', sosta: false }
+      ]
+    })
+  }));
+  await page.goto('/');
+  await expect(page.locator('#btn-menu')).toBeVisible({ timeout: 20000 });
+  await page.locator('#barra-percorso').click();
+  await expect(page.locator('#cerca')).toBeVisible();
+  const lista = page.locator('#overlay-lista');
+  await page.locator('#cerca-input').fill('tabaccheria');
+  const compra = lista.locator('a[data-servizio="biglietti"]');
+  await expect(compra).toBeVisible({ timeout: 10000 });
+  await expect(compra).toHaveText(/Compra biglietto/);
+  await expect(compra).toHaveAttribute('href', 'https://rogerapp.it/');
+  await expect(compra).toHaveAttribute('target', '_blank');
+  await expect(lista.locator('[data-servizio="rivendite"]')).toContainText('Rivendite TPER vicine');
+  await expect(lista).not.toContainText('Nessun risultato');
+  await page.locator('#cerca-input').fill('rivendite');
+  await expect(lista.locator('a[data-servizio="biglietti"]')).toBeVisible({ timeout: 10000 });
+  await expect(lista.locator('[data-servizio="rivendite"]')).toBeVisible();
+  await lista.locator('[data-servizio="rivendite"]').click();
+  await expect(page.locator('#cerca')).toBeHidden();
+  await expect(page.locator('#menu-layer-rivendite')).toBeChecked();
+  await expect(page.locator('.marker-rivendita[data-rivendita="centro-1"]')).toBeVisible({ timeout: 20000 });
+  await expect(page.locator('.marker-rivendita')).toHaveCount(3);
+  await expect(page.locator('.marker-rivendita[data-rivendita="lontana"]')).toHaveCount(0);
 });

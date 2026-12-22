@@ -1020,6 +1020,16 @@ const Modulo = (function (globale) {
   // Sostituzioni per i testi composti: «Palina 100 · Zona 500 · 29».
   // Le voci con funzione servono per i testi che contengono altri pezzi da tradurre.
   const MODELLI = [
+    [/Arrivo previsto (\d{2}:\d{2})–(\d{2}:\d{2}) · fiducia (alta|media|bassa)/g, function (tutto, da, a, livello) {
+      return 'Expected arrival ' + da + '–' + a + ' · ' +
+        ({ alta: 'high', media: 'medium', bassa: 'low' }[livello] || livello) + ' confidence';
+    }],
+    [/Esci alle (\d{2}:\d{2}) \((\d+) min (prima|dopo)\)/g, function (tutto, ora, min, verso) {
+      return 'Leave at ' + ora + ' (' + min + ' min ' + (verso === 'prima' ? 'earlier' : 'later') + ')';
+    }],
+    [/Piano B: linea (\S+) alle (\d{2}:\d{2})(?: \(([+-]?\d+) min\))?/g, function (tutto, linee, ora, diff) {
+      return 'Plan B: line ' + linee + ' at ' + ora + (diff ? ' (' + diff + ' min)' : '');
+    }],
     [/^Linea (.+) · (.+) · come è il bus\?$/, 'Line $1 · $2 · how full is the bus?'],
     [/^(.+) · fino alle (\d{2}:\d{2}) · (\d+) conferme$/, function (tutto, tipo, ora, n) {
       return traduciInglese(tipo) + ' · until ' + ora + ' · ' + n + ' confirmations';
@@ -1477,6 +1487,7 @@ const Modulo = (function (globale) {
         'Tutte le soluzioni': 'كل الحلول', 'A piedi': 'سيراً', 'In bici': 'بالدراجة',
         'Compra biglietto': 'شراء التذكرة', 'Salva come viaggio feriale': 'حفظ كرحلة أيام العمل',
         'Biglietti': 'التذاكر', 'Biglietto urbano': 'تذكرة المدينة',
+        'Rivendite TPER vicine': 'نقاط بيع TPER القريبة', 'Rivendite sulla mappa': 'نقاط البيع على الخريطة',
         'Ostacolo segnalato': 'تم الإبلاغ عن العائق', 'Scegli una data': 'اختر تاريخاً',
         'Fermata non trovata: il link non è valido': 'الموقف غير موجود: الرابط غير صالح',
         'Partenza e destinazione coincidono: scegli due luoghi diversi.': 'الانطلاق والوجهة متطابقان: اختر مكانين مختلفين.',
@@ -1566,6 +1577,7 @@ const Modulo = (function (globale) {
         'Tutte le soluzioni': 'Toate soluțiile', 'A piedi': 'Pe jos', 'In bici': 'Cu bicicleta',
         'Compra biglietto': 'Cumpără bilet', 'Salva come viaggio feriale': 'Salvează ca navetă zilnică',
         'Biglietti': 'Bilete', 'Biglietto urbano': 'Bilet urban',
+        'Rivendite TPER vicine': 'Puncte de vânzare TPER apropiate', 'Rivendite sulla mappa': 'Puncte de vânzare pe hartă',
         'Ostacolo segnalato': 'Obstacol semnalat', 'Scegli una data': 'Alege o dată',
         'Fermata non trovata: il link non è valido': 'Stația nu a fost găsită: linkul nu este valid',
         'Partenza e destinazione coincidono: scegli due luoghi diversi.': 'Plecarea și destinația coincid: alege două locuri diferite.',
@@ -1654,6 +1666,7 @@ const Modulo = (function (globale) {
         'Tutte le soluzioni': 'تمام حل', 'A piedi': 'پیدل', 'In bici': 'سائیکل سے',
         'Compra biglietto': 'ٹکٹ خریدیں', 'Salva come viaggio feriale': 'ہفتہ وار سفر کے طور پر محفوظ کریں',
         'Biglietti': 'ٹکٹیں', 'Biglietto urbano': 'شہری ٹکٹ',
+        'Rivendite TPER vicine': 'TPER ٹکٹ فروخت گاہیں قریبی', 'Rivendite sulla mappa': 'نقشے پر ٹکٹ فروخت گاہیں',
         'Ostacolo segnalato': 'رکاوٹ کی اطلاع دی گئی', 'Scegli una data': 'تاریخ منتخب کریں',
         'Fermata non trovata: il link non è valido': 'اسٹاپ نہیں ملا: لنک درست نہیں ہے',
         'Partenza e destinazione coincidono: scegli due luoghi diversi.': 'روانگی اور منزل ایک ہی ہیں: دو مختلف مقامات منتخب کریں۔',
@@ -1742,6 +1755,7 @@ const Modulo = (function (globale) {
         'Tutte le soluzioni': '所有方案', 'A piedi': '步行', 'In bici': '骑自行车',
         'Compra biglietto': '购买车票', 'Salva come viaggio feriale': '保存为工作日行程',
         'Biglietti': '车票', 'Biglietto urbano': '市区车票',
+        'Rivendite TPER vicine': '附近的 TPER 售票点', 'Rivendite sulla mappa': '地图上的售票点',
         'Ostacolo segnalato': '已报告障碍', 'Scegli una data': '请选择日期',
         'Fermata non trovata: il link non è valido': '未找到车站：链接无效',
         'Partenza e destinazione coincidono: scegli due luoghi diversi.': '出发地和目的地相同：请选择两个不同的地点。',

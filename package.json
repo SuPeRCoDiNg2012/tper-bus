@@ -36,6 +36,7 @@
     "verifica-accessibilita": "node scripts/verifica-accessibilita.js",
     "verifica-feed": "node scripts/verifica-feed.js",
     "verifica-linee": "node scripts/verifica-linee.js",
+    "verifica-dati": "node scripts/verifica-dati.js",
     "e2e": "playwright test",
     "e2e:install": "playwright install chromium"
   },

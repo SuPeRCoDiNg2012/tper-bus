@@ -5,7 +5,7 @@
 - `rete.js`: `fetchConTimeout` aggiorna l'orologio dalla risposta; `creaSospensione` apre una pausa dopo 3 errori.
 - `realtime.js` e `valutazione.js`: stime con fonte/TTL/confidenza e metriche di replay; non entrano nel bundle di avvio.
 - `busone.js`, `treni-live.js`, `treni-stazione.js`: matching su tabella/numero/fermate, `corsaId`, ambiguità rifiutata, cancellazioni trip-level conservate anche senza `stop_time_update` (BusOne per `inizioCorsa`, TreniLive per trip_id o indice statico `treni-corse.json`), timeout e sospensione.
-- `intelligenza.js`: `probabilitaCambio` su distribuzione osservata (Laplace), margine accessibilità, percentili ponderati, storico a livelli con limiti per linea e totali, `propagaRitardi` con recupero; `utilita.js` propaga il ritardo alla discesa; `posizioni.js` proietta il GPS sul tracciato e stima l'ETA.
+- `intelligenza.js`: `probabilitaCambio` su distribuzione osservata (Laplace), margine accessibilità, percentili ponderati, storico a livelli con limiti per linea e totali, `propagaRitardi` con recupero; Livello 4 `pianoUscita` e memoria direzionale, Livello 6 `previsioneViaggio` (banda e fiducia), Livello 7 `pianoRiserva` (piano B con rischio); `utilita.js` propaga il ritardo alla discesa; `posizioni.js` proietta il GPS sul tracciato e stima l'ETA.
 - `app.js`: cache HelloBus v2 legata a palina/giorno di servizio/versione, priorità linee vicine, pubblicazione progressiva e timer adattivo; `arriviUniti` conserva metadati; `ricalcolaAlternativeLive` applica isteresi; MEX con filtro direzione/età e sospensione; BusOne su tutte le tappe bus con stima GPS; JSX mostra orologio, fonte/confidenza/età e distingue soppressa da dato mancante.
 
 ## QA automatica T-64 (19/12/2026)

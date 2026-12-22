@@ -3343,6 +3343,15 @@ import Tempo from './tempo.js';
     });
   }
 
+  // Dalla ricerca «tabaccheria» / «rivendite»: chiude la ricerca e accende il
+  // livello delle rivendite. Senza partenza o destinazione usa la posizione
+  // dell'utente o il centro della mappa (vedi riferimentiRivendite).
+  function apriRivendite() {
+    chiudiOverlay();
+    impostaLivelloMappa('rivendite', true);
+    caricaRivendite();
+  }
+
   // Scheda della zona toccata: due righe, senza aprire il pannello. L'area si
   // accende e resta accesa finché non si tocca altrove.
   function mostraZonaToccata(feature, punto) {
@@ -6180,6 +6189,21 @@ import Tempo from './tempo.js';
   // Cose che esistono davvero a Bologna, per quando la ricerca non trova nulla.
   const CHIP_RICERCA = ['Piazza Maggiore', 'Stazione Centrale', 'via Zamboni', "Ospedale Sant'Orsola"];
 
+  // Alias per chi cerca un biglietto senza aprire prima un percorso:
+  // «tabaccheria», «rivendite», «biglietti» mostrano il link di acquisto e
+  // l'accesso alle rivendite sulla mappa.
+  function serviziRicerca(testo) {
+    const q = normalizza(testo);
+    if (q.length < 3) return [];
+    if (!q.split(/\s+/).some((parola) => /^(tab|rivend|bigliett|ticket|tobac)/.test(parola))) return [];
+    return [
+      { id: 'biglietti', nome: 'Compra biglietto', dettaglio: 'Biglietti', meta: 'rogerapp.it',
+        icona: 'credit-card', link: 'https://rogerapp.it/' },
+      { id: 'rivendite', nome: 'Rivendite TPER vicine', dettaglio: 'Rivendite sulla mappa',
+        icona: 'map-pin' }
+    ];
+  }
+
   function disegnaSuggerimenti() {
     const lista = $('overlay-lista');
     if (!lista) return;
@@ -6224,6 +6248,7 @@ import Tempo from './tempo.js';
       partenza: campo === 'partenza',
       posizioneUtente: !!posizioneUtente,
       gruppi,
+      servizi: serviziRicerca(suggerimenti.query),
       linee,
       luoghi,
       indirizzi,
@@ -6481,7 +6506,7 @@ import Tempo from './tempo.js';
     const lista = $('overlay-lista');
     if (!lista) return;
     const voci = Array.prototype.slice.call(lista.querySelectorAll(
-      'button[data-voce], button[data-linea], button[data-indirizzo], button[data-posizione]'
+      'button[data-voce], button[data-linea], button[data-indirizzo], button[data-posizione], [data-servizio]'
     ));
     if (!voci.length) return;
     const attuale = voci.indexOf(document.activeElement);
@@ -8200,6 +8225,13 @@ import Tempo from './tempo.js';
     }
     if (sel.destinazione) aggiungi('partenza', sel.partenza);
     aggiungi('destinazione', sel.destinazione);
+    if (!punti.length) {
+      if (posizioneUtente) aggiungi('posizione', posizioneUtente);
+      else if (mappa && mappa.getCenter) {
+        const centro = mappa.getCenter();
+        aggiungi('mappa', { lat: centro.lat, lon: centro.lng });
+      }
+    }
     return punti;
   }
 
@@ -10702,6 +10734,45 @@ import Tempo from './tempo.js';
     }
     const sintesiFissa = (e.cambi === 0 ? 'diretto' : e.cambi === 1 ? '1 cambio' : e.cambi + ' cambi') +
       ' · arrivo ' + hhmm(arrivo);
+    const ultima = e.tappe && e.tappe.length ? e.tappe[e.tappe.length - 1] : null;
+    const ritardoArrivo = ultima && Number.isFinite(Number(ultima.arrivoStimato))
+      ? Math.max(0, Number(ultima.arrivoStimato) - Number(ultima.arrivo || 0))
+      : Math.max(0, Number(e.punteggio && e.punteggio.ritardoCascata) || 0);
+    const rischi = (e.rischi || []).length || (e.punteggio && e.punteggio.cambioRischioso ? 1 : 0);
+    const previsione = Intelligenza.previsioneViaggio({
+      arrivo: arrivo, ritardo: ritardoArrivo, tappe: e.tappe || [],
+      affidabilitaStorica: e.affidabilitaStorica, rischi: rischi,
+      extra: meteo && (meteo.pioggia || meteo.neve) ? 60 : 0
+    });
+    const prima = e.tappe && e.tappe[0];
+    let consiglio = null;
+    if (prima) {
+      const data = dataDaGiorno(routing.giorno);
+      const giorno = data ? data.getDay() : new Date().getDay();
+      const stats = Intelligenza.statisticheLinea(storicoRitardi(), prima.linea, giorno,
+        Math.floor(prima.partenza / 3600) % 24,
+        { direzione: direzioneTappa(prima), fermata: fermataIdDi(prima.da) });
+      consiglio = Intelligenza.pianoUscita({
+        partenza: prima.partenza, cammino: e.camminoIniziale || 0,
+        ritardoLive: prima.ritardoLive, statistiche: stats
+      });
+    }
+    const pianoB = Intelligenza.pianoRiserva(e, routing.opzioni);
+    const analisi = [];
+    if (previsione) {
+      analisi.push('Arrivo previsto ' + hhmm(previsione.basso) + '–' + hhmm(previsione.alto) +
+        ' · fiducia ' + previsione.livello);
+    }
+    if (consiglio) {
+      analisi.push('Esci alle ' + hhmm(consiglio.uscita) + ' (' + Math.abs(consiglio.minuti) +
+        ' min ' + (consiglio.prima ? 'prima' : 'dopo') + ')');
+    }
+    if (pianoB) {
+      const lineeB = (pianoB.opzione.tappe || []).map((t) => t.linea).join('+');
+      const uscitaB = Math.max(0, (pianoB.opzione.tappe[0].partenza || 0) - (pianoB.opzione.camminoIniziale || 0));
+      analisi.push('Piano B: linea ' + lineeB + ' alle ' + hhmm(uscitaB) +
+        (pianoB.minuti ? ' (' + (pianoB.minuti > 0 ? '+' : '') + pianoB.minuti + ' min)' : ''));
+    }
     return {
       durata: Utilita.durata(totaleMinuti(e)),
       sintesiFissa,
@@ -10719,7 +10790,7 @@ import Tempo from './tempo.js';
       biglietto: biglietto,
       acquisto: biglietto ? biglietto.acquisto : null,
       suggerimenti: {
-        avvisoRitardo: routing.avvisoRitardo || '',
+        avvisoRitardo: [routing.avvisoRitardo, analisi.join(' · ')].filter(Boolean).join(' '),
         suggerimento: routing.suggerimento || null
       }
     };
@@ -13901,7 +13972,10 @@ import Tempo from './tempo.js';
     if (typeof Intelligenza === 'undefined' || typeof Intelligenza.giudizioAffidabilita !== 'function') return null;
     const data = dataDaGiorno(routing.giorno);
     const giorno = data ? data.getDay() : new Date().getDay();
-    return Intelligenza.giudizioAffidabilita(storicoRitardi(), esito && esito.tappe, giorno);
+    const tappe = ((esito && esito.tappe) || []).map((t) => Object.assign({}, t, {
+      direzione: direzioneTappa(t), fermata: fermataIdDi(t && t.da)
+    }));
+    return Intelligenza.giudizioAffidabilita(storicoRitardi(), tappe, giorno);
   }
 
   function affidabilitaStorica(esito) {
@@ -13914,7 +13988,8 @@ import Tempo from './tempo.js';
     esito.tappe.forEach((tappa) => {
       if (!tappa || tappa.ritardoLive != null) return;
       const stats = Intelligenza.statisticheLinea(elenco, tappa.linea, giorno,
-        Math.floor(tappa.partenza / 3600) % 24);
+        Math.floor(tappa.partenza / 3600) % 24,
+        { direzione: direzioneTappa(tappa), fermata: fermataIdDi(tappa.da) });
       if (!stats || stats.n < Intelligenza.SOGLIE.OSSERVAZIONI_MINIME) return;
       const mediana = Math.max(0, Number(stats.mediana) || 0);
       let r = Number(stats.affidabilita);
@@ -13925,6 +14000,7 @@ import Tempo from './tempo.js';
       note += 1;
       tappa.affidabilitaStorica = Math.round(r * 100) / 100;
       tappa.affidabilitaOsservazioni = Number(stats.n) || 0;
+      tappa.madStorico = Number.isFinite(Number(stats.mad)) ? Number(stats.mad) : null;
       if (mediana >= 120) tappa.ritardoPrevisto = Math.round(mediana);
     });
     if (!note || rel == null) return;
@@ -13948,6 +14024,7 @@ import Tempo from './tempo.js';
           delete tappa.ritardoPrevisto;
           delete tappa.affidabilitaStorica;
           delete tappa.affidabilitaOsservazioni;
+          delete tappa.madStorico;
         }
       });
       affidabilitaStorica(esito);
@@ -18137,7 +18214,7 @@ import Tempo from './tempo.js';
       campo.addEventListener('keydown', (evento) => {
         if (evento.key === 'Enter') {
           evento.preventDefault();
-          const primo = $('overlay-lista').querySelector('[data-voce], [data-linea], [data-indirizzo], [data-posizione]');
+          const primo = $('overlay-lista').querySelector('[data-voce], [data-linea], [data-indirizzo], [data-posizione], [data-servizio]');
           if (primo) primo.click();
         } else if (evento.key === 'ArrowDown' || evento.key === 'ArrowUp') {
           // Le frecce portano il focus dalla tastiera ai suggerimenti: senza,
@@ -18286,6 +18363,11 @@ import Tempo from './tempo.js';
         const ids = (leggiJSON(K_RECENTI) || []).filter((voce) => voce !== id);
         scrivi(K_RECENTI, JSON.stringify(ids));
         apriSuggerimenti(campoAttivo, suggerimenti.query);
+        return;
+      }
+      const servizio = evento.target.closest('[data-servizio]');
+      if (servizio) {
+        if (servizio.getAttribute('data-servizio') === 'rivendite') apriRivendite();
         return;
       }
       const linea = evento.target.closest('[data-linea]');

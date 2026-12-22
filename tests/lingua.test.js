@@ -111,4 +111,16 @@ test('traduce in inglese e nelle lingue extra i testi di affollamento, percorso 
     '坡道属于车辆，不属于车站：“未声明”并不代表没有。');
   assert.equal(Lingua.traduci('5 fermate · 11 min', 'zh'), '5 站 · 11 min');
   assert.equal(Lingua.traduci('6 min a piedi · qualche ritardo', 'ro'), '6 min pe jos · ușoare întârzieri');
+  assert.equal(Lingua.traduci('Rivendite TPER vicine', 'en'), 'Nearby TPER ticket shops');
+  assert.equal(Lingua.traduci('Rivendite TPER vicine', 'ar'), 'نقاط بيع TPER القريبة');
+  assert.equal(Lingua.traduci('Rivendite sulla mappa', 'ro'), 'Puncte de vânzare pe hartă');
+  assert.equal(Lingua.traduci('Rivendite TPER vicine', 'zh'), '附近的 TPER 售票点');
+});
+
+test('traduce in inglese la riga dell’intelligenza del percorso', () => {
+  assert.equal(Lingua.traduci('Arrivo previsto 08:19–08:23 · fiducia alta', 'en'),
+    'Expected arrival 08:19–08:23 · high confidence');
+  assert.equal(Lingua.traduci('Esci alle 08:13 (2 min dopo)', 'en'), 'Leave at 08:13 (2 min later)');
+  assert.equal(Lingua.traduci('Piano B: linea 25+27 alle 08:20 (+4 min)', 'en'),
+    'Plan B: line 25+27 at 08:20 (+4 min)');
 });

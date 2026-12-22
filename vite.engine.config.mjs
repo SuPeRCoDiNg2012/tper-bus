@@ -13,7 +13,9 @@ export default defineConfig({
     target: 'es2020',
     minify: 'terser',
     terserOptions: {
-      compress: { passes: 2 },
+      // pure_getters è sicuro qui: il motore non usa getter con effetti
+      // collaterali. passes 3 recupera i byte delle nuove voci di ricerca.
+      compress: { passes: 3, pure_getters: true },
       mangle: true,
       format: { comments: false, ascii_only: true }
     },

@@ -14,7 +14,8 @@ export default defineConfig({
   build: {
     outDir: 'ui',
     emptyOutDir: false,
-    target: 'es2020',
+    target: 'es2022',
+    cssTarget: 'es2020',
     lib: {
       entry: 'src/app/main.jsx',
       formats: ['iife'],

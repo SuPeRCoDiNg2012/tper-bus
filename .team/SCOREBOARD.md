@@ -40,3 +40,13 @@ Nessun malus in T-64.
 | Boss / Direttore Qualità | Ok | Gate superati; restano aperti i limiti residui tra cui deploy Worker non autorizzato. |
 
 Nessun malus in T-65.
+
+## T-66 — Ricerca biglietti e livelli di intelligenza (22/12/2026)
+| Agente | Valutazione | Nota |
+|---|---|---|
+| Coder / QA | Ok | Alias ricerca «tabaccheria»/«rivendite» con link Compra biglietto e livello rivendite; nuovi Livelli 4, 6 e 7 in `intelligenza.js` con memoria direzionale, previsione con banda/fiducia e piano B. |
+| Tester | Ok | `npm test` 632/632 (ricerca) e 638/638 (intelligenza); e2e mirati ricerca 2/2 + regressioni 6/6, storico/nessun errore JS 4/4, inglese percorso 2/2; piano B solo unitari. |
+| Performance Optimizer | Ok | Budget rispettato: JS avvio 364.718/365.000 B gzip (282 B liberi); target ES2022 solo JS UI con `cssTarget: es2020`. |
+| Docs Writer | Ok | CHANGELOG, STATUS, TEST_REPORT, DECISIONS, ARCHITECTURE, SCOREBOARD e malus_log aggiornati. |
+
+Nessun malus in T-66.

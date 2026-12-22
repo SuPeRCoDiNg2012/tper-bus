@@ -455,7 +455,8 @@ const globale = typeof window !== 'undefined' ? window : globalThis;
     const coperte = [];
     corsa.forEach((tappa) => {
       const stats = statisticheLinea(elenco, tappa.linea, giorno,
-        Math.floor(Number(tappa.partenza || 0) / 3600) % 24);
+        Math.floor(Number(tappa.partenza || 0) / 3600) % 24,
+        { direzione: tappa.direzione, fermata: tappa.fermata });
       if (!stats || stats.n < SOGLIE.OSSERVAZIONI_MINIME || stats.mediana == null) return;
       coperte.push({
         linea: String(tappa.linea),
@@ -606,6 +607,106 @@ const globale = typeof window !== 'undefined' ? window : globalThis;
   }
 
   /* ------------------------------------------------------------------ *
+   * Livello 4 — memoria direzionale e uscita consigliata
+   * ------------------------------------------------------------------ */
+
+  // Unisce il ritardo live (se c'è) con lo storico della linea, direzione e
+  // fascia. Restituisce quando uscire: mai più di 6 minuti dopo l'orario
+  // previsto e con almeno 2 minuti di margine alla fermata. Senza live né
+  // storico sufficiente non inventa un consiglio.
+  function pianoUscita(opzioni) {
+    const o = opzioni && typeof opzioni === 'object' ? opzioni : {};
+    const partenza = Number(o.partenza);
+    if (!Number.isFinite(partenza)) return null;
+    const cammino = Math.max(0, Number(o.cammino) || 0);
+    const live = o.ritardoLive == null || o.ritardoLive === '' ? null : Number(o.ritardoLive);
+    const liveOk = Number.isFinite(live);
+    const s = o.statistiche && Number(o.statistiche.n) >= SOGLIE.OSSERVAZIONI_MINIME &&
+      Number.isFinite(Number(o.statistiche.mediana)) ? o.statistiche : null;
+    if (!liveOk && !s) return null;
+    const atteso = Math.max(-180, Math.min(600, liveOk ? live : Number(s.mediana)));
+    const prudenza = liveOk ? 0 : Math.min(180, Math.max(0, Number(s.mad) || 0));
+    const margine = Math.max(120, Number(o.margine) || 0);
+    const prevista = Math.round(partenza - cammino);
+    const uscita = Math.min(prevista + 360, Math.max(0, Math.round(partenza + atteso - prudenza - cammino - margine)));
+    const scarto = uscita - prevista;
+    if (Math.abs(scarto) < 60) return null;
+    return { uscita: uscita, minuti: Math.round(scarto / 60), prima: scarto < 0,
+      fonte: liveOk ? 'live' : 'storico' };
+  }
+
+  /* ------------------------------------------------------------------ *
+   * Livello 6 — previsione d'arrivo con banda e fiducia
+   * ------------------------------------------------------------------ */
+
+  // La banda nasce da ciò che sappiamo davvero: confidenza live e copertura,
+  // dispersione storica (MAD), cambi a rischio e meteo. Senza live né storico
+  // restituisce null: meglio l'orario che una fascia inventata.
+  function previsioneViaggio(opzioni) {
+    const o = opzioni && typeof opzioni === 'object' ? opzioni : {};
+    const arrivo = Number(o.arrivo);
+    const tappe = Array.isArray(o.tappe) ? o.tappe.filter(Boolean) : [];
+    if (!Number.isFinite(arrivo) || !tappe.length) return null;
+    const live = tappe.filter((t) => t.ritardoLive != null && Number.isFinite(Number(t.ritardoLive))).length;
+    const storico = tappe.filter((t) => Number.isFinite(Number(t.ritardoPrevisto)) ||
+      Number.isFinite(Number(t.affidabilitaStorica)) || Number.isFinite(Number(t.madStorico))).length;
+    if (!live && !storico) return null;
+    const completo = live === tappe.length;
+    const misto = live > 0 && !completo;
+    const confidenze = tappe.map((t) => Number(t.confidenzaStima)).filter(Number.isFinite);
+    let conf = completo ? (confidenze.length ? Math.min.apply(null, confidenze) : 0.8)
+      : (misto ? 0.68 : Math.min(0.65, Number(o.affidabilitaStorica) || 0.5));
+    const mad = tappe.map((t) => Number(t.madStorico)).filter(Number.isFinite);
+    const dispersione = o.dispersione != null ? Number(o.dispersione)
+      : (mad.length ? Math.max.apply(null, mad) : 240);
+    let larghezza = completo ? 90 + (1 - conf) * 360
+      : (misto ? 150 + (1 - conf) * 360 : Math.max(120, Math.min(600, dispersione)));
+    const rischi = Math.max(0, Number(o.rischi) || 0);
+    const extra = Math.max(0, Number(o.extra) || 0);
+    larghezza = Math.max(60, Math.min(900, Math.round((larghezza + rischi * 90 + extra) / 30) * 30));
+    conf = Math.max(0.2, Math.min(0.92, conf - rischi * 0.1 - extra / 1800));
+    const centro = Math.round(arrivo + Math.max(0, Number(o.ritardo) || 0));
+    return {
+      centro: centro, basso: Math.max(0, centro - larghezza), alto: centro + larghezza,
+      larghezza: larghezza,
+      livello: conf >= 0.75 ? 'alta' : (conf >= 0.5 ? 'media' : 'bassa'),
+      fonte: completo ? 'live' : (misto ? 'misto' : 'storico')
+    };
+  }
+
+  /* ------------------------------------------------------------------ *
+   * Livello 7 — piano B automatico
+   * ------------------------------------------------------------------ */
+
+  // Si attiva solo se la soluzione scelta ha un rischio (cambio stretto o
+  // corsa soppressa) e esiste un'alternativa con meno rischi, entro 10
+  // minuti di costo in più. Altrimenti le alternative restano quelle visibili.
+  function pianoRiserva(scelta, opzioni) {
+    if (!scelta) return null;
+    const lista = (Array.isArray(opzioni) ? opzioni : [])
+      .filter((o) => o && o !== scelta && Array.isArray(o.tappe) && o.tappe.length);
+    if (!lista.length) return null;
+    const rischi = (e) => (Array.isArray(e.rischi) ? e.rischi.length : 0) +
+      (e.cancellataLive ? 1 : 0) +
+      (e.punteggio && e.punteggio.cambioRischioso && !(e.rischi && e.rischi.length) ? 1 : 0);
+    const rScelta = rischi(scelta);
+    if (!rScelta) return null;
+    const costo = (e) => {
+      const p = e && e.punteggio ? e.punteggio : {};
+      return Number.isFinite(Number(p.costoCombinato)) ? Number(p.costoCombinato)
+        : (Number.isFinite(Number(p.tempoTotale)) ? Number(p.tempoTotale) : Infinity);
+    };
+    const costoScelta = costo(scelta);
+    if (!Number.isFinite(costoScelta)) return null;
+    const migliore = lista.slice().sort((a, b) => (rischi(a) - rischi(b)) || (costo(a) - costo(b)))[0];
+    const costoMigliore = costo(migliore);
+    if (!Number.isFinite(costoMigliore) || rischi(migliore) >= rScelta) return null;
+    if (costoMigliore > costoScelta + 600) return null;
+    return { indice: opzioni.indexOf(migliore), opzione: migliore,
+      minuti: Math.round((costoMigliore - costoScelta) / 60) };
+  }
+
+  /* ------------------------------------------------------------------ *
    * Punteggio unificato
    * ------------------------------------------------------------------ */
 
@@ -678,7 +779,7 @@ const globale = typeof window !== 'undefined' ? window : globalThis;
     probabilitaCambio, ritardoEffettivo, ritardoArrivo, ritardoPartenzaTappa,
     bufferEffettivo, rischioCambi, tipoCambio, ritardoCascata, propagaRitardi,
     affidabilitaRealtime, coperturaRealtime, corsaDaScartare, statistiche, registraOsservazione,
-    statisticheLinea, giudizioAffidabilita
+    statisticheLinea, giudizioAffidabilita, pianoUscita, previsioneViaggio, pianoRiserva
   };
   if (typeof window !== 'undefined') window.Intelligenza = API;
 export default API;
@@ -686,6 +787,7 @@ export { PESI, SOGLIE, erroreAttesoSecondi, confidenzaLive, TOLLERANZA_LIVE_SEC,
   probabilitaCambio, ritardoEffettivo, ritardoArrivo, ritardoPartenzaTappa,
   bufferEffettivo, rischioCambi, tipoCambio, ritardoCascata, propagaRitardi,
   affidabilitaRealtime, coperturaRealtime, corsaDaScartare, mediana, statistiche,
-  registraOsservazione, statisticheLinea, giudizioAffidabilita, festivo, aggiustamentoMeteo,
+  registraOsservazione, statisticheLinea, giudizioAffidabilita, pianoUscita, previsioneViaggio,
+  pianoRiserva, festivo, aggiustamentoMeteo,
   aggiustamentoOra, disturboAttivo, toccaDisturbo, punteggioCombinato, scegliSuggerimento,
   registraIgnorato, spiegaConfronto, PRIORITA_SUGGERIMENTI };

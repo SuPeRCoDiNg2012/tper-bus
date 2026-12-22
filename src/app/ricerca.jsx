@@ -70,6 +70,34 @@ function VoceLuogo({ luogo }) {
   );
 }
 
+function VoceServizio({ servizio }) {
+  const contenuto = (
+    <>
+      <span className="voce-ico servizio">
+        <Icona nome={servizio.icona} dim={18} />
+      </span>
+      <span className="voce-testo">
+        <span className="voce-nome">{servizio.nome}</span>
+        {servizio.dettaglio ? <span className="voce-indirizzo">{servizio.dettaglio}</span> : null}
+        {servizio.meta ? <span className="voce-meta">{servizio.meta}</span> : null}
+      </span>
+      <Icona nome="chevron-right" dim={18} classe="voce-piu" />
+    </>
+  );
+  if (servizio.link) {
+    return (
+      <a className="voce" role="option" href={servizio.link} target="_blank" rel="noopener" data-servizio={servizio.id}>
+        {contenuto}
+      </a>
+    );
+  }
+  return (
+    <Pulsante className="voce" role="option" data-servizio={servizio.id}>
+      {contenuto}
+    </Pulsante>
+  );
+}
+
 function ScheletroRighe({ quante }) {
   return (
     <>
@@ -83,11 +111,11 @@ function ScheletroRighe({ quante }) {
 }
 
 export function SuggerimentiRicerca({
-  campo, partenza, posizioneUtente, gruppi, linee, luoghi, indirizzi,
+  campo, partenza, posizioneUtente, gruppi, servizi = [], linee, luoghi, indirizzi,
   caricamento, errore, query, chip
 }) {
-  const haContenuto = partenza || gruppi.length || linee.length || luoghi.length ||
-    indirizzi.length || caricamento;
+  const haContenuto = partenza || gruppi.length || servizi.length || linee.length ||
+    luoghi.length || indirizzi.length || caricamento;
   return (
     <>
       {partenza ? (
@@ -110,6 +138,15 @@ export function SuggerimentiRicerca({
             <Icona nome="chevron-right" dim={18} classe="voce-piu" />
           </Pulsante>
         )
+      ) : null}
+
+      {servizi.length ? (
+        <>
+          <div className="gruppo-titolo">Biglietti</div>
+          {servizi.map((servizio) => (
+            <VoceServizio key={servizio.id} servizio={servizio} />
+          ))}
+        </>
       ) : null}
 
       {gruppi.map((gruppo, indiceGruppo) => (
