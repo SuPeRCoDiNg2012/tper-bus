@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "aggiornato": "2026-12-22",
+  "aggiornato": "2026-12-23",
   "fonti": [
     {
       "id": "prima-pagina",
@@ -36,6 +36,15 @@
     }
   ],
   "notizie": [
+    {
+      "id": "tper-9d4a2b70b4c1",
+      "titolo": "Mafer: nuove opportunità di lavoro",
+      "link": "https://www.tper.it/news/mafer-nuove-opportunita-di-lavoro",
+      "data": "2026-12-22",
+      "fonte": "Prima pagina",
+      "fonteId": "prima-pagina",
+      "sommario": ""
+    },
     {
       "id": "tper-155039da4211",
       "titolo": "Responsabilità sociale: Tper ottiene la certificazione PAS 24000:2022",
@@ -386,15 +395,6 @@
       "fonte": "Bologna",
       "fonteId": "bologna",
       "sommario": "Se paghi il viaggio con carta contactless direttamente a bordo autobus, dal 1° marzo 2026 cambia il sistema di pre-autorizzazione. L’importo pre-autorizzato potrà variare da 0 euro fino a 2,30 euro , in base al circuito…"
-    },
-    {
-      "id": "tper-fcb4defd707a",
-      "titolo": "💡 Tper aderisce a M’illumino di Meno 2026",
-      "link": "https://www.tper.it/content/tper-aderisce-millumino-di-meno-2026",
-      "data": "2026-02-16",
-      "fonte": "Prima pagina",
-      "fonteId": "prima-pagina",
-      "sommario": "Redazione TPER Anche Tper partecipa all’edizione 2026 di M’illumino di Meno , la Giornata nazionale del risparmio energetico e degli stili di vita sostenibili promossa da Rai Radio 2 . Lo facciamo con alcuni gesti…"
     }
   ]
 }
