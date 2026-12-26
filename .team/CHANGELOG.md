@@ -1,5 +1,12 @@
 # Changelog team — T-65
 
+## 26/12/2026 — Fix dei 9 fallimenti e2e (accessibilità, cantieri in mappa, bici)
+- `e2e/accessibilita-helper.js`: il controllo degli elementi interattivi coperti o fuori viewport salta i marker della mappa (`.maplibregl-marker`), come già fa per il canvas. I marker sono contenuto della mappa: si spostano con mappa e zoom e possono stare sotto la scheda o sotto `#mappa-attesa`; prima generavano 6 fallimenti nei test di accessibilità di home, fermata e tema scuro (desktop e telefono).
+- `e2e/app.spec.js` «i cantieri compaiono in mappa, aprono la scheda e sono in legenda»: il clic usa `marker.dispatchEvent('click')` invece di `marker.click()`, perché sul punto del cantiere di prova c'è un marker rivendita reale che intercetta il puntatore.
+- `e2e/app.spec.js` «la navigazione in bici parte e avvisa dei cantieri sul percorso»: dopo `goto` aspetta che il controllo dati in sottofondo (dopo 1,5 s) abbia scritto `tperzc_versione_dati_v1`, perché quel ricalcolo del percorso riportava al riepilogo e faceva sparire il pulsante Avvia bici. Stessa attesa nel test «la navigazione in bici usa le manovre, le preferenze e la cache locale».
+- Verifiche: `e2e/accessibilita.spec.js` 20/20; e2e mirati cantieri mappa + navigazione bici 6/6 (desktop e telefono); test bici intermittente 5/5 da solo. Solo file e2e modificati: niente build, bump o `npm test`. `test-results/` rimosso; `qa-report/` non modificato.
+- Conferma suite e2e completa (26/12/2026, desktop + telefono + PWA): 294/294 passati in 14,5 min, uscita 0; nessun fallimento, nessuna regressione. Log temporaneo e `test-results/` rimossi; `qa-report/` non modificato; modifiche non committate.
+
 ## 26/12/2026 — Margine nel budget JS di avvio: icone condivise
 - Causa: JavaScript di avvio 364.718/365.000 B gzip (282 B liberi). `icone.js` (15.251 B sorgente) era incluso due volte: in `ui/app.js` (componente `Icona` e `IconaSola`) e in `app.min.js` (import in `app.js` e `vista-percorso.js`).
 - `vite.engine.config.mjs`: nuovo plugin `icone-condivise` (`enforce: 'pre'`) che risolve l'import `./icone.js` del bundle motore in un modulo virtuale `export default window.Icone`. `ui/app.js`, eseguito prima di `app.min.js`, espone già `window.Icone`; nessuna modifica a `app.js`, viste o comportamento.

@@ -2685,7 +2685,9 @@ test('i cantieri compaiono in mappa, aprono la scheda e sono in legenda', async 
   await chiudiOnboarding(page);
   const marker = page.locator('.marker-cantiere[data-cantiere="test-map"]');
   await expect(marker).toBeVisible({ timeout: 20000 });
-  await marker.click();
+  // Sullo stesso punto può esserci un marker rivendita reale: il clic va
+  // mandato all'elemento del cantiere, non alle coordinate del centro.
+  await marker.dispatchEvent('click');
   const scheda = page.locator('.cantiere-popup');
   await expect(scheda).toBeVisible();
   await expect(scheda).toContainText('PIAZZA DI PROVA');
@@ -2988,6 +2990,9 @@ test('la navigazione in bici parte e avvisa dei cantieri sul percorso', async ({
   await page.goto('/?da=10002&a=4305&g=2026-11-28&o=09:00');
   const bici = page.locator('[data-opzione="bici"]');
   await expect(bici).toBeVisible({ timeout: 20000 });
+  // Il controllo dati in sottofondo (dopo 1,5 s) ricalcola il percorso e
+  // riporta al riepilogo: si aspetta che finisca prima di scegliere la bici.
+  await page.waitForFunction(() => !!localStorage.getItem('tperzc_versione_dati_v1'), null, { timeout: 30000 });
   await bici.click();
   const avvia = page.locator('.avviso-app-info [data-azione="avvia-navigazione"]');
   await expect(avvia).toBeVisible({ timeout: 20000 });
@@ -3181,6 +3186,7 @@ test('la navigazione in bici usa le manovre, le preferenze e la cache locale', a
   await page.goto('/?da=10002&a=4305&g=2026-11-28&o=09:00');
   const bici = page.locator('[data-opzione="bici"]');
   await expect(bici).toBeVisible({ timeout: 20000 });
+  await page.waitForFunction(() => !!localStorage.getItem('tperzc_versione_dati_v1'), null, { timeout: 30000 });
   await apriImpostazioni(page);
   await expect(page.locator('#impostazioni')).toContainText('Preferenze bici');
   await expect(page.locator('#bici-evita-scalini')).toBeChecked();

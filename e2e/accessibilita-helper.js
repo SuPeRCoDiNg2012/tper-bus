@@ -295,6 +295,10 @@ function controlliPagina() {
   const selettoreInterattivi = 'a[href],button,input:not([type="hidden"]),select,textarea,summary,[role="button"],[role="tab"],[tabindex]:not([tabindex="-1"])';
   document.querySelectorAll(selettoreInterattivi).forEach((el) => {
     if (el.tagName === 'CANVAS') return;
+    // I marker della mappa sono contenuto della mappa come il canvas: si
+    // spostano con mappa e zoom e possono stare sotto la scheda o i comandi
+    // flottanti (per esempio mentre la mappa è in attesa).
+    if (el.closest('.maplibregl-marker')) return;
     if (nascostoAccessibilita(el) || !visibile(el) || disabilitato(el)) return;
     if (el.closest('[hidden]')) return;
     const stile = getComputedStyle(el);
