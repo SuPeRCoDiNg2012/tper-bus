@@ -4165,6 +4165,7 @@ import Tempo from './tempo.js';
     // Una risposta ancora in volo non deve ridisegnare il viaggio appena chiuso.
     routing.richiesta += 1;
     routing.chiave = null;
+    routing.identita = null;
     routing.stato = 'idle';
     routing.esito = null;
     routing.opzioni = [];
@@ -11556,7 +11557,7 @@ import Tempo from './tempo.js';
   }
 
   const routing = {
-    stato: 'idle', esito: null, errore: null, chiave: null, richiesta: 0, piedi: null,
+    stato: 'idle', esito: null, errore: null, chiave: null, identita: null, richiesta: 0, piedi: null,
     bici: null, opzioneBici: null, biciRichiesta: 0,
     opzioni: [], aperto: -1, scadenza: null,
     // Recupero su cambio perso: proposta pronta, mai applicata da sola.
@@ -11959,6 +11960,7 @@ import Tempo from './tempo.js';
         // sovrascrivere quello che il tasto indietro ha appena ripristinato.
         routing.richiesta += 1;
         routing.chiave = null;
+        routing.identita = null;
         routing.stato = 'idle';
         routing.esito = null;
         routing.opzioni = [];
@@ -13127,6 +13129,13 @@ import Tempo from './tempo.js';
       routing.stato === 'errore');
     if (routing.chiave === chiave && terminale) return;
 
+    // Se la tratta è la stessa (es. ricalcolo dopo un aggiornamento dei dati in
+    // sottofondo) si tiene la modalità che l'utente sta guardando: senza,
+    // bici o piedi tornavano al riepilogo.
+    const mantieni = routing.identita === chiave &&
+      (routing.stato === 'bici' || routing.stato === 'piedi') ? routing.stato : null;
+    routing.identita = chiave;
+
     const distanza = (sel.partenza.lat != null && sel.destinazione.lat != null)
       ? distanzaMetri(sel.partenza, sel.destinazione) : null;
     routing.chiave = chiave;
@@ -13239,7 +13248,13 @@ import Tempo from './tempo.js';
           }).catch(() => { /* senza geometria: linea dritta tra le fermate */ });
         }
       }
-      disegnaPercorso();
+      if (mantieni === 'bici' && richiesta === routing.richiesta && routing.opzioneBici) {
+        mostraBici();
+      } else if (mantieni === 'piedi' && richiesta === routing.richiesta && routing.opzionePiedi) {
+        mostraPiedi();
+      } else {
+        disegnaPercorso();
+      }
       if (routing.stato === 'ok') {
         avviaSuggerimento(richiesta);
         // La guardia nasce col percorso, non solo quando si tocca «Salva»:

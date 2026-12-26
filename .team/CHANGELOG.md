@@ -1,5 +1,10 @@
 # Changelog team — T-65
 
+## 26/12/2026 — La scelta della bici (e dei piedi) resta dopo il ricalcolo del percorso (cache v554)
+- `app.js`: nuovo campo `routing.identita` con la tratta e i parametri di ricerca. In `calcolaPercorso()` se la tratta è la stessa (es. ricalcolo dopo l'aggiornamento dati in sottofondo) e l'utente sta guardando bici o piedi, a fine calcolo la modalità viene ripristinata con `mostraBici()`/`mostraPiedi()` invece di tornare al riepilogo. `identita` si azzera in `azzeraNavigazione()` e nel ripristino dall'URL; un cambio di tratta, data o ora dà una chiave diversa e quindi azzera la scelta come prima.
+- Nuovo e2e «l'aggiornamento dei dati in sottofondo non annulla la scelta della bici»: sceglie bici, lancia «Aggiorna dati» dalle impostazioni e verifica che resti la vista «In bici:», su desktop e telefono.
+- Verifiche: `npm run build:ui` ok con budget (`ui/app.js` 188.953/190.000 B gzip, `ui/app.css` 31.019/32.000, `app.min.js` 170.790/195.000, JS avvio 359.993/365.000); `npm test` 638/638; e2e mirati bici 6/6 (desktop e telefono). `npm run bump` v553 → v554; `test-results/` rimosso; `qa-report/` non modificato; modifiche non committate.
+
 ## 26/12/2026 — Fix dei 9 fallimenti e2e (accessibilità, cantieri in mappa, bici)
 - `e2e/accessibilita-helper.js`: il controllo degli elementi interattivi coperti o fuori viewport salta i marker della mappa (`.maplibregl-marker`), come già fa per il canvas. I marker sono contenuto della mappa: si spostano con mappa e zoom e possono stare sotto la scheda o sotto `#mappa-attesa`; prima generavano 6 fallimenti nei test di accessibilità di home, fermata e tema scuro (desktop e telefono).
 - `e2e/app.spec.js` «i cantieri compaiono in mappa, aprono la scheda e sono in legenda»: il clic usa `marker.dispatchEvent('click')` invece di `marker.click()`, perché sul punto del cantiere di prova c'è un marker rivendita reale che intercetta il puntatore.

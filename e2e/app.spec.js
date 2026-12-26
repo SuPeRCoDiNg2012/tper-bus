@@ -3009,6 +3009,31 @@ test('la navigazione in bici parte e avvisa dei cantieri sul percorso', async ({
   await expect(page.locator('#nav-cantiere')).toContainText('Cantiere · VIA DELLA BICI');
 });
 
+test('l’aggiornamento dei dati in sottofondo non annulla la scelta della bici', async ({ page }) => {
+  await percorsoFisso(page);
+  await senzaRete(page);
+  await page.route('https://valhalla1.openstreetmap.de/route', (route) => route.fulfill({
+    status: 200,
+    contentType: 'application/json',
+    body: JSON.stringify({ trip: { summary: { time: 1900 }, legs: [{ shape: 'i_sxsAs~_yTets@bcpAmau@bzpA' }] } })
+  }));
+  await page.goto('/?da=10002&a=4305&g=2026-11-28&o=09:00');
+  const bici = page.locator('[data-opzione="bici"]');
+  await expect(bici).toBeVisible({ timeout: 20000 });
+  // Il controllo dati all'avvio (dopo 1,5 s) deve finire prima di scegliere.
+  await page.waitForFunction(() => !!localStorage.getItem('tperzc_versione_dati_v1'), null, { timeout: 30000 });
+  await bici.click();
+  await expect(page.locator('#vista-risultato .avviso-app-info')).toContainText('In bici:', { timeout: 20000 });
+  // Un altro aggiornamento ricalcola il percorso: la scelta resta.
+  await apriImpostazioni(page);
+  await page.locator('#menu-aggiorna-dati').click();
+  await expect(page.locator('#menu-aggiorna-dati-nota')).toContainText(/aggiornat/i, { timeout: 20000 });
+  await expect(page.locator('#menu-aggiorna-dati')).toBeEnabled({ timeout: 20000 });
+  await page.locator('#impostazioni-chiudi').click();
+  await expect(page.locator('#impostazioni')).toBeHidden();
+  await expect(page.locator('#vista-risultato .avviso-app-info')).toContainText('In bici:');
+});
+
 test('i filtri dei layer della mappa restano dopo il ricaricamento', async ({ page }) => {
   await senzaRete(page);
   await page.goto('/');
