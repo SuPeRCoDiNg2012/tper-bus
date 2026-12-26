@@ -3,9 +3,27 @@
 
 import { defineConfig } from 'vite';
 
+/* Il set icone (icone.js) è già dentro ui/app.js, che index.html esegue prima
+ * di app.min.js e lo espone in window.Icone. Nel bundle del motore l'import di
+ * icone.js diventa un rimando a quell'oggetto: stesso comportamento, senza una
+ * seconda copia dei percorsi SVG nel JavaScript di avvio. */
+const iconeCondivise = {
+  name: 'icone-condivise',
+  enforce: 'pre',
+  resolveId(sorgente) {
+    if (sorgente === './icone.js') return '\0icone-condivise';
+    return null;
+  },
+  load(id) {
+    if (id === '\0icone-condivise') return 'export default window.Icone;';
+    return null;
+  }
+};
+
 export default defineConfig({
   base: './',
   publicDir: false,
+  plugins: [iconeCondivise],
   build: {
     outDir: '.tmp-motore',
     emptyOutDir: true,

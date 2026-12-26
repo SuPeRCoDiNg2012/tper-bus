@@ -1166,7 +1166,8 @@ async function percorsoFisso(page, tappeFisse, opzioni) {
   const datiReali = !!(opzioni && opzioni.datiReali);
   const camminoIniziale = Number((opzioni && opzioni.camminoIniziale) || 0);
   const camminoFinale = Number((opzioni && opzioni.camminoFinale) || 0);
-  await page.addInitScript(({ tappeFisse, stesseLinee, datiReali, camminoIniziale, camminoFinale }) => {
+  const pianoB = !!(opzioni && opzioni.pianoB);
+  await page.addInitScript(({ tappeFisse, stesseLinee, datiReali, camminoIniziale, camminoFinale, pianoB }) => {
     // L'ora è fissata alle 09:00: l'arrivo live dichiarato da HelloBus viene
     // confrontato con `new Date()`, e senza un orologio fermo il test
     // dipenderebbe dall'ora in cui gira.
@@ -1207,6 +1208,19 @@ async function percorsoFisso(page, tappeFisse, opzioni) {
       camminoFinale: camminoFinale,
       tappe: tappe
     };
+    // Alternativa senza cambi e senza rischi, un po' più lenta della scelta:
+    // serve a mostrare il Piano B quando la scelta ha un cambio a rischio.
+    const alternativaPianoB = {
+      richiesta: 9 * 3600,
+      partenza: 32760,
+      arrivo: 34920,
+      cambi: 0,
+      camminoIniziale: 0,
+      camminoFinale: 0,
+      tappe: [
+        { tipo: 3, linea: '27', da: '10002', a: '4305', partenza: 32760, arrivo: 34920, fermate: 4, attesa: 0, camminoPrima: null, forma: 0 }
+      ]
+    };
     let chiamate = 0;
     let reale = null;
     Object.defineProperty(window, 'TPERRouting', {
@@ -1216,8 +1230,11 @@ async function percorsoFisso(page, tappeFisse, opzioni) {
         reale = valore;
         // Ogni chiamata riceve una copia: l'app annota ritardi e rischi
         // sull'oggetto, e riusare lo stesso inquinerebbe le chiamate dopo.
-        valore.calcola = () => {
+        valore.calcola = (da, a, quando, richiesta) => {
           chiamate += 1;
+          if (pianoB && richiesta && (richiesta.vietate || []).indexOf('25') !== -1) {
+            return JSON.parse(JSON.stringify(alternativaPianoB));
+          }
           const copia = JSON.parse(JSON.stringify(Object.assign({ cambi: 0, camminoIniziale: 0, camminoFinale: 0, attesaIniziale: 0 }, base)));
           if (chiamate > 1 && !stesseLinee) {
             // Le alternative successive arrivano dopo e non vengono scelte:
@@ -1229,7 +1246,7 @@ async function percorsoFisso(page, tappeFisse, opzioni) {
         };
         valore.alternative = () => [];
         valore.graduatoria = (pool) => pool;
-        valore.punteggio = () => null;
+        if (!pianoB) valore.punteggio = () => null;
         valore.disponibile = () => true;
         if (!datiReali) {
           valore.carica = () => Promise.resolve();
@@ -1241,7 +1258,7 @@ async function percorsoFisso(page, tappeFisse, opzioni) {
         }
       }
     });
-  }, { tappeFisse, stesseLinee, datiReali, camminoIniziale, camminoFinale });
+  }, { tappeFisse, stesseLinee, datiReali, camminoIniziale, camminoFinale, pianoB });
 }
 
 test('cambiare modalità nella finestra data e ora aggiorna linguetta ed etichetta', async ({ page }) => {
@@ -1914,6 +1931,22 @@ test('senza risposta live il ritardo arriva dallo storico ed è dichiarato stima
   await expect(nota).toContainText('Arrivo previsto', { timeout: 20000 });
   await expect(nota).toContainText('fiducia');
   await expect(nota).toContainText('Esci alle 09:06 (1 min dopo)');
+});
+
+test('con un cambio a rischio la nota del percorso propone il Piano B', async ({ page }) => {
+  await percorsoFisso(page, null, { pianoB: true });
+  await senzaRete(page, {
+    hellobusRisposta: (url) => {
+      const target = decodeURIComponent(url);
+      if (/fermata=10002(&|$)/.test(target) && /linea=25(&|$)/.test(target)) {
+        return 'TperHellobus: 25 DaSatellite 09:08 (Bus 5151)';
+      }
+      return 'TperHellobus: NESSUNA ALTRA CORSA';
+    }
+  });
+  await page.goto('/?da=10002&a=4305&g=2026-11-28&o=09:00');
+  await expect(page.locator('.riepilogo .nota-percorso'))
+    .toContainText('Piano B: linea 27 alle 09:06 (+7 min)', { timeout: 20000 });
 });
 
 test('una fermata NO_DATA vicina mostra Live non ancora disponibile invece di una stima live', async ({ page }) => {

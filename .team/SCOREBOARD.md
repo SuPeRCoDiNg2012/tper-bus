@@ -50,3 +50,22 @@ Nessun malus in T-65.
 | Docs Writer | Ok | CHANGELOG, STATUS, TEST_REPORT, DECISIONS, ARCHITECTURE, SCOREBOARD e malus_log aggiornati. |
 
 Nessun malus in T-66.
+
+## T-67 — Test e2e Piano B e controllo visivo nota (26/12/2026)
+| Agente | Valutazione | Nota |
+|---|---|---|
+| Tester | Ok | Nuovo e2e «con un cambio a rischio la nota del percorso propone il Piano B» 2/2 e altri 37 test con `percorsoFisso` 74/74 (desktop + telefono), con fixture semplificato e punteggio reale; controllo visivo desktop 1280×900 e telefono 412×915 senza overflow. |
+| Code Reviewer | Ok | Modifica confinata a `e2e/app.spec.js`; rami del fixture per gli altri test invariati e verificati. |
+| Docs Writer | Ok | CHANGELOG, STATUS, TEST_REPORT, DECISIONS, SCOREBOARD e malus_log aggiornati. |
+
+Nessun malus in T-67.
+
+## T-68 — Margine budget JS di avvio: icone condivise (26/12/2026)
+| Agente | Valutazione | Nota |
+|---|---|---|
+| Performance Optimizer | Ok | `icone.js` non è più duplicato in `app.min.js`: −4.718 B gzip, JS avvio 360.000/365.000 B gzip (5.000 B liberi). |
+| Code Reviewer | Ok | Plugin Vite `icone-condivise` confinato a `vite.engine.config.mjs`; sorgenti app invariati, stesso ordine `ui/app.js` → `app.min.js`. |
+| Tester | Ok | `npm test` 638/638; e2e mirati icona fermata + nessun errore JS 4/4 (desktop + telefono); `test-results/` rimosso. |
+| Docs Writer | Ok | CHANGELOG, STATUS, TEST_REPORT, DECISIONS, SCOREBOARD e malus_log aggiornati. |
+
+Nessun malus in T-68.
