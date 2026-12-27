@@ -36,7 +36,9 @@ test('le nuove lingue hanno dizionari locali e ricadono sull’inglese', () => {
   assert.equal(Lingua.traduci('Preferenze bici', 'zh'), '自行车偏好');
   assert.equal(Lingua.traduci('Linea 20 · 09:15 · come è il bus?', 'ar'),
     'الخط 20 · 09:15 · كيف حال الحافلة؟');
-  assert.equal(Lingua.traduci('Aggiorna app', 'ar'), 'Update app');
+  assert.equal(Lingua.traduci('Aggiorna app', 'ar'), 'تحديث التطبيق');
+  // Una voce ancora fuori dai dizionari locali ricade sull'inglese.
+  assert.equal(Lingua.traduci('Cambio · 4 min', 'ar'), 'Change · 4 min');
   assert.equal(Lingua.traduci('Impostazioni', 'en'), 'Settings');
   assert.ok(Lingua.lingue.includes('ar') && Lingua.lingue.includes('ur'));
   assert.ok(Lingua.rtl.includes('ar') && Lingua.rtl.includes('ur'));

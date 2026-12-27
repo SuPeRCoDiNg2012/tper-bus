@@ -124,3 +124,82 @@ test('traduce in inglese la riga dell’intelligenza del percorso', () => {
   assert.equal(Lingua.traduci('Piano B: linea 25+27 alle 08:20 (+4 min)', 'en'),
     'Plan B: line 25+27 at 08:20 (+4 min)');
 });
+
+test('Impostazioni e note dinamiche sono tradotte in arabo, urdu, cinese e romeno', () => {
+  const attese = {
+    ar: {
+      titolo: 'الإعدادات', sezione: 'الإشعارات والتذكيرات', nota: 'عيّن مفضلاً أولاً: يبدأ التذكير من هناك.',
+      pendolarismo: 'لا توجد رحلة محفوظة: احسب المسار المنزل → العمل واضغط «حفظ كرحلة أيام العمل» في الملخص.',
+      silenzio: 'تصمت الإشعارات التلقائية من 23:00 إلى 06:00. آخر حافلة وتذكير أيام العمل يصلان مع ذلك.',
+      mappa: 'تبقى بلاطات الخريطة التي شاهدتها على الهاتف: لا تُنزَّل مرة أخرى وتعمل المنطقة دون اتصال.',
+      info: 'المعلومات ومصادر البيانات', privacy: 'سياسة الخصوصية', da: 'من', a: 'إلى'
+    },
+    ur: {
+      titolo: 'ترتیبات', sezione: 'اطلاعات اور یاد دہانیاں', nota: 'پہلے ایک پسندیدہ مقرر کریں: یاد دہانی وہیں سے شروع ہوتی ہے۔',
+      pendolarismo: 'کوئی سفر محفوظ نہیں: گھر → کام کا راستہ نکالیں اور خلاصے میں «ہفتہ وار سفر کے طور پر محفوظ کریں» دبائیں۔',
+      silenzio: 'خودکار پش 23:00 سے 06:00 تک خاموش رہتے ہیں۔ آخری بس اور کاروباری دن کی یاد دہانی پھر بھی آتی ہے۔',
+      mappa: 'دیکھے گئے نقشے کے ٹائل فون پر رہتے ہیں: دوبارہ ڈاؤن لوڈ نہیں ہوتے اور علاقہ آف لائن کام کرتا ہے۔',
+      info: 'معلومات اور ڈیٹا کے ذرائع', privacy: 'رازداری کی پالیسی', da: 'سے', a: 'تک'
+    },
+    zh: {
+      titolo: '设置', sezione: '通知和提醒', nota: '请先设置一个收藏地点：提醒从那里出发。',
+      pendolarismo: '尚未保存行程：计算 家 → 工作 路线，并在摘要中点击“保存为工作日行程”。',
+      silenzio: '自动推送在 23:00 至 06:00 保持安静。末班车和工作日提醒仍会送达。',
+      mappa: '已查看的地图瓦片保留在手机上：不会重新下载，该区域可离线使用。',
+      info: '信息和数据来源', privacy: '隐私政策', da: '从', a: '到'
+    },
+    ro: {
+      titolo: 'Setări', sezione: 'Notificări și memento-uri', nota: 'Setează mai întâi un preferat: memento-ul pornește de acolo.',
+      pendolarismo: 'Nicio călătorie salvată: calculează traseul Acasă → Muncă și apasă „Salvează ca navetă zilnică” în rezumat.',
+      silenzio: 'Notificările push automate tac de la 23:00 la 06:00. Ultimul autobuz și memento-ul zilnic ajung oricum.',
+      mappa: 'Placile hărții deja văzute rămân pe telefon: nu se descarcă din nou și zona funcționează offline.',
+      info: 'Informații și surse de date', privacy: 'Politica de confidențialitate', da: 'De la', a: 'La'
+    }
+  };
+  for (const [codice, v] of Object.entries(attese)) {
+    assert.equal(Lingua.traduci('Impostazioni', codice), v.titolo, codice);
+    assert.equal(Lingua.traduci('Notifiche e promemoria', codice), v.sezione, codice);
+    assert.equal(Lingua.traduci('Imposta prima un preferito: il promemoria parte da lì.', codice), v.nota, codice);
+    assert.equal(Lingua.traduci('Nessun viaggio salvato: calcola la tratta Casa → Lavoro e tocca «Salva come viaggio feriale» nel riepilogo.', codice), v.pendolarismo, codice);
+    assert.equal(Lingua.traduci("I push automatici tacciono dalle 23:00 alle 06:00. L'ultima corsa e il promemoria feriale arrivano lo stesso.", codice), v.silenzio, codice);
+    assert.equal(Lingua.traduci('I tasselli della mappa già visti restano sul telefono: non si riscaricano e la zona funziona senza rete.', codice), v.mappa, codice);
+    assert.equal(Lingua.traduci('Informazioni e fonti dati', codice), v.info, codice);
+    assert.equal(Lingua.traduci('Informativa privacy', codice), v.privacy, codice);
+    assert.equal(Lingua.traduci("Salva l'area visibile", codice), { ar: 'حفظ المنطقة الظاهرة', ur: 'نظر آنے والا علاقہ محفوظ کریں', zh: '保存可见区域', ro: 'Salvează zona vizibilă' }[codice], codice);
+    assert.equal(Lingua.traduci('Da', codice), v.da, codice);
+    assert.equal(Lingua.traduci('A', codice), v.a, codice);
+  }
+});
+
+test('la riga live del bus non lascia residui inglesi o italiani nelle quattro lingue', () => {
+  // Il nodo «· ore » è separato dall'ora: in cinese spariva in «· at 09:15».
+  assert.equal(Lingua.traduci('· ore ', 'zh'), '· ');
+  assert.equal(Lingua.traduci('· ore 09:15', 'zh'), '· 09:15');
+  assert.equal(Lingua.traduci('· ore 09:15', 'ar'), '· الساعة 09:15');
+  assert.equal(Lingua.traduci('· ore 09:15', 'ur'), '· وقت 09:15');
+  assert.equal(Lingua.traduci('· ore 09:15', 'ro'), '· ora 09:15');
+  for (const codice of ['ar', 'ur', 'zh', 'ro']) {
+    const riga = Lingua.traduci('Bus 30 · 15 分钟后 · · ore 09:15', codice);
+    assert.ok(!/\bat\b/.test(riga), codice + ': ' + riga);
+    assert.ok(!/\bore\b/.test(riga), codice + ': ' + riga);
+  }
+});
+
+test('le note dinamiche di Impostazioni sono tradotte nelle quattro lingue', () => {
+  assert.equal(Lingua.traduci('Ogni giorno feriale alle 07:30, dal lunedì al venerdì, il prossimo bus da Casa.', 'zh'),
+    '每个工作日 07:30，周一至周五，下一班车从 Casa 出发。');
+  assert.equal(Lingua.traduci('Ogni giorno feriale alle 07:30, dal lunedì al venerdì, il prossimo bus da Casa.', 'ro'),
+    'În fiecare zi lucrătoare la 07:30, de luni până vineri, următorul autobuz de la Casa.');
+  assert.equal(Lingua.traduci('Nessuna osservazione questa settimana: lo storico si riempie viaggiando.', 'ur'),
+    'اس ہفتے کوئی مشاہدہ نہیں: تاریخ سفر سے بھرتی ہے۔');
+  assert.equal(Lingua.traduci('0 osservazioni · 0 in orario · mediana +0 s', 'ar'),
+    '0 ملاحظات · 0 في الوقت · الوسيط +0 ث');
+  assert.equal(Lingua.traduci('0 corse · mediana +0 min', 'zh'), '0 班次 · 中位数 +0 分钟');
+  assert.equal(Lingua.traduci('Fermate aggiornate al 20/12/2026. Prezzi indicativi: verifica su tper.it.', 'ur'),
+    'اسٹاپس 20/12/2026 تک اپ ڈیٹ۔ قیمتیں تخمینی: tper.it پر تصدیق کریں۔');
+  assert.equal(Lingua.traduci('0 avvisi · 0 confermati', 'ro'), '0 alerte · 0 confirmate');
+  assert.equal(Lingua.traduci('nessuna notifica inviata finora', 'zh'), '尚未发送通知');
+  assert.equal(Lingua.traduci('ultima notifica 20/12/2026 alle 09:15', 'zh'), '上次通知 20/12/2026 09:15');
+  assert.equal(Lingua.traduci('ultima notifica 20/12/2026 alle 09:15', 'ro'), 'ultima notificare 20/12/2026 la 09:15');
+  assert.equal(Lingua.traduci('0 file della mappa sul telefono', 'ur'), 'فون پر 0 نقشہ فائلیں');
+});
