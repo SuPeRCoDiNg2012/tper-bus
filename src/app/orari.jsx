@@ -84,7 +84,7 @@ function TempoArrivo({ tempo, intervalloN }) {
 function RigaArrivo({ riga, fermataId }) {
   const a = riga;
   return (
-    <li className="arrivo-item">
+    <li className={'arrivo-item' + (a.live ? ' con-segui' : '')}>
       <Pulsante
         className={'arrivo' + (a.pedana ? ' con-pedana' : '') + (a.primario ? ' primario' : '')}
         data-linea-arrivo={a.linea}
@@ -124,6 +124,18 @@ function RigaArrivo({ riga, fermataId }) {
             : 'Avvisami 2 minuti prima per la linea ' + a.linea}
         >
           <Icona nome={a.avviso.attivo ? 'bell-off' : 'bell'} dim={16} />
+        </Pulsante>
+      ) : null}
+      {a.live ? (
+        <Pulsante
+          className="arrivo-segui"
+          data-azione="segui-bus"
+          data-segui-linea={a.linea}
+          data-segui-ora={a.ora}
+          data-segui-fermata={fermataId || undefined}
+          aria-label={'Segui questo bus, linea ' + a.linea}
+        >
+          <Icona nome="navigation" dim={14} /> Segui questo bus
         </Pulsante>
       ) : null}
     </li>

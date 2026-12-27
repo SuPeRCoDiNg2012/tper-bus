@@ -12,7 +12,9 @@
  *   - zone incoerenti (formato non valido, stessa fermata con due zone,
  *     fermate bus in zona urbana lontane da Bologna);
  *   - linee non associate a una fermata (fermate inesistenti nell'elenco
- *     ufficiale, elenchi vuoti o non validi, linee degli orari mai elencate).
+ *     ufficiale, elenchi vuoti o non validi, linee degli orari mai elencate);
+ *   - fermate senza orari (assenti da orari.fermate) e pali duplicati
+ *     (stesso nome e tipo entro 3,5 m, stessa direzione di marcia).
  *
  * Uscita: 0 di default (è un report), 1 con --strict se trova qualcosa.
  *
@@ -25,6 +27,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const Linee = require('../linee');
+const Pulizia = require('./pulisci-dati');
 
 const RADICE = path.resolve(__dirname, '..');
 
@@ -35,6 +38,7 @@ const ZONA_MIN = 400;
 const ZONA_MAX = 799;
 
 const SOGLIA_DUPLICATI_M = 1;
+const SOGLIA_PALI_M = Pulizia.SOGLIA_PALI_M;
 const SOGLIA_ZONE_STESSA_FERMATA_M = 5;
 const SOGLIA_LONTANA_ZONA_KM = 15;
 const SOGLIA_URBANA_LONTANA_KM = 12;
@@ -321,16 +325,30 @@ function controllaLinee(fermate, lineePerFermata, orari) {
   };
 }
 
+/** Fermate assenti da orari.fermate: nessuna corsa le serve. */
+function trovaSenzaOrari(fermate, orari) {
+  const idOrari = new Set(((orari && orari.fermate) || []).map((id) => String(id)));
+  return (fermate || [])
+    .filter((f) => !idOrari.has(String(f.id)))
+    .map((f) => ({ id: f.id, nome: f.nome, tipo: f.tipo, zona: f.zona }));
+}
+
 /** Esegue tutti i controlli sui dati già letti. */
 function analizza(dati) {
   const fermate = (dati.fermate && dati.fermate.fermate) || [];
   const lineePerFermata = dati.lineePerFermata || {};
   const orari = dati.orari || {};
   const coordinate = controllaCoordinate(fermate);
-  const duplicate = trovaDuplicate(fermate);
+  const tutteDuplicate = trovaDuplicate(fermate);
+  // Un bus e un treno nello stesso punto sono un interscambio, non un doppione.
+  const duplicate = tutteDuplicate.filter((d) => d.stessoTipo);
+  const interscambi = tutteDuplicate.filter((d) => !d.stessoTipo);
+  const paliDuplicati = Pulizia.trovaPaliDuplicati(fermate, orari);
+  const senzaOrari = trovaSenzaOrari(fermate, orari);
   const zone = controllaZone(fermate);
   const linee = controllaLinee(fermate, lineePerFermata, orari);
-  const totale = coordinate.length + duplicate.length + zone.length +
+  const totale = coordinate.length + duplicate.length + paliDuplicati.length +
+    senzaOrari.length + zone.length +
     linee.associazioniOrfane.length + linee.vuote.length + linee.vociNonValide.length +
     linee.lineeNonAssociate.length;
   return {
@@ -342,6 +360,9 @@ function analizza(dati) {
     },
     coordinate,
     duplicate,
+    interscambi,
+    paliDuplicati,
+    senzaOrari,
     zone,
     linee,
     totale
@@ -378,14 +399,15 @@ function stampaReport(esito, cartella, max) {
     (v.zona ? ' (zona ' + v.zona + ')' : '') + ' — ' + v.motivo), 'nessuna', max);
   console.log('');
 
-  const stessoTipo = esito.duplicate.filter((d) => d.stessoTipo).length;
-  console.log('2) Fermate duplicate (stesso nome, entro ' + SOGLIA_DUPLICATI_M + ' m): ' +
-    esito.duplicate.length + ' coppie (' + stessoTipo + ' stesso tipo, ' +
-    (esito.duplicate.length - stessoTipo) + ' interscambio da verificare)');
+  console.log('2) Fermate duplicate (stesso nome e tipo, entro ' + SOGLIA_DUPLICATI_M + ' m): ' +
+    esito.duplicate.length + ' coppie');
   stampaElenco('coppie', esito.duplicate.map((d) =>
     d.nome + ' · ' + d.a.id + ' (' + d.a.tipo + ', zona ' + d.a.zona + ') ↔ ' +
-    d.b.id + ' (' + d.b.tipo + ', zona ' + d.b.zona + ') · ' + d.distanza + ' m' +
-    (d.stessoTipo ? '' : ' · tipi diversi')), 'nessuna', max);
+    d.b.id + ' (' + d.b.tipo + ', zona ' + d.b.zona + ') · ' + d.distanza + ' m'), 'nessuna', max);
+  console.log('  interscambi bus/treno nello stesso punto (ammessi): ' + esito.interscambi.length);
+  stampaElenco('interscambi', esito.interscambi.map((d) =>
+    d.nome + ' · ' + d.a.id + ' (' + d.a.tipo + ') ↔ ' + d.b.id + ' (' + d.b.tipo + ') · ' +
+    d.distanza + ' m'), '', max);
   console.log('');
 
   const perTipoZona = new Map();
@@ -414,6 +436,18 @@ function stampaReport(esito, cartella, max) {
     elenco.slice(0, max).forEach((riga) => console.log('    ' + riga));
     if (elenco.length > max) console.log('    … e altre ' + (elenco.length - max));
   }
+  console.log('');
+
+  console.log('5) Fermate senza orari (nessuna corsa): ' + esito.senzaOrari.length);
+  stampaElenco('fermate', esito.senzaOrari.map((v) => v.id + ' ' + v.nome +
+    ' (zona ' + v.zona + ')'), 'nessuna', max);
+  console.log('');
+
+  console.log('6) Pali duplicati (stesso nome e tipo, entro ' + SOGLIA_PALI_M +
+    ' m, stessa direzione): ' + esito.paliDuplicati.length + ' coppie');
+  stampaElenco('coppie', esito.paliDuplicati.map((d) =>
+    d.nome + ' · ' + d.a.id + ' ↔ ' + d.b.id + ' · ' + d.distanza + ' m' +
+    (d.cos == null ? '' : ' · direzione ' + d.cos)), 'nessuna', max);
   console.log('');
 
   console.log('Totale segnalazioni: ' + esito.totale +
@@ -480,9 +514,11 @@ module.exports = {
   distanzaMetri,
   controllaCoordinate,
   trovaDuplicate,
+  trovaSenzaOrari,
   controllaZone,
   controllaLinee,
   analizza,
   SOGLIA_DUPLICATI_M,
+  SOGLIA_PALI_M,
   SOGLIA_ZONE_STESSA_FERMATA_M
 };

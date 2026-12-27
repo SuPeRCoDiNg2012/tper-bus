@@ -7,6 +7,7 @@ const {
   distanzaMetri,
   controllaCoordinate,
   trovaDuplicate,
+  trovaSenzaOrari,
   controllaZone,
   controllaLinee,
   analizza
@@ -137,5 +138,33 @@ test('analizza somma tutte le segnalazioni', () => {
   assert.equal(esito.duplicate.length, 1);
   assert.equal(esito.zone.length, 1);
   assert.equal(esito.linee.lineeNonAssociate.length, 1);
+  assert.equal(esito.senzaOrari.length, 0);
+  assert.equal(esito.paliDuplicati.length, 0);
   assert.equal(esito.totale, 3);
+});
+
+test('senza orari: segnala le fermate che nessuna corsa serve', () => {
+  const fermate = [
+    fermata('A', 'Con corse', 'bus', '500', BASE.lat, BASE.lon),
+    fermata('B', 'Senza corse', 'bus', '500', BASE.lat + 0.01, BASE.lon)
+  ];
+  const esito = trovaSenzaOrari(fermate, { fermate: ['A'], corse: [] });
+  assert.deepEqual(esito.map((f) => f.id), ['B']);
+});
+
+test('analizza: bus e treno nello stesso punto sono un interscambio ammesso', () => {
+  const dati = {
+    fermate: {
+      fermate: [
+        fermata('B1', 'Stazione', 'bus', '500', BASE.lat, BASE.lon),
+        fermata('T1', 'Stazione', 'treno', '500', BASE.lat, BASE.lon)
+      ]
+    },
+    lineePerFermata: { linee: { B1: ['21'], T1: ['REG'] } },
+    orari: { fermate: ['B1', 'T1'], linee: [['21', 1], ['REG', 2]], corse: [] }
+  };
+  const esito = analizza(dati);
+  assert.equal(esito.duplicate.length, 0);
+  assert.equal(esito.interscambi.length, 1);
+  assert.equal(esito.totale, 0);
 });

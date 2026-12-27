@@ -14,6 +14,7 @@ import Intelligenza from './intelligenza.js';
 import TPERRouting from './routing.js';
 import Posizioni from './posizioni.js';
 import BusOne from './busone.js';
+import SeguiBus from './segui-bus.js';
 import Linee from './linee.js';
 import Icone from './icone.js';
 import VistaPercorso from './vista-percorso.js';
@@ -5285,6 +5286,190 @@ import Tempo from './tempo.js';
       'Resta finché non tocchi «Ho capito».', 'cambio-' + chiave);
   }
 
+  /* ------------------------------------------------------------------ *
+   * Segui questo bus: una corsa live BusOne seguita senza percorso completo.
+   * Prossima fermata, arrivo previsto e avviso di discesa circa 250 m prima.
+   * ------------------------------------------------------------------ */
+  const seguiCorsa = {
+    attivo: false, linea: '', corsaId: '', indiceSalita: 0, fermataDiscesaId: '',
+    avvisata: false, timer: null, corsa: null, veicolo: null
+  };
+  const SEGUI_INTERVALLO_MS = 5000;
+  const SEGUI_VUOTO = { attivo: false, linea: '', prossima: '', arrivo: '', scendi: '', scendiArrivo: '', nota: '', avviso: '', fermate: [] };
+
+  function nomeFermataSeguita(id) {
+    const idPulito = SeguiBus ? SeguiBus.normalizzaFermata(id) : String(id || '');
+    const f = fermataPerId(idPulito) || fermataPerId(id);
+    return f ? nomeFermataBreve(f.nome, f.tipo) : String(id || '');
+  }
+
+  function testoArrivoSeguito(secondi, adessoSec) {
+    if (secondi == null) return 'orario non disponibile';
+    const delta = SeguiBus.deltaOrario(secondi, adessoSec);
+    return hhmm(secondi) + ' · ' + (delta <= 45 ? 'in arrivo' : 'tra ' + Math.ceil(delta / 60) + ' min');
+  }
+
+  function avvisoDiscesaSeguita(nome, distanza) {
+    const dettaglio = nome + ' · bus ' + seguiCorsa.linea +
+      (distanza != null ? ' · circa ' + metriTesto(distanza) : '');
+    const chiave = 'segui-discesa-' + seguiCorsa.corsaId + '-' + seguiCorsa.fermataDiscesaId;
+    if (avvisoViaggio('discesa', 'Scendi alla prossima', dettaglio,
+      'Resta finché non tocchi «Ho capito».', chiave)) return;
+    if (navigator.vibrate) {
+      try { navigator.vibrate([90, 60, 90]); } catch (errore) { /* niente vibrazione */ }
+    }
+    if (document.hidden && typeof Notification !== 'undefined' && Notification.permission === 'granted') {
+      void mostraNotifica('Scendi alla prossima', dettaglio, '', chiave);
+    }
+  }
+
+  function aggiornaSeguiCorsa(corsa, veicolo) {
+    seguiCorsa.corsa = corsa || null;
+    seguiCorsa.veicolo = veicolo || null;
+    if (!corsa) return;
+    const adessoSec = secondiAdesso();
+    const fermate = Array.isArray(corsa.fermate) ? corsa.fermate : [];
+    const iNext = SeguiBus.prossimaFermata(corsa, seguiCorsa.indiceSalita, adessoSec);
+    const next = iNext >= 0 ? fermate[iNext] : null;
+    const prossima = 'Prossima fermata: ' + nomeFermataSeguita(next && next.id);
+    const arrivo = testoArrivoSeguito(iNext >= 0 ? SeguiBus.orarioStimato(corsa, iNext) : null, adessoSec);
+    let scendi = '';
+    let scendiArrivo = '';
+    let avviso = '';
+    let nota = veicolo ? '' : 'Posizione GPS non disponibile: uso gli orari BusOne.';
+    let elenco = [];
+    if (seguiCorsa.fermataDiscesaId) {
+      scendi = nomeFermataSeguita(seguiCorsa.fermataDiscesaId);
+      const iDiscesa = fermate.findIndex((s) => s && SeguiBus.normalizzaFermata(s.id) ===
+        SeguiBus.normalizzaFermata(seguiCorsa.fermataDiscesaId));
+      const secDiscesa = iDiscesa >= 0 ? SeguiBus.orarioStimato(corsa, iDiscesa) : null;
+      scendiArrivo = iDiscesa >= 0 ? testoArrivoSeguito(secDiscesa, adessoSec) : '';
+      const f = fermataPerId(seguiCorsa.fermataDiscesaId);
+      const distanza = veicolo && f && f.lat != null && f.lon != null
+        ? SeguiBus.distanzaMetri({ lat: veicolo.lat, lon: veicolo.lon }, { lat: f.lat, lon: f.lon }) : null;
+      const deltaDiscesa = secDiscesa != null ? SeguiBus.deltaOrario(secDiscesa, adessoSec) : null;
+      // Con il GPS decide la distanza (circa 250 m); senza GPS l'orario BusOne.
+      const pronto = distanza != null
+        ? SeguiBus.deveAvvisare(distanza)
+        : (deltaDiscesa != null && deltaDiscesa <= 60);
+      if (pronto && !seguiCorsa.avvisata) {
+        seguiCorsa.avvisata = true;
+        avvisoDiscesaSeguita(scendi, distanza);
+      }
+      if (seguiCorsa.avvisata) avviso = 'Scendi alla prossima: ' + scendi;
+      if (iDiscesa >= 0 && iDiscesa < iNext) nota = 'Il bus ha superato la fermata scelta.';
+    } else {
+      elenco = SeguiBus.fermateDopo(corsa, seguiCorsa.indiceSalita)
+        .map((voce) => ({ id: voce.id, nome: nomeFermataSeguita(voce.id) }));
+    }
+    aggiornaShell({ seguiBus: {
+      attivo: true,
+      linea: String(seguiCorsa.linea || corsa.linea || ''),
+      prossima: prossima,
+      arrivo: arrivo,
+      scendi: scendi,
+      scendiArrivo: scendiArrivo,
+      nota: nota,
+      avviso: avviso,
+      fermate: elenco
+    } });
+  }
+
+  function fermaTimerSegui() {
+    if (seguiCorsa.timer) { clearTimeout(seguiCorsa.timer); seguiCorsa.timer = null; }
+  }
+
+  function fermaSeguiBus() {
+    const era = seguiCorsa.attivo;
+    fermaTimerSegui();
+    seguiCorsa.attivo = false;
+    seguiCorsa.corsaId = '';
+    seguiCorsa.fermataDiscesaId = '';
+    seguiCorsa.avvisata = false;
+    seguiCorsa.corsa = null;
+    seguiCorsa.veicolo = null;
+    if (era) aggiornaShell({ seguiBus: SEGUI_VUOTO });
+  }
+
+  function scegliDiscesaSeguita(id) {
+    if (!seguiCorsa.attivo || !id) return;
+    seguiCorsa.fermataDiscesaId = String(id);
+    seguiCorsa.avvisata = false;
+    delete navigazione.avvisiFatti['segui-discesa-' + seguiCorsa.corsaId + '-' + seguiCorsa.fermataDiscesaId];
+    if (seguiCorsa.corsa) aggiornaSeguiCorsa(seguiCorsa.corsa, seguiCorsa.veicolo);
+  }
+
+  function cambiaFermataSeguita() {
+    if (!seguiCorsa.attivo) return;
+    seguiCorsa.fermataDiscesaId = '';
+    seguiCorsa.avvisata = false;
+    if (seguiCorsa.corsa) aggiornaSeguiCorsa(seguiCorsa.corsa, seguiCorsa.veicolo);
+  }
+
+  async function aggiornaSeguiBus() {
+    if (!seguiCorsa.attivo || !seguiCorsa.corsaId) return;
+    if (typeof BusOne === 'undefined' || typeof BusOne.prepara !== 'function') return;
+    let dati = null;
+    try { dati = await BusOne.prepara(); } catch (errore) { dati = null; }
+    if (!seguiCorsa.attivo || !dati) return;
+    const corsa = (dati.corse || []).find((voce) => voce && String(voce.id) === seguiCorsa.corsaId);
+    if (!corsa || corsa.cancellata) {
+      fermaSeguiBus();
+      mostraToast('Il bus seguito non è più in servizio');
+      return;
+    }
+    const veicolo = (dati.veicoli || []).find((voce) => voce && voce.tripId != null &&
+      String(voce.tripId) === seguiCorsa.corsaId && SeguiBus.veicoloFresco(voce, Tempo.adesso())) || null;
+    aggiornaSeguiCorsa(corsa, veicolo);
+  }
+
+  function avviaTimerSegui() {
+    fermaTimerSegui();
+    seguiCorsa.timer = setTimeout(() => {
+      seguiCorsa.timer = null;
+      if (!seguiCorsa.attivo) return;
+      if (typeof document === 'undefined' || document.visibilityState !== 'hidden') void aggiornaSeguiBus();
+      avviaTimerSegui();
+    }, SEGUI_INTERVALLO_MS);
+  }
+
+  async function avviaSeguiBus(linea, ora, fermataId) {
+    if (!SeguiBus || typeof BusOne === 'undefined' || typeof BusOne.prepara !== 'function') {
+      mostraToast('Posizioni live dei bus non disponibili');
+      return;
+    }
+    const fermata = fermataPerId(fermataId) || fermataLive();
+    if (!fermata) { mostraToast('Scegli una fermata da seguire'); return; }
+    fermaSeguiBus();
+    seguiCorsa.attivo = true;
+    seguiCorsa.linea = String(linea || '');
+    seguiCorsa.corsaId = '';
+    seguiCorsa.indiceSalita = 0;
+    seguiCorsa.fermataDiscesaId = '';
+    seguiCorsa.avvisata = false;
+    seguiCorsa.corsa = null;
+    seguiCorsa.veicolo = null;
+    aggiornaShell({ seguiBus: Object.assign({}, SEGUI_VUOTO, {
+      attivo: true, linea: String(linea || ''), prossima: 'Cerco il bus…'
+    }) });
+    let dati = null;
+    try { dati = await BusOne.prepara(); } catch (errore) { dati = null; }
+    if (!seguiCorsa.attivo) return;
+    const trovato = dati ? SeguiBus.trovaCorsa(dati, {
+      linea: linea, fermataId: fermata.id, ora: ora, adessoMs: Tempo.adesso()
+    }) : null;
+    if (!trovato) {
+      fermaSeguiBus();
+      mostraToast('Nessun bus live da seguire su questa corsa');
+      return;
+    }
+    seguiCorsa.corsaId = String(trovato.corsa.id);
+    seguiCorsa.linea = String(trovato.corsa.linea || linea || '');
+    seguiCorsa.indiceSalita = trovato.indice;
+    aggiornaSeguiCorsa(trovato.corsa, trovato.veicolo);
+    avviaTimerSegui();
+  }
+
   function minutiAllaPartenza(tappa) {
     if (!tappa || tappa.partenza == null) return null;
     let secondi = Number(tappa.partenza) - secondiAdesso();
@@ -5792,6 +5977,7 @@ import Tempo from './tempo.js';
       mostraToast('Nessun percorso da seguire: ricalcola il viaggio');
       return;
     }
+    if (seguiCorsa.attivo) fermaSeguiBus();
     navigazione.attiva = true;
     aggiornaShell({ riprendiNav: false });
     navigazione.passi = passi;
@@ -17739,6 +17925,9 @@ import Tempo from './tempo.js';
       window.Interfaccia.registra('riprova-offline', (pulsante) => {
         void riprovaDati(pulsante || $('pill-offline'));
       });
+      window.Interfaccia.registra('segui-bus-chiudi', fermaSeguiBus);
+      window.Interfaccia.registra('segui-bus-scendi', scegliDiscesaSeguita);
+      window.Interfaccia.registra('segui-bus-cambia', cambiaFermataSeguita);
       window.Interfaccia.registra('proposta-push-no', () => aggiornaShell({ propostaPush: null }));
       window.Interfaccia.registra('proposta-push-ok', confermaPropostaPush);
       window.Interfaccia.registra('avviso-ok', confermaAvvisoVisivo);
@@ -18604,6 +18793,11 @@ import Tempo from './tempo.js';
           const linea = pulsante.getAttribute('data-avvisa-linea');
           const ora = pulsante.getAttribute('data-avvisa-ora');
           alternaAvvisoArrivo(linea, ora);
+          return;
+        }
+        if (azione === 'segui-bus') {
+          avviaSeguiBus(pulsante.getAttribute('data-segui-linea'),
+            pulsante.getAttribute('data-segui-ora'), pulsante.getAttribute('data-segui-fermata'));
           return;
         }
         if (azione === 'filtra-pedana') {

@@ -135,6 +135,17 @@ const shellIniziale = {
   invitoAvvisi: false,
   riprendiNav: false,
   navOffline: false,
+  seguiBus: {
+    attivo: false,
+    linea: '',
+    prossima: '',
+    arrivo: '',
+    scendi: '',
+    scendiArrivo: '',
+    nota: '',
+    avviso: '',
+    fermate: []
+  },
   nav: {
     visibile: false,
     fondo: false,

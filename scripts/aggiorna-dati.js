@@ -16,7 +16,9 @@
  *   5. treni           GTFS nazionale (URL_GTFS_TRENI), PDF S2A/S1 (URL_PDF_TRENI,
  *                      URL_PDF_S1) e linee SFM dai PDF ufficiali SFMBO
  *   6. geometrie       scripts/ricostruisci-tracciati.js --scrivi (Overpass)
- *   7. gzip, controlli di sanità, confronto con i dati precedenti
+ *   7. pulizia         scripts/pulisci-dati.js: fermate senza corse, pali
+ *                      duplicati, zone incoerenti, linee degli orari
+ *   8. gzip, controlli di sanità, confronto con i dati precedenti
  *
  * SICUREZZA
  * Prima di toccare `data/` salva una copia in `.tmp-dati/prima`. Se una fase
@@ -79,6 +81,7 @@ const { scopriPdfTreni } = require('./url-pdf');
 const scadenze = require('./scadenze');
 const versioneAPI = require('./genera-versione');
 const storicoAPI = require('./storico-conteggi');
+const puliziaAPI = require('./pulisci-dati');
 
 const RADICE = path.join(__dirname, '..');
 const DATA = path.join(RADICE, 'data');
@@ -854,6 +857,16 @@ function faseTest() {
   esegui(process.execPath, ['--test', 'tests']);
 }
 
+function fasePulizia() {
+  passo('Pulizia fermate e dati');
+  const rapporti = puliziaAPI.pulisciCartella(DATA, { gzip: false, manifesto: false });
+  console.log('  fermate ' + rapporti.fermateIniziali + ' → ' + rapporti.fermateFinali +
+    ' · senza orari ' + rapporti.fermateSenzaOrari +
+    ' · pali uniti ' + rapporti.paliUniti.length +
+    ' · zone corrette ' + rapporti.zoneCorrette.length +
+    ' · linee aggiunte ' + (rapporti.lineeAggiunte || []).length);
+}
+
 function faseGzip() {
   passo('Compressione');
   ['orari.json', 'tracciati.json'].forEach((nome) => {
@@ -956,6 +969,8 @@ async function main() {
     faseCantieri();
     faseCorrente = 'rivendite';
     faseRivendite();
+    faseCorrente = 'pulizia dati';
+    fasePulizia();
     faseCorrente = 'compressione';
     faseGzip();
     faseCorrente = 'controlli';

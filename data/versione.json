@@ -1,35 +1,35 @@
 {
   "schema": 1,
-  "versione": "b777c908d24f3209348b28ea705227f7",
+  "versione": "d8b28ba1a05647e0ab5b601a081c8b4d",
   "data": "2026-12-16",
   "file": {
     "fermate.json": {
-      "sha256": "12592b3941465272097ad91077c704c58901014af9f598b76f9764e7de78669e",
-      "byte": 2137094
+      "sha256": "7fb6ab6419a93049193eaa2c556b4a38da4129227e934baf3cf44ac39cdeba89",
+      "byte": 1355371
     },
     "linee-per-fermata.json": {
-      "sha256": "85eb7d786b7651d9a79ca32f9a8a7bea7f2c3e67121aa3573adc870f0a90a81a",
-      "byte": 493637
+      "sha256": "739bee9faa76d3820a0203f79a82149131f5f1890103769bb684041d825e57e9",
+      "byte": 343420
     },
     "linee-colori.json": {
       "sha256": "7e620f06a620d267770525c005afa8270cf29bca0868afb109e1a8b6b05225cb",
       "byte": 6547
     },
     "orari.json": {
-      "sha256": "c93abfbddcf16b534d572d25f712440d9bc059dd62671dca9f2156a1e81875c5",
-      "byte": 6088722
+      "sha256": "bca8c8ca154ba36542a3f018bab160d5232f94281e9d07f81f34ca5cd1e4eb9f",
+      "byte": 6093574
     },
     "orari.json.gz": {
-      "sha256": "959b70a6f9ba1e5a6b688215d07ebca78fd9f6f3215f8f1daf30040b795d33a6",
-      "byte": 285964
+      "sha256": "512407431be398eff2e2d4a65d758311be1701af8b1524568585eb0a88d904e1",
+      "byte": 285944
     },
     "tracciati.json": {
-      "sha256": "b5ca318d4949e316941b2bb47375b6a335d06d56d2bee361d54c0da7a8fb406d",
-      "byte": 1989686
+      "sha256": "941c5ed8eeb232b17a887776c45df06d0daf524d84ac9bbab2688569ee1e7f04",
+      "byte": 1989643
     },
     "tracciati.json.gz": {
-      "sha256": "fb5345089d14f7c82097420c47ac768e5ea3c10fee7c103ad4533c4b7d161d51",
-      "byte": 418045
+      "sha256": "b9fd245c7597f683385d961deb8b477c74ffc1d85992114c1b5e5d03c6ddd2e7",
+      "byte": 417921
     },
     "treni-corse.json": {
       "sha256": "a9c8a9cbc4d54e8295bd74417e03b8efcbacf5123a8e232f7e802a27c15ce7df",
@@ -65,8 +65,8 @@
     }
   },
   "conteggi": {
-    "fermate": 9713,
-    "fermateConLinee": 9055,
+    "fermate": 6402,
+    "fermateConLinee": 6402,
     "linee": 248,
     "corse": 31543,
     "servizi": 470,

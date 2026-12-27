@@ -69,7 +69,7 @@ test('l’involucro React non contiene SVG a mano: li rende tutti il componente 
   const shell = fs.readFileSync(path.join(radice, 'src', 'app', 'Shell.jsx'), 'utf8');
   assert.doesNotMatch(shell, /<svg/i);
   const segnaposto = [...shell.matchAll(/<Icona [^>]*nome="([^"]+)"/g)].map((m) => m[1]);
-  assert.equal(segnaposto.length, 80);
+  assert.equal(segnaposto.length, 81);
   segnaposto.forEach((nome) => {
     assert.ok(Icone.nomi.includes(nome), 'icona sconosciuta in Shell.jsx: ' + nome);
   });
