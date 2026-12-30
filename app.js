@@ -5292,7 +5292,8 @@ import Tempo from './tempo.js';
    * ------------------------------------------------------------------ */
   const seguiCorsa = {
     attivo: false, linea: '', corsaId: '', indiceSalita: 0, fermataDiscesaId: '',
-    avvisata: false, timer: null, corsa: null, veicolo: null
+    avvisata: false, timer: null, corsa: null, veicolo: null,
+    oraCercata: '', fermataCercata: '', tentativi: 0, assenze: 0, inCorso: false
   };
   const SEGUI_INTERVALLO_MS = 5000;
   const SEGUI_VUOTO = { attivo: false, linea: '', prossima: '', arrivo: '', scendi: '', scendiArrivo: '', nota: '', avviso: '', fermate: [] };
@@ -5358,10 +5359,9 @@ import Tempo from './tempo.js';
       }
       if (seguiCorsa.avvisata) avviso = 'Scendi alla prossima: ' + scendi;
       if (iDiscesa >= 0 && iDiscesa < iNext) nota = 'Il bus ha superato la fermata scelta.';
-    } else {
-      elenco = SeguiBus.fermateDopo(corsa, seguiCorsa.indiceSalita)
-        .map((voce) => ({ id: voce.id, nome: nomeFermataSeguita(voce.id) }));
     }
+    elenco = SeguiBus.fermateDopo(corsa, seguiCorsa.indiceSalita)
+      .map((voce) => ({ id: voce.id, nome: nomeFermataSeguita(voce.id) }));
     aggiornaShell({ seguiBus: {
       attivo: true,
       linea: String(seguiCorsa.linea || corsa.linea || ''),
@@ -5382,12 +5382,11 @@ import Tempo from './tempo.js';
   function fermaSeguiBus() {
     const era = seguiCorsa.attivo;
     fermaTimerSegui();
-    seguiCorsa.attivo = false;
-    seguiCorsa.corsaId = '';
-    seguiCorsa.fermataDiscesaId = '';
-    seguiCorsa.avvisata = false;
-    seguiCorsa.corsa = null;
-    seguiCorsa.veicolo = null;
+    Object.assign(seguiCorsa, {
+      attivo: false, linea: '', corsaId: '', indiceSalita: 0, fermataDiscesaId: '',
+      avvisata: false, timer: null, corsa: null, veicolo: null,
+      oraCercata: '', fermataCercata: '', tentativi: 0, assenze: 0, inCorso: false
+    });
     if (era) aggiornaShell({ seguiBus: SEGUI_VUOTO });
   }
 
@@ -5407,16 +5406,42 @@ import Tempo from './tempo.js';
   }
 
   async function aggiornaSeguiBus() {
-    if (!seguiCorsa.attivo || !seguiCorsa.corsaId) return;
+    if (!seguiCorsa.attivo || seguiCorsa.inCorso) return;
     if (typeof BusOne === 'undefined' || typeof BusOne.prepara !== 'function') return;
+    seguiCorsa.inCorso = true;
     let dati = null;
     try { dati = await BusOne.prepara(); } catch (errore) { dati = null; }
+    seguiCorsa.inCorso = false;
     if (!seguiCorsa.attivo || !dati) return;
-    const corsa = (dati.corse || []).find((voce) => voce && String(voce.id) === seguiCorsa.corsaId);
-    if (!corsa || corsa.cancellata) {
-      fermaSeguiBus();
-      mostraToast('Il bus seguito non è più in servizio');
-      return;
+    let corsa = null;
+    if (seguiCorsa.corsaId) {
+      corsa = (dati.corse || []).find((voce) => voce && String(voce.id) === seguiCorsa.corsaId) || null;
+      if (!corsa || corsa.cancellata) {
+        seguiCorsa.assenze += (corsa && corsa.cancellata) ? 3 : 1;
+        if (seguiCorsa.assenze >= 3) {
+          fermaSeguiBus();
+          mostraToast('Il bus seguito non è più in servizio');
+        }
+        return;
+      }
+      seguiCorsa.assenze = 0;
+    } else {
+      const trovato = SeguiBus.trovaCorsa(dati, {
+        linea: seguiCorsa.linea, fermataId: seguiCorsa.fermataCercata,
+        ora: seguiCorsa.oraCercata, adessoMs: Tempo.adesso()
+      });
+      if (!trovato) {
+        seguiCorsa.tentativi += 1;
+        if (seguiCorsa.tentativi >= 6) {
+          fermaSeguiBus();
+          mostraToast('Nessun bus live da seguire su questa corsa');
+        }
+        return;
+      }
+      corsa = trovato.corsa;
+      seguiCorsa.corsaId = String(corsa.id);
+      seguiCorsa.linea = String(corsa.linea || seguiCorsa.linea || '');
+      seguiCorsa.indiceSalita = trovato.indice;
     }
     const veicolo = (dati.veicoli || []).find((voce) => voce && voce.tripId != null &&
       String(voce.tripId) === seguiCorsa.corsaId && SeguiBus.veicoloFresco(voce, Tempo.adesso())) || null;
@@ -5443,31 +5468,13 @@ import Tempo from './tempo.js';
     fermaSeguiBus();
     seguiCorsa.attivo = true;
     seguiCorsa.linea = String(linea || '');
-    seguiCorsa.corsaId = '';
-    seguiCorsa.indiceSalita = 0;
-    seguiCorsa.fermataDiscesaId = '';
-    seguiCorsa.avvisata = false;
-    seguiCorsa.corsa = null;
-    seguiCorsa.veicolo = null;
+    seguiCorsa.oraCercata = ora || '';
+    seguiCorsa.fermataCercata = fermata.id;
     aggiornaShell({ seguiBus: Object.assign({}, SEGUI_VUOTO, {
       attivo: true, linea: String(linea || ''), prossima: 'Cerco il bus…'
     }) });
-    let dati = null;
-    try { dati = await BusOne.prepara(); } catch (errore) { dati = null; }
-    if (!seguiCorsa.attivo) return;
-    const trovato = dati ? SeguiBus.trovaCorsa(dati, {
-      linea: linea, fermataId: fermata.id, ora: ora, adessoMs: Tempo.adesso()
-    }) : null;
-    if (!trovato) {
-      fermaSeguiBus();
-      mostraToast('Nessun bus live da seguire su questa corsa');
-      return;
-    }
-    seguiCorsa.corsaId = String(trovato.corsa.id);
-    seguiCorsa.linea = String(trovato.corsa.linea || linea || '');
-    seguiCorsa.indiceSalita = trovato.indice;
-    aggiornaSeguiCorsa(trovato.corsa, trovato.veicolo);
-    avviaTimerSegui();
+    await aggiornaSeguiBus();
+    if (seguiCorsa.attivo) avviaTimerSegui();
   }
 
   function minutiAllaPartenza(tappa) {

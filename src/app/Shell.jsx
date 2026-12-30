@@ -408,34 +408,36 @@ function SeguiBus({ shell }) {
   const segui = (nome, dettaglio) => eseguiAzione(nome, dettaglio);
   return (
     <section className="segui-bus" id="segui-bus" hidden={!s.attivo} role="region" aria-label="Segui questo bus">
-      <div className="segui-bus-testa">
-        <b id="segui-bus-titolo">{'Segui bus ' + s.linea}</b>
+      <div className="segui-bus-riga">
+        <span className="segui-bus-badge">{s.linea}</span>
+        <div className="segui-bus-testo">
+          <b id="segui-bus-titolo">{'Segui bus ' + s.linea}</b>
+          <span id="segui-bus-prossima"><b>{s.prossima}</b> <span>{s.arrivo}</span></span>
+        </div>
         <Button variant="ghost" size="icon" className="icona" type="button" id="segui-bus-chiudi" aria-label="Chiudi il seguito del bus" onClick={() => segui('segui-bus-chiudi')}>
           <Icona nome="x" dim={18} />
         </Button>
       </div>
-      <div className="segui-bus-riga" id="segui-bus-prossima">
-        <b>{s.prossima}</b>
-        <span>{s.arrivo}</span>
-      </div>
       {s.avviso ? <div className="segui-bus-avviso" id="segui-bus-avviso" role="status">{s.avviso}</div> : null}
       {s.scendi ? (
-        <div className="segui-bus-riga" id="segui-bus-scendi">
-          <b>{'Scendi a: ' + s.scendi}</b>
-          <span>{s.scendiArrivo}</span>
+        <div className="segui-bus-riga segui-bus-scendi" id="segui-bus-scendi">
+          <div className="segui-bus-testo">
+            <b>{'Scendi a: ' + s.scendi}</b>
+            <span>{s.scendiArrivo}</span>
+          </div>
+          <Button variant="ghost" size="sm" type="button" id="segui-bus-cambia" onClick={() => segui('segui-bus-cambia')}>Cambia fermata</Button>
         </div>
-      ) : null}
-      {s.fermate.length ? (
-        <div className="segui-bus-fermate">
+      ) : (s.fermate.length ? (
+        <label className="segui-bus-scelta" htmlFor="segui-bus-select">
           <span>{'Scendi a:'}</span>
-          {s.fermate.map((f) => (
-            <Button key={f.id} variant="secondary" size="sm" type="button" data-azione="segui-bus-scendi" data-fermata={f.id} onClick={() => segui('segui-bus-scendi', f.id)}>{f.nome}</Button>
-          ))}
-        </div>
-      ) : null}
-      {s.scendi ? (
-        <Button variant="ghost" size="sm" type="button" id="segui-bus-cambia" onClick={() => segui('segui-bus-cambia')}>Cambia fermata</Button>
-      ) : null}
+          <Select id="segui-bus-select" value="" aria-label="Fermata di discesa" onChange={(evento) => segui('segui-bus-scendi', evento.currentTarget.value)}>
+            <option value="">—</option>
+            {s.fermate.map((f) => (
+              <option key={f.id} value={f.id}>{f.nome}</option>
+            ))}
+          </Select>
+        </label>
+      ) : null)}
       {s.nota ? <small className="segui-bus-nota">{s.nota}</small> : null}
     </section>
   );

@@ -89,6 +89,24 @@ test('SeguiBus trova la corsa per linea, fermata e orario live', () => {
   }), null);
 });
 
+test('SeguiBus trova la corsa in ritardo confrontando l’orario di tabella', () => {
+  const adessoMs = 1700000000000;
+  const ts = adessoMs / 1000;
+  const dati = {
+    veicoli: [veicolo('c1', ts, 44.5, 11.34)],
+    corse: [
+      corsa('c1', '25', [stop('2', 8 * 3600 + 600, { ritardo: 600 }), stop('4305', 9 * 3600)])
+    ]
+  };
+  // Hellobus dà le 08:00 di tabella, BusOne le 08:10 previste con 10 min di ritardo.
+  const trovato = SeguiBus.trovaCorsa(dati, {
+    linea: '25', fermataId: '2', ora: '08:00', adessoMs: adessoMs
+  });
+  assert.ok(trovato);
+  assert.equal(trovato.corsa.id, 'c1');
+  assert.equal(SeguiBus.orarioTabella(trovato.corsa, 0), 8 * 3600);
+});
+
 test('SeguiBus preferisce la corsa con veicolo GPS fresco', () => {
   const adessoMs = 1700000000000;
   const ts = adessoMs / 1000;

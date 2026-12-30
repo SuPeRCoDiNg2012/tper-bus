@@ -71,7 +71,7 @@ test('le azioni statiche dell’HTML hanno un ramo nell’app', () => {
   const prefissi = ['pref-'];
   const eccezioni = new Set([
     'avvia-navigazione', 'ferma-navigazione', 'centra-navigazione', 'modifica-recenti',
-    'voce-navigazione', 'perso-bus', 'reroute-accetta', 'reroute-ignora', 'segui-bus-scendi'
+    'voce-navigazione', 'perso-bus', 'reroute-accetta', 'reroute-ignora'
   ]);
   const mancanti = [...azioni].filter((azione) =>
     !gestite.has(azione) &&

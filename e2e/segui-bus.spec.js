@@ -102,9 +102,14 @@ test('Segui questo bus: prossima fermata, discesa e avviso con vibrazione', asyn
   await expect(page.locator('#segui-bus-prossima')).toContainText(/tra \d+ min/);
 
   // Scelta della fermata di discesa tra quelle dopo la salita.
-  await page.locator('#segui-bus [data-azione="segui-bus-scendi"][data-fermata="10002"]').click();
+  await page.locator('#segui-bus-select').selectOption('10002');
   await expect(page.locator('#segui-bus-scendi')).toContainText('Scendi a: Idice');
   await expect(page.locator('#segui-bus-avviso')).toHaveCount(0);
+  // «Cambia» riapre la scelta, senza ricoprire lo schermo con tutte le fermate.
+  await page.locator('#segui-bus-cambia').click();
+  await expect(page.locator('#segui-bus-select')).toBeVisible();
+  await page.locator('#segui-bus-select').selectOption('10002');
+  await expect(page.locator('#segui-bus-scendi')).toContainText('Scendi a: Idice');
   // Solo i tocchi brevi dei pulsanti, nessuna vibrazione di avviso.
   expect(await page.evaluate(() => window.__vibrazioni.some((v) => Array.isArray(v)))).toBe(false);
 

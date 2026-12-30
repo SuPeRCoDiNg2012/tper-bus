@@ -51,6 +51,19 @@ function orarioStimato(corsa, indice) {
   return numero(quando);
 }
 
+// Orario di tabella: l'orario live di Hellobus è quello programmato, mentre
+// BusOne dà il previsto già con il ritardo. Si toglie il ritardo per confrontarli.
+function orarioTabella(corsa, indice) {
+  const previsto = orarioStimato(corsa, indice);
+  if (previsto == null) return null;
+  const fermate = corsa && Array.isArray(corsa.fermate) ? corsa.fermate : [];
+  const stop = fermate[indice];
+  const ritardoStop = numero(stop && stop.ritardo);
+  const ritardoCorsa = numero(corsa && corsa.ritardo);
+  const ritardo = ritardoStop != null ? ritardoStop : (ritardoCorsa != null ? ritardoCorsa : 0);
+  return ((previsto - ritardo) % 86400 + 86400) % 86400;
+}
+
 function veicoloFresco(veicolo, adessoMs) {
   if (!veicolo) return false;
   const ts = numero(veicolo.ts);
@@ -61,7 +74,7 @@ function veicoloFresco(veicolo, adessoMs) {
 
 /**
  * Cerca la corsa BusOne che corrisponde a una riga live di fermata.
- * query: { linea, fermataId, ora ('HH:MM') oppure targetSec, adessoMs }
+ * query: { linea, fermataId, ora ('HH:MM'), adessoMs }
  * Restituisce { corsa, veicolo, indice } oppure null.
  * Preferisce una corsa con veicolo GPS fresco; senza GPS segue gli orari BusOne.
  */
@@ -69,10 +82,9 @@ function trovaCorsa(dati, query) {
   const q = query || {};
   const linea = chiaveLinea(q.linea);
   const fermata = normalizzaFermata(q.fermataId);
-  const target = q.targetSec != null ? numero(q.targetSec) : secondiDaOrario(q.ora);
+  const target = secondiDaOrario(q.ora);
   if (!linea || !fermata || target == null) return null;
   const adessoMs = q.adessoMs != null ? q.adessoMs : Date.now();
-  const tolleranza = q.tolleranza != null ? numero(q.tolleranza) : TOLLERANZA;
   const corse = (dati && Array.isArray(dati.corse)) ? dati.corse : [];
   const veicoli = (dati && Array.isArray(dati.veicoli)) ? dati.veicoli : [];
   const candidati = [];
@@ -90,8 +102,8 @@ function trovaCorsa(dati, query) {
       break;
     }
     if (indice < 0) return;
-    const scarto = Math.abs(deltaOrario(orarioStimato(corsa, indice), target));
-    if (scarto > tolleranza) return;
+    const scarto = Math.abs(deltaOrario(orarioTabella(corsa, indice), target));
+    if (scarto > TOLLERANZA) return;
     const veicolo = veicoli.find((voce) => voce && voce.tripId != null &&
       String(voce.tripId) === String(corsa.id) && veicoloFresco(voce, adessoMs)) || null;
     candidati.push({
@@ -171,6 +183,7 @@ const API = {
   secondiDaOrario,
   deltaOrario,
   orarioStimato,
+  orarioTabella,
   veicoloFresco,
   trovaCorsa,
   prossimaFermata,
@@ -180,5 +193,5 @@ const API = {
 };
 if (typeof window !== 'undefined') window.SeguiBus = API;
 export default API;
-export { normalizzaFermata, chiaveLinea, secondiDaOrario, deltaOrario, orarioStimato,
+export { normalizzaFermata, chiaveLinea, secondiDaOrario, deltaOrario, orarioStimato, orarioTabella,
   veicoloFresco, trovaCorsa, prossimaFermata, fermateDopo, distanzaMetri, deveAvvisare };
