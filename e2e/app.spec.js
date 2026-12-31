@@ -876,7 +876,14 @@ test('la fermata filtra per linea e non mostra pannelli superflui @smoke', async
   await chip.click();
   const filtro = page.locator('.chips-linea .chip-filtro[data-linea="' + base + '"]');
   await expect(filtro).toHaveClass(/attivo/);
-  await expect(page.locator('.lista-arrivi .badge-linea').first()).toHaveText(base);
+  // Il filtro tiene la linea base: il badge può mostrare la variante (es.
+  // 21A), quindi si confronta la chiave della linea, non il testo esatto.
+  const badges = page.locator('.lista-arrivi .badge-linea');
+  await expect(badges.first()).toBeVisible();
+  const tutteDellaLinea = await badges.evaluateAll((nodi, linea) =>
+    nodi.length > 0 && nodi.every((nodo) =>
+      window.VistaPercorso.chiaveLinea(nodo.textContent) === linea), base);
+  expect(tutteDellaLinea).toBe(true);
   await filtro.click();
   await expect(filtro).not.toHaveClass(/attivo/);
 
@@ -2953,7 +2960,7 @@ test('la navigazione a piedi mostra le manovre e avanza al punto di svolta', asy
       if (watch) watch({ coords: { latitude: lat, longitude: lon, accuracy: 8 }, timestamp: Date.now() });
     };
   });
-  await page.goto('/?da=411&a=1&g=2026-11-28&o=09:00');
+  await page.goto('/?da=500&a=1&g=2026-11-28&o=09:00');
   await expect(page.locator('.avviso-app-info')).toBeVisible({ timeout: 20000 });
   await page.locator('[data-azione="avvia-navigazione"]').first().click();
   await expect(page.locator('#nav')).toBeVisible();
@@ -3320,7 +3327,7 @@ test('gli ostacoli attivi compaiono nel riepilogo, in mappa e nella navigazione 
       ]
     }] } })
   }));
-  await page.goto('/?da=411&a=1&g=2026-11-28&o=09:00');
+  await page.goto('/?da=500&a=1&g=2026-11-28&o=09:00');
   await expect(page.locator('.avviso-app-info')).toBeVisible({ timeout: 20000 });
   await page.locator('[data-azione="avvia-navigazione"]').first().click();
   await expect(page.locator('#nav')).toBeVisible();

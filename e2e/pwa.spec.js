@@ -216,14 +216,17 @@ test('la mappa si disegna offline con il renderer e i tasselli in cache', async 
   });
   await context.setOffline(true);
   await page.reload({ waitUntil: 'domcontentloaded' });
-  // Attesa deterministica: il canvas deve esistere e avere una larghezza
-  // prima di leggere lo stato, altrimenti il controllo può correre avanti
-  // mentre MapLibre sta ancora componendo il primo frame.
+  // Attesa deterministica: il canvas deve esistere e avere una larghezza e
+  // l'avviso deve essere spento. Il timer di 3 secondi può nascondere l'attesa
+  // e mostrare «Mappa non disponibile» prima che MapLibre finisca: l'avviso
+  // sparisce solo al load, quindi aspettarlo evita di leggere lo stato a metà.
   await page.waitForFunction(() => {
     const attesa = document.querySelector('#mappa-attesa');
+    const avviso = document.querySelector('#mappa-avviso');
     const canvas = document.querySelector('#mappa canvas');
-    return !!(attesa && attesa.hasAttribute('hidden')) && !!canvas && canvas.width > 0;
-  }, null, { timeout: 15000 });
+    return !!(attesa && attesa.hasAttribute('hidden')) && !!canvas && canvas.width > 0 &&
+      (!avviso || avviso.hasAttribute('hidden'));
+  }, null, { timeout: 12000 });
   const stato = await page.evaluate(() => ({
     renderer: !!window.maplibregl,
     canvas: !!document.querySelector('#mappa canvas'),
