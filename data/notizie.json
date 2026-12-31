@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "aggiornato": "2026-12-23",
+  "aggiornato": "2026-12-31",
   "fonti": [
     {
       "id": "prima-pagina",
@@ -8,7 +8,7 @@
       "url": "https://www.tper.it/rss.xml",
       "ok": true,
       "errore": "",
-      "notizie": 34
+      "notizie": 35
     },
     {
       "id": "bologna",
@@ -24,7 +24,7 @@
       "url": "https://www.tper.it/taxonomy/term/34/all/rss.xml",
       "ok": true,
       "errore": "",
-      "notizie": 2
+      "notizie": 1
     },
     {
       "id": "ferrovia",
@@ -36,6 +36,15 @@
     }
   ],
   "notizie": [
+    {
+      "id": "tper-bcf3fd6533f5",
+      "titolo": "Bologna – Capodanno 2027: modifiche al servizio bus nella notte di San Silvestro",
+      "link": "https://www.tper.it/news/bologna-modifiche-servizio-capodanno-2027",
+      "data": "2026-12-29",
+      "fonte": "Bologna",
+      "fonteId": "bologna",
+      "sommario": ""
+    },
     {
       "id": "tper-9d4a2b70b4c1",
       "titolo": "Mafer: nuove opportunità di lavoro",
@@ -59,8 +68,8 @@
       "titolo": "Chiusura punto Tper – Ferrara Stazione",
       "link": "https://www.tper.it/news/chiusura-punto-tper-ferrara",
       "data": "2026-12-17",
-      "fonte": "Ferrara",
-      "fonteId": "ferrara",
+      "fonte": "Prima pagina",
+      "fonteId": "prima-pagina",
       "sommario": "Si informa che il Punto Tper di Ferrara , situato alla Stazione, resterà chiuso al pubblico il 25 dicembre 2026 . Il servizio riprenderà regolarmente dal primo giorno utile successivo , secondo i consueti orari di…"
     },
     {
@@ -91,13 +100,13 @@
       "sommario": "Servizi di bus Tper di Bologna e Ferrara non garantiti dalle ore 8:30 alle 16:30 e dalle ore 19:30 a fine servizio Per venerdì 20 novembre l’organizzazione sindacale CGIL ha proclamato uno sciopero generale nazionale di…"
     },
     {
-      "id": "tper-9e7aea36cb04",
-      "titolo": "Programma Idrogeno - PNRR / AGGIORNAMENTO",
-      "link": "https://www.tper.it/content/programma-idrogeno-pnrr-aggiornamento",
+      "id": "tper-eb82092dd819",
+      "titolo": "Programma Idrogeno – PNRR: aggiornamento sulla messa in servizio degli autobus",
+      "link": "https://www.tper.it/news/programma-idrogeno-pnrr-aggiornamento",
       "data": "2026-10-28",
       "fonte": "Prima pagina",
       "fonteId": "prima-pagina",
-      "sommario": "PROSEGUE L'INSERIMENTO DI BUS A IDEOGENO IN LINEA PER DUE INCONVENIENTI TECNICI IL CRONOPROGRAMMA REGISTRA 30 GIORNI DI RITARDO Tper prosegue il percorso di messa in esercizio progressivo dei 127 autobus a idrogeno già…"
+      "sommario": ""
     },
     {
       "id": "tper-d91e81cf50ef",
@@ -133,7 +142,7 @@
       "data": "2026-09-17",
       "fonte": "Bologna",
       "fonteId": "bologna",
-      "sommario": "Da oggi è possibile utilizzare la Carta del docente per acquistare titoli di viaggio Tper nei bacini di Bologna e Ferrara . Tper ha completato sia la registrazione presso il portale nazionale del Ministero sia le…"
+      "sommario": ""
     },
     {
       "id": "tper-f31d97554a08",
@@ -160,7 +169,7 @@
       "data": "2026-08-17",
       "fonte": "Bologna",
       "fonteId": "bologna",
-      "sommario": "Dal 1° settembre 2026 , in seguito alla temporanea chiusura per lavori del parcheggio della stazione ferroviaria di San Benedetto Val di Sambro , sarà disponibile un’agevolazione per favorire l’utilizzo del bus per…"
+      "sommario": ""
     },
     {
       "id": "tper-3813fe255aab",
@@ -181,22 +190,22 @@
       "sommario": "A causa di un’interruzione della fornitura di energia elettrica, necessaria per consentire lavori di manutenzione, martedì 21 giugno la biglietteria di Ferrara sospenderà le attività di vendita dalle ore 8:30 alle ore…"
     },
     {
-      "id": "tper-94ce3da4228c",
+      "id": "tper-37e289d25f47",
       "titolo": "Shareholders approve Tper’s financial statements",
-      "link": "https://www.tper.it/content/shareholders-approve-tpers-financial-statements",
+      "link": "https://www.tper.it/en/news/shareholders-approve-2025-financial-statements",
       "data": "2026-07-20",
       "fonte": "Prima pagina",
       "fonteId": "prima-pagina",
-      "sommario": "The company’s profit has been fully allocated to reserves to further strengthen Tper’s economic and financial solidity and support its investment capacity for future challenges in sustainable mobility, digitalisation…"
+      "sommario": ""
     },
     {
-      "id": "tper-46845bd7bef3",
-      "titolo": "Deviazione linea extraurbana 345 S.M.Codifiume – Molinella – Ferrara",
-      "link": "https://www.tper.it/content/deviazione-linea-extraurbana-345-smcodifiume-molinella-ferrara",
+      "id": "tper-e3f6bbe4e39e",
+      "titolo": "Linea extraurbana 345 – Deviazione di percorso tra San Martino in Codifiume, Molinella e Ferrara",
+      "link": "https://www.tper.it/news/deviazione-linea-345",
       "data": "2026-07-16",
       "fonte": "Ferrara",
       "fonteId": "ferrara",
-      "sommario": "A seguito del provvedimento assunto dalla Città Metropolitana di Bologna che, a partire dal giorno 16 luglio 2026, vieta il transito ai veicoli superiori a 7.5 Ton sulla SP5 tra Alberino e Molinella in corrispondenza di…"
+      "sommario": ""
     },
     {
       "id": "tper-5e0c779396c0",
@@ -277,7 +286,7 @@
       "data": "2026-05-25",
       "fonte": "Prima pagina",
       "fonteId": "prima-pagina",
-      "sommario": "Bologna, 25 May 2026 Zero-emission mobility continues to gather pace Hydrogen buses make their Bologna debut today With the authorisation process for the advanced refuelling facility at the Via Battindarno depot…"
+      "sommario": ""
     },
     {
       "id": "tper-564797d5b330",
@@ -386,15 +395,6 @@
       "fonte": "Prima pagina",
       "fonteId": "prima-pagina",
       "sommario": "Trasporto pubblico a emissioni zero Bologna, 11 marzo 2026 — La primavera porterà a Bologna un’aria più pulita con il debutto degli autobus a idrogeno di Tper. Questi mezzi a zero emissioni sosterranno l’obiettivo della…"
-    },
-    {
-      "id": "tper-6406fc976233",
-      "titolo": "Dal 1° marzo 2026 cambia la pre-autorizzazione per i pagamenti contactless a bordo",
-      "link": "https://www.tper.it/pagamenti-contactless-preautorizzazione-1-marzo-2026",
-      "data": "2026-03-03",
-      "fonte": "Bologna",
-      "fonteId": "bologna",
-      "sommario": "Se paghi il viaggio con carta contactless direttamente a bordo autobus, dal 1° marzo 2026 cambia il sistema di pre-autorizzazione. L’importo pre-autorizzato potrà variare da 0 euro fino a 2,30 euro , in base al circuito…"
     }
   ]
 }
