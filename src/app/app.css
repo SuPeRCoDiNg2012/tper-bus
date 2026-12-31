@@ -603,21 +603,24 @@
   .sheet[data-stato="peek"] .opzioni,
   .sheet[data-stato="peek"] .dettaglio,
   .sheet[data-stato="meta"] .dettaglio,
-  /* In «piena» spariscono titolo, meta e azioni: l'itinerario prende il posto
-     del riepilogo, ma il biglietto resta (serve anche mentre si legge il
-     viaggio). */
-  .sheet[data-stato="piena"] .riep-titolo,
-  .sheet[data-stato="piena"] .riep-orari,
-  .sheet[data-stato="piena"] .riep-linee,
-  .sheet[data-stato="piena"] .riep-meta,
-  .sheet[data-stato="piena"] .riep-modifica{display:none;}
-  /* In espanso resta solo la soluzione scelta: l'itinerario prende il posto
-     del confronto tra le alternative. */
-  .sheet[data-stato="piena"] .opzione-riga[aria-current="false"]{display:none;}
+  .sheet[data-stato="piena"]:not([data-dettaglio="aperto"]) .dettaglio{display:none;}
+  /* In «piena» senza dettaglio si vede subito l'elenco di tutte le soluzioni:
+     il riepilogo della migliore (titolo, orari, linee, zone, avvisi,
+     biglietto) resta solo quando la tendina è a metà. */
+  .sheet[data-stato="piena"]:not([data-dettaglio="aperto"]) .riep-fisso.con-elenco,
+  .sheet[data-stato="piena"]:not([data-dettaglio="aperto"]) .riepilogo.con-elenco > :not(.opzioni):not(.torna-soluzioni):not(.riep-azioni){display:none;}
+  /* Solo quando si tocca una soluzione (o si preme Dettagli) si apre
+     l'itinerario scelto: titolo, orari, linee e meta lasciano il posto alle tappe. */
+  .sheet[data-stato="piena"][data-dettaglio="aperto"] .riep-titolo,
+  .sheet[data-stato="piena"][data-dettaglio="aperto"] .riep-orari,
+  .sheet[data-stato="piena"][data-dettaglio="aperto"] .riep-linee,
+  .sheet[data-stato="piena"][data-dettaglio="aperto"] .riep-meta,
+  .sheet[data-stato="piena"][data-dettaglio="aperto"] .riep-modifica{display:none;}
+  .sheet[data-stato="piena"][data-dettaglio="aperto"] .opzione-riga[aria-current="false"]{display:none;}
   .torna-soluzioni{display:none;}
-  .sheet[data-stato="piena"] .torna-soluzioni{display:inline-flex;align-items:center;gap:3px;align-self:flex-start;min-height:44px;margin:0 0 6px -2px;padding:0 14px 0 8px;border:1px solid var(--bordo);border-radius:var(--r-pill);background:var(--sup);color:var(--testo);font:inherit;font-size:13px;font-weight:600;cursor:pointer;}
-  .sheet[data-stato="piena"] .torna-soluzioni svg{color:var(--testo-2);}
-  .sheet[data-stato="piena"] .torna-soluzioni:active{background:var(--campo);}
+  .sheet[data-stato="piena"][data-dettaglio="aperto"] .torna-soluzioni{display:inline-flex;align-items:center;gap:3px;align-self:flex-start;min-height:44px;margin:0 0 6px -2px;padding:0 14px 0 8px;border:1px solid var(--bordo);border-radius:var(--r-pill);background:var(--sup);color:var(--testo);font:inherit;font-size:13px;font-weight:600;cursor:pointer;}
+  .sheet[data-stato="piena"][data-dettaglio="aperto"] .torna-soluzioni svg{color:var(--testo-2);}
+  .sheet[data-stato="piena"][data-dettaglio="aperto"] .torna-soluzioni:active{background:var(--campo);}
   /* Le azioni del viaggio restano in fondo anche mentre si legge
      l'itinerario, come in una scheda di navigazione. */
   .sheet[data-stato="piena"] .riep-azioni{display:flex;position:fixed;left:50%;bottom:0;transform:translateX(-50%);width:100%;max-width:560px;z-index:7;margin:0;padding:10px var(--sp-5) calc(10px + env(safe-area-inset-bottom,0px));background:var(--sup);border-top:1px solid var(--bordo);}
@@ -1560,8 +1563,10 @@
   .sheet[data-contesto="viaggio"][data-stato="piena"] .riep-titolo{display:flex;font-size:28px;margin-bottom:4px;}
   .sheet[data-contesto="viaggio"][data-stato="meta"] .opzioni{display:flex;flex-direction:column;gap:8px;overflow:visible;margin-top:8px;padding-bottom:4px;}
   .sheet[data-contesto="viaggio"][data-stato="meta"] .opzione-riga{min-height:0;}
-  .viaggio-quando{display:flex;align-items:center;gap:3px;margin-top:8px;border-top:1px solid var(--bordo);}
-  .viaggio-quando .quando-btn{width:auto;}
+  .viaggio-quando{display:flex;align-items:center;gap:4px;margin-top:8px;padding-top:2px;border-top:1px solid var(--bordo);}
+  .viaggio-quando .quando-btn{flex:1 1 auto;justify-content:flex-start;min-width:0;width:auto;gap:6px;padding-right:4px;}
+  .viaggio-quando .quando-btn > span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+  .viaggio-quando > .icona{color:var(--testo-2);flex:0 0 44px;}
   .linea-frequenza{font-size:13px;font-weight:600;color:var(--testo-2);margin:4px 0 0;}
   .orari-testa-testo{min-width:0;}
   .orari-comandi{display:flex;align-items:center;gap:3px;flex:0 0 auto;}
@@ -2644,9 +2649,10 @@
     --ok-testo:#000;--attenzione-testo:#000;
   }
 
-  /* Segui questo bus: pulsante leggero sulla riga live e barra compatta in basso. */
-  .arrivo-item.con-segui{flex-wrap:wrap;}
-  .arrivo-segui{flex:0 0 auto;display:inline-flex;align-items:center;gap:4px;min-height:32px;margin:0 0 2px 96px;padding:0 10px;border:0;border-radius:var(--r-pill);background:transparent;color:var(--rosso-testo);font-size:12px;font-weight:600;cursor:pointer;}
+  /* Segui questo bus: la riga dell'arrivo resta intera, il pulsante va sotto a destra. */
+  .arrivo-item.con-segui{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;}
+  .arrivo-item.con-segui > .arrivo-segui{grid-column:1 / -1;justify-self:end;margin:0 2px 4px 0;}
+  .arrivo-segui{display:inline-flex;align-items:center;justify-content:center;gap:4px;height:auto;min-height:40px;max-width:100%;padding:0 8px;border:0;border-radius:var(--r-pill);background:transparent;color:var(--rosso-testo);font-size:12px;line-height:1.2;font-weight:600;text-align:center;white-space:normal;cursor:pointer;}
   .arrivo-segui:active{background:var(--campo);}
   .segui-bus{position:fixed;left:8px;right:8px;bottom:calc(10px + env(safe-area-inset-bottom,0px));max-width:460px;margin:0 auto;z-index:1250;background:var(--sup);border:1px solid var(--bordo);border-radius:var(--r-l);box-shadow:var(--ombra-1);padding:6px 10px;display:flex;flex-direction:column;gap:4px;font-size:13px;}
   .segui-bus[hidden]{display:none;}
@@ -2664,3 +2670,22 @@
   .segui-bus-scelta select{flex:1 1 auto;min-width:0;height:30px;padding:0 6px;border:1px solid var(--bordo);border-radius:var(--r-s);background:var(--sup);color:var(--testo);font-size:12px;}
   .segui-bus-scendi>button{flex:0 0 auto;font-size:12px;}
   .segui-bus-nota{font-size:11px;color:var(--testo-2);}
+
+  /* Deviazione: un'icona accanto al badge della linea; il testo si apre al tocco. */
+  .corsa-badge-gruppo{position:relative;flex:0 0 auto;display:flex;align-items:center;}
+  .corsa > .corsa-badge-gruppo{height:36px;align-self:flex-start;}
+  button.deviazione-icona{display:inline-flex;align-items:center;justify-content:center;flex:0 0 22px;width:22px;height:22px;min-height:22px;padding:0;border:1px solid var(--rosso);border-radius:var(--r-cerchio);background:var(--sup);color:var(--rosso-testo);cursor:pointer;position:relative;line-height:1;}
+  .riep-linee .deviazione-icona{margin-left:-3px;}
+  .corsa-badge-gruppo .deviazione-icona{position:absolute;left:calc(100% - 11px);top:-6px;z-index:2;flex-basis:20px;width:20px;height:20px;min-height:20px;box-shadow:0 0 0 2px var(--sup);}
+  button.deviazione-icona::before{content:"";position:absolute;inset:-10px;border-radius:50%;}
+  button.deviazione-icona svg{flex:0 0 auto;color:currentColor;stroke-width:2.4;pointer-events:none;}
+  button.deviazione-icona.aperta,button.deviazione-icona:active{background:var(--rosso);border-color:var(--rosso);color:#fff;}
+  button.deviazione-chiudi{display:inline-flex;align-items:center;justify-content:center;flex:0 0 28px;width:28px;height:28px;min-height:28px;padding:0;border:0;border-radius:var(--r-cerchio);background:transparent;color:var(--testo-2);cursor:pointer;}
+  button.deviazione-chiudi:active{background:var(--campo);}
+  .deviazione-dettaglio{display:flex;flex-direction:column;gap:6px;margin:6px 0 4px;padding:9px 10px;border:1px solid var(--bordo);border-left:3px solid var(--rosso);border-radius:var(--r-m);background:var(--sup-2);font-size:12px;line-height:1.4;}
+  .deviazione-dettaglio-testa{display:flex;align-items:center;justify-content:space-between;gap:8px;}
+  .deviazione-badge{display:inline-flex;align-items:center;gap:4px;padding:2px 8px 2px 5px;border:1px solid var(--rosso);border-radius:var(--r-pill);background:var(--sup);color:var(--rosso-testo);font-size:10px;font-weight:700;letter-spacing:.02em;white-space:nowrap;}
+  .deviazione-badge svg{flex:0 0 auto;color:var(--rosso-testo);stroke-width:2.4;}
+  .deviazione-testo{margin:0;color:var(--testo);}
+  .deviazione-testo b{font-weight:650;}
+  .deviazione-dettaglio .percorso-avviso-alt{margin-top:2px;}

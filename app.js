@@ -489,6 +489,7 @@ import Tempo from './tempo.js';
   let timerScala = null;
   const marker = { partenza: null, destinazione: null, fermata: null };
   let statoSheet = 'meta';
+  let dettaglioAperto = false;
   let contestoSheet = 'ricerca';
   let vistaAttiva = 'percorso';
   // Home a un quarto: due linguette compatte e un'espansione esplicita.
@@ -7236,6 +7237,8 @@ import Tempo from './tempo.js';
   // servono 168 + qualche pixel di margine.
   const PEEK_VISIBILE = 174;
   let quandoAperto = false;
+  let qmAdesso = false;
+  let deviazioneAperta = null;
   // Evita di riportare in cima al riepilogo a ogni aggiornamento live: lo fa
   // una volta per percorso, quando il risultato è appena arrivato.
   let ultimaChiaveRiepilogo = '';
@@ -7286,6 +7289,7 @@ import Tempo from './tempo.js';
       quandoFocusPrecedente = attivo && attivo !== document.body ? attivo : null;
     }
     qmModo = routing.modo === 'arrivo' ? 'arrivo' : 'partenza';
+    qmAdesso = routing.adesso === true && qmModo === 'partenza';
     qmData = routing.giorno || oggiISO();
     qmOra = routing.orario || oraAdesso();
     aggiornaShell({ quando: { aperta: true, modo: qmModo, data: qmData, ora: qmOra } });
@@ -7319,8 +7323,11 @@ import Tempo from './tempo.js';
     }
     chiudiSelettoreQuando();
     routing.modo = qmModo;
-    routing.adesso = false;
-    aggiornaQuando(qmData, qmOra || oraAdesso(), false);
+    // «Ripristina ora attuale» riporta la riga a «Adesso»: l'ora resta viva
+    // e si aggiorna da sola, non diventa una partenza fissa a quel minuto.
+    const adesso = qmAdesso && qmModo === 'partenza' && qmData === oggiISO();
+    routing.adesso = adesso;
+    aggiornaQuando(qmData, adesso ? oraAdesso() : (qmOra || oraAdesso()), adesso);
     renderPercorso();
   }
 
@@ -7330,6 +7337,7 @@ import Tempo from './tempo.js';
     const oggi = dataDaGiorno(oggiISO());
     if (oggi && base < oggi) base.setTime(oggi.getTime());
     qmData = isoDi(base);
+    qmAdesso = false;
     aggiornaShell({ quando: { data: qmData } });
   }
 
@@ -10848,12 +10856,29 @@ import Tempo from './tempo.js';
   }
 
   function lineeBadgeDati(e) {
-    return (e.tappe || []).map((tappa) => ({
-      linea: tappa.linea,
-      treno: tappa.tipo === 1 || tappa.tipo === 2,
-      mex: String(tappa.linea).toUpperCase() === 'MEX',
-      stile: stileBadgeTappa(tappa)
-    }));
+    return (e.tappe || []).map((tappa) => {
+      let deviazione = null;
+      if (tappa && tappa.deviazione) {
+        const d = tappa.deviazione;
+        deviazione = {
+          chiave: String(tappa.linea || '').trim().toUpperCase(),
+          linea: String(tappa.linea || ''),
+          badge: 'Deviazione · ' + String(tappa.linea || ''),
+          titolo: d.titolo || 'Linea deviata',
+          testo: d.sommario && d.sommario !== d.titolo ? d.sommario : '',
+          fino: d.fino || '',
+          link: /^https?:\/\//i.test(String(d.link || '')) ? d.link : '',
+          alternativa: alternativaPerLineaDati(e, tappa.linea)
+        };
+      }
+      return {
+        linea: tappa.linea,
+        treno: tappa.tipo === 1 || tappa.tipo === 2,
+        mex: String(tappa.linea).toUpperCase() === 'MEX',
+        stile: stileBadgeTappa(tappa),
+        deviazione: deviazione
+      };
+    });
   }
 
   // Le zone attraversate dal percorso, nell'ordine in cui si incontrano. Si
@@ -11426,7 +11451,8 @@ import Tempo from './tempo.js';
       esito: routing.esito || null,
       etichettaFermata,
       stileTappa: stileBadgeTappa,
-      riepilogo: riepilogoPercorsoProps(r)
+      riepilogo: riepilogoPercorsoProps(r),
+      deviazioneAperta: deviazioneAperta
     };
     if (stato === 'errore' || stato === 'piedi' || (stato === 'bici' && props.bici)) {
       if (stato === 'errore' && routing.errore) props.errore = routing.errore;
@@ -12693,9 +12719,12 @@ import Tempo from './tempo.js';
           });
           if (dev.length) {
             const voce = dev[0];
+            const parti = String(voce.scadenza || '').split('-');
             tappa.deviazione = {
-              titolo: voce.titolo, sommario: voce.sommario || '', link: voce.link || '',
-              fonte: voce.fonte || '', scadenza: voce.scadenza || ''
+              titolo: voce.titolo, sommario: voce.sommario || '',
+              link: /^https?:\/\//i.test(String(voce.link || '')) ? voce.link : '',
+              fonte: voce.fonte || '', scadenza: voce.scadenza || '',
+              fino: parti.length === 3 ? 'fino al ' + parti[2] + '/' + parti[1] : ''
             };
           }
         }
@@ -12790,7 +12819,7 @@ import Tempo from './tempo.js';
     const segnalazioni = segnalazioniEsito(esito);
     const ostacoliRoute = typeof ostacoliPercorso === 'function' ? ostacoliPercorso(esito) : [];
     const affollamentoRoute = typeof affollamentoEsito === 'function' ? affollamentoEsito(esito) : null;
-    if (!segnalazioni.avvisi.length && !segnalazioni.deviazioni.length && !segnalazioni.cantieri.length &&
+    if (!segnalazioni.avvisi.length && !segnalazioni.cantieri.length &&
         !ostacoliRoute.length && !affollamentoRoute) return null;
     const righe = [];
     const chiaveLinea = (valore) =>
@@ -12814,21 +12843,6 @@ import Tempo from './tempo.js';
         testo: a.testo && a.testo !== a.titolo ? a.testo : '',
         link,
         alternativa: alternativaPer(a.linea)
-      });
-    });
-    segnalazioni.deviazioni.forEach((d) => {
-      const link = /^https?:\/\//i.test(String(d.link || '')) ? d.link : '';
-      const scadenza = String(d.scadenza || '').split('-');
-      const fino = scadenza.length === 3 ? ' · fino al ' + scadenza[2] + '/' + scadenza[1] : '';
-      righe.push({
-        tipo: 'deviazione',
-        grave: false,
-        badge: 'Deviazione' + (d.linea ? ' · ' + d.linea : ''),
-        titolo: d.titolo || 'Linea deviata',
-        testo: d.sommario && d.sommario !== d.titolo ? d.sommario : '',
-        fino,
-        link,
-        alternativa: alternativaPer(d.linea)
       });
     });
     ostacoliRoute.forEach((o) => {
@@ -13312,6 +13326,7 @@ import Tempo from './tempo.js';
     }
     assicuraQuando();
     const chiave = sel.partenza.id + '|' + sel.destinazione.id + '|' + routing.giorno + '|' + routing.orario + '|' + routing.modo;
+    if (routing.identita && routing.identita !== chiave) deviazioneAperta = null;
     // «Orari non ancora caricati» non è un verdetto: può capitare se un
     // aggiornamento sostituisce il dataset mentre si calcola. Il prossimo
     // giro deve riprovare da solo, invece di restare bloccato.
@@ -13512,15 +13527,21 @@ import Tempo from './tempo.js';
   let orologio = null;
   function avviaOrologio() {
     if (orologio) return;
-    orologio = setInterval(() => {
+    const giro = () => {
       controllaScadenzaBiglietto();
       aggiornaBigliettoUI();
-      if (routing.modo === 'arrivo') return;
-      if (!routing.adesso) return;
-      if (routing.giorno !== oggiISO()) return;
-      if (routing.orario === oraAdesso()) return;
-      aggiornaQuando(oggiISO(), oraAdesso(), true);
-    }, 30000);
+      if (routing.adesso && routing.modo !== 'arrivo' &&
+          (routing.giorno !== oggiISO() || routing.orario !== oraAdesso())) {
+        aggiornaQuando(oggiISO(), oraAdesso(), true);
+      }
+      // Si sveglia all'inizio del minuto: l'ora viva cambia appena scatta.
+      const p = Tempo.roma();
+      const fra = p ? (60 - p.secondo) * 1000 - (p.ms % 1000) + 250 : 30000;
+      orologio = setTimeout(giro, Math.max(1000, Math.min(60000, fra)));
+    };
+    const p = Tempo.roma();
+    const fra = p ? (60 - p.secondo) * 1000 - (p.ms % 1000) + 250 : 1000;
+    orologio = setTimeout(giro, Math.max(1000, Math.min(60000, fra)));
   }
 
   /* ------------------------------------------------------------------ *
@@ -17256,10 +17277,16 @@ import Tempo from './tempo.js';
     if (!trascinando) applicaTrasformazione(traslazionePer(statoSheet), false);
   }
 
+  function impostaDettaglioAperto(aperto) {
+    dettaglioAperto = !!aperto;
+    aggiornaShell({ sheetDettaglio: dettaglioAperto });
+  }
+
   function impostaSheet(stato) {
     const cambiato = stato !== statoSheet;
+    if (stato !== 'piena') dettaglioAperto = false;
     statoSheet = stato;
-    aggiornaShell({ sheetStato: stato });
+    aggiornaShell({ sheetStato: stato, sheetDettaglio: dettaglioAperto });
     adattaAltezzaSheet();
     applicaTrasformazione(traslazionePer(stato), true);
     aggiornaBarra();
@@ -17282,8 +17309,9 @@ import Tempo from './tempo.js';
   function cicloSheet() {
     if (sopprimiClick) return;
     // Il tocco sul pomello fa il giro completo: chiuso → metà → tutto → chiuso.
+    // A tutto pannello si apre l'elenco di tutte le soluzioni, non il dettaglio.
     if (statoSheet === 'peek') impostaSheet('meta');
-    else if (statoSheet === 'meta') impostaSheet('piena');
+    else if (statoSheet === 'meta') { impostaDettaglioAperto(false); impostaSheet('piena'); }
     else impostaSheet('peek');
   }
 
@@ -17327,6 +17355,7 @@ import Tempo from './tempo.js';
       Math.abs(p.valore - proiezione) < Math.abs(migliore.valore - proiezione) ? p : migliore, candidati[0]);
     sopprimiClick = true;
     setTimeout(() => { sopprimiClick = false; }, 350);
+    if (scelto.stato === 'piena' && statoSheet !== 'piena') impostaDettaglioAperto(false);
     impostaSheet(scelto.stato);
   }
 
@@ -18097,6 +18126,7 @@ import Tempo from './tempo.js';
       aggiornaShell({ quando: { data: qmData } });
     });
     window.Interfaccia.registra('quando-adesso', () => {
+      qmAdesso = true;
       qmModo = 'partenza';
       qmData = oggiISO();
       qmOra = oraAdesso();
@@ -18105,12 +18135,14 @@ import Tempo from './tempo.js';
     window.Interfaccia.registra('quando-giorno', (delta) => spostaGiornoQm(delta));
     window.Interfaccia.registra('quando-modo', (modo) => {
       qmModo = modo === 'arrivo' ? 'arrivo' : 'partenza';
+      if (qmModo === 'arrivo') qmAdesso = false;
       aggiornaQmTabs();
     });
     window.Interfaccia.registra('quando-campo', (dettaglio) => {
       if (!dettaglio || !dettaglio.campo) return;
       if (dettaglio.campo === 'data') qmData = dettaglio.valore || '';
       else if (dettaglio.campo === 'ora') qmOra = dettaglio.valore || '';
+      qmAdesso = false;
       aggiornaShell({ quando: { [dettaglio.campo]: dettaglio.valore || '' } });
     });
 
@@ -18743,12 +18775,14 @@ import Tempo from './tempo.js';
         const indice = parseInt(opzione.getAttribute('data-opzione'), 10);
         if (routing.opzioni && routing.opzioni[indice]) {
           // Un secondo tocco sulla soluzione già aperta torna all'elenco.
-          if (statoSheet === 'piena' && routing.aperto === indice) {
-            impostaSheet('meta');
+          if (statoSheet === 'piena' && dettaglioAperto && routing.aperto === indice) {
+            impostaDettaglioAperto(false);
             return;
           }
           routing.aperto = indice;
           routing.esito = routing.opzioni[indice];
+          deviazioneAperta = null;
+          impostaDettaglioAperto(true);
           disegnaTracciato();
           renderPercorso();
           // Toccare una soluzione significa volerne vedere le tappe.
@@ -18949,8 +18983,14 @@ import Tempo from './tempo.js';
           if (fermata) void segnalaAccessibilita(fermata, azione === 'access-live-guasto' ? 'guasto' : 'ok');
           return;
         }
-        if (azione === 'dettagli') { impostaSheet('piena'); return; }
-        if (azione === 'tutte-soluzioni') { impostaSheet('meta'); return; }
+        if (azione === 'deviazione-apri') {
+          const chiave = pulsante.getAttribute('data-deviazione') || '';
+          deviazioneAperta = deviazioneAperta === chiave ? null : chiave;
+          disegnaPercorso();
+          return;
+        }
+        if (azione === 'dettagli') { deviazioneAperta = null; impostaDettaglioAperto(true); impostaSheet('piena'); return; }
+        if (azione === 'tutte-soluzioni') { deviazioneAperta = null; impostaDettaglioAperto(false); impostaSheet('piena'); return; }
         if (azione === 'linea-mappa') {
           disegnaLineaMappa();
           impostaSheet('peek');

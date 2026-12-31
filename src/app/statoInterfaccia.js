@@ -48,6 +48,7 @@ const shellIniziale = {
   contesto: 'ricerca',
   sheetEtichetta: 'Percorso e orari',
   sheetStato: 'meta',
+  sheetDettaglio: false,
   toast: { visibile: false, testo: '' },
   bannerConfig: null,
   bannerAvvisi: null,

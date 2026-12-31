@@ -1311,6 +1311,41 @@ test('cambiare modalità nella finestra data e ora aggiorna linguetta ed etichet
   await expect(page.locator('#btn-quando')).toBeFocused();
 });
 
+test('la riga dell’orario mostra Adesso con l’ora viva, senza freccia e con le icone a destra', async ({ page }) => {
+  await percorsoFisso(page);
+  await senzaRete(page);
+  await page.goto('/?da=10002&a=4305&g=2026-11-28&o=09:00');
+  await expect(page.locator('.riepilogo')).toBeVisible({ timeout: 20000 });
+  // «Ripristina ora attuale» riporta la riga a «Adesso»: non diventa una
+  // partenza fissa al minuto in cui si preme Imposta.
+  await page.locator('#btn-quando').click();
+  await expect(page.locator('#quando-modale')).toBeVisible();
+  await page.locator('#qm-adesso').click();
+  await page.locator('#qm-imposta').click();
+  await expect(page.locator('#quando-modale')).toBeHidden();
+  const quando = page.locator('#btn-quando');
+  await expect(quando).toContainText(/Adesso · \d{2}:\d{2}/);
+  // Niente freccia accanto all'ora: resta la sola icona dell'orologio.
+  await expect(quando.locator('svg')).toHaveCount(1);
+  // L'ora viva non finisce nell'URL come se fosse un orario scelto a mano.
+  expect(await page.evaluate(() => new URL(location.href).searchParams.get('o'))).toBeNull();
+  // Testo a sinistra, filtri e inverti separati a destra.
+  const posizioni = await page.evaluate(() => {
+    const r = (sel) => document.querySelector(sel).getBoundingClientRect();
+    const testo = r('#btn-quando');
+    const icona = r('#btn-quando svg');
+    const filtri = r('[data-azione="filtri-viaggio"]');
+    const inverti = r('[data-azione="inverti"]');
+    return { testoSinistra: testo.left, testoCentro: (testo.left + testo.right) / 2, iconaSinistra: icona.left, testoDestra: testo.right, filtriSinistra: filtri.left, filtriDestra: filtri.right, invertiSinistra: inverti.left, meta: window.innerWidth / 2 };
+  });
+  // L'orologio e l'ora stanno a sinistra, non al centro del pulsante.
+  expect(posizioni.iconaSinistra - posizioni.testoSinistra).toBeLessThanOrEqual(1);
+  expect(posizioni.iconaSinistra).toBeLessThan(posizioni.testoCentro);
+  expect(posizioni.testoDestra).toBeLessThanOrEqual(posizioni.filtriSinistra);
+  expect(posizioni.filtriDestra).toBeLessThanOrEqual(posizioni.invertiSinistra + 1);
+  expect(posizioni.invertiSinistra).toBeGreaterThan(posizioni.meta);
+});
+
 test('a 320 px la finestra data e ora resta nello schermo e lascia in vista il campo ora', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 720 });
   await percorsoFisso(page);
@@ -2444,15 +2479,34 @@ test('la proposta consigliata ha il badge e il tocco apre il dettaglio', async (
   const consigliata = page.locator('.opzione-riga[aria-current="true"]');
   await expect(consigliata).toHaveCount(1);
   await expect(consigliata.locator('.opzione-badge')).toHaveText('Consigliata');
+  // Tirando su la tendina resta l'elenco di tutte le soluzioni, non il
+  // dettaglio di una sola.
+  await page.locator('#grab').click();
+  await expect(page.locator('#sheet')).toHaveAttribute('data-stato', 'piena');
+  await expect(page.locator('.dettaglio')).toBeHidden();
+  await expect(page.locator('.torna-soluzioni')).toBeHidden();
+  // In piena senza dettaglio si vede subito l'elenco: il riepilogo della
+  // migliore (titolo, orari, linee, zone, avvisi, biglietto) resta nascosto.
+  for (const selettore of ['.riep-titolo', '.riep-orari', '.riep-linee', '.zone-percorso', '.riep-meta', '.riep-compra', '.percorso-avvisi', '.biglietto', '.riep-fisso']) {
+    await expect(page.locator(selettore)).toBeHidden();
+  }
+  await expect(page.locator('.opzioni')).toBeVisible();
+  await expect(soluzioni.first()).toBeInViewport();
+  expect(await page.locator('.opzione-riga:visible').count()).toBe(await soluzioni.count());
+  // Toccando una soluzione si apre il suo dettaglio, con il ritorno esplicito
+  // all'elenco di tutte le soluzioni.
   await soluzioni.nth(1).click();
   await expect(page.locator('#sheet')).toHaveAttribute('data-stato', 'piena');
+  await expect(page.locator('#sheet')).toHaveAttribute('data-dettaglio', 'aperto');
   await expect(page.locator('.dettaglio')).toBeVisible();
-  // In espanso resta un ritorno esplicito all'elenco di tutte le soluzioni.
   await expect(page.locator('.torna-soluzioni')).toBeVisible();
   await expect(page.locator('.opzione-riga:visible')).toHaveCount(1);
   await page.locator('.torna-soluzioni').click();
-  await expect(page.locator('#sheet')).toHaveAttribute('data-stato', 'meta');
+  await expect(page.locator('#sheet')).toHaveAttribute('data-stato', 'piena');
+  await expect(page.locator('#sheet')).not.toHaveAttribute('data-dettaglio', 'aperto');
   await expect(page.locator('.dettaglio')).toBeHidden();
+  await expect(page.locator('.riep-titolo')).toBeHidden();
+  await expect(soluzioni.first()).toBeInViewport();
   expect(await page.locator('.opzione-riga:visible').count()).toBeGreaterThan(1);
 });
 
@@ -2561,22 +2615,52 @@ test('avvisi e deviazioni compaiono nel percorso scelto con motivo e alternativa
   await expect(riepilogo).toContainText('Avviso grave · 25', { timeout: 15000 });
   await expect(riepilogo).toContainText('Linea 25 sospesa per guasto');
   await expect(riepilogo).toContainText('Tratto sospeso, usare la linea 27.');
-  await expect(riepilogo).toContainText('Deviazione · 27');
-  await expect(riepilogo).toContainText('Deviazione linea 27 zona Casaralta');
-  await expect(riepilogo).toContainText('Linea 27 deviata per lavori serali.');
+  // La deviazione non è più una card: al suo posto un'icona accanto al badge
+  // della linea 27, che apre il testo solo al tocco.
+  await expect(riepilogo).not.toContainText('Deviazione');
+  await expect(page.locator('.percorso-avviso.deviazione')).toHaveCount(0);
+  const iconaDeviazione = page.locator('.riep-linee .deviazione-icona[data-deviazione="27"]');
+  await expect(iconaDeviazione).toBeVisible();
+  await expect(page.locator('.riep-linee .deviazione-icona[data-deviazione="25"]')).toHaveCount(0);
+  await iconaDeviazione.click();
+  const dettaglioDeviazione = page.locator('.riepilogo .deviazione-dettaglio');
+  await expect(dettaglioDeviazione).toBeVisible();
+  await expect(dettaglioDeviazione).toContainText('Deviazione · 27');
+  await expect(dettaglioDeviazione).toContainText('Deviazione linea 27 zona Casaralta');
+  await expect(dettaglioDeviazione).toContainText('Linea 27 deviata per lavori serali.');
+  await expect(dettaglioDeviazione.locator('a')).toContainText('Dettagli');
+  await expect(dettaglioDeviazione.locator('.percorso-avviso-alt')).toContainText('Alternativa senza linea');
   const alternative = riepilogo.locator('.percorso-avviso-alt');
   await expect(alternative.first()).toBeVisible();
   await expect(alternative.first()).toContainText('Alternativa senza linea');
 
-  // Il dettaglio del viaggio ripete il badge sulla tratta coinvolta.
+  // Il dettaglio del viaggio non ripete la card: stessa icona accanto al
+  // badge della tratta; il tocco apre il testo della deviazione.
   const consigliata = page.locator('.opzione-riga[aria-current="true"]');
   await consigliata.click();
   await expect(page.locator('.dettaglio')).toBeVisible();
   const avvisoTratta = page.locator('.dettaglio .tratta-avviso.grave');
   await expect(avvisoTratta).toContainText('Avviso grave');
   await expect(avvisoTratta).toContainText('Linea 25 sospesa per guasto');
-  await expect(page.locator('.dettaglio .tratta-avviso.deviazione')).toContainText('Deviazione');
-  await expect(page.locator('.dettaglio .tratta-avviso.deviazione')).toContainText('Deviazione linea 27 zona Casaralta');
+  await expect(page.locator('.dettaglio .tratta-avviso.deviazione')).toHaveCount(0);
+  const iconaTratta = page.locator('.dettaglio .corsa-badge-gruppo .deviazione-icona');
+  await expect(iconaTratta).toHaveCount(1);
+  await expect(page.locator('.dettaglio .deviazione-dettaglio')).toBeHidden();
+  // L'icona sta sul bordo del badge della linea, non in cima alla tratta.
+  const aggancio = await iconaTratta.evaluate((icona) => {
+    const gruppo = icona.closest('.corsa-badge-gruppo');
+    const badge = gruppo.querySelector('.corsa-badge');
+    const i = icona.getBoundingClientRect();
+    const b = badge.getBoundingClientRect();
+    return { dy: Math.abs((i.top + i.bottom) / 2 - (b.top + b.bottom) / 2), sovrapposizione: b.right - i.left };
+  });
+  expect(aggancio.dy).toBeLessThan(24);
+  expect(aggancio.sovrapposizione).toBeGreaterThan(0);
+  await iconaTratta.click();
+  const devTratta = page.locator('.dettaglio .deviazione-dettaglio');
+  await expect(devTratta).toBeVisible();
+  await expect(devTratta).toContainText('Deviazione linea 27 zona Casaralta');
+  await expect(devTratta).toContainText('Dettagli');
   await expect(page.locator('.dettaglio .tratta-avviso-alt').first()).toBeVisible();
 });
 

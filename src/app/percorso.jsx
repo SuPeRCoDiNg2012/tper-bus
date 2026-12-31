@@ -38,6 +38,77 @@ function statoSegno(valore) {
   return (valore > 0 ? '+' : '−') + Math.abs(Math.round(valore / 60));
 }
 
+function alternativaDettaglio(alt, linea) {
+  if (!alt || alt.indice == null) return null;
+  return {
+    indice: alt.indice,
+    testo: 'Alternativa senza linea ' + (alt.linea || linea) + ': ' +
+      alt.uscita + ' → ' + alt.arrivo + (alt.durata ? ' · ' + alt.durata : '')
+  };
+}
+
+/* La deviazione di una tratta diventa un'icona accanto al badge della linea:
+ * il testo completo si apre solo al tocco, senza occupare il riepilogo. */
+function deviazioneDettaglio(tappa) {
+  const d = tappa && tappa.deviazione;
+  if (!d) return null;
+  const linea = String(tappa.linea || '');
+  return {
+    chiave: linea.trim().toUpperCase(),
+    linea: linea,
+    badge: 'Deviazione · ' + linea,
+    titolo: d.titolo || 'Linea deviata',
+    testo: d.sommario && d.sommario !== d.titolo ? d.sommario : '',
+    fino: d.fino || '',
+    link: /^https?:\/\//i.test(String(d.link || '')) ? d.link : '',
+    alternativa: alternativaDettaglio(tappa.alternativa, linea)
+  };
+}
+
+function DeviazioneIcona({ dev, aperta }) {
+  return (
+    <Pulsante
+      className={'deviazione-icona' + (aperta ? ' aperta' : '')}
+      data-azione="deviazione-apri"
+      data-deviazione={dev.chiave}
+      aria-expanded={aperta ? 'true' : 'false'}
+      aria-label={dev.badge}
+      title={dev.badge}
+    >
+      <Icona nome="route-off" dim={12} />
+    </Pulsante>
+  );
+}
+
+function DettaglioDeviazione({ dev, conAlternativa }) {
+  if (!dev) return null;
+  return (
+    <div className="deviazione-dettaglio" role="status">
+      <div className="deviazione-dettaglio-testa">
+        <span className="deviazione-badge"><Icona nome="route-off" dim={12} /><span>{dev.badge}</span></span>
+        <Pulsante
+          className="deviazione-chiudi"
+          data-azione="deviazione-apri"
+          data-deviazione={dev.chiave}
+          aria-label="Chiudi"
+        >
+          <Icona nome="x" dim={14} />
+        </Pulsante>
+      </div>
+      <p className="deviazione-testo">
+        <b>{dev.titolo}</b>
+        {dev.testo ? ' · ' + dev.testo : ''}{dev.fino ? ' · ' + dev.fino : ''}
+        {dev.link ? (
+          <> <a className="percorso-avviso-link" href={dev.link} target="_blank" rel="noopener noreferrer">Dettagli</a></>
+        ) : null}
+      </p>
+      {conAlternativa && dev.alternativa ? (
+        <Pulsante className="percorso-avviso-alt" data-opzione={dev.alternativa.indice}>{dev.alternativa.testo}</Pulsante>
+      ) : null}
+    </div>
+  );
+}
+
 function RigaPercorso({ pezzi }) {
   return (
     <>
@@ -153,7 +224,7 @@ function AlternativePercorso({ modello }) {
 function AvvisiPercorso({ items }) {
   if (!items || !items.length) return null;
   return (
-    <div className="percorso-avvisi" aria-label="Avvisi e deviazioni del percorso">
+    <div className="percorso-avvisi" aria-label="Avvisi del percorso">
       {items.map((voce, indice) => (
         <div
           key={indice}
@@ -320,7 +391,7 @@ function ZonePercorso({ zone }) {
   );
 }
 
-function RiepilogoPercorso({ riepilogo }) {
+function RiepilogoPercorso({ riepilogo, deviazioneAperta }) {
   const [fissoVisibile, setFissoVisibile] = React.useState(false);
   React.useEffect(() => {
     if (!riepilogo) { setFissoVisibile(false); return undefined; }
@@ -347,12 +418,13 @@ function RiepilogoPercorso({ riepilogo }) {
   }, [riepilogo]);
   if (!riepilogo) return null;
   const r = riepilogo;
+  const conElenco = !!r.alternative;
   return (
     <>
-      <div className={'riep-fisso' + (fissoVisibile ? ' visibile' : '')} aria-hidden="true">
+      <div className={'riep-fisso' + (fissoVisibile ? ' visibile' : '') + (conElenco ? ' con-elenco' : '')} aria-hidden="true">
         <b>{r.durata}</b><span>{r.sintesiFissa}</span>
       </div>
-      <div className="riepilogo">
+      <div className={'riepilogo' + (conElenco ? ' con-elenco' : '')}>
         <Pulsante className="torna-soluzioni" data-azione="tutte-soluzioni">
           <Icona nome="chevron-left" dim={16} /><span>Tutte le soluzioni</span>
         </Pulsante>
@@ -375,14 +447,23 @@ function RiepilogoPercorso({ riepilogo }) {
         ) : null}
         <div className="riep-orari">{r.uscita} → {r.arrivo}</div>
         <div className="riep-linee">
-          {r.linee.map((linea, indice) => (
-            <span
-              key={indice}
-              className={'linea' + (linea.treno ? ' treno' : '') + (linea.mex ? ' mex' : '')}
-              style={linea.stile || undefined}
-            >{linea.linea}</span>
-          ))}
+          {r.linee.map((linea, indice) => {
+            const dev = linea.deviazione || null;
+            return (
+              <React.Fragment key={indice}>
+                <span
+                  className={'linea' + (linea.treno ? ' treno' : '') + (linea.mex ? ' mex' : '')}
+                  style={linea.stile || undefined}
+                >{linea.linea}</span>
+                {dev ? <DeviazioneIcona dev={dev} aperta={deviazioneAperta === dev.chiave} /> : null}
+              </React.Fragment>
+            );
+          })}
         </div>
+        {(() => {
+          const dev = r.linee.map((linea) => linea.deviazione).find((voce) => voce && voce.chiave === deviazioneAperta);
+          return dev ? <DettaglioDeviazione dev={dev} conAlternativa /> : null;
+        })()}
         <ZonePercorso zone={r.zone} />
         {r.meta ? <div className="riep-meta">{r.meta}</div> : null}
         <AvvisiPercorso items={r.avvisi} />
@@ -530,11 +611,11 @@ function PropostaTratta({ tappa }) {
   );
 }
 
-function SegnalazioniTratta({ tappa }) {
+function SegnalazioniTratta({ tappa, deviazioneAperta }) {
   if (!tappa) return null;
   const avvisi = Array.isArray(tappa.avvisi) ? tappa.avvisi : [];
   const cantieri = Array.isArray(tappa.cantieri) ? tappa.cantieri : [];
-  const dev = tappa.deviazione;
+  const dev = deviazioneDettaglio(tappa);
   const alt = tappa.alternativa;
   return (
     <>
@@ -569,23 +650,7 @@ function SegnalazioniTratta({ tappa }) {
           </div>
         );
       })}
-      {dev ? (() => {
-        const link = /^https?:\/\//i.test(String(dev.link || '')) ? dev.link : '';
-        const parti = String(dev.scadenza || '').split('-');
-        const fino = parti.length === 3 ? ' · fino al ' + parti[2] + '/' + parti[1] : '';
-        return (
-          <div className="tratta-avviso deviazione" role="status">
-            <span className="tratta-avviso-badge"><Icona nome="route-off" dim={12} />Deviazione</span>
-            <span className="tratta-avviso-testo">
-              <b>{dev.titolo || 'Linea deviata'}</b>
-              {dev.sommario && dev.sommario !== dev.titolo ? ' · ' + dev.sommario : ''}{fino}
-            </span>
-            {link ? (
-              <a className="tratta-avviso-link" href={link} target="_blank" rel="noopener noreferrer">Dettagli</a>
-            ) : null}
-          </div>
-        );
-      })() : null}
+      {dev && deviazioneAperta === dev.chiave ? <DettaglioDeviazione dev={dev} /> : null}
       {alt && alt.indice != null ? (
         <Pulsante className="tratta-avviso-alt" data-opzione={alt.indice}>
           Alternativa senza linea {alt.linea || tappa.linea}: {alt.uscita} → {alt.arrivo}
@@ -596,7 +661,7 @@ function SegnalazioniTratta({ tappa }) {
   );
 }
 
-export function DettaglioPercorso({ esito, etichetta, stileTappa }) {
+export function DettaglioPercorso({ esito, etichetta, stileTappa, deviazioneAperta }) {
   if (!esito) return null;
   const e = esito;
   return (
@@ -611,6 +676,7 @@ export function DettaglioPercorso({ esito, etichetta, stileTappa }) {
         const treno = tappa.tipo === 1 || tappa.tipo === 2;
         const peopleMover = String(tappa.linea).toUpperCase() === 'MEX';
         const stile = stileTappa ? stileTappa(tappa) : undefined;
+        const dev = deviazioneDettaglio(tappa);
         const stato = statoTratta(e, indice, tappa);
         const mezzo = peopleMover ? 'People mover' : treno ? 'Treno'
           : tappa.fermate + ' ' + (tappa.fermate === 1 ? 'fermata' : 'fermate');
@@ -631,7 +697,10 @@ export function DettaglioPercorso({ esito, etichetta, stileTappa }) {
               <Piedi>A piedi <b>{minPiedi} min</b> fino a {etichetta(tappa.da)}</Piedi>
             ) : null}
             <div className="corsa">
-              <span className={'corsa-badge' + (treno ? ' treno' : '')} style={stile}>{tappa.linea}</span>
+              <span className="corsa-badge-gruppo">
+                <span className={'corsa-badge' + (treno ? ' treno' : '')} style={stile}>{tappa.linea}</span>
+                {dev ? <DeviazioneIcona dev={dev} aperta={deviazioneAperta === dev.chiave} /> : null}
+              </span>
               <div className="corsa-corpo">
                 <div className="corsa-riga">
                   <span className="corsa-ora">{hhmm(tappa.partenza)}</span>
@@ -662,7 +731,7 @@ export function DettaglioPercorso({ esito, etichetta, stileTappa }) {
                   ) : null}
                 </div>
                 <PropostaTratta tappa={tappa} />
-                <SegnalazioniTratta tappa={tappa} />
+                <SegnalazioniTratta tappa={tappa} deviazioneAperta={deviazioneAperta} />
                 {mostraAccess ? <AccessibilitaTratta tappa={tappa} /> : null}
                 <div className="corsa-riga">
                   <span className="corsa-ora">
@@ -688,7 +757,7 @@ export function DettaglioPercorso({ esito, etichetta, stileTappa }) {
   );
 }
 
-function StatoPercorso({ stato, errore, piedi, bici, camminata, mostraTornaBus, esito, etichetta, stileTappa }) {
+function StatoPercorso({ stato, errore, piedi, bici, camminata, mostraTornaBus, esito, etichetta, stileTappa, deviazioneAperta }) {
   if (stato === 'caricamento' || stato === 'idle') {
     return (
       <div className="schema" role="status" aria-label="Calcolo del percorso" aria-busy="true">
@@ -771,7 +840,7 @@ function StatoPercorso({ stato, errore, piedi, bici, camminata, mostraTornaBus, 
   if (stato === 'ok') {
     return (
       <div className="dettaglio">
-        <DettaglioPercorso esito={esito} etichetta={etichetta} stileTappa={stileTappa} />
+        <DettaglioPercorso esito={esito} etichetta={etichetta} stileTappa={stileTappa} deviazioneAperta={deviazioneAperta} />
         <LivePercorsoLive />
       </div>
     );
@@ -782,7 +851,7 @@ function StatoPercorso({ stato, errore, piedi, bici, camminata, mostraTornaBus, 
 export function RisultatoPercorso(props) {
   return (
     <>
-      <RiepilogoPercorso riepilogo={props.riepilogo} />
+      <RiepilogoPercorso riepilogo={props.riepilogo} deviazioneAperta={props.deviazioneAperta} />
       <StatoPercorso
         stato={props.stato}
         errore={props.errore}
@@ -793,6 +862,7 @@ export function RisultatoPercorso(props) {
         esito={props.esito}
         etichetta={props.etichettaFermata}
         stileTappa={props.stileTappa}
+        deviazioneAperta={props.deviazioneAperta}
       />
     </>
   );
@@ -876,7 +946,6 @@ export function ControlliPercorso({ pannello }) {
         <Pulsante className="quando-btn" id="btn-quando" aria-haspopup="dialog" data-azione="apri-quando">
           <Icona nome="clock" dim={16} />
           <span>{etichetta}</span>
-          <Icona nome="chevron-down" dim={16} />
         </Pulsante>
         <Pulsante className="icona" data-azione="filtri-viaggio" aria-label="Opzioni di viaggio">
           <Icona nome="sliders-horizontal" dim={18} />

@@ -139,7 +139,7 @@ function MiniFermata({ shell }) {
 
 function Pannello({ shell }) {
   return (
-    <section className="sheet" id="sheet" data-contesto={shell.contesto} data-stato={shell.sheetStato} aria-label={shell.sheetEtichetta}>
+    <section className="sheet" id="sheet" data-contesto={shell.contesto} data-stato={shell.sheetStato} data-dettaglio={shell.sheetDettaglio ? 'aperto' : undefined} aria-label={shell.sheetEtichetta}>
       <div className="grab" id="grab" role="button" tabIndex="0" aria-label="Espandi o riduci il pannello"><span /></div>
       <div className="sheet-corpo" id="sheet-corpo">
         <div className={'config-banner' + (shell.bannerConfig ? ' config-banner-' + shell.bannerConfig.tipo : '')} id="config-banner" role="status" aria-live="polite" hidden={!shell.bannerConfig}>

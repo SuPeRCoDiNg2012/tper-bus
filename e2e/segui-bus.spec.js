@@ -93,6 +93,32 @@ test('Segui questo bus: prossima fermata, discesa e avviso con vibrazione', asyn
   const segui = riga.locator('[data-azione="segui-bus"]');
   await expect(segui).toBeVisible();
   await expect(segui).toContainText('Segui questo bus');
+  // Il pulsante sta sotto la riga dell'arrivo, senza comprimerla, anche con
+  // il testo grande e molto grande.
+  for (const livello of ['', 'grande', 'molto-grande']) {
+    await page.evaluate((valore) => {
+      if (valore) document.documentElement.setAttribute('data-testo', valore);
+      else document.documentElement.removeAttribute('data-testo');
+    }, livello);
+    const posizioni = await riga.evaluate((li) => {
+      const rect = (sel) => li.querySelector(sel).getBoundingClientRect();
+      const arrivo = rect('.arrivo');
+      const bottone = rect('.arrivo-segui');
+      const dest = rect('.arrivo-dest');
+      const tempo = rect('.arrivo-tempo');
+      return {
+        sotto: bottone.top >= arrivo.bottom - 1,
+        sovrapposti: dest.left < tempo.right && dest.right > tempo.left && dest.top < tempo.bottom && dest.bottom > tempo.top,
+        dentro: bottone.left >= 0 && bottone.right <= window.innerWidth + 1,
+        tocco: bottone.height >= 39
+      };
+    });
+    expect(posizioni.sotto).toBe(true);
+    expect(posizioni.sovrapposti).toBe(false);
+    expect(posizioni.dentro).toBe(true);
+    expect(posizioni.tocco).toBe(true);
+  }
+  await page.evaluate(() => document.documentElement.removeAttribute('data-testo'));
   await segui.click();
 
   const pannello = page.locator('#segui-bus');
