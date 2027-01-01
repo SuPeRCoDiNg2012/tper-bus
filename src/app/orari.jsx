@@ -85,7 +85,7 @@ function RigaArrivo({ riga, fermataId }) {
   const a = riga;
   const mezzoNonOk = !!(a.mezzo && a.mezzo.stato !== 'ok');
   return (
-    <li className={'arrivo-item' + (a.live ? ' con-segui' : '')}>
+    <li className="arrivo-item">
       <div
         className={'arrivo' + (a.pedana ? ' con-pedana' : '') + (a.primario ? ' primario' : '')}
         role="button"
@@ -140,33 +140,6 @@ function RigaArrivo({ riga, fermataId }) {
         ) : null}
         <TempoArrivo tempo={a.tempo} intervalloN={a.intervalloN} />
       </div>
-      {a.avviso ? (
-        <Pulsante
-          className={'arrivo-avviso' + (a.avviso.attivo ? ' attivo' : '')}
-          data-azione="avvisa"
-          data-avvisa-linea={a.avviso.linea}
-          data-avvisa-ora={a.avviso.ora}
-          aria-pressed={a.avviso.attivo ? 'true' : 'false'}
-          aria-label={a.avviso.attivo
-            ? "Togli l'avviso per la linea " + a.linea
-            : 'Avvisami 2 minuti prima per la linea ' + a.linea}
-        >
-          <Icona nome={a.avviso.attivo ? 'bell-off' : 'bell'} dim={16} />
-        </Pulsante>
-      ) : null}
-      {a.live ? (
-        <Pulsante
-          className="arrivo-segui"
-          data-azione="segui-bus"
-          data-segui-linea={a.linea}
-          data-segui-ora={a.ora}
-          data-segui-fermata={fermataId || undefined}
-          data-segui-bus={a.bus || undefined}
-          aria-label={'Segui questo bus, linea ' + a.linea}
-        >
-          <Icona nome="navigation" dim={14} /> Segui questo bus
-        </Pulsante>
-      ) : null}
     </li>
   );
 }
