@@ -3,8 +3,8 @@
 // Le richieste verso altri domini (mappa, relay degli orari live) non vengono intercettate:
 // gli orari in tempo reale non devono mai arrivare dalla cache.
 
-const CACHE_STATICA = 'muovi-bologna-static-v559';
-const CACHE_DATI = 'muovi-bologna-data-v559';
+const CACHE_STATICA = 'muovi-bologna-static-v560';
+const CACHE_DATI = 'muovi-bologna-data-v560';
 // Mappa: cache non versionata, così la zona salvata sopravvive agli aggiornamenti
 // dell'app. Non entra in pulisciCacheVecchie (che guarda solo i nomi -vN).
 const CACHE_MAPPA = 'muovi-bologna-mappa';
@@ -40,7 +40,15 @@ const ASSET_STATICI = [
   './icons/icon-512.png',
   './icons/icon-maskable-192.png',
   './icons/icon-maskable-512.png',
-  './icons/apple-touch-icon.png'
+  './icons/apple-touch-icon.png',
+  './icons/loghi/comune-bologna.webp',
+  './icons/loghi/citta-metropolitana-bologna.svg',
+  './icons/loghi/tper.svg',
+  './icons/loghi/trenitalia-tper.svg',
+  './icons/loghi/trenitalia.svg',
+  './icons/loghi/fs.webp',
+  './icons/loghi/marconi-express.svg',
+  './icons/loghi/t-days.png'
 ];
 
 // L'indice indirizzi (1,5 MB) non è più nel precache dell'installazione: si
@@ -60,6 +68,8 @@ const ASSET_DATI = [
   './data/avvisi.json',
   './data/cantieri.json',
   './data/rivendite.json',
+  './data/zone-30.json',
+  './data/traffico.json',
   './data/notizie.json',
   './data/servizi-speciali.json',
   './data/accessibilita.json',

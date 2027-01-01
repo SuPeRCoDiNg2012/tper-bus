@@ -104,6 +104,9 @@ function RigaArrivo({ riga, fermataId }) {
         <span className="badge-linea" style={a.stileBadge || undefined}>{a.linea}</span>
         <span className="arrivo-dest">
           <span className="arrivo-meta" title={a.metaTitle || undefined}>{a.destinazioneMostrata}</span>
+          {a.traffico ? (
+            <span className={'arrivo-traffico ' + a.traffico.chiave}>{a.traffico.etichetta}</span>
+          ) : null}
         </span>
         {a.pedana ? (
           <span className="arrivo-pedana" title="Pedana presente sul mezzo">
@@ -215,6 +218,7 @@ function RivenditeVicine({ rivendite }) {
       <div className="access-fermata-testa">
         <Icona nome="credit-card" dim={15} />
         <b>Rivendite TPER vicine</b>
+        <span className="logo-tper"><img src="./icons/loghi/tper.svg" alt="TPER" width="40" height="13" loading="lazy" /></span>
       </div>
       <ul className="rivendite-lista">
         {rivendite.map((r) => (

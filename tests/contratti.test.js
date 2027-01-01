@@ -8,6 +8,8 @@ const Avvisi = require('../avvisi');
 const Accessibilita = require('../accessibilita');
 const Cantieri = require('../cantieri');
 const Rivendite = require('../rivendite');
+const Zone30 = require('../zone30');
+const Traffico = require('../traffico');
 
 const cartella = path.join(__dirname, '..', 'data');
 const leggi = (nome) => JSON.parse(fs.readFileSync(path.join(cartella, nome), 'utf8'));
@@ -109,6 +111,58 @@ test('rivendite.json rispetta il contratto e ha coordinate e orari validi', () =
   assert.ok(dati.rivendite.some((voce) => voce.sosta), 'serve almeno una rivendita con titoli di sosta');
 });
 
+test('zone-30.json rispetta il contratto, senza zone EX e con l’Area T', () => {
+  const dati = leggi('zone-30.json');
+  assert.equal(dati.schema, Zone30.SCHEMA);
+  assert.match(dati.aggiornato, /^\d{4}-\d{2}-\d{2}$/);
+  assert.equal(dati.fonteUrl, Zone30.FONTE_URL);
+  assert.equal(dati.licenza, 'CC BY 4.0');
+  assert.ok(dati.zone.length > 100);
+  assert.equal(dati.statistiche.areaT, 1);
+  assert.equal(dati.zone.some((zona) => zona.tipo === 'EX'), false);
+  assert.equal(Zone30.normalizza(dati).zone.length, dati.zone.length);
+  dati.zone.forEach((zona) => {
+    assert.ok(zona.nome);
+    assert.ok(zona.tipo);
+    assert.ok(zona.geometry && ['Polygon', 'MultiPolygon'].includes(zona.geometry.type));
+    if (zona.limite != null) assert.ok(zona.limite > 0 && zona.limite <= 50);
+  });
+  assert.equal(dati.zone.filter((zona) => zona.tipo === 'T').length, 1);
+  assert.ok(dati.zone.some((zona) => zona.tipo === 'ZVL' && zona.limite === 30));
+});
+
+test('traffico.json rispetta il contratto, tre profili e 95° percentile', () => {
+  const dati = leggi('traffico.json');
+  assert.equal(dati.schema, Traffico.SCHEMA);
+  assert.match(dati.aggiornato, /^\d{4}-\d{2}-\d{2}$/);
+  assert.equal(dati.licenza, 'CC BY 4.0');
+  assert.equal(dati.anno, 2026);
+  assert.ok(dati.p95 > 0);
+  assert.ok(dati.sensori.length > 100);
+  const normalizzato = Traffico.normalizza(dati);
+  assert.equal(normalizzato.sensori.length, dati.sensori.length);
+  ['feriale', 'sabato', 'festivo'].forEach((profilo) => {
+    assert.equal(dati.profili[profilo].length, 24);
+    dati.profili[profilo].forEach((valore) => {
+      assert.ok(valore == null || (valore >= 0 && valore <= 100));
+    });
+    assert.ok(dati.profili[profilo].some((valore) => valore > 0));
+  });
+  dati.sensori.forEach((sensore) => {
+    assert.ok(sensore.id != null && sensore.id !== '');
+    assert.ok(sensore.lat >= 44 && sensore.lat <= 45);
+    assert.ok(sensore.lon >= 11 && sensore.lon <= 12);
+    ['feriale', 'sabato', 'festivo'].forEach((profilo) => {
+      assert.equal(sensore.profili[profilo].length, 24);
+      sensore.profili[profilo].forEach((valore) => {
+        assert.ok(valore == null || (valore >= 0 && valore <= 100));
+      });
+    });
+    assert.ok(['feriale', 'sabato', 'festivo'].some((profilo) =>
+      sensore.profili[profilo].some((valore) => valore > 0)));
+  });
+});
+
 test('il manifesto include i contratti senza cambiare la versione del dataset core', () => {
   const versione = leggi('versione.json');
   assert.ok(versione.file['avvisi.json']);
@@ -128,4 +182,14 @@ test('il manifesto include i contratti senza cambiare la versione del dataset co
   assert.match(versione.rivendite.versione, /^[0-9a-f]{16}$/);
   assert.equal(versione.rivendite.aggiornato, leggi('rivendite.json').aggiornato);
   assert.equal(versione.rivendite.conteggi, leggi('rivendite.json').rivendite.length);
+  assert.ok(versione.file['zone-30.json']);
+  assert.equal(versione.conteggi.zone30, leggi('zone-30.json').zone.length);
+  assert.match(versione.zone30.versione, /^[0-9a-f]{16}$/);
+  assert.equal(versione.zone30.aggiornato, leggi('zone-30.json').aggiornato);
+  assert.equal(versione.zone30.conteggi, leggi('zone-30.json').zone.length);
+  assert.ok(versione.file['traffico.json']);
+  assert.equal(versione.conteggi.sensoriTraffico, leggi('traffico.json').sensori.length);
+  assert.match(versione.traffico.versione, /^[0-9a-f]{16}$/);
+  assert.equal(versione.traffico.aggiornato, leggi('traffico.json').aggiornato);
+  assert.equal(versione.traffico.conteggi, leggi('traffico.json').sensori.length);
 });

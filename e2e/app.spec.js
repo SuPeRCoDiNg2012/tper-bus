@@ -2510,6 +2510,71 @@ test('la proposta consigliata ha il badge e il tocco apre il dettaglio', async (
   expect(await page.locator('.opzione-riga:visible').count()).toBeGreaterThan(1);
 });
 
+test('nella tendina piena con l’elenco la barra delle azioni resta visibile e toccabile', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 720 });
+  await percorsoFisso(page);
+  await senzaRete(page);
+  await page.goto('/?da=10002&a=4305&g=2026-11-28&o=09:00');
+  await expect(page.locator('.opzione-riga').first()).toBeVisible({ timeout: 20000 });
+  await page.locator('#grab').click();
+  await expect(page.locator('#sheet')).toHaveAttribute('data-stato', 'piena');
+  await expect(page.locator('.dettaglio')).toBeHidden();
+
+  const verificaBarra = () => page.evaluate(() => {
+    const barra = document.querySelector('.riep-azioni');
+    const rect = barra.getBoundingClientRect();
+    const stile = getComputedStyle(barra);
+    const bottoni = Array.from(barra.querySelectorAll('.btn'))
+      .filter((b) => getComputedStyle(b).display !== 'none')
+      .map((b) => {
+        const r = b.getBoundingClientRect();
+        const x = r.left + r.width / 2;
+        const y = r.top + r.height / 2;
+        const sopra = document.elementFromPoint(x, y);
+        return {
+          testo: b.textContent.trim() || b.getAttribute('aria-label'),
+          dentro: r.left >= -1 && r.right <= innerWidth + 1 && r.top >= 0 && r.bottom <= innerHeight + 1,
+          colpito: !!sopra && (sopra === b || b.contains(sopra))
+        };
+      });
+    return {
+      visibile: stile.display !== 'none' && stile.visibility !== 'hidden'
+        && rect.width > 0 && rect.height > 0,
+      dentro: rect.left >= -1 && rect.right <= innerWidth + 1
+        && rect.top >= 0 && rect.bottom <= innerHeight + 1,
+      bottoni
+    };
+  });
+  const verifica = async () => {
+    const stato = await verificaBarra();
+    expect(stato.visibile).toBe(true);
+    expect(stato.dentro).toBe(true);
+    expect(stato.bottoni.map((b) => b.testo)).toEqual([
+      'Avvia', 'Salva', 'Condividi percorso, data e ora'
+    ]);
+    stato.bottoni.forEach((b) => {
+      expect(b.dentro).toBe(true);
+      expect(b.colpito).toBe(true);
+    });
+  };
+
+  // La tendina si apre mentre la schermata è appena entrata: la barra deve
+  // essere già in fondo allo schermo, non in fondo al lungo elenco.
+  await page.waitForTimeout(450);
+  await verifica();
+  // Anche con l'animazione d'ingresso ancora attiva la barra non si muove.
+  await expect(page.locator('#vista-percorso')).not.toHaveClass(/ingresso/);
+  await page.evaluate(() => {
+    document.getElementById('vista-percorso').classList.add('ingresso');
+  });
+  await page.waitForTimeout(700);
+  await verifica();
+  // Scorrendo l'elenco fino in fondo la barra resta ancorata e riceve il tocco.
+  await page.locator('#sheet-corpo').evaluate((el) => { el.scrollTop = el.scrollHeight; });
+  await page.waitForTimeout(100);
+  await verifica();
+});
+
 test('la configurazione centrale mostra il banner e spegne le funzioni scelte', async ({ page }) => {
   await senzaRete(page);
   await page.route('https://muovi-bologna-push.zeno-astolfi12.workers.dev/config-app', (route) => route.fulfill({
@@ -2662,6 +2727,100 @@ test('avvisi e deviazioni compaiono nel percorso scelto con motivo e alternativa
   await expect(devTratta).toContainText('Deviazione linea 27 zona Casaralta');
   await expect(devTratta).toContainText('Dettagli');
   await expect(page.locator('.dettaglio .tratta-avviso-alt').first()).toBeVisible();
+});
+
+test('le righe delle soluzioni mostrano icone compatte di avvisi e deviazioni con il testo al tocco', async ({ page }) => {
+  await percorsoFisso(page);
+  await senzaRete(page);
+  await page.addInitScript(() => {
+    try { localStorage.setItem('tperzc_versione_dati_v1', 'prova-stabile'); } catch (errore) { /* storage pieno */ }
+  });
+  await page.route('**/data/versione.json*', (route) => route.fulfill({
+    status: 200,
+    contentType: 'application/json',
+    body: JSON.stringify({ schema: 1, versione: 'prova-stabile', conteggi: null })
+  }));
+  await page.route('**/data/avvisi.json*', (route) => route.fulfill({
+    status: 200,
+    contentType: 'application/json',
+    body: JSON.stringify({
+      schema: 1,
+      avvisi: [{
+        id: 'prova-25',
+        titolo: 'Linea 25 sospesa per guasto',
+        testo: 'Tratto sospeso, usare la linea 27.',
+        url: 'https://example.test/avviso-25',
+        fonte: 'Test',
+        validFrom: '2026-10-01',
+        validTo: '2026-12-31',
+        gravita: 'alta',
+        verificato: true,
+        linee: ['25'],
+        fermate: []
+      }]
+    })
+  }));
+  await page.route('**/api/feed/**', (route) => route.fulfill({
+    status: 200,
+    contentType: 'application/json',
+    body: JSON.stringify({
+      items: [{
+        title: 'Deviazione linea 27 zona Casaralta',
+        link: 'https://t.me/TperInfoViabilita/777',
+        isoDate: '2026-10-27T10:00:00+00:00',
+        contentSnippet: 'Linea 27 deviata per lavori serali.',
+        sourceTitle: 'Telegram'
+      }]
+    })
+  }));
+  await page.goto('/?da=10002&a=4305&g=2026-11-28&o=09:00');
+  const righe = page.locator('.opzione-riga');
+  await expect(righe.first()).toBeVisible({ timeout: 20000 });
+  expect(await righe.count()).toBeGreaterThan(1);
+
+  // Solo la soluzione con le linee 25 e 27 porta le due icone compatte.
+  const prima = righe.first();
+  const iconaAvviso = prima.locator('[data-segnala="avviso"]');
+  const iconaDeviazione = prima.locator('[data-segnala="deviazione"]');
+  await expect(iconaAvviso).toBeVisible();
+  await expect(iconaDeviazione).toBeVisible();
+  await expect(page.locator('.opzione-riga [data-segnala="avviso"]')).toHaveCount(1);
+  await expect(page.locator('.opzione-riga [data-segnala="deviazione"]')).toHaveCount(1);
+  await expect(righe.nth(1).locator('[data-segnala]')).toHaveCount(0);
+  await expect(iconaAvviso).toHaveAttribute('aria-label', /Avviso/);
+  await expect(iconaDeviazione).toHaveAttribute('aria-label', /Deviazione/);
+  await expect(prima.locator('.deviazione-dettaglio')).toHaveCount(0);
+  const misura = await iconaAvviso.boundingBox();
+  expect(misura.width).toBeLessThanOrEqual(24);
+  expect(misura.height).toBeLessThanOrEqual(24);
+
+  // Il tocco mostra il testo dell'avviso senza aprire il dettaglio del viaggio.
+  await iconaAvviso.click();
+  const pannello = prima.locator('.deviazione-dettaglio');
+  await expect(pannello).toBeVisible();
+  await expect(pannello).toContainText('Avviso grave · 25');
+  await expect(pannello).toContainText('Linea 25 sospesa per guasto');
+  await expect(pannello).toContainText('Tratto sospeso, usare la linea 27.');
+  await expect(page.locator('#sheet')).not.toHaveAttribute('data-dettaglio', 'aperto');
+  await expect(page.locator('.dettaglio')).toBeHidden();
+  await expect(iconaAvviso).toHaveAttribute('aria-expanded', 'true');
+
+  // Passando alla deviazione il pannello mostra il suo testo; un secondo
+  // tocco lo chiude.
+  await iconaDeviazione.click();
+  await expect(pannello).toContainText('Deviazione · 27');
+  await expect(pannello).toContainText('Deviazione linea 27 zona Casaralta');
+  await expect(pannello).toContainText('Linea 27 deviata per lavori serali.');
+  await expect(iconaAvviso).toHaveAttribute('aria-expanded', 'false');
+  await expect(iconaDeviazione).toHaveAttribute('aria-expanded', 'true');
+  await iconaDeviazione.click();
+  await expect(prima.locator('.deviazione-dettaglio')).toHaveCount(0);
+  await expect(iconaDeviazione).toHaveAttribute('aria-expanded', 'false');
+
+  // Il tocco sulla soluzione continua ad aprire il dettaglio delle tappe.
+  await prima.locator('.opzione-scelta').click();
+  await expect(page.locator('#sheet')).toHaveAttribute('data-dettaglio', 'aperto');
+  await expect(page.locator('.dettaglio')).toBeVisible();
 });
 
 test('un cantiere vicino al percorso compare nel riepilogo e nella tratta', async ({ page }) => {

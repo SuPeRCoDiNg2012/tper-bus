@@ -420,6 +420,11 @@ const Modulo = (function (globale) {
     'Treni coperti: Bologna C.le, Imola, Bologna–Pianoro, la S1 Bologna–Porretta e la S2A Bologna–Vignola.':
       'Covered trains: Bologna C.le, Imola, Bologna–Pianoro, S1 Bologna–Porretta and S2A Bologna–Vignola.',
     'Apri tper.it': 'Open tper.it',
+    'Fonti e operatori': 'Sources and operators',
+    'Loghi dei rispettivi enti e operatori, mostrati solo per indicare fonti e servizi.':
+      'Logos of the respective bodies and operators, shown only to indicate sources and services.',
+    'Comune di Bologna': 'Municipality of Bologna',
+    'Città metropolitana di Bologna': 'Metropolitan City of Bologna',
     'Cancella tutti i dati': 'Delete all data',
     'App non ufficiale': 'Unofficial app',
     ": non è realizzata, approvata né supportata da TPER, e non è l'app del servizio pubblico. Orari e prezzi possono essere imprecisi: per decisioni importanti verifica sempre su":

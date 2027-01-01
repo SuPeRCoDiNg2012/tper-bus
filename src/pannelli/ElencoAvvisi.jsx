@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { TriangleAlert, ChevronRight, Volume2, Star, Search } from 'lucide-react';
+import { Icona } from '../components/icona.jsx';
 import { Badge } from '../components/ui/badge.jsx';
 import { Button } from '../components/ui/button.jsx';
 import { Input } from '../components/ui/input.jsx';
@@ -15,13 +15,13 @@ function SchedaAvviso({ riga, indice, onLinea, onTieni, onAscolta }) {
       style={{ '--ritardo': indice * 45 + 'ms' }}
     >
         <div className="avviso-testa">
-          <TriangleAlert size={22} className="avviso-ico" aria-hidden="true" />
+          <Icona nome="triangle-alert" dim={22} classe="avviso-ico" />
           {href ? (
             <a className="avviso-titolo" href={href} target="_blank" rel="noopener noreferrer">{titolo}</a>
           ) : (
             <span className="avviso-titolo">{titolo}</span>
           )}
-          {href ? <ChevronRight size={18} className="avviso-freccia" aria-hidden="true" /> : null}
+          {href ? <Icona nome="chevron-right" dim={18} classe="avviso-freccia" /> : null}
         </div>
         {sommario ? <p className="avviso-testo">{sommario}</p> : null}
         {linee.length > 0 ? (
@@ -63,7 +63,7 @@ function SchedaAvviso({ riga, indice, onLinea, onTieni, onAscolta }) {
               aria-label={t('Ascolta questa voce')}
               onClick={() => onAscolta(chiave)}
             >
-              <Volume2 size={18} aria-hidden="true" />
+              <Icona nome="volume-2" dim={18} />
             </Button>
             <Button
               type="button"
@@ -75,7 +75,7 @@ function SchedaAvviso({ riga, indice, onLinea, onTieni, onAscolta }) {
               aria-label={t(tenuta ? 'Togli dai tenuti' : 'Tieni questa')}
               onClick={() => onTieni(chiave)}
             >
-              <Star size={18} fill={tenuta ? 'currentColor' : 'none'} aria-hidden="true" />
+              <Icona nome="star" dim={18} fill={tenuta ? 'currentColor' : 'none'} />
             </Button>
             {scaduta ? (
               <Badge variant="soft" className="avviso-tipo avviso-tipo-scaduta">{t('Scaduta')}</Badge>
@@ -105,10 +105,10 @@ export function ElencoAvvisi({
     <div ref={radice}>
       <div className="avvisi-filtri" id={id + '-filtri'}>
         <div className="relative mb-2">
-          <Search
-            size={16}
-            className="pointer-events-none absolute left-3 top-1/2 z-10 -translate-y-1/2 text-muted-foreground"
-            aria-hidden="true"
+          <Icona
+            nome="search"
+            dim={16}
+            classe="pointer-events-none absolute left-3 top-1/2 z-10 -translate-y-1/2 text-muted-foreground"
           />
           <Input
             type="search"

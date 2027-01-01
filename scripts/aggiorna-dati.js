@@ -115,6 +115,8 @@ const FILE_DATI = [
   'avvisi.json',
   'cantieri.json',
   'rivendite.json',
+  'zone-30.json',
+  'traffico.json',
   'notizie.json',
   'indirizzi.json',
   'versione.json'
@@ -851,6 +853,26 @@ function faseRivendite() {
   }
 }
 
+function faseZone() {
+  passo('Zone 30 e Area T');
+  // Dati del Comune: un guasto non ferma orari e fermate, resta il file valido.
+  try {
+    esegui(process.execPath, [path.join('scripts', 'aggiorna-zone.js')]);
+  } catch (errore) {
+    console.warn('  zone 30 non aggiornate: ' + errore.message + ' · resta il file precedente');
+  }
+}
+
+function faseTraffico() {
+  passo('Traffico spire');
+  // Come per le zone: senza rete si tiene l'ultimo dataset valido.
+  try {
+    esegui(process.execPath, [path.join('scripts', 'aggiorna-traffico.js')]);
+  } catch (errore) {
+    console.warn('  traffico non aggiornato: ' + errore.message + ' · resta il file precedente');
+  }
+}
+
 function faseTest() {
   passo('Test dei dati');
   // Stesso comando di `npm test`, senza dipendere da npm (che su Windows è un .cmd).
@@ -969,6 +991,10 @@ async function main() {
     faseCantieri();
     faseCorrente = 'rivendite';
     faseRivendite();
+    faseCorrente = 'zone 30';
+    faseZone();
+    faseCorrente = 'traffico spire';
+    faseTraffico();
     faseCorrente = 'pulizia dati';
     fasePulizia();
     faseCorrente = 'compressione';
@@ -985,7 +1011,12 @@ async function main() {
   const uguali = FILE_DATI
     .filter((nome) => !nome.endsWith('.gz') && nome !== 'versione.json')
     .every((nome) => {
-      if (!vecchi[nome]) return nome !== 'avvisi.json' && nome !== 'cantieri.json' && nome !== 'rivendite.json';
+      if (!vecchi[nome]) {
+        // I contratti nuovi senza copia precedente non devono essere cancellati
+        // dal ripristino: la prima run che li crea è una modifica reale.
+        return nome !== 'avvisi.json' && nome !== 'cantieri.json' &&
+          nome !== 'rivendite.json' && nome !== 'zone-30.json' && nome !== 'traffico.json';
+      }
       const nuovo = leggiJSON(percorsoData(nome));
       // L'aggiornamento quotidiano cambia solo `aggiornato`: non deve produrre
       // un commit al giorno né far riscaricare il dataset. Contano gli avvisi.

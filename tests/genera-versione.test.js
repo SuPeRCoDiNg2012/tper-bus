@@ -64,6 +64,22 @@ test('manifesto: i conteggi sono quelli che l’app può verificare', () => {
   });
 });
 
+test('manifesto: zone 30 e traffico hanno conteggi e sezioni proprie', () => {
+  const buffer = dataset({
+    'zone-30.json': Buffer.from(JSON.stringify({ aggiornato: '2026-12-31', zone: [{ tipo: 'T' }, { tipo: 'ZVL' }] })),
+    'traffico.json': Buffer.from(JSON.stringify({ aggiornato: '2026-11-30', sensori: [{ id: 1 }, { id: 2 }, { id: 3 }] }))
+  });
+  const manifesto = API.costruisci(buffer);
+  assert.equal(manifesto.conteggi.zone30, 2);
+  assert.equal(manifesto.conteggi.sensoriTraffico, 3);
+  assert.match(manifesto.zone30.versione, /^[0-9a-f]{16}$/);
+  assert.equal(manifesto.zone30.aggiornato, '2026-12-31');
+  assert.match(manifesto.traffico.versione, /^[0-9a-f]{16}$/);
+  assert.equal(manifesto.traffico.conteggi, 3);
+  // I contratti leggeri non entrano nella versione del dataset core.
+  assert.equal(manifesto.versione, API.costruisci(dataset()).versione);
+});
+
 test('manifesto: senza fermate o orari non viene inventato nulla', () => {
   assert.throws(() => API.costruisci({ 'fermate.json': Buffer.from('{}') }), /orari\.json/);
   assert.throws(() => API.costruisci({ 'orari.json': Buffer.from('{}') }), /fermate\.json/);

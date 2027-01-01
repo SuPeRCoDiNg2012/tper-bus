@@ -6,6 +6,8 @@ import Affollamento from './affollamento.js';
 import Ostacoli from './ostacoli.js';
 import Cantieri from './cantieri.js';
 import Rivendite from './rivendite.js';
+import Zone30 from './zone30.js';
+import Traffico from './traffico.js';
 import Migliorie from './migliorie.js';
 import Indirizzi from './indirizzi.js';
 import PlusCode from './pluscode.js';
@@ -101,6 +103,10 @@ import Tempo from './tempo.js';
   const CANTIERI_TTL = 6 * 60 * 60 * 1000;
   const K_RIVENDITE_DATI = 'tperzc_rivendite_dati_v1';
   const RIVENDITE_TTL = 24 * 60 * 60 * 1000;
+  const K_ZONE30_DATI = 'tperzc_zone30_dati_v1';
+  const ZONE30_TTL = 7 * 24 * 60 * 60 * 1000;
+  const K_TRAFFICO_DATI = 'tperzc_traffico_dati_v1';
+  const TRAFFICO_TTL = 7 * 24 * 60 * 60 * 1000;
   // Accessibilità verificata: il dataset è vuoto di proposito finché non ci
   // sono fonti. La preferenza non trasforma mai uno «sconosciuto» in un «no».
   const K_ACCESSIBILITA = 'tperzc_accessibilita_v1';
@@ -203,6 +209,8 @@ import Tempo from './tempo.js';
   const avvisiStato = { stato: 'idle', dati: null, ts: 0, errore: null };
   const cantieriStato = { stato: 'idle', dati: null, ts: 0, errore: null };
   const rivenditeStato = { stato: 'idle', dati: null, ts: 0, errore: null };
+  const zone30Stato = { stato: 'idle', dati: null, ts: 0, errore: null };
+  const trafficoStato = { stato: 'idle', dati: null, ts: 0, errore: null };
   const accessibilitaStato = { stato: 'idle', dati: null, ts: 0, errore: null, live: null, liveTs: 0, liveErrore: null };
   const affollamentoStato = { stato: 'idle', segnalazioni: [], ts: 0 };
   const ostacoliStato = { stato: 'idle', elenco: [], ts: 0 };
@@ -1714,6 +1722,143 @@ import Tempo from './tempo.js';
   }
 
   /* ------------------------------------------------------------------ *
+   * Zone 30, Area T-Days e traffico spire (open data Comune di Bologna)
+   * ------------------------------------------------------------------ */
+  function zone30Valide(dati) {
+    return !!(Zone30 && dati && Number(dati.schema) === Zone30.SCHEMA && Array.isArray(dati.zone));
+  }
+
+  function leggiZone30Salvate() {
+    const salvato = leggiJSON(K_ZONE30_DATI);
+    if (!salvato || !zone30Valide(salvato.dati)) return null;
+    return salvato;
+  }
+
+  function areaTAttiva() {
+    return !!(Zone30 && zone30Stato.dati && Zone30.weekend(new Date(Tempo.adesso())) &&
+      Zone30.areaT(zone30Stato.dati).length);
+  }
+
+  function testoAreaTWeekend() {
+    return 'Sabato e domenica è attiva l\'Area T-Days: i viali intorno al centro sono chiusi al traffico privato e alcune linee bus sono deviate. Controlla gli avvisi del percorso.';
+  }
+
+  function aggiornaAreaTMappa() {
+    const attiva = areaTAttiva();
+    aggiornaShell({ mappa: { areaT: attiva ? testoAreaTWeekend() : '' } });
+    if (!mappa || typeof maplibregl === 'undefined') return;
+    if (typeof mappa.isStyleLoaded === 'function' && !mappa.isStyleLoaded()) return;
+    try {
+      if (!attiva) {
+        ['area-t-bordo', 'area-t-fill'].forEach((id) => {
+          if (mappa.getLayer(id)) mappa.removeLayer(id);
+        });
+        if (mappa.getSource('area-t')) mappa.removeSource('area-t');
+        return;
+      }
+      const dati = Zone30.featureCollection(zone30Stato.dati, { tipo: 'T' });
+      if (mappa.getSource('area-t')) {
+        mappa.getSource('area-t').setData(dati);
+      } else {
+        mappa.addSource('area-t', { type: 'geojson', data: dati });
+      }
+      if (!mappa.getLayer('area-t-fill')) {
+        mappa.addLayer({
+          id: 'area-t-fill',
+          type: 'fill',
+          source: 'area-t',
+          paint: { 'fill-color': '#D9480F', 'fill-opacity': 0.14 }
+        });
+      }
+      if (!mappa.getLayer('area-t-bordo')) {
+        mappa.addLayer({
+          id: 'area-t-bordo',
+          type: 'line',
+          source: 'area-t',
+          paint: { 'line-color': '#D9480F', 'line-width': 2, 'line-dasharray': [2, 2] }
+        });
+      }
+    } catch (errore) { /* lo stile si ricarica e ridisegna al prossimo load */ }
+  }
+
+  function aggiornaDopoZone30() {
+    aggiornaAreaTMappa();
+    if (vistaAttiva === 'orari') renderLive();
+    else if (vistaAttiva === 'percorso' && routing.stato === 'ok') renderPercorso();
+  }
+
+  async function caricaZone30(forza) {
+    if (!Zone30) return;
+    const salvato = leggiZone30Salvate();
+    if (salvato) {
+      zone30Stato.dati = Zone30.normalizza(salvato.dati);
+      zone30Stato.ts = Number(salvato.ts) || 0;
+      zone30Stato.stato = 'ok';
+      aggiornaDopoZone30();
+    }
+    if (!forza && salvato && Date.now() - (Number(salvato.ts) || 0) < ZONE30_TTL) return;
+    try {
+      const risposta = await fetchConTimeout(baseDatiAggiornamento() + 'zone-30.json?aggiorna=' + Date.now(),
+        TIMEOUT_FETCH, { tentativi: 1, cache: 'no-store' });
+      if (!risposta.ok) throw new Error('HTTP ' + risposta.status);
+      const dati = await risposta.json();
+      if (!zone30Valide(dati)) throw new Error('formato zone 30 inatteso');
+      zone30Stato.dati = Zone30.normalizza(dati);
+      zone30Stato.stato = 'ok';
+      zone30Stato.errore = null;
+      zone30Stato.ts = Date.now();
+      scrivi(K_ZONE30_DATI, JSON.stringify({ ts: zone30Stato.ts, dati: zone30Stato.dati }));
+    } catch (errore) {
+      zone30Stato.errore = errore && errore.message ? errore.message : String(errore);
+      if (!zone30Stato.dati) zone30Stato.stato = 'errore';
+    }
+    aggiornaDopoZone30();
+  }
+
+  function trafficoValido(dati) {
+    return !!(Traffico && dati && Number(dati.schema) === Traffico.SCHEMA && Array.isArray(dati.sensori));
+  }
+
+  function leggiTrafficoSalvato() {
+    const salvato = leggiJSON(K_TRAFFICO_DATI);
+    if (!salvato || !trafficoValido(salvato.dati)) return null;
+    return salvato;
+  }
+
+  function aggiornaDopoTraffico() {
+    if (vistaAttiva === 'orari') renderLive();
+    else if (vistaAttiva === 'percorso' && routing.stato === 'ok') renderPercorso();
+  }
+
+  async function caricaTraffico(forza) {
+    if (!Traffico) return;
+    const salvato = leggiTrafficoSalvato();
+    if (salvato) {
+      trafficoStato.dati = Traffico.normalizza(salvato.dati);
+      trafficoStato.ts = Number(salvato.ts) || 0;
+      trafficoStato.stato = 'ok';
+      aggiornaDopoTraffico();
+    }
+    if (!forza && salvato && Date.now() - (Number(salvato.ts) || 0) < TRAFFICO_TTL) return;
+    try {
+      const risposta = await fetchConTimeout(baseDatiAggiornamento() + 'traffico.json?aggiorna=' + Date.now(),
+        TIMEOUT_FETCH, { tentativi: 1, cache: 'no-store' });
+      if (!risposta.ok) throw new Error('HTTP ' + risposta.status);
+      const dati = await risposta.json();
+      if (!trafficoValido(dati)) throw new Error('formato traffico inatteso');
+      trafficoStato.dati = Traffico.normalizza(dati);
+      trafficoStato.stato = 'ok';
+      trafficoStato.errore = null;
+      trafficoStato.ts = Date.now();
+      scrivi(K_TRAFFICO_DATI, JSON.stringify({ ts: trafficoStato.ts, dati: trafficoStato.dati }));
+    } catch (errore) {
+      trafficoStato.errore = errore && errore.message ? errore.message : String(errore);
+      if (!trafficoStato.dati) trafficoStato.stato = 'errore';
+    }
+    aggiornaDopoTraffico();
+  }
+
+  /* ------------------------------------------------------------------ *
    * Accessibilità verificata (fermate e stazioni)
    * ------------------------------------------------------------------ */
   // Questo modulo può solo ripetere ciò che è nel dataset: nessun livello
@@ -2495,6 +2640,7 @@ import Tempo from './tempo.js';
       aggiornaMarker();
       aggiornaCantieriMappa();
       aggiornaRivenditeMappa();
+      aggiornaAreaTMappa();
       aggiornaVisibilitaFermate();
     });
     mappa.setStyle(nuovo, { diff: false });
@@ -2650,6 +2796,7 @@ import Tempo from './tempo.js';
       aggiornaInterruzioni();
       aggiornaCantieriMappa();
       aggiornaRivenditeMappa();
+      aggiornaAreaTMappa();
       inquadra(false);
       disegnaTracciato();
       aggiornaShell({ mappa: { scalaNascosta: false } });
@@ -2665,6 +2812,7 @@ import Tempo from './tempo.js';
     mappa.on('style.load', () => {
       schiarisciMappaScura();
       aggiungiLivelliPercorso();
+      aggiornaAreaTMappa();
     });
     mappa.on('styledata', nascondiPoiTransito);
     mappa.on('idle', aggiungiLivelliPercorso);
@@ -10874,6 +11022,7 @@ import Tempo from './tempo.js';
       return {
         linea: tappa.linea,
         treno: tappa.tipo === 1 || tappa.tipo === 2,
+        fer: !!tappa.fer,
         mex: String(tappa.linea).toUpperCase() === 'MEX',
         stile: stileBadgeTappa(tappa),
         deviazione: deviazione
@@ -10904,6 +11053,55 @@ import Tempo from './tempo.js';
     const z = String(zona);
     if (z === '500') return 'Bologna urbana';
     return Tariffe.isZonaUrbana(z) ? 'Area urbana ' + z : 'Zona ' + z;
+  }
+
+  function quandoStimaPercorso(e) {
+    const tappa = e && e.tappe && e.tappe[0];
+    if (tappa && tappa.partenza != null && routing.giorno) {
+      const data = dataDaGiornoEOra(routing.giorno, hhmm(tappa.partenza));
+      if (data && isFinite(data.getTime())) return data;
+    }
+    return new Date(Tempo.adesso());
+  }
+
+  function stimaTrafficoPercorso(e) {
+    if (!e || !Traffico || !trafficoStato.dati) return null;
+    try {
+      return Traffico.stimaViaggio(trafficoStato.dati, zone30Stato.dati, e, quandoStimaPercorso(e));
+    } catch (errore) {
+      return null;
+    }
+  }
+
+  function trafficoBreve(stima) {
+    if (!stima) return '';
+    const etichetta = stima.etichetta ||
+      (Traffico ? Traffico.livello(stima.indice).etichetta : 'Traffico');
+    const minuti = stima.minutiBase < stima.minutiStimati
+      ? stima.minutiBase + '-' + stima.minutiStimati + ' min'
+      : stima.minutiStimati + ' min';
+    return minuti + ' · ' + etichetta +
+      (stima.limite != null && stima.limite <= 30 ? ' · zona ' + stima.limite : '');
+  }
+
+  function esitoConTraffico(esito) {
+    if (!esito || !Array.isArray(esito.tappe) || !Traffico || !trafficoStato.dati) return esito;
+    const stima = stimaTrafficoPercorso(esito);
+    if (!stima) return esito;
+    const perPosizione = new Map(stima.tappe.map((voce) => [voce.posizione, voce]));
+    return Object.assign({}, esito, {
+      tappe: esito.tappe.map((tappa, indice) => {
+        const voce = perPosizione.get(indice);
+        if (!voce) return tappa;
+        const livello = Traffico.livello(voce.indice);
+        return Object.assign({}, tappa, {
+          traffico: Object.assign({}, voce, {
+            etichetta: livello.etichetta,
+            breve: trafficoBreve(voce)
+          })
+        });
+      })
+    });
   }
 
   function zonePercorsoDati(e, r) {
@@ -11002,6 +11200,18 @@ import Tempo from './tempo.js';
       arrivo: hhmm(arrivo),
       linee: lineeBadgeDati(e),
       zone: zonePercorsoDati(e, r),
+      traffico: (function () {
+        const stima = stimaTrafficoPercorso(e);
+        return stima ? {
+          chiave: stima.livello,
+          breve: trafficoBreve(stima),
+          minutiBase: stima.minutiBase,
+          minutiStimati: stima.minutiStimati,
+          ritardoMinuti: stima.ritardoMinuti,
+          profiloNome: stima.profiloNome,
+          limite: stima.limite
+        } : null;
+      })(),
       meta: dettagli.join(' · '),
       avvisi: avvisiPercorsoDati(e),
       alternative: alternativePercorsoModello(),
@@ -11100,6 +11310,34 @@ import Tempo from './tempo.js';
     return orari;
   }
 
+  function segnalazioniSoluzione(esito) {
+    const trovate = segnalazioniEsito(esito);
+    const deviazioni = trovate.deviazioni.map((d) => {
+      const parti = [];
+      if (d.sommario && d.sommario !== d.titolo) parti.push(d.sommario);
+      if (d.fino) parti.push(d.fino);
+      return {
+        badge: 'Deviazione · ' + (d.linea || ''),
+        titolo: d.titolo || 'Linea deviata',
+        testo: parti.join(' · ')
+      };
+    });
+    const avvisi = trovate.avvisi.map((a) => ({
+      badge: (a.gravita === 'alta' || a.tipo === 'sciopero' ? 'Avviso grave' : 'Avviso') +
+        (a.linea ? ' · ' + a.linea : ''),
+      titolo: a.titolo || 'Avviso TPER',
+      testo: a.testo && a.testo !== a.titolo ? a.testo : ''
+    }));
+    const gruppi = [];
+    if (deviazioni.length) {
+      gruppi.push({ tipo: 'deviazione', icona: 'route-off', etichetta: 'Deviazione', voci: deviazioni });
+    }
+    if (avvisi.length) {
+      gruppi.push({ tipo: 'avviso', icona: 'triangle-alert', etichetta: 'Avviso', voci: avvisi });
+    }
+    return gruppi.length ? gruppi : null;
+  }
+
   function alternativePercorsoModello() {
     const opzioni = routing.opzioni || [];
     if (opzioni.length < 2 && !routing.opzionePiedi && !routing.opzioneBici) return null;
@@ -11130,11 +11368,17 @@ import Tempo from './tempo.js';
         (consigliata ? ', consigliata' : '');
       const affollamento = affollamentoEsito(e);
       if (affollamento) etichettaOpzione += ', affollamento ' + affollamento.etichetta;
+      const stimaOpzione = stimaTrafficoPercorso(e);
       const base = {
         indice,
         scelta,
         consigliata,
         affollamento,
+        traffico: stimaOpzione ? {
+          chiave: stimaOpzione.livello,
+          breve: trafficoBreve(stimaOpzione),
+          ritardoMinuti: stimaOpzione.ritardoMinuti
+        } : null,
         uscita: hhmm(uscita),
         arrivo: hhmm(arrivo),
         durataSoluzione,
@@ -11144,7 +11388,8 @@ import Tempo from './tempo.js';
         altre: scelta ? altreCorse(e) : [],
         margine,
         piediStimati: scelta && piediStimati(e),
-        giudizio: scelta ? giudizioAffidabilita(e) : null
+        giudizio: scelta ? giudizioAffidabilita(e) : null,
+        segnalazioni: segnalazioniSoluzione(e)
       };
       base.partenza = scelta && prima && hhmm(prima.partenza) !== hhmm(uscita)
         ? {
@@ -11370,6 +11615,7 @@ import Tempo from './tempo.js';
     return {
       nota,
       prodotto,
+      operatore: r.prodotto === 'Marconi Express' ? 'marconi-express' : 'tper',
       validita,
       acquisto: r.acquisto && (r.prezzo == null || r.prezzo > 0)
         ? { url: r.acquisto.url, azione: r.acquisto.azione } : null,
@@ -11448,7 +11694,7 @@ import Tempo from './tempo.js';
       } : null,
       camminata,
       mostraTornaBus: !!(routing.opzioni && routing.opzioni.length),
-      esito: routing.esito || null,
+      esito: esitoConTraffico(routing.esito || null),
       etichettaFermata,
       stileTappa: stileBadgeTappa,
       riepilogo: riepilogoPercorsoProps(r),
@@ -15424,6 +15670,8 @@ import Tempo from './tempo.js';
     if (typeof caricaAvvisi === 'function') attese.push(caricaAvvisi(true));
     if (typeof caricaCantieri === 'function') attese.push(caricaCantieri(true));
     if (typeof caricaRivendite === 'function') attese.push(caricaRivendite(true));
+    if (typeof caricaZone30 === 'function') attese.push(caricaZone30(true));
+    if (typeof caricaTraffico === 'function') attese.push(caricaTraffico(true));
     if ((tipo === 'live' || vistaAttiva === 'orari') && typeof caricaLive === 'function' &&
         typeof fermataLive === 'function' && fermataLive()) {
       attese.push(caricaLive(true));
@@ -15613,6 +15861,23 @@ import Tempo from './tempo.js';
       const meta = arrivo.destinazione || (direzione ? direzione.nome : '');
       const cancellato = !!arrivo.cancellato;
       const vivo = arrivo.tipo === 'live' && !cancellato;
+      let trafficoArrivo = null;
+      if (oggi && relativo && !cancellato && arrivo.minuti >= 0 && arrivo.minuti <= 30 &&
+          fermata && fermata.lat != null && fermata.lon != null && Traffico && trafficoStato.dati) {
+        try {
+          const quandoArrivo = new Date(Tempo.adesso() + Math.max(0, Number(arrivo.minuti) || 0) * 60000);
+          const indiceTraffico = Traffico.indice(trafficoStato.dati, quandoArrivo,
+            { lat: fermata.lat, lon: fermata.lon });
+          const livelloTraffico = Traffico.livello(indiceTraffico);
+          if (indiceTraffico != null && livelloTraffico.chiave !== 'scorrevole') {
+            trafficoArrivo = {
+              chiave: livelloTraffico.chiave,
+              etichetta: livelloTraffico.etichetta,
+              indice: indiceTraffico
+            };
+          }
+        } catch (errore) { trafficoArrivo = null; }
+      }
       return {
         indice: indiceRiga,
         linea: arrivo.linea,
@@ -15633,7 +15898,9 @@ import Tempo from './tempo.js';
         ariaLabel: 'Linea ' + arrivo.linea + ', ' + quando +
           ', ' + (cancellato ? 'corsa soppressa' : (vivo ? 'tempo reale' : 'orario previsto')) +
           (meta ? ', direzione ' + meta : '') +
-          (pedana ? ', con pedana' : ''),
+          (pedana ? ', con pedana' : '') +
+          (trafficoArrivo ? ', ' + trafficoArrivo.etichetta.toLowerCase() : ''),
+        traffico: trafficoArrivo,
         tempo,
         intervalloN: intervallo ? intervallo.n : null,
         avviso: (indiceRiga === 0 || attivo)
@@ -19444,6 +19711,8 @@ import Tempo from './tempo.js';
     caricaOstacoli();
     caricaCantieri();
     caricaRivendite();
+    caricaZone30();
+    caricaTraffico();
     aggiornaControlliVoce();
     installaExtraImpostazioni();
     collegaSceltaLingua();
@@ -19510,6 +19779,8 @@ import Tempo from './tempo.js';
       caricaOrariInSottofondo();
       caricaAffollamento();
       caricaOstacoli();
+      if (Date.now() - zone30Stato.ts > ZONE30_TTL) caricaZone30();
+      if (Date.now() - trafficoStato.ts > TRAFFICO_TTL) caricaTraffico();
       if (navigazione.attiva) void controllaReroute();
     });
     window.addEventListener('offline', aggiornaStatoRete);
@@ -19526,6 +19797,8 @@ import Tempo from './tempo.js';
       if (Date.now() - affollamentoStato.ts > 5 * 60 * 1000) caricaAffollamento();
       if (Date.now() - ostacoliStato.ts > 5 * 60 * 1000) caricaOstacoli();
       if (Date.now() - cantieriStato.ts > CANTIERI_TTL) caricaCantieri();
+      if (Date.now() - zone30Stato.ts > ZONE30_TTL) caricaZone30();
+      if (Date.now() - trafficoStato.ts > TRAFFICO_TTL) caricaTraffico();
     });
     mostraOnboarding();
     avviaAvvisi();

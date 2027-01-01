@@ -1,9 +1,6 @@
 import * as React from 'react';
 import { Slot } from '@radix-ui/react-slot';
 import { cva } from 'class-variance-authority';
-/* Primitive animate-ui: scale al tocco e al passaggio, con rispetto di
- * prefers-reduced-motion. Il DOM resta un <button>. */
-import { Button as AnimateButton } from '@animate-ui/react/primitives/buttons/button';
 import { cn } from '../../lib/utils';
 
 const buttonVariants = cva(
@@ -39,7 +36,7 @@ const Button = React.forwardRef(({ className, variant, size, asChild = false, ..
   if (asChild) {
     return <Slot ref={ref} className={classi || undefined} {...props} />;
   }
-  return <AnimateButton ref={ref} data-slot="button" className={classi || undefined} {...props} />;
+  return <button ref={ref} data-slot="button" className={classi || undefined} {...props} />;
 });
 Button.displayName = 'Button';
 

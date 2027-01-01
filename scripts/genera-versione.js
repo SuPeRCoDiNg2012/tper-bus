@@ -44,7 +44,7 @@ const FILE_CORE = [
   'treni-corse.json',
   'treni-rt.json'
 ];
-const FILE = FILE_CORE.concat(['varianti-orari.json', 'avvisi.json', 'cantieri.json', 'rivendite.json', 'accessibilita.json', 'indirizzi.json']);
+const FILE = FILE_CORE.concat(['varianti-orari.json', 'avvisi.json', 'cantieri.json', 'rivendite.json', 'zone-30.json', 'traffico.json', 'accessibilita.json', 'indirizzi.json']);
 const SCHEMA = 1;
 
 /* ------------------------------------------------------------------ *
@@ -83,6 +83,12 @@ function conteggiDi(dataset) {
   }
   if (dati['rivendite.json'] && Array.isArray(dati['rivendite.json'].rivendite)) {
     conteggi.rivendite = dati['rivendite.json'].rivendite.length;
+  }
+  if (dati['zone-30.json'] && Array.isArray(dati['zone-30.json'].zone)) {
+    conteggi.zone30 = dati['zone-30.json'].zone.length;
+  }
+  if (dati['traffico.json'] && Array.isArray(dati['traffico.json'].sensori)) {
+    conteggi.sensoriTraffico = dati['traffico.json'].sensori.length;
   }
   if (dati['indirizzi.json'] && Array.isArray(dati['indirizzi.json'].vie)) {
     conteggi.vie = dati['indirizzi.json'].vie.length;
@@ -137,6 +143,8 @@ function costruisci(buffer, opzioni) {
   const accessibilita = dataset['accessibilita.json'] || {};
   const cantieri = dataset['cantieri.json'] || {};
   const rivendite = dataset['rivendite.json'] || {};
+  const zone30 = dataset['zone-30.json'] || {};
+  const traffico = dataset['traffico.json'] || {};
   const indirizzi = dataset['indirizzi.json'] || {};
   return {
     schema: SCHEMA,
@@ -165,6 +173,16 @@ function costruisci(buffer, opzioni) {
       versione: versioneFile(file, 'rivendite.json'),
       aggiornato: rivendite.aggiornato || null,
       conteggi: Array.isArray(rivendite.rivendite) ? rivendite.rivendite.length : null
+    },
+    zone30: {
+      versione: versioneFile(file, 'zone-30.json'),
+      aggiornato: zone30.aggiornato || null,
+      conteggi: Array.isArray(zone30.zone) ? zone30.zone.length : null
+    },
+    traffico: {
+      versione: versioneFile(file, 'traffico.json'),
+      aggiornato: traffico.aggiornato || null,
+      conteggi: Array.isArray(traffico.sensori) ? traffico.sensori.length : null
     },
     // L'indice indirizzi ha una versione propria: cambiarlo non deve far
     // riscaricare fermate e orari a tutti.

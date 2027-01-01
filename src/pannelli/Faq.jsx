@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { Search } from 'lucide-react';
+import { Icona } from '../components/icona.jsx';
 import { Input } from '../components/ui/input.jsx';
 import { Card } from '../components/ui/card.jsx';
 import {
@@ -41,10 +41,10 @@ export function Faq() {
   return (
     <div>
       <div className="relative mb-3">
-        <Search
-          size={16}
-          className="pointer-events-none absolute left-3 top-1/2 z-10 -translate-y-1/2 text-muted-foreground"
-          aria-hidden="true"
+        <Icona
+          nome="search"
+          dim={16}
+          classe="pointer-events-none absolute left-3 top-1/2 z-10 -translate-y-1/2 text-muted-foreground"
         />
         <Input
           ref={campo}

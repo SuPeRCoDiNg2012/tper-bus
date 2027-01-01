@@ -148,6 +148,15 @@ function Pannello({ shell }) {
         <div className="avvisi-banner" id="avvisi-banner" hidden={!shell.bannerAvvisi}>
           {shell.bannerAvvisi ? <BannerAvvisi {...shell.bannerAvvisi} /> : null}
         </div>
+        {shell.mappa.areaT ? (
+          <div className="area-t-nota" id="area-t-nota" role="note">
+            <span className="area-t-testa">
+              <img className="area-t-logo" src="./icons/loghi/t-days.png" alt="" width="22" height="22" loading="lazy" />
+              <b>Area T-Days · weekend</b>
+            </span>
+            <span>{shell.mappa.areaT}</span>
+          </div>
+        ) : null}
         <div className={'vista' + (shell.conPercorso ? ' con-percorso' : '') + (shell.ingresso.vista === 'percorso' ? ' ingresso' : '')} id="vista-percorso" hidden={shell.vista !== 'percorso'} />
         <div className={'vista' + (shell.ingresso.vista === 'orari' ? ' ingresso' : '')} id="vista-orari" hidden={shell.vista !== 'orari'} />
         <div className={'vista' + (shell.ingresso.vista === 'linea' ? ' ingresso' : '')} id="vista-linea" hidden={shell.vista !== 'linea'} />
@@ -453,9 +462,15 @@ function Onboarding({ shell }) {
     <div className="onboarding" id="onboarding" hidden={!ob.aperta} role="dialog" aria-modal="true" aria-labelledby="ob-titolo">
       {"\n  "}
       <div className="ob-marchio">
-        <img src="./icons/marchio.svg" alt="" width="22" height="22" />
-        <span>
-          {"Muovi Bologna"}
+        <span className="ob-marchio-riga">
+          <img src="./icons/marchio.svg" alt="" width="22" height="22" />
+          <span>
+            {"Muovi Bologna"}
+          </span>
+        </span>
+        <span className="ob-enti">
+          <img src="./icons/loghi/comune-bologna.webp" alt="Comune di Bologna" width="20" height="24" />
+          <img src="./icons/loghi/citta-metropolitana-bologna.svg" alt="Città metropolitana di Bologna" width="20" height="24" />
         </span>
       </div>
       {"\n  "}
@@ -1018,6 +1033,12 @@ function Impostazioni({ aperta, shell }) {
           <span>
             <i className="rivendita" />
             {"Rivendita TPER"}
+          </span>
+          {"\n      "}
+          <span>
+            <i className="area-t" />
+            <img className="legenda-logo" src="./icons/loghi/t-days.png" alt="" width="15" height="15" loading="lazy" />
+            {"Area T-Days (weekend)"}
           </span>
           {"\n    "}
         </div>

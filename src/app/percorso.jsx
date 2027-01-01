@@ -27,6 +27,27 @@ function cambiTesto(n) {
   return n === 0 ? 'diretto' : (n === 1 ? '1 cambio' : n + ' cambi');
 }
 
+/* Loghi degli operatori: compaiono solo dove aiutano a capire chi gestisce
+ * la tratta (treni e people mover), mai sulle linee bus urbane. */
+function logoOperatoreLinea(linea) {
+  if (!linea) return null;
+  if (linea.mex) return { chiave: 'marconi-express', nome: 'Marconi Express', src: './icons/loghi/marconi-express.svg' };
+  if (linea.treno) {
+    return linea.fer
+      ? { chiave: 'trenitalia-tper', nome: 'Trenitalia TPER', src: './icons/loghi/trenitalia-tper.svg' }
+      : { chiave: 'trenitalia', nome: 'Trenitalia', src: './icons/loghi/trenitalia.svg' };
+  }
+  return null;
+}
+
+function logoOperatore(tappa) {
+  return logoOperatoreLinea({
+    treno: !!tappa && (tappa.tipo === 1 || tappa.tipo === 2),
+    mex: !!tappa && String(tappa.linea || '').toUpperCase() === 'MEX',
+    fer: !!(tappa && tappa.fer)
+  });
+}
+
 function descrizioneScarto(valore) {
   // app.js passa già i minuti (secondi / 60): qui non si divide di nuovo.
   const min = Math.abs(Math.round(Number(valore) || 0));
@@ -139,18 +160,19 @@ function RigaPercorso({ pezzi }) {
 }
 
 function AlternativePercorso({ modello }) {
+  const [segnala, setSegnala] = React.useState('');
   if (!modello) return null;
   const { righe, piedi, bici } = modello;
   return (
     <div className="opzioni" role="group" aria-label="Soluzioni di viaggio">
-      {righe.map((riga) => (
-        <Pulsante
-          key={riga.indice}
-          className="opzione-riga"
-          data-opzione={riga.indice}
-          aria-label={riga.etichetta}
-          aria-current={riga.scelta ? 'true' : 'false'}
-        >
+      {righe.map((riga) => {
+        return (
+        <div key={riga.indice} className="opzione-riga" aria-current={riga.scelta ? 'true' : 'false'}>
+          <Pulsante
+            className="opzione-scelta"
+            data-opzione={riga.indice}
+            aria-label={riga.etichetta}
+          >
           {riga.mostraMinuti ? (
             <span className="opzione-minuti"><b>{riga.durataSoluzione}</b><span>min</span></span>
           ) : null}
@@ -160,6 +182,11 @@ function AlternativePercorso({ modello }) {
               {riga.consigliata ? <span className="opzione-badge">Consigliata</span> : null}
             </span>
             <span className="opzione-percorso"><RigaPercorso pezzi={riga.riga} /></span>
+            {riga.traffico ? (
+              <span className={'opzione-info opzione-traffico ' + riga.traffico.chiave}>
+                Stima traffico: <b>{riga.traffico.breve}</b>
+              </span>
+            ) : null}
             {riga.partenza ? (
               <span className="opzione-info partenza" title={riga.partenza.titolo}>
                 Orario previsto: <b>{riga.partenza.ora}</b>{riga.partenza.da ? ' da ' + riga.partenza.da : ''}
@@ -181,8 +208,41 @@ function AlternativePercorso({ modello }) {
               </span>
             ) : null}
           </span>
-        </Pulsante>
-      ))}
+          </Pulsante>
+          {riga.segnalazioni ? (
+            <div className="opzione-segnala">
+              {riga.segnalazioni.map((g) => {
+                const chiave = riga.indice + g.tipo;
+                const aperta = segnala === chiave;
+                return (
+                  <React.Fragment key={g.tipo}>
+                    <Pulsante
+                      className={'deviazione-icona' + (aperta ? ' aperta' : '')}
+                      data-segnala={g.tipo}
+                      aria-label={g.etichetta + ' ' + (riga.indice + 1)}
+                      aria-expanded={aperta ? 'true' : 'false'}
+                      onClick={() => setSegnala(aperta ? '' : chiave)}
+                    >
+                      <Icona nome={g.icona} dim={13} />
+                    </Pulsante>
+                    {aperta ? (
+                      <div className="deviazione-dettaglio" role="status">
+                        {g.voci.map((v, i) => (
+                          <p className="deviazione-testo" key={i}>
+                            <span className="deviazione-badge">{v.badge}</span><br />
+                            <b>{v.titolo}</b>{v.testo ? ' · ' + v.testo : ''}
+                          </p>
+                        ))}
+                      </div>
+                    ) : null}
+                  </React.Fragment>
+                );
+              })}
+            </div>
+          ) : null}
+        </div>
+        );
+      })}
       {piedi ? (
         <Pulsante
           className="opzione-riga"
@@ -293,10 +353,16 @@ function Biglietto({ biglietto }) {
     if (!biglietto.convenienza) return;
     setEsito(biglietto.convenienza(Number(nuoveCorse), Number(nuovoPrezzo)));
   };
+  const operatoreBiglietto = biglietto.operatore === 'marconi-express'
+    ? { src: './icons/loghi/marconi-express.svg', nome: 'Marconi Express' }
+    : { src: './icons/loghi/tper.svg', nome: 'TPER' };
   return (
     <details className="biglietto">
       <summary>
-        <span className="b-stato">{biglietto.prodotto}</span>
+        <span className="b-testa">
+          <img className="b-logo" src={operatoreBiglietto.src} alt={operatoreBiglietto.nome} width="40" height="18" loading="lazy" />
+          <span className="b-stato">{biglietto.prodotto}</span>
+        </span>
         <span className="b-nota">{biglietto.validita}</span>
         <span className="b-freccia"><Icona nome="chevron-down" dim={16} /></span>
       </summary>
@@ -432,7 +498,7 @@ function RiepilogoPercorso({ riepilogo, deviazioneAperta }) {
           {r.durata}
           {r.prezzo ? (
             <>
-              {' · '}{r.prezzo}
+              {' · '}<span className="riep-prezzo">{r.prezzo}</span>
               {r.incluso ? (
                 <span className="spunta-abb" role="img" aria-label="Coperto dall'abbonamento urbano">
                   <Icona nome="check" dim={11} strokeWidth={3.4} />
@@ -446,15 +512,24 @@ function RiepilogoPercorso({ riepilogo, deviazioneAperta }) {
           <a className="riep-compra" href={r.acquisto.url} target="_blank" rel="noopener">Compra biglietto</a>
         ) : null}
         <div className="riep-orari">{r.uscita} → {r.arrivo}</div>
+        {r.traffico ? (
+          <div className={'riep-traffico ' + r.traffico.chiave} role="note">
+            Stima con traffico tipico: <b>{r.traffico.breve}</b>
+          </div>
+        ) : null}
         <div className="riep-linee">
           {r.linee.map((linea, indice) => {
             const dev = linea.deviazione || null;
+            const operatore = logoOperatoreLinea(linea);
             return (
               <React.Fragment key={indice}>
                 <span
                   className={'linea' + (linea.treno ? ' treno' : '') + (linea.mex ? ' mex' : '')}
                   style={linea.stile || undefined}
                 >{linea.linea}</span>
+                {operatore ? (
+                  <img className="linea-operatore" src={operatore.src} alt={operatore.nome} width="36" height="16" loading="lazy" />
+                ) : null}
                 {dev ? <DeviazioneIcona dev={dev} aperta={deviazioneAperta === dev.chiave} /> : null}
               </React.Fragment>
             );
@@ -675,6 +750,7 @@ export function DettaglioPercorso({ esito, etichetta, stileTappa, deviazioneAper
         const durata = minuti(tappa.arrivo - tappa.partenza);
         const treno = tappa.tipo === 1 || tappa.tipo === 2;
         const peopleMover = String(tappa.linea).toUpperCase() === 'MEX';
+        const operatore = logoOperatore(tappa);
         const stile = stileTappa ? stileTappa(tappa) : undefined;
         const dev = deviazioneDettaglio(tappa);
         const stato = statoTratta(e, indice, tappa);
@@ -712,6 +788,11 @@ export function DettaglioPercorso({ esito, etichetta, stileTappa, deviazioneAper
                     {' · '}{mezzo} · {durataTesto(durata)}
                     {tappa.ultimaCorsa ? <> · <b className="ultima-corsa">ultima corsa</b></> : null}
                   </div>
+                  {operatore ? (
+                    <div className={'corsa-operatore logo-' + operatore.chiave}>
+                      <img src={operatore.src} alt={operatore.nome} width="56" height="14" loading="lazy" />
+                    </div>
+                  ) : null}
                   {tappa.fonteStima ? (
                     <div className="corsa-info-extra">
                       {tappa.fonteStima === 'storico' ? 'Stima storica'
@@ -720,6 +801,11 @@ export function DettaglioPercorso({ esito, etichetta, stileTappa, deviazioneAper
                             tappa.fonteStima === 'treni-live') ? 'Live' : 'Orario programmato'))}
                       {tappa.confidenzaStima != null ? ' · conf. ' + Math.round(tappa.confidenzaStima * 100) + '%' : ''}
                       {tappa.etaStima != null ? ' · età ' + tappa.etaStima + ' s' : ''}
+                    </div>
+                  ) : null}
+                  {tappa.traffico ? (
+                    <div className={'corsa-info-extra corsa-traffico ' + tappa.traffico.livello}>
+                      Stima con traffico tipico: <b>{tappa.traffico.breve}</b>
                     </div>
                   ) : null}
                   {extra.length ? (

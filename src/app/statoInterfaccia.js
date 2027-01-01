@@ -65,7 +65,8 @@ const shellIniziale = {
     treD: false,
     suFermata: false,
     interruzioni: false,
-    interruzioniBadge: ''
+    interruzioniBadge: '',
+    areaT: ''
   },
   menu: {
     recente: null,
