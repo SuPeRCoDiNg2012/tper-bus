@@ -31,7 +31,7 @@ const ODS_FERMATE_V2 = 'https://opendata.comune.bologna.it/api/v2/catalog/datase
 const CKAN_FERMATE = 'https://dati.emilia-romagna.it/api/3/action/package_show?id=tper-fermate-autobus';
 const FERMATE_TPER = 'https://solwsweb.tper.it/web-services/open-data.asmx/OpenDataLineeFermate';
 const DETTAGLIO_GTFS = 'https://solweb.tper.it/web/tools/open-data/open-data-detail.aspx?filename=gommagtfsbo';
-const PDF_S1 = 'https://www.sfmbo.it/Engine/RAServeFile.php/f/Orari/Orario_linea_S1_Porretta-Bologna-Pianoro.pdf';
+const PDF_S1 = 'https://www.sfmbo.it/Engine/RAServeFile.php/f/Orari/Orario_linea_S1A_Porretta_Bologna_Pianoro.pdf';
 
 /* ------------------------------------------------------------------ *
  * Funzioni pure (coperte da tests/prova-fonti.test.js)

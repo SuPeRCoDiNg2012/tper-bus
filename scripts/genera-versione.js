@@ -150,6 +150,7 @@ function costruisci(buffer, opzioni) {
     schema: SCHEMA,
     versione: versioneDi(file),
     data: data,
+    gtfs: orari.gtfs || null,
     file: file,
     conteggi: conteggiDi(dataset),
     // Contratti leggeri, con una versione propria: la UI può accorgersi che

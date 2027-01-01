@@ -4,9 +4,11 @@
  * spire» + «Accuratezza spire». `scripts/aggiorna-traffico.js` costruisce
  * `data/traffico.json` filtrando accuratezza >= 80%, separando i profili
  * Feriale / Sabato / Festivo, salvando anche i profili per giorno dell'anno e
- * normalizzando tutto sul 95° percentile (indice 0-100). L'indice usa il
- * profilo dello stesso giorno dell'anno quando c'è; l'effetto sulla durata
- * stimata resta limitato a un massimo del 20%.
+ * normalizzando tutto sul 95° percentile (indice 0-100). L'indice cittadino
+ * usa il profilo dello stesso giorno dell'anno solo se quel giorno ha lo
+ * stesso tipo (feriale/sabato/festivo); i sensori usano sempre il loro profilo
+ * del tipo di giorno. La durata stimata cresce in modo lineare con l'indice,
+ * al massimo del 15%.
  *
  * Il dataset `traffico-viali` è un aggregato dei soli viali senza `id_uni` né
  * `accuratezza`: non permette i filtri richiesti. I dati annuali delle spire
@@ -26,7 +28,7 @@ const Modulo = (function () {
   const NOMI_PROFILI = { feriale: 'Feriale', sabato: 'Sabato', festivo: 'Festivo' };
   const RAGGIO_SENSORE_M = 700;
   const MAX_SENSORI = 3;
-  const MAX_FATTORE_TRAFFICO = 1.20;
+  const MAX_FATTORE_TRAFFICO = 1.15;
 
   function testo(valore) {
     return String(valore == null ? '' : valore).replace(/\s+/g, ' ').trim();
@@ -77,8 +79,13 @@ const Modulo = (function () {
     if (!valore || typeof valore !== 'object') return giorni;
     Object.keys(valore).forEach((chiave) => {
       if (!/^\d{2}-\d{2}$/.test(chiave)) return;
-      const arr = profiloArray(valore[chiave]);
-      if (arr && arr.some((v) => v != null && v > 0)) giorni[chiave] = arr;
+      const voce = valore[chiave];
+      if (!voce || typeof voce !== 'object' || Array.isArray(voce)) return;
+      if (PROFILI.indexOf(voce.tipo) < 0) return;
+      const arr = profiloArray(voce.ore);
+      if (arr && arr.some((v) => v != null && v > 0)) {
+        giorni[chiave] = { tipo: voce.tipo, ore: arr };
+      }
     });
     return giorni;
   }
@@ -207,15 +214,13 @@ const Modulo = (function () {
     const profilo = profiloGiorno(adesso);
     const ora = oraDelGiorno(adesso);
     const giornoAnno = norm.giorni ? norm.giorni[chiaveGiorno(adesso)] : null;
-    const valoreGiorno = giornoAnno ? giornoAnno[ora] : null;
+    // Lo stesso giorno dell'anno vale solo per il profilo cittadino e solo se
+    // quel giorno ha lo stesso tipo (feriale/sabato/festivo) del giorno chiesto:
+    // la data da sola, senza anno, può cadere in un altro tipo di giorno.
+    const valoreGiorno = giornoAnno && giornoAnno.tipo === profilo
+      ? giornoAnno.ore[ora] : null;
     const citta = norm.profili[profilo];
     const valoreCitta = citta && citta[ora];
-    // Lo stesso giorno dell'anno vale per il profilo cittadino e, in proporzione,
-    // per il sensore vicino: così una giornata intensa non cancella le differenze
-    // tra strade, ma pesa quanto il dato storico di quel giorno.
-    const rapportoGiorno = valoreGiorno != null && valoreCitta != null && valoreCitta > 0
-      ? Math.max(0.5, Math.min(2, valoreGiorno / valoreCitta))
-      : null;
     const coordinate = coord(punto);
     if (coordinate && norm.sensori.length) {
       const vicini = [];
@@ -235,10 +240,7 @@ const Modulo = (function () {
           somma += v.valore * peso;
           pesi += peso;
         });
-        if (pesi > 0) {
-          const base = somma / pesi;
-          return limitaIndice(rapportoGiorno != null ? base * rapportoGiorno : base);
-        }
+        if (pesi > 0) return limitaIndice(somma / pesi);
       }
     }
     if (valoreGiorno != null) return limitaIndice(valoreGiorno);
@@ -319,9 +321,9 @@ const Modulo = (function () {
           if (valore != null && (limite == null || valore < limite)) limite = valore;
         });
       }
+      // Andamento lineare: indice 0 = nessun aumento, indice 100 = +15%.
       const fattore = Math.min(MAX_FATTORE_TRAFFICO,
-        1 + 0.40 * Math.pow(indiceTratta / 100, 1.3) +
-        (limite != null && limite <= 30 ? 0.06 : 0));
+        1 + (MAX_FATTORE_TRAFFICO - 1) * (indiceTratta / 100));
       const stimati = durata * fattore;
       const distanza = lunghezzaMetri(punti) * 1.25;
       const velocita = distanza > 0 && stimati > 0

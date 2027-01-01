@@ -2,8 +2,10 @@
 /**
  * aggiungi-treni.js
  *
- * Unisce al dataset bus le corse ferroviarie del GTFS nazionale Trenitalia
- * (fonte: NAP / CC BY 4.0) che collegano le stazioni presenti nell'app.
+ * Unisce al dataset bus le corse ferroviarie regionali (REG/RV) del GTFS
+ * Trenitalia pubblicato da BusOne (https://proxy.busone.app/trenitalia/)
+ * che collegano le stazioni presenti nell'app. Le linee SFM e le altre
+ * categorie (FR, IC, ...) restano fuori: le SFM arrivano dai PDF SFMBO.
  *
  * USO
  *   node scripts/aggiungi-treni.js cartella-gtfs-trenitalia data/orari.json data/tracciati.json
@@ -39,6 +41,7 @@ const STAZIONI = [
   { codice: '830005139', id: 'TRN042' }  // Musiano - Pian di Macina
 ];
 
+const LINE_CONFIGURATE = new Set(['REG', 'RV']);
 const TOLLERANZA_FORMA = 8; // metri
 
 function leggiCsv(percorso) {
@@ -205,10 +208,15 @@ function main() {
 
   const stops = leggiCsv(file('stops.txt'));
   const targetPerCodice = new Map(STAZIONI.map((s) => [s.codice, s.id]));
+  // BusOne non espone stop_code: lo stop_id è il codice RF a 5 cifre, con
+  // eventuali figli nel formato 05043:platform:31 o 05043:station.
+  const targetPerRf = new Map(STAZIONI.map((s) => [String(s.codice).slice(-5), s.id]));
+  const baseStop = (valore) => String(valore == null ? '' : valore).split(':')[0];
   const targetPerStopId = new Map();
   const coordinate = new Map();
   stops.forEach((r) => {
-    const id = targetPerCodice.get(r.stop_code);
+    const id = targetPerCodice.get(r.stop_code) ||
+      (!r.stop_code ? targetPerRf.get(baseStop(r.stop_id)) : null);
     if (!id) return;
     targetPerStopId.set(r.stop_id, id);
     const lat = parseFloat(r.stop_lat);
@@ -216,13 +224,18 @@ function main() {
     if (r.location_type === '1' && isFinite(lat) && isFinite(lon)) coordinate.set(id, [lat, lon]);
   });
   stops.forEach((r) => {
-    if (r.parent_station && targetPerStopId.has(r.parent_station)) {
+    if (!r.parent_station) return;
+    if (targetPerStopId.has(r.parent_station)) {
       targetPerStopId.set(r.stop_id, targetPerStopId.get(r.parent_station));
+      return;
     }
+    const id = targetPerRf.get(baseStop(r.parent_station));
+    if (id) targetPerStopId.set(r.stop_id, id);
   });
   STAZIONI.forEach((s) => {
     if (coordinate.has(s.id)) return;
-    const r = stops.find((x) => x.stop_code === s.codice);
+    const rf = String(s.codice).slice(-5);
+    const r = stops.find((x) => x.stop_code === s.codice || baseStop(x.stop_id) === rf);
     if (r) coordinate.set(s.id, [parseFloat(r.stop_lat), parseFloat(r.stop_lon)]);
   });
   // Il GTFS ha una coordinata errata per Rastignano (la sposta vicino a
@@ -259,6 +272,7 @@ function main() {
     if (!trip) return;
     const route = routes.get(trip.route_id);
     if (!route || parseInt(route.route_type, 10) !== 2) return;
+    if (!LINE_CONFIGURATE.has(nomeLinea(route))) return;
     righe.sort((a, b) => a.seq - b.seq);
     const sequenza = [];
     let vietata = false;

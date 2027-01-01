@@ -29,7 +29,7 @@ const { dataOggi, isoDaNumero, numeroDaData } = require('./freschezza');
 
 const RADICE = path.join(__dirname, '..');
 const FILE_PERIODI = path.join(__dirname, 'periodi-validita.json');
-const PDF_S1_PREDEFINITO = 'https://www.sfmbo.it/Engine/RAServeFile.php/f/Orari/Orario_linea_S1_Porretta-Bologna-Pianoro.pdf';
+const PDF_S1_PREDEFINITO = 'https://www.sfmbo.it/Engine/RAServeFile.php/f/Orari/Orario_linea_S1A_Porretta_Bologna_Pianoro.pdf';
 const UA = 'MuoviBologna/1.0 (periodo PDF)';
 const FASCE = [
   { chiave: 'S2A', file: 'aggiungi-treni-locali.js' },

@@ -243,7 +243,7 @@ export function InfoMenu({ aggiornato }) {
   return (
     <>
       <div><h3>Tempo reale</h3><p>Gli arrivi dei bus arrivano da HelloBus, il servizio TPER. LIVE = posizione reale del bus. ORARIO = orario programmato. Per i treni, dove la stazione è coperta, il ritardo arriva dal GTFS-RT nazionale Trenitalia pubblicato da BusOne; altrove resta l'orario programmato.</p></div>
-      <div><h3>Dati</h3><p>Fermate, zone e linee: open data TPER / Regione Emilia-Romagna (CC BY 3.0 IT). Orari bus: GTFS TPER. Orari treni: GTFS Trenitalia (CC BY 4.0), conversione deryclem/trenitalia-gtfs. Ritardi treni: GTFS-RT Trenitalia via BusOne, uso non commerciale con attribuzione. Percorsi a piedi: Valhalla (OpenStreetMap) tramite FOSSGIS.</p>
+      <div><h3>Dati</h3><p>Fermate, zone e linee: open data TPER / Regione Emilia-Romagna (CC BY 3.0 IT). Orari bus: GTFS TPER. Orari treni: GTFS Trenitalia via BusOne, uso non commerciale con attribuzione; PDF ufficiali SFMBO. Ritardi treni: ViaggiaTreno con ripiego GTFS-RT BusOne. Percorsi a piedi: Valhalla (OpenStreetMap) tramite FOSSGIS.</p>
       <p>Treni coperti: Bologna C.le, Imola, Bologna–Pianoro, la S1 Bologna–Porretta e la S2A Bologna–Vignola.</p>
       <p>{`Fermate aggiornate al ${aggiornato}. Prezzi indicativi: verifica su tper.it.`}</p>
       <a href="https://www.tper.it" target="_blank" rel="noopener">Apri tper.it</a></div>

@@ -13,12 +13,13 @@
  *   2. conversione     scripts/converti-fermate-autobus.py
  *   3. GTFS TPER       versione corrente letta da SolWeb, oppure VERSIONE_GTFS
  *   4. orari e colori  scripts/preprocess-orari.js + estrai-colori-linee.py
- *   5. treni           GTFS nazionale (URL_GTFS_TRENI), PDF S2A/S1 (URL_PDF_TRENI,
- *                      URL_PDF_S1) e linee SFM dai PDF ufficiali SFMBO
+ *   5. treni           GTFS Trenitalia via BusOne (URL_GTFS_TRENI), PDF
+ *                      ufficiali SFMBO per S2A/S1A e linee SFM
  *   6. geometrie       scripts/ricostruisci-tracciati.js --scrivi (Overpass)
  *   7. pulizia         scripts/pulisci-dati.js: fermate senza corse, pali
  *                      duplicati, zone incoerenti, linee degli orari
- *   8. gzip, controlli di sanità, confronto con i dati precedenti
+ *   8. gzip, verifica geometrie (corse con forme scartate o fermate lontane),
+ *      controlli di sanità, confronto con i dati precedenti
  *
  * SICUREZZA
  * Prima di toccare `data/` salva una copia in `.tmp-dati/prima`. Se una fase
@@ -44,9 +45,9 @@
  *   URL_FERMATE       JSON delle fermate (salta la scoperta CKAN/ODS)
  *   URL_GTFS_TPER     zip GTFS TPER (salta la lettura della versione)
  *   VERSIONE_GTFS     versione GTFS TPER nel formato YYYYMMDD
- *   URL_GTFS_TRENI    zip GTFS nazionale Trenitalia
- *   URL_PDF_TRENI     PDF degli orari ferroviari locali S2A
- *   URL_PDF_S1        PDF degli orari ferroviari locali S1 Porretta
+ *   URL_GTFS_TRENI    zip GTFS Trenitalia via BusOne
+ *   URL_PDF_TRENI     PDF SFMBO degli orari ferroviari locali S2A
+ *   URL_PDF_S1        PDF SFMBO degli orari ferroviari locali S1A Porretta
  *   URL_GTFS_MEX      zip GTFS Marconi Express (people mover aeroporto)
  *   VERSIONE_GTFS_MEX versione GTFS MEX nel formato YYYYMMDD
  *   STATO_FERMATE     file con l'ultimo download riuscito delle fermate
@@ -77,7 +78,6 @@ const zlib = require('zlib');
 const { spawnSync } = require('child_process');
 const { dataOggi, giorniTra, valutaFreschezza } = require('./freschezza');
 const statoFontiAPI = require('./stato-fonti');
-const { scopriPdfTreni } = require('./url-pdf');
 const scadenze = require('./scadenze');
 const versioneAPI = require('./genera-versione');
 const storicoAPI = require('./storico-conteggi');
@@ -98,8 +98,15 @@ const FERMATE_TPER = 'https://solwsweb.tper.it/web-services/open-data.asmx/OpenD
 const DETTAGLIO_GTFS = 'https://solweb.tper.it/web/tools/open-data/open-data-detail.aspx?filename=gommagtfsbo';
 const DETTAGLIO_GTFS_MEX = 'https://solweb.tper.it/web/tools/open-data/open-data-detail.aspx?filename=gtfsmex';
 const BASE_DOWNLOAD_GTFS = 'https://solweb.tper.it/web/tools/open-data/open-data-download.aspx';
-const GTFS_TRENI_PREDEFINITO = 'https://github.com/deryclem/trenitalia-gtfs/raw/main/gtfs-trenitalia.zip';
-const PDF_S1_PREDEFINITO = 'https://www.sfmbo.it/Engine/RAServeFile.php/f/Orari/Orario_linea_S1_Porretta-Bologna-Pianoro.pdf';
+const GTFS_TRENI_PREDEFINITO = 'https://proxy.busone.app/trenitalia/gtfs.zip';
+// BusOne richiede identificazione per l'uso programmatico (uso personale non
+// commerciale, con attribuzione).
+const BUSONE_HEADERS = {
+  'X-BusOne-Client': 'MuoviBologna/1.0',
+  'X-BusOne-Use': 'personal'
+};
+const PDF_S2A_PREDEFINITO = 'https://www.sfmbo.it/Engine/RAServeFile.php/f/Orari/Orario_linea_S2A_Bologna_Vignola.pdf';
+const PDF_S1_PREDEFINITO = 'https://www.sfmbo.it/Engine/RAServeFile.php/f/Orari/Orario_linea_S1A_Porretta_Bologna_Pianoro.pdf';
 
 // File che compongono il dataset pubblicato: sono quelli salvati e ripristinati.
 const FILE_DATI = [
@@ -715,7 +722,8 @@ async function faseGtfs() {
   esegui('node', [
     path.join('scripts', 'preprocess-orari.js'),
     path.relative(RADICE, cartella),
-    path.join('data', 'orari.json')
+    path.join('data', 'orari.json'),
+    /^\d{8}$/.test(versione) ? versione : ''
   ]);
 
   esegui(PYTHON, [
@@ -732,7 +740,7 @@ async function faseTreni() {
   const urlTreni = process.env.URL_GTFS_TRENI || GTFS_TRENI_PREDEFINITO;
   const zipTreni = path.join(TMP, 'gtfs-treni.zip');
   const cartellaTreni = path.join(TMP, 'gtfs-treni');
-  await scaricaConTentativi(urlTreni, zipTreni, 1000000);
+  await scaricaConTentativi(urlTreni, zipTreni, 1000000, 3, 180000, BUSONE_HEADERS);
   fs.rmSync(cartellaTreni, { recursive: true, force: true });
   scompatta(zipTreni, cartellaTreni);
 
@@ -753,15 +761,10 @@ async function faseTreni() {
   ]);
   registraFonte('gtfs-treni', urlTreni);
 
-  // Il PDF S2A cambia cartella a ogni cambio orario: l'URL viene scoperto
-  // provando i sabati dei cambi di giugno/dicembre, invece di aggiornare a
-  // mano la cartella datata. URL_PDF_TRENI resta l'override esplicito.
-  const scopertaS2A = await scopriPdfTreni({
-    oggi: dataOggi(),
-    urlEsplicito: process.env.URL_PDF_TRENI
-  });
-  const urlPdfTreni = scopertaS2A.url;
-  console.log('  PDF S2A: ' + urlPdfTreni + (scopertaS2A.scoperto ? ' (scoperto)' : ''));
+  // PDF ufficiali SFMBO: l'URL della linea S2A è fisso (URL_PDF_TRENI resta
+  // l'override esplicito); niente più scoperta della cartella datata TPER.
+  const urlPdfTreni = process.env.URL_PDF_TRENI || PDF_S2A_PREDEFINITO;
+  console.log('  PDF S2A: ' + urlPdfTreni);
   const pdf = path.join(TMP, 'treni-locali.pdf');
   await scaricaConTentativi(urlPdfTreni, pdf, 10000);
   esegui('node', [
@@ -889,6 +892,16 @@ function fasePulizia() {
     ' · linee aggiunte ' + (rapporti.lineeAggiunte || []).length);
 }
 
+function faseGeometrie() {
+  passo('Verifica geometrie delle corse');
+  // Report automatico: elenca le corse con forma scartata o fermata lontana
+  // dalla linea, così i problemi si vedono nel log prima di pubblicare i dati.
+  esegui(process.execPath, [
+    path.join('scripts', 'verifica-geometrie.js'),
+    '--cartella', 'data', '--max', '50'
+  ]);
+}
+
 function faseGzip() {
   passo('Compressione');
   ['orari.json', 'tracciati.json'].forEach((nome) => {
@@ -997,6 +1010,8 @@ async function main() {
     faseTraffico();
     faseCorrente = 'pulizia dati';
     fasePulizia();
+    faseCorrente = 'verifica geometrie';
+    faseGeometrie();
     faseCorrente = 'compressione';
     faseGzip();
     faseCorrente = 'controlli';

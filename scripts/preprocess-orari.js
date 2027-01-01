@@ -8,7 +8,7 @@
  *   data/orari.json
  *
  * USO
- *   node scripts/preprocess-orari.js percorso/della/cartella-gtfs data/orari.json
+ *   node scripts/preprocess-orari.js percorso/della/cartella-gtfs data/orari.json [versione-gtfs]
  *
  * La cartella deve contenere i file estratti dallo zip GTFS:
  * stops.txt, routes.txt, trips.txt, stop_times.txt, calendar.txt, calendar_dates.txt
@@ -251,8 +251,11 @@ function leggiForme(file) {
 function main() {
   const cartella = process.argv[2];
   const uscita = process.argv[3] || path.join('data', 'orari.json');
+  // Versione del feed GTFS (YYYYMMDD), per esempio 20261229: terzo argomento
+  // oppure variabile d'ambiente VERSIONE_GTFS.
+  const gtfs = String(process.argv[4] || process.env.VERSIONE_GTFS || '').trim();
   if (!cartella) {
-    console.error('Uso: node scripts/preprocess-orari.js cartella-gtfs [data/orari.json]');
+    console.error('Uso: node scripts/preprocess-orari.js cartella-gtfs [data/orari.json] [versione-gtfs]');
     process.exit(1);
   }
 
@@ -355,6 +358,7 @@ function main() {
   const oggi = new Date();
   const dataset = {
     aggiornato: oggi.toISOString().slice(0, 10),
+    gtfs: gtfs || null,
     fermate: elencoFermate,
     linee: elencoLinee,
     servizi: elencoServizi,

@@ -39,6 +39,8 @@ test('manifesto: hash, byte e conteggi corrispondono ai file pubblicati', () => 
   assert.equal(versione.schema, 1);
   assert.match(versione.versione, /^[0-9a-f]{32}$/);
   assert.equal(versione.data, orari.aggiornato);
+  assert.match(orari.gtfs, /^\d{8}$/);
+  assert.equal(versione.gtfs, orari.gtfs, 'la versione GTFS del manifesto deve essere quella di orari.json');
   Object.entries(versione.file).forEach(([nome, voce]) => {
     const contenuto = fs.readFileSync(path.join(cartella, nome));
     assert.equal(voce.byte, contenuto.length, 'byte diversi per ' + nome);

@@ -144,7 +144,9 @@ test('traffico.json rispetta il contratto, tre profili e 95° percentile', () =>
   assert.ok(dati.giorni && Object.keys(dati.giorni).length > 0, 'mancano i giorni dell’anno');
   Object.keys(dati.giorni).forEach((chiave) => {
     assert.match(chiave, /^\d{2}-\d{2}$/);
-    assert.equal(dati.giorni[chiave].length, 24);
+    const giorno = dati.giorni[chiave];
+    assert.ok(['feriale', 'sabato', 'festivo'].includes(giorno.tipo), 'tipo giorno non valido: ' + chiave);
+    assert.equal(giorno.ore.length, 24);
   });
   ['feriale', 'sabato', 'festivo'].forEach((profilo) => {
     assert.equal(dati.profili[profilo].length, 24);

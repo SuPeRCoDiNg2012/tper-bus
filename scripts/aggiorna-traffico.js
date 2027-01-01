@@ -11,9 +11,10 @@
  *   - ogni lettura oraria entra solo se l'accuratezza è >= 80%;
  *   - i giorni sono divisi in Feriale / Sabato / Festivo (domeniche e festivi
  *     nazionali, compreso il lunedì di Pasqua);
- *   - viene salvato anche il profilo orario di ogni giorno dell'anno (MM-GG),
- *     normalizzato sullo stesso 95° percentile, così l'app può usare il dato
- *     dello stesso giorno dell'anno;
+ *   - viene salvato anche il profilo orario di ogni giorno dell'anno (MM-GG)
+ *     con il tipo di giorno (feriale/sabato/festivo), normalizzato sullo stesso
+ *     95° percentile: l'app lo usa solo per il profilo cittadino e solo se il
+ *     tipo di giorno coincide;
  *   - per ogni spira e fascia si usa la media delle letture valide; il 95°
  *     percentile di queste medie normalizza tutto su un indice 0-100;
  *   - un errore di rete non cancella l'ultimo file valido: senza `--strict`
@@ -260,7 +261,11 @@ function accumulaFlussi(stato, flussi) {
       if (!giornoAnnoAcc) {
         giornoAnnoAcc = stato.giorni.get(chiaveGiorno);
         if (!giornoAnnoAcc) {
-          giornoAnnoAcc = { somme: new Array(24).fill(0), conteggi: new Array(24).fill(0) };
+          giornoAnnoAcc = {
+            tipo: profilo,
+            somme: new Array(24).fill(0),
+            conteggi: new Array(24).fill(0)
+          };
           stato.giorni.set(chiaveGiorno, giornoAnnoAcc);
         }
       }
@@ -298,7 +303,9 @@ function finalizza(stato, opzioni) {
       if (!giorno.conteggi[ora]) return null;
       return Math.max(0, Math.min(100, Math.round(somma / giorno.conteggi[ora] / p95 * 100)));
     });
-    if (riga.some((valore) => valore != null)) giorni[chiave] = riga;
+    if (riga.some((valore) => valore != null)) {
+      giorni[chiave] = { tipo: giorno.tipo, ore: riga };
+    }
   });
   const profiliCitta = {};
   Traffico.PROFILI.forEach((profilo) => {

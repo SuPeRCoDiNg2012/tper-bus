@@ -12,7 +12,7 @@ const Modulo = (function (globale) {
     { id: 'hellobus', nome: 'Orari in tempo reale (HelloBus)', sogliaVecchio: 2 * 60000 },
     { id: 'tper', nome: 'Aggiornamenti TPER (BusOne)', sogliaVecchio: 5 * 60000, feed: 'trip' },
     { id: 'busone', nome: 'Posizioni dei bus (BusOne)', sogliaVecchio: 90 * 1000, feed: 'vehicle' },
-    { id: 'treni', nome: 'Ritardi dei treni (BusOne)', sogliaVecchio: 5 * 60000, feed: 'trip' },
+    { id: 'treni', nome: 'Ritardi dei treni (ViaggiaTreno)', sogliaVecchio: 5 * 60000, feed: 'trip' },
     { id: 'push', nome: 'Notifiche ad app chiusa (Worker)', sogliaVecchio: 24 * 3600 * 1000 },
     { id: 'meteo', nome: 'Meteo (Open-Meteo)', sogliaVecchio: 30 * 60000 },
     { id: 'mappa', nome: 'Mappa (OpenFreeMap)', sogliaVecchio: 10 * 60000 },

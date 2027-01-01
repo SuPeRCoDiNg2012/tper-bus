@@ -9565,7 +9565,7 @@ import Flotta from './flotta.js';
       { id: 'hellobus', nome: 'Orari in tempo reale (HelloBus)', url: hellobus, controllo: (t) => /TperHellobus:/i.test(t) },
       { id: 'tper', nome: 'Aggiornamenti TPER (BusOne)', url: 'https://proxy.busone.app/tper/gtfs-rt/trip-updates.json', feed: 'tper' },
       { id: 'busone', nome: 'Posizioni dei bus (BusOne)', url: 'https://proxy.busone.app/tper/gtfs-rt/vehicle-positions.json', feed: 'busone' },
-      { id: 'treni', nome: 'Ritardi dei treni (BusOne)', url: 'https://proxy.busone.app/trenitalia/gtfs-rt/trip-updates.json', feed: 'treni' },
+      { id: 'treni', nome: 'Ritardi dei treni (ViaggiaTreno)', url: 'https://muovi-bologna-push.zeno-astolfi12.workers.dev/treni-stazione?stazione=S05043', controllo: (t) => JSON.parse(t).ok === true },
       { id: 'push', nome: 'Notifiche ad app chiusa (Worker)', url: 'https://muovi-bologna-push.zeno-astolfi12.workers.dev/', controllo: (t) => JSON.parse(t).ok === true },
       { id: 'meteo', nome: 'Meteo (Open-Meteo)', url: 'https://api.open-meteo.com/v1/forecast?latitude=44.49&longitude=11.34&current=temperature_2m', controllo: (t) => !!JSON.parse(t).current },
       { id: 'mappa', nome: 'Mappa (OpenFreeMap)', url: stileMappa(), controllo: (t) => !!(JSON.parse(t).sources) },

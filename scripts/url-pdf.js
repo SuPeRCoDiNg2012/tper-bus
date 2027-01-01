@@ -18,7 +18,7 @@ const { dataOggi, numeroDaData, isoDaNumero } = require('./freschezza');
 const UA = 'MuoviBologna/1.0 (scoperta PDF orari)';
 const BASE = 'https://s3.eu-south-1.amazonaws.com/static.tper.it/orari/';
 const NOME_FILE = 'tper_trbovi.pdf';
-const PREDEFINITO = BASE + '20251213treni/' + NOME_FILE;
+const PREDEFINITO = 'https://www.sfmbo.it/Engine/RAServeFile.php/f/Orari/Orario_linea_S2A_Bologna_Vignola.pdf';
 const CERCA_GIORNI_AVANTI = 45;
 
 /** Giorno del mese della seconda domenica (mese 1-based). */

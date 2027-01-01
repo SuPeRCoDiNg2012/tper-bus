@@ -97,10 +97,23 @@ function main() {
   const rf = new Set(Object.values(fermate).map((voce) => String(voce.rf)).filter(Boolean));
   const stops = leggiCsv(path.join(cartella, 'stops.txt'));
   const rfPerStop = new Map();
+  const baseStop = (valore) => String(valore == null ? '' : valore).split(':')[0];
+  const trovaRf = (valore) => {
+    const codice = baseStop(valore);
+    if (!codice) return null;
+    if (rf.has(codice)) return codice;
+    // BusOne usa stop_id a 5 cifre senza stop_code; il feed NAP usa il codice
+    // RF completo (es. 830005043). In entrambi i casi il suffisso combacia.
+    return Array.from(rf).find((codiceRf) => codice.endsWith(codiceRf)) || null;
+  };
   stops.forEach((stop) => {
-    const codice = String(stop.stop_code || '');
-    const trovato = Array.from(rf).find((codiceRf) => codice.endsWith(codiceRf));
+    const trovato = trovaRf(stop.stop_code) || trovaRf(stop.stop_id);
     if (trovato) rfPerStop.set(stop.stop_id, trovato);
+  });
+  stops.forEach((stop) => {
+    if (rfPerStop.has(stop.stop_id) || !stop.parent_station) return;
+    const dalPadre = rfPerStop.get(stop.parent_station) || trovaRf(stop.parent_station);
+    if (dalPadre) rfPerStop.set(stop.stop_id, dalPadre);
   });
   if (!rfPerStop.size) throw new Error('nessuna fermata GTFS associata ai codici RF');
 
@@ -214,7 +227,7 @@ function main() {
 
   const risultato = {
     aggiornato: dataFeed(),
-    fonte: 'GTFS Trenitalia / deryclem/trenitalia-gtfs',
+    fonte: 'GTFS Trenitalia via BusOne (proxy.busone.app/trenitalia)',
     servizi: servizi,
     eccezioni: eccezioni,
     corse: indice

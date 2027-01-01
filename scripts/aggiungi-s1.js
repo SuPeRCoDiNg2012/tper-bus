@@ -5,7 +5,7 @@
  * Aggiunge al dataset le corse della linea S1 Bologna–Porretta Terme,
  * estratte dal PDF ufficiale TPER/SFM:
  *
- *   https://www.sfmbo.it/Engine/RAServeFile.php/f/Orari/Orario_linea_S1_Porretta-Bologna-Pianoro.pdf
+ *   https://www.sfmbo.it/Engine/RAServeFile.php/f/Orari/Orario_linea_S1A_Porretta_Bologna_Pianoro.pdf
  *
  * USO
  *   node scripts/aggiungi-s1.js --pdf .tmp-pdf/s1.pdf

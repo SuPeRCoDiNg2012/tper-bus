@@ -6,12 +6,23 @@ BusOne pubblica lo stesso GTFS TPER con i route_id delle varianti (19A, 19C,
 ogni corsa TPER viene riconosciuta per linea base, sequenza di fermate e ora
 di partenza, e prende il nome della variante BusOne.
 
-Uso: python scripts/genera-varianti-orari.py
+I codici fermata BusOne cambiano formato nel tempo: `stop_id` può avere un
+prefisso (`b1`, `f646002`) e il codice vero è in `stop_code`. La sequenza
+viene quindi costruita dal campo `stop_code` (con ripiego sul `stop_id`
+normalizzato), così le corse si abbinano anche con i nuovi codici.
+
+Uso:
+  python scripts/genera-varianti-orari.py
+  python scripts/genera-varianti-orari.py --gtfs cartella-o-zip --orari data/orari.json --uscita data/varianti-orari.json
+
+Se il file di uscita esiste già, le chiavi ancora valide per gli orari
+attuali vengono mantenute e aggiornate con quelle trovate nel GTFS.
 """
 
 import csv
 import io
 import json
+import os
 import re
 import urllib.request
 import zipfile
@@ -57,8 +68,8 @@ def chiave_corsa(base, inizio, sequenza):
     return impronta_corsa(base + "|" + str(int(inizio)) + "|" + ",".join(sequenza))
 
 
-def leggi_orari():
-    with ORARI.open(encoding="utf-8") as file:
+def leggi_orari(percorso):
+    with percorso.open(encoding="utf-8") as file:
         dati = json.load(file)
     fermate = dati["fermate"]
     nomi = dati["linee"]
@@ -79,22 +90,43 @@ def leggi_orari():
     return indice, chiavi, dati["aggiornato"]
 
 
-def scarica_gtfs():
-    richiesta = urllib.request.Request(
-        URL, headers={"User-Agent": "MuoviBologna/1.0 (varianti orari)"})
+def scarica_gtfs(percorso=None):
+    if percorso:
+        if Path(percorso).is_dir():
+            return Path(percorso)
+        return zipfile.ZipFile(percorso)
+    richiesta = urllib.request.Request(URL, headers={
+        "User-Agent": "MuoviBologna/1.0 (varianti orari)",
+        "X-BusOne-Client": "MuoviBologna (https://github.com/SuPeRCoDiNg2012/tper-bus)",
+        "X-BusOne-Use": "personal"
+    })
     with urllib.request.urlopen(richiesta, timeout=120) as risposta:
         return zipfile.ZipFile(io.BytesIO(risposta.read()))
 
 
 def leggi_csv(archivio, nome):
+    if isinstance(archivio, Path):
+        with (archivio / nome).open(encoding="utf-8-sig", newline="") as file:
+            return list(csv.DictReader(file))
     with archivio.open(nome) as file:
         return list(csv.DictReader(io.TextIOWrapper(file, encoding="utf-8-sig")))
 
 
-def main():
-    indice, chiavi_corse, aggiornato_orari = leggi_orari()
-    archivio = scarica_gtfs()
-    rotte = {riga["route_id"]: riga["route_short_name"].strip().upper()
+def codici_fermata(archivio):
+    """stop_id BusOne -> codice fermata TPER (stop_code, o stop_id ripulito)."""
+    codici = {}
+    for riga in leggi_csv(archivio, "stops.txt"):
+        stop_id = str(riga.get("stop_id") or "").strip()
+        if not stop_id:
+            continue
+        codice = str(riga.get("stop_code") or "").strip()
+        codici[stop_id] = normalizza_fermata(codice or stop_id)
+    return codici
+
+
+def trova_varianti(archivio, indice, chiavi_corse):
+    codici = codici_fermata(archivio)
+    rotte = {riga["route_id"]: (riga.get("route_short_name") or "").strip().upper()
              for riga in leggi_csv(archivio, "routes.txt")}
     corse = leggi_csv(archivio, "trips.txt")
     fermate_corsa = defaultdict(list)
@@ -111,8 +143,14 @@ def main():
         righe = fermate_corsa.get(corsa["trip_id"], [])
         if len(righe) < 2:
             continue
-        sequenza = tuple(normalizza_fermata(riga["stop_id"]) for riga in righe)
-        inizio = secondi(righe[0]["departure_time"] or righe[0]["arrival_time"])
+        sequenza = tuple(
+            codici.get(riga["stop_id"], normalizza_fermata(riga["stop_id"]))
+            for riga in righe
+        )
+        orario = righe[0].get("departure_time") or righe[0].get("arrival_time") or ""
+        if not orario:
+            continue
+        inizio = secondi(orario)
         spostamenti = (0, 30, -30, 60, -60)
         trovate = []
         for spostamento in spostamenti:
@@ -125,17 +163,65 @@ def main():
             if precedente and precedente != nome:
                 raise SystemExit("conflitto per la chiave " + chiave + ": " + precedente + " / " + nome)
             varianti[chiave] = nome
+    return varianti
+
+
+def unisci_esistenti(uscita, validi, trovate):
+    """Tiene le varianti già note ancora valide; quelle del GTFS hanno priorità."""
+    mantenute = 0
+    if not uscita.exists():
+        return dict(sorted(trovate.items())), mantenute
+    try:
+        with uscita.open(encoding="utf-8") as file:
+            vecchie = json.load(file).get("chiavi") or {}
+    except (OSError, ValueError):
+        return dict(sorted(trovate.items())), mantenute
+    chiavi = {}
+    for chiave, variante in vecchie.items():
+        if chiave in validi and chiave not in trovate:
+            chiavi[chiave] = variante
+            mantenute += 1
+    chiavi.update(trovate)
+    return dict(sorted(chiavi.items())), mantenute
+
+
+def argomenti():
+    valori = {"gtfs": None, "orari": ORARI, "uscita": USCITA}
+    elenco = os.sys.argv[1:]
+    i = 0
+    while i < len(elenco):
+        nome = elenco[i]
+        if nome in ("--gtfs", "--orari", "--uscita") and i + 1 < len(elenco):
+            chiave = nome[2:]
+            valori[chiave] = Path(elenco[i + 1])
+            i += 2
+        else:
+            raise SystemExit("Argomento non riconosciuto: " + nome)
+    return valori
+
+
+def main():
+    opzioni = argomenti()
+    indice, chiavi_corse, aggiornato_orari = leggi_orari(opzioni["orari"])
+    archivio = scarica_gtfs(opzioni["gtfs"])
+    trovate = trova_varianti(archivio, indice, chiavi_corse)
+    validi = set(chiavi_corse.values())
+    chiavi, mantenute = unisci_esistenti(opzioni["uscita"], validi, trovate)
 
     dati = {
         "schema": 2,
         "aggiornato": date.today().isoformat(),
         "orariAggiornato": aggiornato_orari,
-        "fonte": "BusOne GTFS (routes.txt): route_id delle varianti uniti alle corse TPER per linea base, fermate e ora di partenza",
-        "chiavi": dict(sorted(varianti.items())),
+        "fonte": "BusOne GTFS (routes.txt): route_id delle varianti uniti alle corse TPER per linea base, fermate (stop_code) e ora di partenza",
+        "chiavi": chiavi,
     }
-    USCITA.write_text(json.dumps(dati, ensure_ascii=False, separators=(",", ":")),
-                      encoding="utf-8")
-    print(f"{len(varianti)} chiavi con variante -> {USCITA}")
+    opzioni["uscita"].parent.mkdir(parents=True, exist_ok=True)
+    opzioni["uscita"].write_text(
+        json.dumps(dati, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+    if not trovate and mantenute:
+        print("Nessuna variante BusOne abbinata alle corse TPER attuali: mantenute "
+              + str(mantenute) + " chiavi esistenti.")
+    print(f"{len(chiavi)} chiavi con variante ({len(trovate)} dal GTFS, {mantenute} mantenute) -> {opzioni['uscita']}")
 
 
 if __name__ == "__main__":

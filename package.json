@@ -40,6 +40,7 @@
     "verifica-feed": "node scripts/verifica-feed.js",
     "verifica-linee": "node scripts/verifica-linee.js",
     "verifica-dati": "node scripts/verifica-dati.js",
+    "verifica-geometrie": "node scripts/verifica-geometrie.js",
     "pulisci-dati": "node scripts/pulisci-dati.js",
     "e2e": "playwright test",
     "e2e:install": "playwright install chromium"

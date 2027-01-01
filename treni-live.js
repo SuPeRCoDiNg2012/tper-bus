@@ -1,6 +1,11 @@
 import Tempo from './tempo.js';
 import Rete from './rete.js';
 const globale = typeof window !== 'undefined' ? window : globalThis;
+  // ViaggiaTreno (andamentoTreno/partenze) passa dal Worker perché il sito
+  // Trenitalia risponde solo in HTTP e senza CORS. Il feed BusOne resta solo
+  // come ripiego se il Worker non è raggiungibile.
+  const BASE_WORKER = 'https://muovi-bologna-push.zeno-astolfi12.workers.dev';
+  const URL_CORSA = BASE_WORKER + '/treni-corsa';
   const URL_FEED = 'https://proxy.busone.app/trenitalia/gtfs-rt/trip-updates.json';
   const URL_MAPPA = 'data/treni-rt.json';
   const URL_INDICE = 'data/treni-corse.json';
@@ -320,9 +325,42 @@ const globale = typeof window !== 'undefined' ? window : globalThis;
     };
   }
 
+  async function caricaCorsaViaggiaTreno(tappa) {
+    const daVoce = mappa && mappa[tappa.da];
+    const da = daVoce && daVoce.rf;
+    const partenza = secondiDa(tappa.partenza);
+    if (!da || partenza == null) return null;
+    const query = new URLSearchParams();
+    query.set('da', 'S' + da);
+    query.set('partenza', String(partenza));
+    if (tappa.linea) query.set('linea', String(tappa.linea));
+    if (tappa.numeroTreno) query.set('numero', String(tappa.numeroTreno).replace(/[^0-9]/g, ''));
+    const risposta = await Rete.fetchConTimeout(URL_CORSA + '?' + query.toString(), {
+      cache: 'no-store',
+      credentials: 'omit'
+    }, TIMEOUT_MS);
+    if (!risposta.ok) return null;
+    const dati = await risposta.json();
+    const corsa = dati && dati.corsa;
+    if (!corsa || !Array.isArray(corsa.fermate) || corsa.fermate.length < 2) return null;
+    return [corsa];
+  }
+
   async function perTappa(tappa) {
     if (!tappa || (tappa.tipo !== 1 && tappa.tipo !== 2)) return null;
     await prepara();
+    // Prima ViaggiaTreno: andamentoTreno dal Worker, agganciato alla tappa
+    // per stazione di partenza, orario e (se presente) linea.
+    try {
+      const elencoVt = await caricaCorsaViaggiaTreno(tappa);
+      if (elencoVt) {
+        const trovatoVt = trova(elencoVt, tappa);
+        if (trovatoVt) {
+          trovatoVt.fonte = 'viaggiatreno';
+          return trovatoVt;
+        }
+      }
+    } catch (errore) { /* si prova il ripiego BusOne */ }
     const elenco = await caricaCorse();
     const eta = corseLettoIl ? Tempo.adesso() - corseLettoIl : Infinity;
     if (eta > FRESCHEZZA_MS) return null;

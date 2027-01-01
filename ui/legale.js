@@ -9884,8 +9884,8 @@ function ye() {
 				],
 				[
 					"Orari dei treni",
-					/* @__PURE__ */ (0, b.jsxs)(b.Fragment, { children: ["GTFS Trenitalia, conversione ", /* @__PURE__ */ (0, b.jsx)(C, { children: "deryclem/trenitalia-gtfs" })] }),
-					"CC BY 4.0"
+					"GTFS Trenitalia via BusOne + PDF ufficiali SFMBO",
+					"Uso non commerciale, con attribuzione BusOne"
 				],
 				[
 					"Arrivi in tempo reale",
@@ -9899,8 +9899,8 @@ function ye() {
 				],
 				[
 					"Ritardi dei treni",
-					"GTFS-RT Trenitalia pubblicato da BusOne",
-					"Uso non commerciale, con attribuzione"
+					"ViaggiaTreno API (partenze e andamentoTreno)",
+					"Servizio pubblico, uso tramite Worker; ripiego GTFS-RT BusOne"
 				],
 				[
 					"Cartografia",
@@ -9990,8 +9990,8 @@ function be() {
 				],
 				[
 					"Train times",
-					/* @__PURE__ */ (0, b.jsxs)(b.Fragment, { children: ["Trenitalia GTFS, conversion ", /* @__PURE__ */ (0, b.jsx)(C, { children: "deryclem/trenitalia-gtfs" })] }),
-					"CC BY 4.0"
+					"Trenitalia GTFS via BusOne + official SFMBO PDFs",
+					"Non-commercial use, with BusOne attribution"
 				],
 				[
 					"Live arrivals",
@@ -10005,8 +10005,8 @@ function be() {
 				],
 				[
 					"Train delays",
-					"Trenitalia GTFS-RT published by BusOne",
-					"Non-commercial use, with attribution"
+					"ViaggiaTreno API (partenze and andamentoTreno)",
+					"Public service, used via Worker; BusOne GTFS-RT fallback"
 				],
 				[
 					"Cartography",

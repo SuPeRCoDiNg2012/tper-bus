@@ -45,21 +45,26 @@ FILE_FERMATE = os.path.join(RADICE, "data", "fermate.json")
 FILE_LINEE = os.path.join(RADICE, "data", "linee-per-fermata.json")
 
 PDF = {
-    "S1": ("S1_Porretta_Bologna_Pianoro.pdf",
-           "https://www.sfmbo.it/Engine/RAServeFile.php/f/Orari/Orario_linea_S1_Porretta-Bologna-Pianoro.pdf"),
+    "S1": ("S1A_Porretta_Bologna_Pianoro.pdf",
+           "https://www.sfmbo.it/Engine/RAServeFile.php/f/Orari/Orario_linea_S1A_Porretta_Bologna_Pianoro.pdf"),
     "S1B": ("S1B_San_Benedetto_VS_Bologna_C.pdf",
-            "https://www.sfmbo.it/Engine/RAServeFile.php/f/Orari/Orario_linea_S1B_Bologna_-_S._Benedetto_VDS.pdf"),
+            "https://www.sfmbo.it/Engine/RAServeFile.php/f/Orari/Orario_linea_S1B_Bologna_SBVDS_CP.pdf"),
     "S2B": ("S2B_Portomaggiore-Bologna_C.pdf",
             "https://www.sfmbo.it/Engine/RAServeFile.php/f/Orari/Orario_linea_S2B_Bologna-Portomaggiore.pdf"),
     "S3": ("S3_Poggio_Rusco-Bologna_C.pdf",
-           "https://www.sfmbo.it/Engine/RAServeFile.php/f/Orari/Orario_linea_S3_Bologna-Poggio_Rusco.pdf"),
+           "https://www.sfmbo.it/Engine/RAServeFile.php/f/Orari/Orario_linea_S3_Bologna_Poggio_Rusco.pdf"),
     "S4A": ("S4A_Ferrara-Bologna_C.pdf",
-            "https://www.sfmbo.it/Engine/RAServeFile.php/f/Orari/Orario_linea_S4A_Bologna-Ferrara.pdf"),
+            "https://www.sfmbo.it/Engine/RAServeFile.php/f/Orari/Orario_linea_S4A_Bologna_Ferrara.pdf"),
     "S4B": ("S4B_Imola-Bologna_C.pdf",
-            "https://www.sfmbo.it/Engine/RAServeFile.php/f/Orari/Orario_linea_S4B_Bologna-Imola.pdf"),
+            "https://www.sfmbo.it/Engine/RAServeFile.php/f/Orari/Orario_linea_S4B_Bologna_Imola.pdf"),
     "S5": ("S5_Modena_-Bologna_C.pdf",
-           "https://www.sfmbo.it/Engine/RAServeFile.php/f/Orari/Orario_linea_S5_Bologna-Modena.pdf"),
+           "https://www.sfmbo.it/Engine/RAServeFile.php/f/Orari/Orario_linea_S5_Bologna_Modena.pdf"),
 }
+
+# Orario regionale completo ER: raccolta ufficiale SFMBO di riferimento per le
+# linee non coperte dai singoli PDF di linea (es. S2B).
+PDF_ER_COMPLETO = ("Orario_regionale_ER_completo.pdf",
+                   "https://www.sfmbo.it/Engine/RAServeFile.php/f/Orari/Orario_regionale_ER_completo.pdf")
 
 # Nomi delle fermate come compaiono nei PDF e ID già presenti nel dataset.
 STAZIONI = {

@@ -13,6 +13,7 @@ function dataset(extra) {
   const linee = { linee: { A: ['20'], B: ['21'] } };
   const orari = {
     aggiornato: '2026-12-04',
+    gtfs: '20261229',
     fermate: ['A', 'B'],
     linee: [['20', 1]],
     servizi: [[127, 20260614, 20261212]],
@@ -40,6 +41,7 @@ test('manifesto: la versione dipende dal contenuto, non dall’ora', () => {
   assert.equal(primo.versione.length, 32);
   assert.equal(primo.schema, API.SCHEMA);
   assert.equal(primo.data, '2026-12-04');
+  assert.equal(primo.gtfs, '20261229');
   assert.equal(primo.file['fermate.json'].byte, dataset()['fermate.json'].length);
   assert.match(primo.file['orari.json'].sha256, /^[0-9a-f]{64}$/);
 });
@@ -80,6 +82,16 @@ test('manifesto: zone 30 e traffico hanno conteggi e sezioni proprie', () => {
   assert.equal(manifesto.versione, API.costruisci(dataset()).versione);
 });
 
+test('manifesto: la versione GTFS è quella di orari.json, null se assente', () => {
+  const conVersione = dataset();
+  assert.equal(API.costruisci(conVersione).gtfs, '20261229');
+  const senzaVersione = dataset();
+  const orari = JSON.parse(String(senzaVersione['orari.json']));
+  delete orari.gtfs;
+  senzaVersione['orari.json'] = Buffer.from(JSON.stringify(orari));
+  assert.equal(API.costruisci(senzaVersione).gtfs, null);
+});
+
 test('manifesto: senza fermate o orari non viene inventato nulla', () => {
   assert.throws(() => API.costruisci({ 'fermate.json': Buffer.from('{}') }), /orari\.json/);
   assert.throws(() => API.costruisci({ 'orari.json': Buffer.from('{}') }), /fermate\.json/);
@@ -95,6 +107,7 @@ test('manifesto: scrivi legge la cartella e produce versione.json', () => {
     const letto = JSON.parse(fs.readFileSync(path.join(cartella, 'versione.json'), 'utf8'));
     assert.equal(letto.versione, manifesto.versione);
     assert.equal(letto.data, '2026-12-04');
+    assert.equal(letto.gtfs, '20261229');
   } finally {
     fs.rmSync(cartella, { recursive: true, force: true });
   }
