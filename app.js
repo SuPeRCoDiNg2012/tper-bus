@@ -1524,6 +1524,7 @@ import Flotta from './flotta.js';
           await ricaricaMotoreDati();
           ridisegnaDopoAggiornamento();
           scrivi(K_VERSIONE_DATI, versione || ('giorno:' + oggiISO()));
+          void caricaFlotta();
           mostraToast('Orari e fermate aggiornati');
           return 'aggiornato';
         } catch (errore) {
@@ -2018,24 +2019,6 @@ import Flotta from './flotta.js';
     mostraToast(attivo
       ? 'Percorsi step-free: escluse le fermate con guasto live o dato non accessibile'
       : 'Filtro step-free spento');
-  }
-
-  function accessibilitaFermataDati(fermata) {
-    if (!Accessibilita || !fermata) return null;
-    const record = Accessibilita.record(accessibilitaStato.dati, fermata.id);
-    const live = statoAccessibilitaLive(fermata.id);
-    const liveTesto = live
-      ? 'Ascensore ' + Migliorie.etichettaStatoAccessibilita(live.ascensore) +
-        (live.accesso && live.accesso !== 'sconosciuto' ? ' · accesso ' + Migliorie.etichettaStatoAccessibilita(live.accesso) : '') +
-        (live.ts ? ' · ' + new Date(live.ts).toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' }) : '') +
-        (live.fonte ? ' · ' + live.fonte : '')
-      : 'Nessuno stato live recente: non significa che l\'ascensore funzioni.';
-    return {
-      descrizione: Accessibilita.descrizione(record, 'it'),
-      liveTesto,
-      guasto: !!(live && Migliorie.stepFree(live) === false),
-      fermataId: String(fermata.id)
-    };
   }
 
   async function segnalaAccessibilita(fermata, stato) {
@@ -11928,7 +11911,6 @@ import Flotta from './flotta.js';
   const URL_VARIANTI = APP_NATIVA ? ORIGINE_DATI_REMOTA + 'varianti-orari.json' : './data/varianti-orari.json';
   const URL_FLOTTA = APP_NATIVA ? ORIGINE_DATI_REMOTA + 'flotta.json' : './data/flotta.json';
   let flottaDati = null;
-  let flottaCaricamento = null;
   const URL_TRACC_LOCALE_GZ = './data/tracciati.json.gz';
   const URL_TRACC_LOCALE = './data/tracciati.json';
 
@@ -14094,32 +14076,30 @@ import Flotta from './flotta.js';
     aggiornaShell({ mezzoScheda: scheda });
   }
 
-  async function caricaFlotta() {
-    if (flottaDati) return flottaDati;
-    if (flottaCaricamento) return flottaCaricamento;
-    flottaCaricamento = fetchConTimeout(URL_FLOTTA, TIMEOUT_FETCH)
-      .then((risposta) => (risposta && risposta.ok ? risposta.json() : null))
-      .then((dati) => {
-        flottaDati = dati && Array.isArray(dati.serie) ? Flotta.normalizzaSerie(dati) : null;
-        if (!flottaDati) return null;
-        // I dati della flotta possono arrivare dopo i primi arrivi live: si
-        // ridisegna quello che è già a schermo, senza nuove chiamate di rete.
-        if (vistaAttiva === 'orari') renderLive();
-        else if (vistaAttiva === 'percorso') {
-          if (routing.esito && Array.isArray(routing.esito.tappe)) {
-            routing.esito.tappe.forEach((tappa) => {
-              if (!tappa || tappa.tipo === 1 || tappa.tipo === 2) return;
-              tappa.mezzo = tappa.busHello ? mezzoDaMatricola(tappa.busHello, tappa.busOneId) : null;
-            });
-          }
-          disegnaPercorso();
-          disegnaLivePercorso();
+  const caricatoreFlotta = Flotta.creaCaricatore(
+    () => fetchConTimeout(URL_FLOTTA, TIMEOUT_FETCH)
+      .then((risposta) => (risposta && risposta.ok ? risposta.json() : null)),
+    (dati) => {
+      flottaDati = dati;
+      // I dati della flotta possono arrivare dopo i primi arrivi live: si
+      // ridisegna quello che è già a schermo, senza nuove chiamate di rete.
+      if (vistaAttiva === 'orari') renderLive();
+      else if (vistaAttiva === 'percorso') {
+        if (routing.esito && Array.isArray(routing.esito.tappe)) {
+          routing.esito.tappe.forEach((tappa) => {
+            if (!tappa || tappa.tipo === 1 || tappa.tipo === 2) return;
+            tappa.mezzo = tappa.busHello ? mezzoDaMatricola(tappa.busHello, tappa.busOneId) : null;
+          });
         }
-        if (seguiCorsa.attivo) aggiornaSeguiCorsa(seguiCorsa.corsa, seguiCorsa.veicolo);
-        return flottaDati;
-      })
-      .catch(() => null);
-    return flottaCaricamento;
+        disegnaPercorso();
+        disegnaLivePercorso();
+      }
+      if (seguiCorsa.attivo) aggiornaSeguiCorsa(seguiCorsa.corsa, seguiCorsa.veicolo);
+    }
+  );
+
+  function caricaFlotta() {
+    return caricatoreFlotta.carica();
   }
 
   function livePercorsoDati(tappa) {
@@ -16271,14 +16251,12 @@ import Flotta from './flotta.js';
       dati = {
         avvisoAttivo,
         arrivi: arriviDati(),
-        accessibilita: accessibilitaFermataDati(fermata),
         linee: lineeFermataDati(fermata),
         rivendite: rivenditeVicineDati(fermata),
         cantieri: cantieriViciniDati(fermata)
       };
     }
     window.Interfaccia.monta(box, 'VistaOrari', { testa, dati });
-    if (fermata) aggiornaExtraOrari(fermata);
     if (vistaAttiva === 'orari' && fermata) aggiornaBusMappa(fermata);
     aggiornaBannerAvvisi();
   }
@@ -19894,6 +19872,7 @@ import Flotta from './flotta.js';
       aggiornaStatoRete();
       aggiornaDatiGiornalieri();
       // Se il primo tentativo era fallito senza rete, si riprova ora.
+      void caricaFlotta();
       caricaOrariInSottofondo();
       caricaAffollamento();
       caricaOstacoli();

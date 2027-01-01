@@ -323,9 +323,6 @@ test('con la lingua inglese fermata e linea sono tradotte @smoke', async ({ page
   await expect(orari).toBeVisible();
   await expect(orari).toContainText('Piazza Maggiore');
   await expect(orari).toContainText('Directions');
-  await expect(orari).toContainText('Stop accessibility');
-  await expect(orari).toContainText('No verified accessibility data for this stop.');
-  await expect(orari).toContainText('Community reports are not verified by the operator');
   await expect(orari.locator('.fonte-riga, .linee-speciali')).toHaveCount(0);
 
   // Etichette ARIA delle righe e dei comandi della fermata.
@@ -333,7 +330,7 @@ test('con la lingua inglese fermata e linea sono tradotte @smoke', async ({ page
   await expect(riga25).toBeVisible({ timeout: 20000 });
   await expect(riga25).toHaveAttribute('aria-label', /^Line 25, .*live/);
   await expect(orari.locator('[aria-label="Filter by line"]').first()).toBeVisible();
-  await expect(orari.locator('[aria-label^="Notify me 2 minutes before for line "]').first()).toBeVisible();
+  await expect(orari.locator('[aria-label^="Notify me 2 minutes before for line "]')).toHaveCount(0);
   await expect(orari).not.toContainText('Last update');
   await expect(orari).not.toContainText('Lines without times');
 

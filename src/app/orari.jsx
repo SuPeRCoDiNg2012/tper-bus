@@ -186,30 +186,6 @@ function Arrivi({ arrivi, fermataId }) {
   );
 }
 
-function AccessibilitaFermata({ accessibilita }) {
-  if (!accessibilita) return null;
-  const a = accessibilita;
-  return (
-    <div className="access-fermata">
-      <div className="access-fermata-testa">
-        <Icona nome="accessibility" dim={15} />
-        <b>Accessibilità della fermata</b>
-      </div>
-      <p>{a.descrizione}</p>
-      <p className={a.guasto ? 'access-live-guasto' : undefined}>{a.liveTesto}</p>
-      <div className="access-segnala">
-        <Pulsante className="btn btn-tenue" data-azione="access-live-guasto" data-fermata={a.fermataId}>
-          Segnala ascensore guasto
-        </Pulsante>
-        <Pulsante className="btn btn-tenue" data-azione="access-live-ok" data-fermata={a.fermataId}>
-          Segnala funzionante
-        </Pulsante>
-      </div>
-      <p className="micro">Le segnalazioni della comunità non sono verificate dall'operatore e valgono solo se recenti.</p>
-    </div>
-  );
-}
-
 function RivenditeVicine({ rivendite }) {
   if (!Array.isArray(rivendite) || !rivendite.length) return null;
   return (
@@ -366,7 +342,6 @@ export function VistaOrari({ testa, dati }) {
             {dati.arrivi.tipo === 'nulla'
               ? <div className="box">Nessun passaggio.</div>
               : <Arrivi arrivi={dati.arrivi} fermataId={testa.id} />}
-            <AccessibilitaFermata accessibilita={dati.accessibilita} />
           </div>
           <div className="pannello-fermata" id="pannello-fermata-linee">
             <LineeFermata linee={dati.linee} fermataId={testa.id} />

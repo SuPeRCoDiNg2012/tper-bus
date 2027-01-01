@@ -2416,24 +2416,6 @@ test('le interruzioni verificate compaiono sulla mappa e offrono un’alternativ
   await expect(page.locator('#pannello-interruzioni')).toContainText('Cerca alternativa senza 25');
 });
 
-test('lo stato live di accessibilità è nella scheda fermata e non è un dato verificato', async ({ page }) => {
-  await senzaRete(page);
-  await page.route('**/data/accessibilita-live.json*', (route) => route.fulfill({
-    status: 200,
-    contentType: 'application/json',
-    body: JSON.stringify({
-      schema: 1,
-      fonte: 'Test',
-      stati: [{ id: '10002', ascensore: 'guasto', accesso: 'ok', fonte: 'Segnalazione di prova', ts: Date.now() }]
-    })
-  }));
-  await page.goto('/?fermata=10002');
-  await expect(page.locator('#vista-orari')).toBeVisible({ timeout: 20000 });
-  await expect(page.locator('#vista-orari')).toContainText('Accessibilità della fermata');
-  await expect(page.locator('#vista-orari')).toContainText('Ascensore guasto');
-  await expect(page.locator('#vista-orari')).toContainText('non sono verificate');
-});
-
 test('dal riepilogo si salva il viaggio feriale e il riepilogo settimanale compare nelle impostazioni', async ({ page }) => {
   await percorsoFisso(page);
   await senzaRete(page);
@@ -3513,7 +3495,7 @@ test('Salva per offline conserva percorso, istruzioni, orari, biglietto e riapre
   await expect.poll(async () => page.evaluate(() => decodeURIComponent(location.search))).toContain('da=10002');
 });
 
-test('l’affollamento confermato compare nel viaggio e nella fermata', async ({ page }) => {
+test('l’affollamento confermato compare nel viaggio', async ({ page }) => {
   await percorsoFisso(page);
   await senzaRete(page);
   await page.addInitScript(() => {
@@ -3530,17 +3512,6 @@ test('l’affollamento confermato compare nel viaggio e nella fermata', async ({
   await expect(riga).toContainText('Pieno');
   await expect(riga).toContainText('3 conferme');
   await expect(page.locator('.affollamento-opzione').first()).toBeVisible();
-  await page.goto('/?fermata=10002');
-  await expect(page.locator('#extra-fermata')).toBeVisible({ timeout: 20000 });
-  await expect(page.locator('#extra-fermata')).toContainText('Affollamento confermato · linea 25: Pieno');
-  const report = page.locator('#extra-fermata [data-affollamento="in-piedi"]');
-  await expect(report).toBeVisible();
-  const lineaReport = await report.getAttribute('data-linea');
-  await report.click();
-  await expect.poll(async () => page.evaluate((linea) => {
-    const dati = JSON.parse(localStorage.getItem('tperzc_affollamento_dati_v1') || '[]');
-    return dati.some((v) => v && v.fermata === '10002' && String(v.linea).toUpperCase() === String(linea).toUpperCase() && v.livello === 'in-piedi');
-  }, lineaReport)).toBe(true);
 });
 
 test('gli ostacoli attivi compaiono nel riepilogo, in mappa e nella navigazione a piedi', async ({ page }) => {
@@ -3723,15 +3694,12 @@ test('la ricerca tollera errori multiparola e le impostazioni offrono Compra big
   await expect(compra).toHaveAttribute('href', 'https://rogerapp.it/');
 });
 
-test('la fermata Idice mostra le linee ufficiali e il riquadro affollamento anche senza corse live', async ({ page }) => {
+test('la fermata Idice mostra le linee ufficiali anche senza corse live', async ({ page }) => {
   await senzaRete(page);
   await page.goto('/?fermata=10002');
   await expect(page.locator('#vista-orari')).toBeVisible({ timeout: 20000 });
   await expect(page.locator('.chips-linea .chip-filtro[data-linea="19"]').first()).toBeVisible();
-  const extra = page.locator('#extra-fermata');
-  await expect(extra).toBeVisible();
-  await expect(extra).toContainText('come è il bus?');
-  await expect(extra.locator('[data-affollamento="in-piedi"]').first()).toBeVisible();
+  await expect(page.locator('#extra-fermata')).toHaveCount(0);
 });
 
 test('cercare tabaccheria o rivendite porta a Compra biglietto e alle rivendite', async ({ page }) => {

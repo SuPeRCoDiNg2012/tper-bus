@@ -74,6 +74,29 @@ test('la scheda aggiunge etichetta, icona, colore e lunghezza', () => {
   assert.equal(mancante.modello, undefined);
 });
 
+test('il caricatore della flotta riprova dopo un errore o una risposta vuota', async () => {
+  let chiamate = 0;
+  const caricatore = Flotta.creaCaricatore(async () => {
+    chiamate += 1;
+    if (chiamate === 1) throw new Error('rete assente');
+    if (chiamate === 2) return null;
+    return {
+      serie: [{ min: 399, max: 399, modello: 'Prova', tipo: 'Autobus 12m', alimentazione: 'Elettrico', servizio: 'Urbano' }]
+    };
+  });
+  assert.equal(await caricatore.carica(), null);
+  assert.equal(caricatore.caricato(), false);
+  assert.equal(await caricatore.carica(), null);
+  assert.equal(chiamate, 2);
+  const serie = await caricatore.carica();
+  assert.equal(chiamate, 3);
+  assert.equal(serie.length, 1);
+  assert.equal(serie[0].modello, 'Prova');
+  assert.equal(caricatore.caricato(), true);
+  await caricatore.carica();
+  assert.equal(chiamate, 3);
+});
+
 test('il dataset della flotta rispetta schema, campi, esclusioni e foto', () => {
   assert.equal(dati.schema, 1);
   assert.equal(dati.fonti.length, 3);

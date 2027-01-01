@@ -1528,9 +1528,6 @@
   .access-fermata-testa .logo-tper{margin-left:auto;display:inline-flex;align-items:center;padding:3px 6px;border:1px solid rgba(0,0,0,.08);border-radius:6px;background:#fff;line-height:0;}
   .access-fermata-testa .logo-tper img{display:block;height:16px;width:auto;max-width:52px;object-fit:contain;}
   .access-fermata p{margin:0 0 7px;font-size:13px;line-height:1.4;color:var(--testo-2);}
-  .access-fermata .access-live-guasto{color:var(--rosso-testo);font-weight:700;}
-  .access-segnala{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0;}
-  .access-segnala .btn{min-height:38px;padding:0 10px;font-size:13px;}
   .pendolarismo-linea{display:block;margin-top:4px;font-size:11px;color:var(--testo-2);}
   .pendolarismo-linea b{color:var(--testo);}
   .pendolarismo-salva{display:block;margin:10px auto 2px;text-align:center;}
@@ -2253,7 +2250,6 @@
   html:not([data-testo=normale]) .arrivo-pedana{grid-column:3;grid-row:1;justify-self:start;align-self:center;width:14px;}
   html:not([data-testo=normale]) .linea-riga{flex-wrap:wrap;row-gap:2px;}
   html:not([data-testo=normale]) .linea-riga > .badge-linea{max-width:100%;height:auto;padding:4px 8px;line-height:1.15;white-space:normal;border-radius:8px;}
-  html:not([data-testo=normale]) .access-segnala .btn{flex:1 1 100%;white-space:normal;padding:6px 10px;line-height:1.2;}
   html:not([data-testo=normale]) .linea-timeline .linea-fermata{flex-direction:column;align-items:flex-start;justify-content:flex-start;gap:2px;min-height:0;padding:10px 0;}
   html:not([data-testo=normale]) .linea-ora{margin-left:0;}
   html:not([data-testo=normale]) .viaggio-quando{flex-wrap:wrap;justify-content:flex-end;row-gap:2px;}

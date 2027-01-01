@@ -154,11 +154,44 @@ function coloreAlimentazione(alimentazione) {
   }
 }
 
+/**
+ * Caricatore unico del dataset flotta: evita richieste doppie, ma dopo un
+ * errore o una risposta vuota azzera lo stato così il tentativo successivo
+ * riparte davvero (rete tornata, aggiornamento dati, nuovo avvio).
+ */
+function creaCaricatore(caricaGrezzi, alCaricamento) {
+  let dati = null;
+  let caricamento = null;
+  function carica() {
+    if (dati) return Promise.resolve(dati);
+    if (caricamento) return caricamento;
+    caricamento = Promise.resolve()
+      .then(caricaGrezzi)
+      .then((grezzi) => {
+        const serie = grezzi ? normalizzaSerie(grezzi) : [];
+        if (!serie.length) {
+          caricamento = null;
+          return null;
+        }
+        dati = serie;
+        if (typeof alCaricamento === 'function') alCaricamento(dati);
+        return dati;
+      })
+      .catch(() => {
+        caricamento = null;
+        return null;
+      });
+    return caricamento;
+  }
+  return { carica, caricato: () => !!dati, dati: () => dati };
+}
+
 const API = {
   SCHEMA,
   STATI,
   normalizzaMatricola,
   normalizzaSerie,
+  creaCaricatore,
   cerca,
   scheda,
   lunghezzaBreve,
@@ -168,5 +201,5 @@ const API = {
 };
 if (typeof window !== 'undefined') window.Flotta = API;
 export default API;
-export { SCHEMA, STATI, normalizzaMatricola, normalizzaSerie, cerca, scheda, lunghezzaBreve,
+export { SCHEMA, STATI, normalizzaMatricola, normalizzaSerie, creaCaricatore, cerca, scheda, lunghezzaBreve,
   etichettaBreve, iconaAlimentazione, coloreAlimentazione };
