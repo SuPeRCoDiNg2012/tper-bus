@@ -2927,7 +2927,7 @@ test('i cantieri compaiono in mappa, aprono la scheda e sono in legenda', async 
         id: 'test-map', lat: 44.4937, lon: 11.343, indirizzo: 'PIAZZA DI PROVA',
         quartiere: 'Santo Stefano', stato: 'In corso',
         misura: 'Restringimenti della carreggiata', descrizione: 'Lavori in piazza', note: 'Note di prova',
-        inizio: '2026-01-01', fine: '2026-12-31'
+        inizio: '2020-01-01', fine: '2099-12-31'
       }]
     })
   }));

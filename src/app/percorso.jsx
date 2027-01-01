@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { Pulsante, Icona, Input, Select } from './base.jsx';
+import { Pulsante, Icona, Input, Select, BadgeMezzo } from './base.jsx';
 import { useStatoInterfaccia } from './statoInterfaccia.js';
 
 /* Scheda percorso: controlli, riepilogo, alternative, dettaglio e tempo reale.
@@ -360,7 +360,7 @@ function Biglietto({ biglietto }) {
     <details className="biglietto">
       <summary>
         <span className="b-testa">
-          <img className="b-logo" src={operatoreBiglietto.src} alt={operatoreBiglietto.nome} width="40" height="18" loading="lazy" />
+          <img className="b-logo" src={operatoreBiglietto.src} alt={operatoreBiglietto.nome} width="40" height="18" />
           <span className="b-stato">{biglietto.prodotto}</span>
         </span>
         <span className="b-nota">{biglietto.validita}</span>
@@ -528,7 +528,7 @@ function RiepilogoPercorso({ riepilogo, deviazioneAperta }) {
                   style={linea.stile || undefined}
                 >{linea.linea}</span>
                 {operatore ? (
-                  <img className="linea-operatore" src={operatore.src} alt={operatore.nome} width="36" height="16" loading="lazy" />
+                  <img className="linea-operatore" src={operatore.src} alt={operatore.nome} width="36" height="16" />
                 ) : null}
                 {dev ? <DeviazioneIcona dev={dev} aperta={deviazioneAperta === dev.chiave} /> : null}
               </React.Fragment>
@@ -790,7 +790,7 @@ export function DettaglioPercorso({ esito, etichetta, stileTappa, deviazioneAper
                   </div>
                   {operatore ? (
                     <div className={'corsa-operatore logo-' + operatore.chiave}>
-                      <img src={operatore.src} alt={operatore.nome} width="56" height="14" loading="lazy" />
+                      <img src={operatore.src} alt={operatore.nome} width="56" height="14" />
                     </div>
                   ) : null}
                   {tappa.fonteStima ? (
@@ -806,6 +806,11 @@ export function DettaglioPercorso({ esito, etichetta, stileTappa, deviazioneAper
                   {tappa.traffico ? (
                     <div className={'corsa-info-extra corsa-traffico ' + tappa.traffico.livello}>
                       Stima con traffico tipico: <b>{tappa.traffico.breve}</b>
+                    </div>
+                  ) : null}
+                  {tappa.mezzo ? (
+                    <div className="corsa-info-extra corsa-mezzo">
+                      <BadgeMezzo mezzo={tappa.mezzo} neutro />
                     </div>
                   ) : null}
                   {extra.length ? (
@@ -1162,6 +1167,7 @@ export function LivePercorso({ dati }) {
       <span className={live ? 'tag-live' : 'tag-orario'}>{live ? 'LIVE' : 'ORARIO'}</span>
       <span className="live-testo">
         {contenuto}
+        {d.mezzo ? <span className="live-mezzo"><BadgeMezzo mezzo={d.mezzo} neutro /></span> : null}
         {d.attesaLive ? (
           <span className="live-nota live-attesa">
             <b>Live non ancora disponibile</b> · orario previsto {d.programmato}

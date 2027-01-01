@@ -1020,7 +1020,34 @@ const Modulo = (function (globale) {
     'Ricerca di luoghi e indirizzi non disponibile: le fermate qui sopra funzionano lo stesso.':
       'Place and address search is unavailable: the stops above still work.',
     'Nessun risultato per “': 'No results for “',
-    '”. Prova con:': '”. Try:'
+    '”. Prova con:': '”. Try:',
+    // --- Parco mezzi ---
+    'Dettagli del mezzo': 'Vehicle details',
+    'Matricola': 'Fleet number',
+    'Modello': 'Model',
+    'Alimentazione': 'Power source',
+    'Lunghezza': 'Length',
+    'Modello non disponibile': 'Model unavailable',
+    'Altro operatore': 'Other operator',
+    'Foto non disponibile': 'Photo unavailable',
+    'Dati e foto: TPLItalia': 'Data and photos: TPLItalia',
+    'Chiudi il dettaglio del mezzo': 'Close vehicle details',
+    'Dati e foto del parco mezzi:': 'Fleet data and photos:',
+    '(censimento TPER Bologna).': '(TPER Bologna fleet list).',
+    'Idrogeno': 'Hydrogen',
+    'Elettrico': 'Electric',
+    'Filobus': 'Trolleybus',
+    'Ibrido': 'Hybrid',
+    'Metano': 'CNG',
+    'LNG': 'LNG',
+    'Diesel': 'Diesel',
+    'Filobus / Elettrico': 'Trolleybus / Electric',
+    'Metano (CNG)': 'Methane (CNG)',
+    'Metano Liquido (LNG)': 'Liquefied methane (LNG)',
+    'Minibus': 'Minibus',
+    'Autobus 12m': '12 m bus',
+    'Autosnodato 18m': '18 m articulated bus',
+    'Filosnodato 18m': '18 m articulated trolleybus'
   };
 
   const MESI_BREVI = {
@@ -1460,6 +1487,17 @@ const Modulo = (function (globale) {
   const EXTRA = {
     ar: {
       diz: {
+        'Dettagli del mezzo': 'تفاصيل الحافلة', 'Matricola': 'رقم الحافلة', 'Modello': 'الطراز',
+        'Alimentazione': 'مصدر الطاقة', 'Lunghezza': 'الطول', 'Modello non disponibile': 'الطراز غير متاح',
+        'Altro operatore': 'مشغّل آخر', 'Foto non disponibile': 'الصورة غير متاحة',
+        'Dati e foto: TPLItalia': 'البيانات والصور: TPLItalia', 'Chiudi il dettaglio del mezzo': 'إغلاق تفاصيل الحافلة',
+        'Dati e foto del parco mezzi:': 'بيانات وصور الأسطول:', '(censimento TPER Bologna).': '(جرد TPER بولونيا).',
+        'Idrogeno': 'هيدروجين', 'Elettrico': 'كهربائي', 'Filobus': 'ترولي باص', 'Ibrido': 'هجين',
+        'Metano': 'غاز طبيعي', 'LNG': 'غاز طبيعي مسال', 'Diesel': 'ديزل',
+        'Filobus / Elettrico': 'ترولي باص / كهربائي', 'Metano (CNG)': 'غاز طبيعي مضغوط (CNG)',
+        'Metano Liquido (LNG)': 'غاز طبيعي مسال (LNG)', 'Minibus': 'ميني باص',
+        'Autobus 12m': 'حافلة 12 م', 'Autosnodato 18m': 'حافلة مفصلية 18 م',
+        'Filosnodato 18m': 'ترولي باص مفصلي 18 م',
         'Segui questo bus': 'تابع هذه الحافلة', 'Cerco il bus…': 'أبحث عن الحافلة…',
         'Cambia fermata': 'تغيير الموقف', 'Chiudi il seguito del bus': 'إغلاق متابعة الحافلة',
         'Scendi alla prossima': 'انزل في الموقف القادم', 'Scendi a:': 'انزل في:',
@@ -1656,6 +1694,17 @@ const Modulo = (function (globale) {
     },
     ro: {
       diz: {
+        'Dettagli del mezzo': 'Detalii autobuz', 'Matricola': 'Număr de parc', 'Modello': 'Model',
+        'Alimentazione': 'Sursă de alimentare', 'Lunghezza': 'Lungime', 'Modello non disponibile': 'Model indisponibil',
+        'Altro operatore': 'Alt operator', 'Foto non disponibile': 'Fotografie indisponibilă',
+        'Dati e foto: TPLItalia': 'Date și fotografii: TPLItalia', 'Chiudi il dettaglio del mezzo': 'Închide detaliile autobuzului',
+        'Dati e foto del parco mezzi:': 'Date și fotografii ale parcului:', '(censimento TPER Bologna).': '(inventar TPER Bologna).',
+        'Idrogeno': 'Hidrogen', 'Elettrico': 'Electric', 'Filobus': 'Troleibuz', 'Ibrido': 'Hibrid',
+        'Metano': 'Metan', 'LNG': 'LNG', 'Diesel': 'Diesel',
+        'Filobus / Elettrico': 'Troleibuz / Electric', 'Metano (CNG)': 'Metan (CNG)',
+        'Metano Liquido (LNG)': 'Metan lichid (LNG)', 'Minibus': 'Minibuz',
+        'Autobus 12m': 'Autobuz 12 m', 'Autosnodato 18m': 'Autobuz articulat 18 m',
+        'Filosnodato 18m': 'Troleibuz articulat 18 m',
         'Segui questo bus': 'Urmărește acest autobuz', 'Cerco il bus…': 'Caut autobuzul…',
         'Cambia fermata': 'Schimbă stația', 'Chiudi il seguito del bus': 'Închide urmărirea autobuzului',
         'Scendi alla prossima': 'Coboară la următoarea stație', 'Scendi a:': 'Cobori la:',
@@ -1852,6 +1901,17 @@ const Modulo = (function (globale) {
     },
     ur: {
       diz: {
+        'Dettagli del mezzo': 'بس کی تفصیلات', 'Matricola': 'فلیٹ نمبر', 'Modello': 'ماڈل',
+        'Alimentazione': 'توانائی کا ذریعہ', 'Lunghezza': 'لمبائی', 'Modello non disponibile': 'ماڈل دستیاب نہیں',
+        'Altro operatore': 'دوسرا آپریٹر', 'Foto non disponibile': 'تصویر دستیاب نہیں',
+        'Dati e foto: TPLItalia': 'ڈیٹا اور تصاویر: TPLItalia', 'Chiudi il dettaglio del mezzo': 'بس کی تفصیلات بند کریں',
+        'Dati e foto del parco mezzi:': 'بیڑے کا ڈیٹا اور تصاویر:', '(censimento TPER Bologna).': '(TPER بولونیا فہرست).',
+        'Idrogeno': 'ہائیڈروجن', 'Elettrico': 'برقی', 'Filobus': 'ٹرالی بس', 'Ibrido': 'ہائبرڈ',
+        'Metano': 'میٹین', 'LNG': 'LNG', 'Diesel': 'ڈیزل',
+        'Filobus / Elettrico': 'ٹرالی بس / برقی', 'Metano (CNG)': 'میٹین (CNG)',
+        'Metano Liquido (LNG)': 'مائع میٹین (LNG)', 'Minibus': 'منی بس',
+        'Autobus 12m': '12 میٹر بس', 'Autosnodato 18m': '18 میٹر جوڑ دار بس',
+        'Filosnodato 18m': '18 میٹر جوڑ دار ٹرالی بس',
         'Segui questo bus': 'اس بس کی پیروی کریں', 'Cerco il bus…': 'بس ڈھونڈ رہا ہوں…',
         'Cambia fermata': 'اسٹاپ بدلیں', 'Chiudi il seguito del bus': 'بس کی پیروی بند کریں',
         'Scendi alla prossima': 'اگلے اسٹاپ پر اتریں', 'Scendi a:': 'اترنے کا اسٹاپ:',
@@ -2047,6 +2107,17 @@ const Modulo = (function (globale) {
     },
     zh: {
       diz: {
+        'Dettagli del mezzo': '车辆详情', 'Matricola': '车辆编号', 'Modello': '型号',
+        'Alimentazione': '动力类型', 'Lunghezza': '长度', 'Modello non disponibile': '型号不可用',
+        'Altro operatore': '其他运营商', 'Foto non disponibile': '照片不可用',
+        'Dati e foto: TPLItalia': '数据和照片：TPLItalia', 'Chiudi il dettaglio del mezzo': '关闭车辆详情',
+        'Dati e foto del parco mezzi:': '车队数据和照片：', '(censimento TPER Bologna).': '（TPER 博洛尼亚车辆清单）。',
+        'Idrogeno': '氢能', 'Elettrico': '纯电动', 'Filobus': '无轨电车', 'Ibrido': '混合动力',
+        'Metano': '天然气', 'LNG': 'LNG', 'Diesel': '柴油',
+        'Filobus / Elettrico': '无轨电车 / 电动', 'Metano (CNG)': '天然气 (CNG)',
+        'Metano Liquido (LNG)': '液化天然气 (LNG)', 'Minibus': '小巴',
+        'Autobus 12m': '12 米公交车', 'Autosnodato 18m': '18 米铰接公交车',
+        'Filosnodato 18m': '18 米铰接无轨电车',
         'Segui questo bus': '跟随这辆公交', 'Cerco il bus…': '正在查找公交…',
         'Cambia fermata': '更换车站', 'Chiudi il seguito del bus': '关闭公交跟随',
         'Scendi alla prossima': '下一站下车', 'Scendi a:': '下车车站：',

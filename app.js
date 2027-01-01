@@ -31,6 +31,7 @@ import ServiziSpeciali from './servizi-speciali.js';
 import Deviazioni from './deviazioni.js';
 import LineeTesto from './linee-testo.js';
 import Tempo from './tempo.js';
+import Flotta from './flotta.js';
 
 /* Muovi Bologna — logica dell'app
    Dati fermate: open data TPER/Regione Emilia-Romagna
@@ -5440,12 +5441,12 @@ import Tempo from './tempo.js';
    * Prossima fermata, arrivo previsto e avviso di discesa circa 250 m prima.
    * ------------------------------------------------------------------ */
   const seguiCorsa = {
-    attivo: false, linea: '', corsaId: '', indiceSalita: 0, fermataDiscesaId: '',
+    attivo: false, linea: '', corsaId: '', indiceSalita: 0, fermataDiscesaId: '', matricola: '',
     avvisata: false, timer: null, corsa: null, veicolo: null,
     oraCercata: '', fermataCercata: '', tentativi: 0, assenze: 0, inCorso: false
   };
   const SEGUI_INTERVALLO_MS = 5000;
-  const SEGUI_VUOTO = { attivo: false, linea: '', prossima: '', arrivo: '', scendi: '', scendiArrivo: '', nota: '', avviso: '', fermate: [] };
+  const SEGUI_VUOTO = { attivo: false, linea: '', prossima: '', arrivo: '', scendi: '', scendiArrivo: '', nota: '', avviso: '', fermate: [], mezzo: null };
 
   function nomeFermataSeguita(id) {
     const idPulito = SeguiBus ? SeguiBus.normalizzaFermata(id) : String(id || '');
@@ -5520,7 +5521,8 @@ import Tempo from './tempo.js';
       scendiArrivo: scendiArrivo,
       nota: nota,
       avviso: avviso,
-      fermate: elenco
+      fermate: elenco,
+      mezzo: mezzoDaMatricola(seguiCorsa.matricola, veicolo && veicolo.id)
     } });
   }
 
@@ -5532,7 +5534,7 @@ import Tempo from './tempo.js';
     const era = seguiCorsa.attivo;
     fermaTimerSegui();
     Object.assign(seguiCorsa, {
-      attivo: false, linea: '', corsaId: '', indiceSalita: 0, fermataDiscesaId: '',
+      attivo: false, linea: '', corsaId: '', indiceSalita: 0, fermataDiscesaId: '', matricola: '',
       avvisata: false, timer: null, corsa: null, veicolo: null,
       oraCercata: '', fermataCercata: '', tentativi: 0, assenze: 0, inCorso: false
     });
@@ -5607,7 +5609,7 @@ import Tempo from './tempo.js';
     }, SEGUI_INTERVALLO_MS);
   }
 
-  async function avviaSeguiBus(linea, ora, fermataId) {
+  async function avviaSeguiBus(linea, ora, fermataId, matricola) {
     if (!SeguiBus || typeof BusOne === 'undefined' || typeof BusOne.prepara !== 'function') {
       mostraToast('Posizioni live dei bus non disponibili');
       return;
@@ -5619,6 +5621,7 @@ import Tempo from './tempo.js';
     seguiCorsa.linea = String(linea || '');
     seguiCorsa.oraCercata = ora || '';
     seguiCorsa.fermataCercata = fermata.id;
+    seguiCorsa.matricola = matricola || '';
     aggiornaShell({ seguiBus: Object.assign({}, SEGUI_VUOTO, {
       attivo: true, linea: String(linea || ''), prossima: 'Cerco il bus…'
     }) });
@@ -11923,6 +11926,9 @@ import Tempo from './tempo.js';
   const URL_ORARI_LOCALE_GZ = './data/orari.json.gz';
   const URL_ORARI_LOCALE = './data/orari.json';
   const URL_VARIANTI = APP_NATIVA ? ORIGINE_DATI_REMOTA + 'varianti-orari.json' : './data/varianti-orari.json';
+  const URL_FLOTTA = APP_NATIVA ? ORIGINE_DATI_REMOTA + 'flotta.json' : './data/flotta.json';
+  let flottaDati = null;
+  let flottaCaricamento = null;
   const URL_TRACC_LOCALE_GZ = './data/tracciati.json.gz';
   const URL_TRACC_LOCALE = './data/tracciati.json';
 
@@ -14034,6 +14040,88 @@ import Tempo from './tempo.js';
     };
   }
 
+  function arricchisciMezzo(esito) {
+    if (!esito) return null;
+    if (esito.stato !== 'ok') {
+      return { stato: esito.stato, matricola: String(esito.matricola || esito.numero || '') };
+    }
+    return {
+      stato: 'ok',
+      matricola: String(esito.matricola),
+      modello: esito.modello,
+      tipo: esito.tipo,
+      alimentazione: esito.alimentazione,
+      servizio: esito.servizio,
+      foto: esito.foto || '',
+      lunghezza: esito.lunghezza || Flotta.lunghezzaBreve(esito.tipo),
+      etichetta: esito.etichetta || Flotta.etichettaBreve(esito.alimentazione),
+      icona: esito.icona || Flotta.iconaAlimentazione(esito.alimentazione),
+      colore: esito.colore || Flotta.coloreAlimentazione(esito.alimentazione),
+      escluse: esito.escluse || null
+    };
+  }
+
+  // La matricola di HelloBus è la fonte primaria. Il numero del veicolo BusOne
+  // entra solo come ripiego, e solo se HelloBus una matricola l'ha data:
+  // «Previsto» senza numero mezzo resta senza badge.
+  function mezzoDaMatricola(helloBus, busOneId) {
+    if (!flottaDati) return null;
+    const numero = Flotta.normalizzaMatricola(helloBus);
+    if (numero == null) return null;
+    const esito = Flotta.scheda(flottaDati, numero);
+    if (!esito) return null;
+    if (esito.stato === 'ok') return arricchisciMezzo(esito);
+    const numeroBusOne = Flotta.normalizzaMatricola(busOneId);
+    if (numeroBusOne != null && numeroBusOne !== numero) {
+      const daBusOne = Flotta.scheda(flottaDati, numeroBusOne);
+      if (daBusOne && daBusOne.stato === 'ok') {
+        return Object.assign(arricchisciMezzo(daBusOne), {
+          matricola: String(daBusOne.matricola), busOne: String(numeroBusOne), fonte: 'busone'
+        });
+      }
+    }
+    return arricchisciMezzo(esito);
+  }
+
+  function mezzoDaCorsa(corsa, busOneId) {
+    if (!corsa) return null;
+    return mezzoDaMatricola(corsa.bus, busOneId);
+  }
+
+  function apriMezzoScheda(matricola, busOneId) {
+    const scheda = mezzoDaMatricola(matricola, busOneId);
+    if (!scheda) return;
+    aggiornaShell({ mezzoScheda: scheda });
+  }
+
+  async function caricaFlotta() {
+    if (flottaDati) return flottaDati;
+    if (flottaCaricamento) return flottaCaricamento;
+    flottaCaricamento = fetchConTimeout(URL_FLOTTA, TIMEOUT_FETCH)
+      .then((risposta) => (risposta && risposta.ok ? risposta.json() : null))
+      .then((dati) => {
+        flottaDati = dati && Array.isArray(dati.serie) ? Flotta.normalizzaSerie(dati) : null;
+        if (!flottaDati) return null;
+        // I dati della flotta possono arrivare dopo i primi arrivi live: si
+        // ridisegna quello che è già a schermo, senza nuove chiamate di rete.
+        if (vistaAttiva === 'orari') renderLive();
+        else if (vistaAttiva === 'percorso') {
+          if (routing.esito && Array.isArray(routing.esito.tappe)) {
+            routing.esito.tappe.forEach((tappa) => {
+              if (!tappa || tappa.tipo === 1 || tappa.tipo === 2) return;
+              tappa.mezzo = tappa.busHello ? mezzoDaMatricola(tappa.busHello, tappa.busOneId) : null;
+            });
+          }
+          disegnaPercorso();
+          disegnaLivePercorso();
+        }
+        if (seguiCorsa.attivo) aggiornaSeguiCorsa(seguiCorsa.corsa, seguiCorsa.veicolo);
+        return flottaDati;
+      })
+      .catch(() => null);
+    return flottaCaricamento;
+  }
+
   function livePercorsoDati(tappa) {
     const treno = tappa.tipo === 1 || tappa.tipo === 2;
     const peopleMover = String(tappa.linea).toUpperCase() === 'MEX';
@@ -14081,6 +14169,7 @@ import Tempo from './tempo.js';
       dati.scarto = Math.round(livePercorso.ritardo / 60);
       dati.vivo = vivo;
       dati.pedana = corsa.pedana;
+      dati.mezzo = mezzoDaCorsa(corsa, busOne && busOne.veicoloId);
       tagLive = vivo;
     } else if (livePercorso.stato === 'errore') {
       scenario = 'bus-errore';
@@ -14739,6 +14828,9 @@ import Tempo from './tempo.js';
       if (tappa.cancellataLive) {
         tappa.mancanteLive = false;
         tappa.pedana = null;
+        tappa.mezzo = null;
+        tappa.busHello = '';
+        tappa.busOneId = null;
         tappa.noDataLive = false;
         tappa.attesaLive = false;
         return null;
@@ -14747,6 +14839,10 @@ import Tempo from './tempo.js';
         ? arrivoDellaCorsa(parseHellobus(testo), tappa, { busId: busOne && busOne.veicoloId }) : null;
       // La pedana è del mezzo: si annota sulla tappa, non sulla fermata.
       tappa.pedana = trovato && trovato.corsa ? trovato.corsa.pedana : null;
+      tappa.busHello = trovato && trovato.corsa && trovato.corsa.bus != null
+        ? String(trovato.corsa.bus) : '';
+      tappa.busOneId = busOne && busOne.veicoloId != null ? String(busOne.veicoloId) : null;
+      tappa.mezzo = mezzoDaMatricola(tappa.busHello, tappa.busOneId);
       const liveHello = !!(trovato && trovato.corsa.tipo === 'live');
       const ritardoBusOne = busOne && !busOne.cancellata && busOne.ritardo != null
         ? Math.round(busOne.ritardo) : null;
@@ -15884,6 +15980,8 @@ import Tempo from './tempo.js';
         treno: !!(infoBase && (infoBase.tipo === 1 || infoBase.tipo === 2)),
         stileBadge,
         pedana,
+        bus: arrivo.bus != null ? String(arrivo.bus) : '',
+        mezzo: cancellato ? null : mezzoDaMatricola(arrivo.bus, null),
         primario: indiceRiga === 0,
         direzioneId: direzione ? String(direzione.id == null ? '' : direzione.id) : '',
         ora: arrivo.ora,
@@ -18229,6 +18327,7 @@ import Tempo from './tempo.js';
         void riprovaDati(pulsante || $('pill-offline'));
       });
       window.Interfaccia.registra('segui-bus-chiudi', fermaSeguiBus);
+      window.Interfaccia.registra('mezzo-chiudi', () => aggiornaShell({ mezzoScheda: null }));
       window.Interfaccia.registra('segui-bus-scendi', scegliDiscesaSeguita);
       window.Interfaccia.registra('segui-bus-cambia', cambiaFermataSeguita);
       window.Interfaccia.registra('proposta-push-no', () => aggiornaShell({ propostaPush: null }));
@@ -18240,6 +18339,15 @@ import Tempo from './tempo.js';
         else mostraToast('Usa il menu del browser → "Aggiungi a schermata home"');
       });
     }
+    // Il badge del mezzo vive anche fuori dal foglio (barra «Segui questo
+    // bus»): la delega sul documento apre il dettaglio anche lì, mentre il
+    // foglio continua a gestire il proprio clic senza doppioni.
+    document.addEventListener('click', (evento) => {
+      const mezzoApri = evento.target.closest('[data-mezzo-apri]');
+      if (!mezzoApri || mezzoApri.closest('#sheet-corpo')) return;
+      apriMezzoScheda(mezzoApri.getAttribute('data-mezzo-apri'),
+        mezzoApri.getAttribute('data-mezzo-busone') || '');
+    });
     // ---- Prima apertura e tasto indietro ----
     window.Interfaccia.registra('onboarding-avanti', () => {
       if (!onboarding.personalizza) { avviaProfiloPredefinito(); return; }
@@ -19067,6 +19175,14 @@ import Tempo from './tempo.js';
         aggiornaUrl('replace');
         return;
       }
+      // Il badge del mezzo sta dentro la riga dell'arrivo: il suo tocco apre il
+      // dettaglio e non deve aprire anche la linea.
+      const mezzoApri = evento.target.closest('[data-mezzo-apri]');
+      if (mezzoApri) {
+        apriMezzoScheda(mezzoApri.getAttribute('data-mezzo-apri'),
+          mezzoApri.getAttribute('data-mezzo-busone') || '');
+        return;
+      }
       // Il corpo della riga porta alla linea mantenendo la fermata e l'ora
       // della corsa toccata: la scheda deve aprirsi già nel punto giusto.
       const lineaArrivo = evento.target.closest('[data-linea-arrivo]');
@@ -19105,7 +19221,8 @@ import Tempo from './tempo.js';
         }
         if (azione === 'segui-bus') {
           avviaSeguiBus(pulsante.getAttribute('data-segui-linea'),
-            pulsante.getAttribute('data-segui-ora'), pulsante.getAttribute('data-segui-fermata'));
+            pulsante.getAttribute('data-segui-ora'), pulsante.getAttribute('data-segui-fermata'),
+            pulsante.getAttribute('data-segui-bus') || '');
           return;
         }
         if (azione === 'filtra-pedana') {
@@ -19674,6 +19791,7 @@ import Tempo from './tempo.js';
 
   async function avvia() {
     avviaLingua();
+    void caricaFlotta();
     caricaPreferenzeBici();
     caricaExtraDaStorage();
     // Tema prima della mappa: così all'apertura non si vede un lampo bianco.

@@ -3,8 +3,8 @@
 // Le richieste verso altri domini (mappa, relay degli orari live) non vengono intercettate:
 // gli orari in tempo reale non devono mai arrivare dalla cache.
 
-const CACHE_STATICA = 'muovi-bologna-static-v560';
-const CACHE_DATI = 'muovi-bologna-data-v560';
+const CACHE_STATICA = 'muovi-bologna-static-v563';
+const CACHE_DATI = 'muovi-bologna-data-v563';
 // Mappa: cache non versionata, così la zona salvata sopravvive agli aggiornamenti
 // dell'app. Non entra in pulisciCacheVecchie (che guarda solo i nomi -vN).
 const CACHE_MAPPA = 'muovi-bologna-mappa';
@@ -71,6 +71,7 @@ const ASSET_DATI = [
   './data/zone-30.json',
   './data/traffico.json',
   './data/notizie.json',
+  './data/flotta.json',
   './data/servizi-speciali.json',
   './data/accessibilita.json',
   './data/accessibilita-live.json',
@@ -101,10 +102,33 @@ function potaturaCache() {
   return caches.open(CACHE_STATICA).then((cache) =>
     cache.keys().then((richieste) => Promise.all(
       richieste
-        .filter((richiesta) => !PATH_STATICI.has(new URL(richiesta.url).pathname))
+        .filter((richiesta) => {
+          const percorso = new URL(richiesta.url).pathname;
+          // Le foto della flotta sono un elenco dinamico in data/flotta.json:
+          // si potano quando si rigenera il dataset, non a ogni installazione.
+          return !PATH_STATICI.has(percorso) && !percorso.includes('/icons/flotta/');
+        })
         .map((richiesta) => cache.delete(richiesta))
     ))
   );
+}
+
+// Le foto del parco mezzi sono tante ma piccole (~10 KB l'una): si mettono in
+// cache all'installazione leggendo l'elenco dal JSON, senza elencarle qui.
+function precacheFotoFlotta() {
+  return fetch('./data/flotta.json', { cache: 'reload' })
+    .then((risposta) => (risposta && risposta.ok ? risposta.json() : null))
+    .then((dati) => {
+      const elenco = dati && Array.isArray(dati.serie) ? dati.serie : [];
+      const foto = Array.from(new Set(elenco
+        .map((voce) => voce && voce.foto)
+        .filter((foto) => typeof foto === 'string' && foto.startsWith('icons/flotta/'))));
+      if (!foto.length) return undefined;
+      return caches.open(CACHE_STATICA).then((cache) => Promise.allSettled(foto.map((percorso) =>
+        cache.add(new Request('./' + percorso, { cache: 'reload' }))
+      )));
+    })
+    .catch(() => undefined);
 }
 
 self.addEventListener('install', (event) => {
@@ -120,7 +144,7 @@ self.addEventListener('install', (event) => {
         const falliti = esiti.filter((esito) => esito.status === 'rejected');
         if (falliti.length) console.warn('[sw] asset non in cache:', falliti.length);
       })
-    ).then(pulisciCacheVecchie)
+    ).then(precacheFotoFlotta).then(pulisciCacheVecchie)
   );
   // La nuova versione resta in attesa finché l'utente non tocca "Aggiorna":
   // così si evita di servire metà app vecchia e metà nuova.
@@ -265,6 +289,22 @@ self.addEventListener('fetch', (event) => {
   }
 
   if (url.origin !== self.location.origin) return;
+
+  // Foto del parco mezzi: prima la copia locale, altrimenti rete e cache.
+  if (url.pathname.includes('/icons/flotta/')) {
+    event.respondWith(
+      caches.open(CACHE_STATICA).then((cache) =>
+        cache.match(event.request).then((rispostaCache) => {
+          if (rispostaCache) return rispostaCache;
+          return fetch(event.request).then((rispostaRete) => {
+            if (rispostaRete && rispostaRete.ok) cache.put(event.request, rispostaRete.clone()).catch(() => {});
+            return rispostaRete;
+          }).catch(() => Response.error());
+        })
+      )
+    );
+    return;
+  }
 
   // Il manifesto decide se scaricare il dataset: deve arrivare sempre dalla
   // rete. Una copia in cache, anche di pochi minuti, farebbe sembrare vecchio

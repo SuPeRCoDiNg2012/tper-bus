@@ -104,6 +104,7 @@ const shellIniziale = {
   badgeNotizie: { visibile: false, testo: '' },
   badgeDeviazioni: { visibile: false, testo: '' },
   quando: { aperta: false, modo: 'partenza', data: '', ora: '', etichetta: '' },
+  mezzoScheda: null,
   cerca: {
     aperta: false,
     caricamento: false,
@@ -146,7 +147,8 @@ const shellIniziale = {
     scendiArrivo: '',
     nota: '',
     avviso: '',
-    fermate: []
+    fermate: [],
+    mezzo: null
   },
   nav: {
     visibile: false,

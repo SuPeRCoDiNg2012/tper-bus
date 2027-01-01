@@ -510,8 +510,8 @@
   .corsa-ora{font-variant-numeric:tabular-nums;min-width:40px;}
   .corsa-fermata{overflow-wrap:anywhere;}
   .corsa-info-extra{margin-top:1px;line-height:1.4;}
-  .corsa-operatore{display:inline-flex;align-items:center;align-self:flex-start;width:fit-content;max-width:100%;margin-top:3px;padding:2px 5px;border:1px solid var(--bordo);border-radius:5px;background:#fff;line-height:0;}
-  .corsa-operatore img{display:block;height:14px;width:auto;max-width:88px;object-fit:contain;}
+  .corsa-operatore{display:inline-flex;align-items:center;align-self:flex-start;width:fit-content;max-width:100%;margin-top:4px;padding:3px 6px;border:1px solid rgba(0,0,0,.08);border-radius:6px;background:#fff;line-height:0;}
+  .corsa-operatore img{display:block;height:20px;width:auto;max-width:112px;object-fit:contain;}
   /* Stato della singola corsa: verde se il dato live dice in orario, ambra
      per il ritardo, rosso per una corsa che non c'è più. */
   .tratta-stato{display:inline-block;padding:1px 6px;border:1px solid currentColor;font-size:11px;font-weight:700;line-height:1.4;vertical-align:1px;}
@@ -554,7 +554,7 @@
   .b-corpo{display:flex;flex-direction:column;gap:8px;padding:0 16px 16px;font-size:13px;color:var(--testo-2);}
   .b-stato{font-size:13px;font-weight:600;color:var(--testo);}
   .b-testa{display:flex;align-items:center;gap:8px;min-width:0;flex:1 1 auto;flex-wrap:wrap;}
-  .b-logo{height:18px;width:auto;max-width:58px;padding:2px 4px;border-radius:4px;background:#fff;box-sizing:content-box;object-fit:contain;flex:0 0 auto;}
+  .b-logo{height:20px;width:auto;max-width:68px;padding:2px 4px;border-radius:4px;background:#fff;box-sizing:content-box;object-fit:contain;flex:0 0 auto;}
   .b-corpo .b-nota{text-align:left;}
   .b-freccia{display:flex;color:var(--testo-2);transition:transform .18s;}
   .biglietto[open] .b-freccia{transform:rotate(180deg);}
@@ -880,8 +880,10 @@
   .drawer .info p,.impostazioni .info p{margin:0;}
   .drawer .info a,.drawer .info button,.impostazioni .info a,.impostazioni .info button{display:inline-flex;align-items:center;min-height:32px;font-size:13px;color:var(--testo);text-decoration:underline;background:none;border:0;padding:0;cursor:pointer;text-align:left;}
   .fonti-loghi{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin:6px 0 2px;}
-  .fonte-logo{display:flex;align-items:center;gap:7px;min-height:44px;padding:6px 8px;border:1px solid var(--bordo);border-radius:8px;background:#fff;color:#18181B;font-size:11px;font-weight:600;line-height:1.25;}
-  .fonte-logo img{height:24px;width:auto;max-width:46px;object-fit:contain;flex:0 0 auto;}
+  .fonte-logo{display:flex;align-items:center;gap:8px;min-height:50px;padding:6px 8px;border:1px solid var(--bordo);border-radius:10px;background:var(--card);color:var(--testo);font-size:12px;font-weight:600;line-height:1.3;}
+  .fonte-logo span{min-width:0;overflow-wrap:anywhere;}
+  .fonte-logo img{height:28px;width:48px;padding:3px 4px;border:1px solid rgba(0,0,0,.08);border-radius:6px;background:#fff;object-fit:contain;flex:0 0 auto;box-sizing:content-box;}
+  @media (max-width:360px){.fonti-loghi{grid-template-columns:1fr;}}
   .drawer .info p.fonte-nota,.impostazioni .info p.fonte-nota{margin:4px 0 0;font-size:11px;line-height:1.4;color:var(--testo-2);}
   .campo-relay{display:flex;gap:8px;}
   .campo-relay input{flex:1;min-width:0;padding:8px 10px;font:inherit;font-size:13px;}
@@ -1107,7 +1109,7 @@
   .ob-chiudi{position:absolute;top:calc(16px + env(safe-area-inset-top,0px));right:16px;background:var(--campo);z-index:1;}
   .ob-slide{flex:1;min-height:0;display:flex;flex-direction:column;justify-content:center;align-items:flex-start;gap:13px;max-width:420px;margin:0 auto;width:100%;overflow-y:auto;overscroll-behavior:contain;padding:24px 0 8px;scrollbar-width:none;}
   .ob-slide::-webkit-scrollbar{display:none;}
-  .ob-slide.ob-lungo{justify-content:flex-start;}
+  .ob-slide.ob-lungo{justify-content:flex-start;padding-top:60px;}
   .ob-slide[hidden]{display:none;}
   .ob-ico{width:56px;height:56px;border-radius:var(--r-l);background:var(--campo);display:flex;align-items:center;justify-content:center;color:var(--testo);flex:0 0 auto;}
   .ob-num{font-size:13px;font-weight:700;color:var(--rosso-testo);letter-spacing:.6px;}
@@ -1117,8 +1119,8 @@
   .ob-marchio{position:absolute;top:calc(20px + env(safe-area-inset-top,0px));left:20px;display:flex;flex-direction:column;align-items:flex-start;gap:4px;font-size:16px;font-weight:800;letter-spacing:-.3px;}
   .ob-marchio-riga{display:flex;align-items:center;gap:8px;}
   .ob-marchio-riga img{width:22px;height:22px;border-radius:var(--r-s);}
-  .ob-enti{display:flex;align-items:center;gap:5px;padding-left:2px;}
-  .ob-enti img{height:19px;width:auto;max-width:30px;object-fit:contain;display:block;}
+  .ob-enti{display:flex;align-items:center;gap:8px;padding-left:2px;}
+  .ob-enti img{height:26px;width:auto;max-width:40px;object-fit:contain;display:block;}
   .ob-scelte{display:flex;flex-direction:column;gap:8px;width:100%;margin-top:4px;}
   .ob-scelta{display:flex;align-items:center;gap:var(--sp-4);width:100%;height:auto;min-height:76px;padding:var(--sp-4) var(--sp-5);color:var(--testo);white-space:normal;text-align:left;cursor:pointer;}
   .ob-scelta{position:relative;}
@@ -1189,10 +1191,10 @@
   }
   /* ---------- Avvisi di servizio ---------- */
   .avvisi-banner{margin:0 0 10px;}
-  .area-t-nota{display:flex;flex-direction:column;gap:2px;margin:0 0 10px;padding:8px 12px;border:1px solid var(--avviso-attenzione-bordo,#FDE68A);border-left:3px solid #D9480F;border-radius:var(--r-m);background:var(--avviso-attenzione-sfondo,#FFFBEB);font-size:12px;line-height:1.4;color:var(--avviso-attenzione-testo,#78350F);}
-  .area-t-nota b{font-size:12px;font-weight:700;}
-  .area-t-testa{display:flex;align-items:center;gap:7px;}
-  .area-t-logo{width:22px;height:22px;padding:2px;border-radius:50%;background:#fff;object-fit:contain;flex:0 0 auto;box-sizing:border-box;}
+  .area-t-nota{display:flex;flex-direction:column;gap:3px;margin:0 0 10px;padding:10px 12px;border:1px solid var(--avviso-attenzione-bordo,#FDE68A);border-left:3px solid #D9480F;border-radius:var(--r-m);background:var(--avviso-attenzione-sfondo,#FFFBEB);font-size:13px;line-height:1.45;color:var(--avviso-attenzione-testo,#78350F);}
+  .area-t-nota b{font-size:13px;font-weight:700;}
+  .area-t-testa{display:flex;align-items:center;gap:8px;}
+  .area-t-logo{width:26px;height:26px;padding:3px;border-radius:50%;background:#fff;object-fit:contain;flex:0 0 auto;box-sizing:border-box;}
   /* Messaggio globale pubblicato dalla pagina admin. Non è un avviso TPER:
      sta sopra gli avvisi di servizio e non si può chiudere. */
   .config-banner{display:flex;align-items:flex-start;gap:8px;margin:0 0 10px;padding:11px 12px;border-left:4px solid var(--testo-2);color:var(--testo);font-size:13px;line-height:1.4;}
@@ -1525,8 +1527,8 @@
   .interruzione-azioni .btn{min-height:38px;padding:0 11px;font-size:13px;}
   .access-fermata{margin-top:14px;padding:12px;}
   .access-fermata-testa{display:flex;align-items:center;gap:5px;font-size:13px;margin-bottom:6px;}
-  .access-fermata-testa .logo-tper{margin-left:auto;display:inline-flex;align-items:center;padding:2px 5px;border-radius:5px;background:#fff;line-height:0;}
-  .access-fermata-testa .logo-tper img{display:block;height:13px;width:auto;max-width:44px;object-fit:contain;}
+  .access-fermata-testa .logo-tper{margin-left:auto;display:inline-flex;align-items:center;padding:3px 6px;border:1px solid rgba(0,0,0,.08);border-radius:6px;background:#fff;line-height:0;}
+  .access-fermata-testa .logo-tper img{display:block;height:16px;width:auto;max-width:52px;object-fit:contain;}
   .access-fermata p{margin:0 0 7px;font-size:13px;line-height:1.4;color:var(--testo-2);}
   .access-fermata .access-live-guasto{color:var(--rosso-testo);font-weight:700;}
   .access-segnala{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0;}
@@ -1993,7 +1995,7 @@
   .riep-orari{font-size:15px;font-weight:600;letter-spacing:0;color:var(--muted-foreground);}
   .riep-linee{gap:6px;margin-top:4px;}
   .riep-linee .linea,.linea{height:26px;min-width:32px;border-radius:8px;font-size:13px;}
-  .riep-linee .linea-operatore{height:16px;width:auto;max-width:64px;object-fit:contain;flex:0 0 auto;padding:1px 3px;border:1px solid var(--bordo);border-radius:5px;background:#fff;box-sizing:content-box;}
+  .riep-linee .linea-operatore{height:20px;width:auto;max-width:88px;object-fit:contain;flex:0 0 auto;padding:2px 5px;border:1px solid rgba(0,0,0,.08);border-radius:6px;background:#fff;box-sizing:content-box;}
   .riep-meta,.zone-percorso,.nota-percorso{font-size:12px;color:var(--muted-foreground);}
   .riep-azioni{gap:8px;margin-top:6px;}
   .riep-azioni .btn{min-height:48px;border-radius:14px;}
@@ -2349,3 +2351,55 @@
   .opzione-segnala{display:flex;flex-wrap:wrap;align-items:center;gap:8px 20px;padding:0 12px 12px;}
   .opzione-segnala>.deviazione-dettaglio{flex:1 1 100%;order:1;}
   html:not([data-testo=normale]) .opzione-scelta{grid-template-columns:minmax(0,1fr);grid-template-areas:"corpo" "minuti";row-gap:6px;}
+
+  /* ---------- Parco mezzi: badge e dettaglio ---------- */
+  .arrivo[role="button"]{padding-right:2px;}
+  .arrivo:focus-visible{outline:2px solid var(--blu);outline-offset:-2px;border-radius:8px;}
+  .mezzo-badge{display:inline-flex;align-items:center;align-self:flex-start;gap:4px;max-width:100%;min-height:24px;padding:2px 8px 2px 6px;border:1px solid var(--mezzo-bordo,transparent);border-radius:var(--r-pill);background:var(--mezzo-sfondo,var(--secondary));color:var(--mezzo-testo,var(--foreground));font:600 11px/1.2 var(--font);white-space:nowrap;cursor:pointer;}
+  .mezzo-badge:active{transform:scale(.98);}
+  .mezzo-badge svg{flex:0 0 auto;width:14px;height:14px;}
+  .mezzo-badge-testo{min-width:0;overflow:hidden;text-overflow:ellipsis;}
+  .mezzo-badge-elettrico{--mezzo-sfondo:#E6F4EA;--mezzo-testo:#14532D;--mezzo-bordo:#A7D7B4;}
+  .mezzo-badge-ibrido{--mezzo-sfondo:#E8F1FC;--mezzo-testo:#1E3A8A;--mezzo-bordo:#B6CCEB;}
+  .mezzo-badge-metano{--mezzo-sfondo:#FEF3C7;--mezzo-testo:#7C4A03;--mezzo-bordo:#EBCB7B;}
+  .mezzo-badge-diesel{--mezzo-sfondo:#F1F1F3;--mezzo-testo:#3F3F46;--mezzo-bordo:#D4D4D8;}
+  .mezzo-badge-neutro{--mezzo-sfondo:#F1F1F3;--mezzo-testo:#3F3F46;--mezzo-bordo:#D4D4D8;cursor:default;}
+  .mezzo-badge-neutro[data-mezzo-apri]{cursor:pointer;}
+  .arrivo-mezzo[data-mezzo-apri]{cursor:pointer;}
+  :root[data-tema="scuro"] .mezzo-badge-elettrico{--mezzo-sfondo:#12301C;--mezzo-testo:#A7E8B8;--mezzo-bordo:#2C5C3A;}
+  :root[data-tema="scuro"] .mezzo-badge-ibrido{--mezzo-sfondo:#14233D;--mezzo-testo:#B8D4FF;--mezzo-bordo:#2C4A78;}
+  :root[data-tema="scuro"] .mezzo-badge-metano{--mezzo-sfondo:#33280D;--mezzo-testo:#F5D08A;--mezzo-bordo:#6B551C;}
+  :root[data-tema="scuro"] .mezzo-badge-diesel,
+  :root[data-tema="scuro"] .mezzo-badge-neutro{--mezzo-sfondo:#27272A;--mezzo-testo:#E4E4E7;--mezzo-bordo:#52525B;}
+  @media (prefers-color-scheme:dark){
+    :root:not([data-tema="chiaro"]) .mezzo-badge-elettrico{--mezzo-sfondo:#12301C;--mezzo-testo:#A7E8B8;--mezzo-bordo:#2C5C3A;}
+    :root:not([data-tema="chiaro"]) .mezzo-badge-ibrido{--mezzo-sfondo:#14233D;--mezzo-testo:#B8D4FF;--mezzo-bordo:#2C4A78;}
+    :root:not([data-tema="chiaro"]) .mezzo-badge-metano{--mezzo-sfondo:#33280D;--mezzo-testo:#F5D08A;--mezzo-bordo:#6B551C;}
+    :root:not([data-tema="chiaro"]) .mezzo-badge-diesel,
+    :root:not([data-tema="chiaro"]) .mezzo-badge-neutro{--mezzo-sfondo:#27272A;--mezzo-testo:#E4E4E7;--mezzo-bordo:#52525B;}
+  }
+  :root[data-contrasto="alto"] .mezzo-badge,
+  :root[data-contrasto="alto"] .mezzo-badge-elettrico,
+  :root[data-contrasto="alto"] .mezzo-badge-ibrido,
+  :root[data-contrasto="alto"] .mezzo-badge-metano,
+  :root[data-contrasto="alto"] .mezzo-badge-diesel,
+  :root[data-contrasto="alto"] .mezzo-badge-neutro{--mezzo-sfondo:#FFF;--mezzo-testo:#000;--mezzo-bordo:#000;border-width:2px;}
+  .segui-bus-mezzo{margin-top:2px;}
+  .live-mezzo{display:block;margin-top:4px;}
+  .corsa-mezzo{margin-top:2px;}
+  .mezzo-velo{z-index:1325;background:rgba(9,9,11,.48);}
+  .mezzo-scheda{position:fixed;z-index:1330;left:50%;bottom:0;transform:translateX(-50%);width:min(520px,100vw);max-height:min(86dvh,720px);overflow-y:auto;display:flex;flex-direction:column;gap:12px;padding:14px 20px calc(18px + env(safe-area-inset-bottom,0px));background:var(--sup);color:var(--testo);border:1px solid var(--bordo);border-bottom:0;border-radius:var(--r-xl) var(--r-xl) 0 0;box-shadow:var(--ombra-2);}
+  .mezzo-testa{display:flex;align-items:center;justify-content:space-between;gap:8px;}
+  .mezzo-testa h2{margin:0;font-size:20px;font-weight:650;letter-spacing:-.4px;}
+  .mezzo-foto{display:block;width:100%;max-width:320px;height:auto;max-height:220px;margin:0 auto;object-fit:contain;border-radius:var(--r-m);background:var(--sup-2);}
+  .mezzo-foto-vuota{display:flex;align-items:center;justify-content:center;min-height:96px;color:var(--testo-2);font-size:13px;background:var(--sup-2);border:1px dashed var(--bordo);}
+  .mezzo-stato{margin:0;}
+  .mezzo-dati{display:flex;flex-direction:column;gap:8px;margin:0;}
+  .mezzo-dati > div{display:grid;grid-template-columns:104px minmax(0,1fr);gap:8px;align-items:start;}
+  .mezzo-dati dt{font-size:11px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--testo-2);}
+  .mezzo-dati dd{margin:0;font-size:14px;line-height:1.35;color:var(--testo);overflow-wrap:anywhere;}
+  .mezzo-fonte{margin:0;font-size:11px;color:var(--testo-2);}
+  :root[data-contrasto="alto"] .mezzo-scheda{border:2px solid #000;box-shadow:none;}
+  @media (min-width:640px){
+    .mezzo-scheda{bottom:auto;top:50%;transform:translate(-50%,-50%);border-bottom:1px solid var(--bordo);border-radius:var(--r-xl);max-height:min(86dvh,680px);}
+  }

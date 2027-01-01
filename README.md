@@ -12,6 +12,7 @@ Web app mobile-first (PWA) per calcolare zone tariffarie, costo del biglietto e 
 | Hosting | GitHub Pages (consigliato) — alternative equivalenti: Netlify, Vercel, Cloudflare Pages | 0 € per sempre, nessuna carta richiesta | GitHub Pages: 1 GB di spazio, 100 GB/mese di banda, limite ampiamente sufficiente per questa app | https://pages.github.com |
 | Dati fermate bus | Dataset open data Regione Emilia-Romagna | 0 € — licenza aperta | Aggiornato ogni notte dal workflow `aggiorna-dati` (non in tempo reale) | https://dati.emilia-romagna.it/dataset/tper-fermate-autobus |
 | Linee/orari (GTFS) | Feed open data GTFS ufficiale TPER | 0 € — licenza open data | File grande: va preprocessato offline con lo script incluso, non scaricato dal browser | https://solweb.tper.it/web/tools/open-data/open-data-download.aspx |
+| Parco mezzi e foto | Censimento TPLItalia del TPER Bologna (urbano, suburbano/interurbano/NCC, filobus) | 0 € — dati pubblici, con attribuzione | `data/flotta.json` e le miniature in `icons/flotta/` vengono rigenerati ogni notte dal workflow; il riconoscimento usa la matricola HelloBus e, solo come ripiego, il numero veicolo BusOne | https://www.tplitalia.it/TPER/TPER.php |
 | Orari in tempo reale | TPER HelloBus (web service XML pubblico) | 0 € — nessuna API key | Il servizio non invia header CORS: l'app passa da un Worker proprio (`hellobus-proxy.zeno-astolfi12.workers.dev`) e, se non risponde, dal relay pubblico `api.allorigins.win`, sostituibile dal menu → Informazioni e fonti dati | https://hellobuswsweb.tper.it/web-services/hellobus.asmx |
 | Posizioni GPS dei bus | GTFS-RT TPER pubblicato da BusOne | 0 € — nessuna chiave, uso non commerciale con attribuzione | Due feed aperti: posizioni di tutti i mezzi e aggiornamenti per fermata. L'app legge il feed intero e lo incrocia con gli arrivi HelloBus per linea, fermata, orario e capolinea; il GPS compare solo quando l'incrocio è certo, altrimenti resta la stima dichiarata. Nella scheda percorso la prima corsa bus mostra anche la posizione GPS e il ritardo BusOne quando HelloBus non lo dà | https://proxy.busone.app/tper/gtfs-rt/vehicle-positions.json · https://proxy.busone.app/tper/gtfs-rt/trip-updates.json |
 | Calcolo del percorso | Motore RAPTOR in `routing.js` sugli orari programmati GTFS TPER (bus) e Trenitalia (treni) | 0 € — nessuna API esterna, nessuna key | Orari di tabella: la prima corsa bus mostra il passaggio reale da HelloBus, i treni usano il GTFS-RT nazionale quando la stazione è coperta. Il piano considera tempi di cambio diversi per bus e treno e propone percorsi alternativi distinti | https://developers.google.com/transit/gtfs |
@@ -50,11 +51,13 @@ tper-zone-calc/
 ├── piedi.js                      # Corpo POST, cache e parsing Valhalla pedonale (coordinate [lon, lat])
 ├── servizi-speciali.js           # Finestre dei servizi speciali stagionali (MM-DD), puro
 ├── icone.js                      # Set unico di icone Lucide, SVG inline (ISC)
+├── flotta.js                     # Lookup puro del modello dalla matricola HelloBus (intervalli, esclusioni, alimentazione)
 ├── manifest.json                  # Manifest PWA
 ├── sw.js                          # Service worker (cache offline)
 ├── icons/
 │   ├── icon-192.png / icon-512.png            # Icone installabili (any)
 │   ├── icon-maskable-192.png / -512.png       # Icone maskable Android
+│   ├── flotta/                                # Miniature dei mezzi TPLItalia (JPEG, ~10 KB l'una)
 │   ├── apple-touch-icon.png                   # Icona iOS 180×180
 │   ├── icon-192.svg / icon-512.svg            # Sorgenti vettoriali
 │   ├── marchio.svg                            # Marchio compatto per l'onboarding
@@ -66,6 +69,7 @@ tper-zone-calc/
 │   ├── treni-rt.json                # Stazioni coperte dal feed treni: id app → codice RF e nome
 │   ├── busone-linee.json            # route_id BusOne → nome linea TPER (401 route)
 │   ├── servizi-speciali.json       # Easter egg stagionali: finestre, fermate, corse simboliche
+│   ├── flotta.json                 # Intervalli attivi, esclusioni, modelli e foto della flotta TPER Bologna
 │   ├── orari.json                  # Orari di tutte le corse bus + 3.815 corse treno/people mover (~6,0 MB)
 │   ├── orari.json.gz               # Stessa cosa in gzip (~280 KB): è questo che l'app scarica
 │   ├── tracciati.json              # Geometrie reali di bus e treni/people mover (1.681 forme, ~1,9 MB)
@@ -82,6 +86,7 @@ tper-zone-calc/
 │   ├── ricostruisci-tracciati.js   # Riproietta le fermate sulle forme e ricostruisce i binari da OSM
 │   ├── aggiorna-indirizzi.js       # Scarica e compatta i numeri civici del Comune di Bologna
 │   ├── verifica-linee.js           # Confronta elenco ufficiale, GTFS e dati grezzi: segnala la deriva
+│   ├── aggiorna-flotta.js          # Scarica e valida il censimento TPLItalia: data/flotta.json e icons/flotta/
 │   └── preprocess-gtfs.js          # (opzionale) elabora il GTFS completo, utile solo per dati extra
 ├── tests/
 │   ├── dati.test.js                # Invarianti dei JSON (fermate, corse, forme, treni)
@@ -99,6 +104,14 @@ tper-zone-calc/
 ```
 
 > **Dataset incluso**: i file in `data/` contengono ora il dataset reale e completo delle fermate bus TPER (9.603 fermate, con le linee che le servono), più 31 nuove stazioni ferroviarie per un totale di 42: tutte le fermate delle linee **Bologna–Vignola**, **Bologna–Porretta** e **Bologna–Pianoro**. Se TPER aggiorna il proprio dataset open data, rilancia lo script `scripts/converti-fermate-autobus.py` (vedi sotto) per rigenerare i dati.
+
+## Parco mezzi e attribuzione TPLItalia
+
+L'app riconosce modello, alimentazione e lunghezza dell'autobus dalla matricola restituita da HelloBus (per esempio `B7015` → `7015`) e mostra un badge compatto in arrivi, scheda percorso e «Segui questo bus»; il tocco apre il dettaglio con foto. La matricola senza modello (unità esclusa o di altro operatore) non mostra badge in riga, ma il dettaglio con la matricola e «Modello non disponibile» oppure «Altro operatore».
+
+`data/flotta.json` e le miniature in `icons/flotta/` sono generati da `scripts/aggiorna-flotta.js` (`npm run flotta`) a partire dal censimento TPLItalia del TPER Bologna: [autobus urbani](https://www.tplitalia.it/TPER/TPER_AutobusUrbani.php), [suburbani, interurbani e NCC](https://www.tplitalia.it/TPER/TPER_AutobusSubIntNCC.php) e [filobus](https://www.tplitalia.it/TPER/TPER_Filobus.php). Lo script esclude le serie dismesse e le singole matricole escluse, rifiuta il JSON se gli intervalli si sovrappongono o lo schema non è valido, scarica le foto e pota quelle delle serie sparite. Il workflow `.github/workflows/aggiorna-dati.yml` lo esegue ogni notte insieme al resto dei dati.
+
+**Dati e foto del parco mezzi TPER Bologna: [TPLItalia](https://www.tplitalia.it/TPER/TPER.php).**
 
 ## Deploy gratuito (GitHub Pages)
 
@@ -141,7 +154,7 @@ Senza il segreto le rotte `/admin/*` rispondono 503 e la pagina spiega che il Wo
 
 ### Aggiornamento automatico (GitHub Actions)
 
-Il workflow `.github/workflows/aggiorna-dati.yml` gira ogni giorno attorno alla mezzanotte italiana (22:00 UTC; in inverno parte alle 23:00 locali, così il dataset è pronto per mezzanotte) e a richiesta da **Actions → Aggiorna dati TPER → Run workflow**. Esegue `node scripts/aggiorna-dati.js`, cioè l'intero giro qui sotto in un solo comando: fermate bus, GTFS TPER (versione letta da SolWeb), orari, colori, treni nazionali e locali, riparazione delle geometrie, gzip. Poi esegue `npm test`, incrementa la versione delle cache in `sw.js` con `npm run bump` e fa commit e push su `main` solo se i dati sono davvero cambiati: quel push è anche il deploy di GitHub Pages.
+Il workflow `.github/workflows/aggiorna-dati.yml` gira ogni giorno attorno alla mezzanotte italiana (22:00 UTC; in inverno parte alle 23:00 locali, così il dataset è pronto per mezzanotte) e a richiesta da **Actions → Aggiorna dati TPER → Run workflow**. Esegue `node scripts/aggiorna-dati.js`, cioè l'intero giro qui sotto in un solo comando: fermate bus, GTFS TPER (versione letta da SolWeb), orari, colori, treni nazionali e locali, riparazione delle geometrie, gzip, più `npm run flotta` per il censimento TPLItalia. Poi esegue `npm test`, incrementa la versione delle cache in `sw.js` con `npm run bump` e fa commit e push su `main` solo se i dati sono davvero cambiati: quel push è anche il deploy di GitHub Pages.
 
 L'app ricontrolla la versione dei dati all'apertura, quando torna la rete e a ogni mezzanotte locale; se il dataset pubblicato è cambiato lo scarica e aggiorna fermate, orari e percorsi. Nell'APK Android i dati incorporati restano il fallback offline, ma la copia online viene usata appena disponibile, senza dover ripubblicare l'app. GitHub può ritardare l'avvio di un job schedulato: in quel caso l'app recupera il dataset appena viene pubblicato.
 

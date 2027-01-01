@@ -39,4 +39,29 @@ export function Pulsante({ className, children, variant, size, type = 'button', 
   );
 }
 
-export { Icona, Button, Input, Select };
+/* Badge compatto del mezzo: icona e testo con il colore dell'alimentazione.
+ * Apre il dettaglio tramite la delega clic di app.js ([data-mezzo-apri]). */
+function BadgeMezzo({ mezzo, neutro = false }) {
+  if (!mezzo) return null;
+  const ok = mezzo.stato === 'ok';
+  if (!ok && !neutro) return null;
+  const colore = ok ? (mezzo.colore || 'diesel') : 'neutro';
+  const testo = ok ? null : (mezzo.stato === 'altro-operatore' ? 'Altro operatore' : 'Modello non disponibile');
+  return (
+    <button
+      type="button"
+      className={'mezzo-badge mezzo-badge-' + colore}
+      data-mezzo-apri={mezzo.busOne || mezzo.matricola}
+      data-mezzo-busone={mezzo.busOne || undefined}
+      aria-label="Dettagli del mezzo"
+      title="Dettagli del mezzo"
+    >
+      <Icona nome={ok ? (mezzo.icona || 'bus-front') : 'bus-front'} dim={14} />
+      <span className="mezzo-badge-testo">
+        {ok ? (<><span>{mezzo.etichetta}</span>{' · '}<span>{mezzo.lunghezza}</span></>) : testo}
+      </span>
+    </button>
+  );
+}
+
+export { Icona, Button, Input, Select, BadgeMezzo };

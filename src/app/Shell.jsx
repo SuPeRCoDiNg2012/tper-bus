@@ -7,6 +7,8 @@ import { BannerConfig, BannerAvvisi, RigaStato, MenuRecente, PuntiOnboarding } f
 import { SlideOnboarding } from './restanti.jsx';
 import { useStatoInterfaccia } from './statoInterfaccia.js';
 import { eseguiAzione } from './azioni.js';
+import { BadgeMezzo } from './base.jsx';
+import { SchedaMezzo } from './mezzo.jsx';
 
 /* Involucro dell'app in componenti React (ex src/app/shell.html).
  * I nodi restano gli stessi: ID, classi, ruoli e attributi data-* sono il
@@ -151,7 +153,7 @@ function Pannello({ shell }) {
         {shell.mappa.areaT ? (
           <div className="area-t-nota" id="area-t-nota" role="note">
             <span className="area-t-testa">
-              <img className="area-t-logo" src="./icons/loghi/t-days.png" alt="" width="22" height="22" loading="lazy" />
+              <img className="area-t-logo" src="./icons/loghi/t-days.png" alt="" width="22" height="22" />
               <b>Area T-Days · weekend</b>
             </span>
             <span>{shell.mappa.areaT}</span>
@@ -422,6 +424,7 @@ function SeguiBus({ shell }) {
         <div className="segui-bus-testo">
           <b id="segui-bus-titolo">{'Segui bus ' + s.linea}</b>
           <span id="segui-bus-prossima"><b>{s.prossima}</b> <span>{s.arrivo}</span></span>
+          {s.mezzo ? <span className="segui-bus-mezzo"><BadgeMezzo mezzo={s.mezzo} neutro /></span> : null}
         </div>
         <Button variant="ghost" size="icon" className="icona" type="button" id="segui-bus-chiudi" aria-label="Chiudi il seguito del bus" onClick={() => segui('segui-bus-chiudi')}>
           <Icona nome="x" dim={18} />
@@ -1037,7 +1040,7 @@ function Impostazioni({ aperta, shell }) {
           {"\n      "}
           <span>
             <i className="area-t" />
-            <img className="legenda-logo" src="./icons/loghi/t-days.png" alt="" width="15" height="15" loading="lazy" />
+            <img className="legenda-logo" src="./icons/loghi/t-days.png" alt="" width="15" height="15" />
             {"Area T-Days (weekend)"}
           </span>
           {"\n    "}
@@ -1619,6 +1622,7 @@ function Shell() {
     else if (shell.onboarding.aperta) attivo = document.getElementById('onboarding');
     else if (shell.admin) attivo = document.getElementById('admin');
     else if (shell.quando.aperta) attivo = document.getElementById('quando-modale');
+    else if (shell.mezzoScheda) attivo = document.getElementById('mezzo-scheda');
     else if (stato.pannelli.some((pannello) => pannello.visibile)) {
       const visibili = stato.pannelli.filter((pannello) => pannello.visibile)
         .map((pannello) => document.getElementById(pannello.id)).filter(Boolean);
@@ -1637,7 +1641,7 @@ function Shell() {
       if (!el.inert) { el.inert = true; inertiti.push(el); }
     });
     return () => { inertiti.forEach((el) => { el.inert = false; }); };
-  }, [stato.menuAperto, stato.impostazioniAperte, stato.pannelli, shell.avvisoVisivo, shell.onboarding.aperta, shell.quando.aperta, shell.admin, shell.cerca.aperta]);
+  }, [stato.menuAperto, stato.impostazioniAperte, stato.pannelli, shell.avvisoVisivo, shell.onboarding.aperta, shell.quando.aperta, shell.mezzoScheda, shell.admin, shell.cerca.aperta]);
   return (
     <>
       <Splash shell={shell} />
@@ -1650,6 +1654,7 @@ function Shell() {
       <MiniFermata shell={shell} />
       <Pannello shell={shell} />
       <SelettoreQuando shell={shell} />
+      <SchedaMezzo shell={shell} />
       <Navigazione shell={shell} />
       <NavigazioneFondo shell={shell} />
       <NavigazioneReroute shell={shell} />

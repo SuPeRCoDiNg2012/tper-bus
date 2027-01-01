@@ -21,7 +21,8 @@ test('tutte le icone UI sono Lucide inline e non Material', () => {
     'circle-alert', 'vibrate', 'type', 'moon', 'contrast', 'book-type', 'list', 'box',
     'grid-3x3', 'route', 'route-off', 'activity', 'newspaper', 'shield-check', 'download',
     'upload', 'rotate-cw', 'arrow-down-to-line', 'sliders-horizontal', 'languages', 'check', 'star',
-    'sun', 'cloud-sun', 'cloud', 'cloud-fog', 'cloud-rain', 'cloud-snow', 'cloud-lightning'
+    'sun', 'cloud-sun', 'cloud', 'cloud-fog', 'cloud-rain', 'cloud-snow', 'cloud-lightning',
+    'zap', 'droplet', 'plug', 'leaf', 'flame', 'fuel'
   ];
   assert.deepEqual(richieste.sort(), Icone.nomi.slice().sort());
   richieste.forEach((nome) => {

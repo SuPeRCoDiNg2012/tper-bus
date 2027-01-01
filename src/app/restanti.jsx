@@ -253,15 +253,16 @@ export function InfoMenu({ aggiornato }) {
       <div>
         <h3>Fonti e operatori</h3>
         <div className="fonti-loghi" id="fonti-loghi">
-          <span className="fonte-logo"><img src="./icons/loghi/comune-bologna.webp" alt="" width="40" height="24" loading="lazy" /><span>Comune di Bologna</span></span>
-          <span className="fonte-logo"><img src="./icons/loghi/citta-metropolitana-bologna.svg" alt="" width="40" height="24" loading="lazy" /><span>Città metropolitana di Bologna</span></span>
-          <span className="fonte-logo"><img src="./icons/loghi/tper.svg" alt="" width="40" height="24" loading="lazy" /><span>TPER</span></span>
-          <span className="fonte-logo"><img src="./icons/loghi/trenitalia-tper.svg" alt="" width="40" height="24" loading="lazy" /><span>Trenitalia TPER</span></span>
-          <span className="fonte-logo"><img src="./icons/loghi/trenitalia.svg" alt="" width="40" height="24" loading="lazy" /><span>Trenitalia</span></span>
-          <span className="fonte-logo"><img src="./icons/loghi/fs.webp" alt="" width="40" height="24" loading="lazy" /><span>FS Italiane</span></span>
-          <span className="fonte-logo"><img src="./icons/loghi/marconi-express.svg" alt="" width="40" height="24" loading="lazy" /><span>Marconi Express</span></span>
-          <span className="fonte-logo"><img src="./icons/loghi/t-days.png" alt="" width="40" height="24" loading="lazy" /><span>Area T-Days</span></span>
+          <span className="fonte-logo"><img src="./icons/loghi/comune-bologna.webp" alt="" width="40" height="24" /><span>Comune di Bologna</span></span>
+          <span className="fonte-logo"><img src="./icons/loghi/citta-metropolitana-bologna.svg" alt="" width="40" height="24" /><span>Città metropolitana di Bologna</span></span>
+          <span className="fonte-logo"><img src="./icons/loghi/tper.svg" alt="" width="40" height="24" /><span>TPER</span></span>
+          <span className="fonte-logo"><img src="./icons/loghi/trenitalia-tper.svg" alt="" width="40" height="24" /><span>Trenitalia TPER</span></span>
+          <span className="fonte-logo"><img src="./icons/loghi/trenitalia.svg" alt="" width="40" height="24" /><span>Trenitalia</span></span>
+          <span className="fonte-logo"><img src="./icons/loghi/fs.webp" alt="" width="40" height="24" /><span>FS Italiane</span></span>
+          <span className="fonte-logo"><img src="./icons/loghi/marconi-express.svg" alt="" width="40" height="24" /><span>Marconi Express</span></span>
+          <span className="fonte-logo"><img src="./icons/loghi/t-days.png" alt="" width="40" height="24" /><span>Area T-Days</span></span>
         </div>
+        <p className="fonte-nota">Dati e foto del parco mezzi: <a href="https://www.tplitalia.it/TPER/TPER.php" target="_blank" rel="noopener">TPLItalia</a> (censimento TPER Bologna).</p>
         <p className="fonte-nota">Loghi dei rispettivi enti e operatori, mostrati solo per indicare fonti e servizi.</p>
       </div>
       <p><b>App non ufficiale</b>: non è realizzata, approvata né supportata da TPER, e non è l'app del servizio pubblico. Orari e prezzi possono essere imprecisi: per decisioni importanti verifica sempre su <a href="https://www.tper.it" target="_blank" rel="noopener">tper.it</a>.</p>

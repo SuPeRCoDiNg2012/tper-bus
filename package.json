@@ -23,6 +23,7 @@
     "traffico": "node scripts/aggiorna-traffico.js",
     "notizie": "node scripts/aggiorna-notizie.js",
     "dati": "node scripts/aggiorna-dati.js",
+    "flotta": "node scripts/aggiorna-flotta.js",
     "prova-fonti": "node scripts/prova-fonti.js",
     "scadenze": "node scripts/scadenze.js",
     "periodo-pdf": "node scripts/periodo-pdf.js",

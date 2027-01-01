@@ -187,6 +187,17 @@ jobs:
           mkdir -p .tmp-dati
           node scripts/aggiorna-dati.js 2>&1 | tee .tmp-dati/aggiorna-dati.log
 
+      # Censimento TPLItalia: intervalli attivi, esclusioni e foto della flotta.
+      # È indipendente dal dataset fermate/orari; se TPLItalia non risponde il
+      # passo fallisce prima di test e commit, quindi i dati vecchi restano.
+      - name: Aggiorna la flotta TPLItalia
+        id: flotta
+        shell: bash
+        run: |
+          set -o pipefail
+          mkdir -p .tmp-dati
+          npm run flotta 2>&1 | tee .tmp-dati/aggiorna-flotta.log
+
       # Gira anche se la pipeline si è fermata prima: la tabella nel riepilogo
       # dice subito quale periodo è scaduto o sta per scadere. Fallisce quando
       # una fonte è scaduta o quando il PDF dichiara date diverse da
@@ -254,12 +265,12 @@ jobs:
       - name: Ci sono modifiche da pubblicare?
         id: modifiche
         run: |
-          if git diff --quiet -- data; then
+          if [ -z "$(git status --porcelain -- data icons/flotta)" ]; then
             echo "esito=no" >> "$GITHUB_OUTPUT"
             echo "Nessuna modifica ai dati: nessun commit."
           else
             echo "esito=si" >> "$GITHUB_OUTPUT"
-            git diff --stat -- data
+            git status --short -- data icons/flotta
           fi
 
       - name: Bump della cache del service worker
@@ -272,7 +283,7 @@ jobs:
         run: |
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git add data sw.js scripts/periodi-validita.json
+          git add data sw.js scripts/periodi-validita.json icons/flotta
           git commit -m "Aggiorna i dati TPER ($(date -u +%Y-%m-%d))"
           git push
 

@@ -1,0 +1,1126 @@
+{
+  "schema": 1,
+  "aggiornato": "2027-01-01",
+  "fonte": "TPLItalia - censimento del parco TPER Bologna",
+  "fonteUrl": "https://www.tplitalia.it/TPER/TPER.php",
+  "fonti": [
+    "https://www.tplitalia.it/TPER/TPER_AutobusUrbani.php",
+    "https://www.tplitalia.it/TPER/TPER_AutobusSubIntNCC.php",
+    "https://www.tplitalia.it/TPER/TPER_Filobus.php"
+  ],
+  "nota": "Serie attive del parco TPER Bologna. Le matricole in rosso su TPLItalia e quelle elencate nelle note sono escluse. I dati e le foto appartengono a TPLItalia.",
+  "serie": [
+    {
+      "min": 2311,
+      "max": 2316,
+      "modello": "Iveco 70C14 CNG Sitcar Cititour",
+      "tipo": "Minibus",
+      "alimentazione": "Metano (CNG)",
+      "servizio": "Urbano",
+      "foto": "icons/flotta/urbano-2311-2316.jpg"
+    },
+    {
+      "min": 2317,
+      "max": 2323,
+      "modello": "Mercedes 516 CDI Sprinter Atlas Cityline",
+      "tipo": "Minibus",
+      "alimentazione": "Diesel",
+      "servizio": "Urbano",
+      "foto": "icons/flotta/urbano-2317-2323.jpg"
+    },
+    {
+      "min": 2324,
+      "max": 2329,
+      "modello": "Iveco Daily 5.serie carr. IndCar Mobi CNG",
+      "tipo": "Minibus",
+      "alimentazione": "Metano (CNG)",
+      "servizio": "Urbano"
+    },
+    {
+      "min": 2523,
+      "max": 2531,
+      "modello": "Rampini Alè Euro 6",
+      "tipo": "Autobus 12m",
+      "alimentazione": "Diesel",
+      "servizio": "Urbano",
+      "foto": "icons/flotta/urbano-2523-2531.jpg"
+    },
+    {
+      "min": 2551,
+      "max": 2555,
+      "modello": "BMB M 231 CU CNG Vivacity",
+      "tipo": "Autobus 12m",
+      "alimentazione": "Metano (CNG)",
+      "servizio": "Urbano",
+      "foto": "icons/flotta/urbano-2551-2555.jpg"
+    },
+    {
+      "min": 2616,
+      "max": 2618,
+      "modello": "Mercedes-Benz O520 Cito 9,6 m",
+      "tipo": "Autobus 12m",
+      "alimentazione": "Diesel",
+      "servizio": "Urbano",
+      "escluse": [
+        2618
+      ],
+      "foto": "icons/flotta/urbano-2616-2618.jpg"
+    },
+    {
+      "min": 2623,
+      "max": 2625,
+      "modello": "Mercedes-Benz O520 Cito 8,9 m",
+      "tipo": "Autobus 12m",
+      "alimentazione": "Diesel",
+      "servizio": "Urbano",
+      "foto": "icons/flotta/urbano-2623-2625.jpg"
+    },
+    {
+      "min": 2640,
+      "max": 2641,
+      "modello": "Van Hool A330 Hybrid",
+      "tipo": "Autobus 12m",
+      "alimentazione": "Ibrido",
+      "servizio": "Urbano",
+      "foto": "icons/flotta/urbano-2640-2641.jpg"
+    },
+    {
+      "min": 2653,
+      "max": 2653,
+      "modello": "Mercedes-Benz O520 Cito 9,6 m",
+      "tipo": "Autobus 12m",
+      "alimentazione": "Diesel",
+      "servizio": "Urbano",
+      "foto": "icons/flotta/urbano-2616-2618.jpg"
+    },
+    {
+      "min": 2654,
+      "max": 2655,
+      "modello": "Mercedes-Benz O520 Cito 8,9 m",
+      "tipo": "Autobus 12m",
+      "alimentazione": "Diesel",
+      "servizio": "Urbano",
+      "escluse": [
+        2655
+      ],
+      "foto": "icons/flotta/urbano-2623-2625.jpg"
+    },
+    {
+      "min": 2656,
+      "max": 2667,
+      "modello": "Man A37H Lion's City Hybrid",
+      "tipo": "Autobus 12m",
+      "alimentazione": "Ibrido",
+      "servizio": "Urbano",
+      "foto": "icons/flotta/urbano-2656-2667.jpg"
+    },
+    {
+      "min": 2922,
+      "max": 2932,
+      "modello": "Solaris Urbino III 8,9 LE",
+      "tipo": "Autobus 12m",
+      "alimentazione": "Diesel",
+      "servizio": "Urbano",
+      "foto": "icons/flotta/urbano-2922-2932.jpg"
+    },
+    {
+      "min": 2944,
+      "max": 2953,
+      "modello": "Iveco Bus Heuliez E-Way 9,5 m",
+      "tipo": "Autobus 12m",
+      "alimentazione": "Elettrico",
+      "servizio": "Urbano",
+      "foto": "icons/flotta/urbano-2944-2953.jpg"
+    },
+    {
+      "min": 2954,
+      "max": 2966,
+      "modello": "Rampini Eltron 8 m",
+      "tipo": "Autobus 12m",
+      "alimentazione": "Elettrico",
+      "servizio": "Urbano",
+      "foto": "icons/flotta/urbano-2954-2966.jpg"
+    },
+    {
+      "min": 5501,
+      "max": 5510,
+      "modello": "BredaMenarinibus M240 LU CNG 3 porte",
+      "tipo": "Autobus 12m",
+      "alimentazione": "Metano (CNG)",
+      "servizio": "Urbano",
+      "escluse": [
+        5501,
+        5502,
+        5503,
+        5505,
+        5506,
+        5507
+      ],
+      "foto": "icons/flotta/urbano-5501-5510.jpg"
+    },
+    {
+      "min": 5536,
+      "max": 5545,
+      "modello": "BredaMenarinibus M240 LU CNG 3 porte",
+      "tipo": "Autobus 12m",
+      "alimentazione": "Metano (CNG)",
+      "servizio": "Urbano",
+      "escluse": [
+        5536,
+        5537,
+        5538,
+        5539,
+        5540,
+        5541,
+        5542,
+        5543,
+        5544
+      ],
+      "foto": "icons/flotta/urbano-5501-5510.jpg"
+    },
+    {
+      "min": 5546,
+      "max": 5565,
+      "modello": "BredaMenarinibus M240 LU CNG 4 porte",
+      "tipo": "Autobus 12m",
+      "alimentazione": "Metano (CNG)",
+      "servizio": "Urbano",
+      "escluse": [
+        5550
+      ],
+      "foto": "icons/flotta/urbano-5546-5565.jpg"
+    },
+    {
+      "min": 5577,
+      "max": 5598,
+      "modello": "BredaMenarinibus M240 LU CNG 4 porte Avancity",
+      "tipo": "Autobus 12m",
+      "alimentazione": "Metano (CNG)",
+      "servizio": "Urbano",
+      "foto": "icons/flotta/urbano-5577-5598.jpg"
+    },
+    {
+      "min": 5599,
+      "max": 5610,
+      "modello": "Irisbus Citelis 12 CNG",
+      "tipo": "Autobus 12m",
+      "alimentazione": "Metano (CNG)",
+      "servizio": "Urbano",
+      "foto": "icons/flotta/urbano-5599-5610.jpg"
+    },
+    {
+      "min": 5611,
+      "max": 5614,
+      "modello": "Menarini Bus 250 Citymood 12 CNG (I.I.A.) 2 porte",
+      "tipo": "Autobus 12m",
+      "alimentazione": "Metano (CNG)",
+      "servizio": "Urbano",
+      "foto": "icons/flotta/urbano-5611-5614.jpg"
+    },
+    {
+      "min": 5615,
+      "max": 5635,
+      "modello": "Menarini Bus 250 Citymood 12 CNG (I.I.A.) 3 porte",
+      "tipo": "Autobus 12m",
+      "alimentazione": "Metano (CNG)",
+      "servizio": "Urbano",
+      "foto": "icons/flotta/urbano-5615-5635.jpg"
+    },
+    {
+      "min": 5636,
+      "max": 5666,
+      "modello": "Menarini Bus 250 Citymood 12 LNG (I.I.A.) 2 porte",
+      "tipo": "Autobus 12m",
+      "alimentazione": "Metano Liquido (LNG)",
+      "servizio": "Urbano",
+      "foto": "icons/flotta/urbano-5636-5666.jpg"
+    },
+    {
+      "min": 5667,
+      "max": 5672,
+      "modello": "Man 12C Lion's City Hybrid CNG",
+      "tipo": "Autobus 12m",
+      "alimentazione": "Ibrido",
+      "servizio": "Urbano",
+      "foto": "icons/flotta/urbano-5667-5672.jpg"
+    },
+    {
+      "min": 5673,
+      "max": 5691,
+      "modello": "Mercedes-Benz O530 NU Citaro Facelift 3 porte",
+      "tipo": "Autobus 12m",
+      "alimentazione": "Diesel",
+      "servizio": "Urbano",
+      "foto": "icons/flotta/urbano-5673-5691.jpg"
+    },
+    {
+      "min": 5692,
+      "max": 5725,
+      "modello": "Man 12C Lion's City Hybrid CNG",
+      "tipo": "Autobus 12m",
+      "alimentazione": "Ibrido",
+      "servizio": "Urbano",
+      "foto": "icons/flotta/urbano-5667-5672.jpg"
+    },
+    {
+      "min": 5726,
+      "max": 5750,
+      "modello": "Menarini Bus 250 Citymood 12 LNG (I.I.A.) 2 porte",
+      "tipo": "Autobus 12m",
+      "alimentazione": "Metano Liquido (LNG)",
+      "servizio": "Urbano",
+      "foto": "icons/flotta/urbano-5636-5666.jpg"
+    },
+    {
+      "min": 5751,
+      "max": 5765,
+      "modello": "Man 12C Lion's City Hybrid CNG",
+      "tipo": "Autobus 12m",
+      "alimentazione": "Ibrido",
+      "servizio": "Urbano",
+      "foto": "icons/flotta/urbano-5667-5672.jpg"
+    },
+    {
+      "min": 5900,
+      "max": 5920,
+      "modello": "VDL Citea SLF120 Electric",
+      "tipo": "Autobus 12m",
+      "alimentazione": "Elettrico",
+      "servizio": "Urbano",
+      "foto": "icons/flotta/urbano-5900-5920.jpg"
+    },
+    {
+      "min": 5921,
+      "max": 5921,
+      "modello": "Man 12E Lion's City (telaio 12C – autobus elettrico)",
+      "tipo": "Autobus 12m",
+      "alimentazione": "Elettrico",
+      "servizio": "Urbano",
+      "foto": "icons/flotta/urbano-5921-5921.jpg"
+    },
+    {
+      "min": 6031,
+      "max": 6035,
+      "modello": "Neoplan N4522/3 Centroliner",
+      "tipo": "Autosnodato 18m",
+      "alimentazione": "Diesel",
+      "servizio": "Urbano",
+      "foto": "icons/flotta/urbano-6031-6035.jpg"
+    },
+    {
+      "min": 6036,
+      "max": 6050,
+      "modello": "Mercedes-Benz O530 G Citaro 4 porte",
+      "tipo": "Autosnodato 18m",
+      "alimentazione": "Diesel",
+      "servizio": "Urbano",
+      "foto": "icons/flotta/urbano-6036-6050.jpg"
+    },
+    {
+      "min": 6100,
+      "max": 6119,
+      "modello": "Volvo B9LA 7700A CNG carr. Säffle",
+      "tipo": "Autosnodato 18m",
+      "alimentazione": "Metano (CNG)",
+      "servizio": "Urbano",
+      "foto": "icons/flotta/urbano-6100-6119.jpg"
+    },
+    {
+      "min": 6400,
+      "max": 6408,
+      "modello": "Iveco Urbanway 18 Hybrid",
+      "tipo": "Autosnodato 18m",
+      "alimentazione": "Ibrido",
+      "servizio": "Urbano",
+      "foto": "icons/flotta/urbano-6400-6408.jpg"
+    },
+    {
+      "min": 6515,
+      "max": 6520,
+      "modello": "Man A23 NG 313 CNG",
+      "tipo": "Autosnodato 18m",
+      "alimentazione": "Metano (CNG)",
+      "servizio": "Urbano",
+      "escluse": [
+        6516,
+        6519
+      ],
+      "foto": "icons/flotta/urbano-6515-6520.jpg"
+    },
+    {
+      "min": 6521,
+      "max": 6532,
+      "modello": "Man A23 Lion's City CNG",
+      "tipo": "Autosnodato 18m",
+      "alimentazione": "Metano (CNG)",
+      "servizio": "Urbano",
+      "escluse": [
+        6531
+      ],
+      "foto": "icons/flotta/urbano-6521-6532.jpg"
+    },
+    {
+      "min": 6533,
+      "max": 6553,
+      "modello": "Mercedes-Benz O530 G3 CNG Citaro 4 porte",
+      "tipo": "Autosnodato 18m",
+      "alimentazione": "Metano (CNG)",
+      "servizio": "Urbano",
+      "escluse": [
+        6536
+      ],
+      "foto": "icons/flotta/urbano-6533-6553.jpg"
+    },
+    {
+      "min": 6554,
+      "max": 6564,
+      "modello": "BMB M 350 S CNG Avancity Plus",
+      "tipo": "Autosnodato 18m",
+      "alimentazione": "Metano (CNG)",
+      "servizio": "Urbano",
+      "foto": "icons/flotta/urbano-6554-6564.jpg"
+    },
+    {
+      "min": 6565,
+      "max": 6578,
+      "modello": "Man A40 Lion's City CNG 4 porte",
+      "tipo": "Autosnodato 18m",
+      "alimentazione": "Metano (CNG)",
+      "servizio": "Urbano",
+      "foto": "icons/flotta/urbano-6565-6578.jpg"
+    },
+    {
+      "min": 6579,
+      "max": 6584,
+      "modello": "Man A40 Lion's City CNG 3 porte",
+      "tipo": "Autosnodato 18m",
+      "alimentazione": "Metano (CNG)",
+      "servizio": "Urbano",
+      "foto": "icons/flotta/urbano-6579-6584.jpg"
+    },
+    {
+      "min": 6900,
+      "max": 6923,
+      "modello": "Karsan e-ATA 18",
+      "tipo": "Autosnodato 18m",
+      "alimentazione": "Elettrico",
+      "servizio": "Urbano",
+      "foto": "icons/flotta/urbano-6900-6923.jpg"
+    },
+    {
+      "min": 7001,
+      "max": 7060,
+      "modello": "Solaris Urbino IV 12 Hydrogen 3 porte",
+      "tipo": "Autobus 12m",
+      "alimentazione": "Idrogeno",
+      "servizio": "Urbano",
+      "foto": "icons/flotta/urbano-7001-7060.jpg"
+    },
+    {
+      "min": 7061,
+      "max": 7137,
+      "modello": "Solaris Urbino IV 12 Hydrogen 2 porte",
+      "tipo": "Autobus 12m",
+      "alimentazione": "Idrogeno",
+      "servizio": "Urbano"
+    },
+    {
+      "min": 9856,
+      "max": 9867,
+      "modello": "Mercedes O530 N3 Citaro CNG 3 porte",
+      "tipo": "Autobus 12m",
+      "alimentazione": "Metano (CNG)",
+      "servizio": "Urbano",
+      "foto": "icons/flotta/urbano-9856-9867.jpg"
+    },
+    {
+      "min": 395,
+      "max": 400,
+      "modello": "Irisbus SFR160 Arway",
+      "tipo": "Autobus 12m",
+      "alimentazione": "Diesel",
+      "servizio": "Suburbano/Interurbano",
+      "escluse": [
+        395,
+        396,
+        397,
+        398,
+        400
+      ],
+      "foto": "icons/flotta/suburbano-395-400.jpg"
+    },
+    {
+      "min": 743,
+      "max": 755,
+      "modello": "Mercedes-Benz O510 Tourino",
+      "tipo": "Autobus 12m",
+      "alimentazione": "Diesel",
+      "servizio": "Suburbano/Interurbano",
+      "escluse": [
+        745,
+        746,
+        747,
+        751,
+        753,
+        754
+      ],
+      "foto": "icons/flotta/suburbano-743-755.jpg"
+    },
+    {
+      "min": 756,
+      "max": 756,
+      "modello": "Autosan Gemini A0808T",
+      "tipo": "Autobus 12m",
+      "alimentazione": "Diesel",
+      "servizio": "Suburbano/Interurbano"
+    },
+    {
+      "min": 757,
+      "max": 765,
+      "modello": "Iveco Bus Crossway 10",
+      "tipo": "Autobus 12m",
+      "alimentazione": "Diesel",
+      "servizio": "Suburbano/Interurbano"
+    },
+    {
+      "min": 830,
+      "max": 830,
+      "modello": "Mercedes-Benz 518CDI Sprinter",
+      "tipo": "Minibus",
+      "alimentazione": "Diesel",
+      "servizio": "Suburbano/Interurbano"
+    },
+    {
+      "min": 831,
+      "max": 831,
+      "modello": "Mercedes-Benz O515 U",
+      "tipo": "Minibus",
+      "alimentazione": "Diesel",
+      "servizio": "Suburbano/Interurbano"
+    },
+    {
+      "min": 832,
+      "max": 834,
+      "modello": "Irisbus A50/E4/20/B Daily 4.serie",
+      "tipo": "Minibus",
+      "alimentazione": "Diesel",
+      "servizio": "Suburbano/Interurbano",
+      "foto": "icons/flotta/suburbano-832-834.jpg"
+    },
+    {
+      "min": 835,
+      "max": 843,
+      "modello": "Iveco 50.14 Daily 4.serie Way",
+      "tipo": "Minibus",
+      "alimentazione": "Diesel",
+      "servizio": "Suburbano/Interurbano"
+    },
+    {
+      "min": 857,
+      "max": 868,
+      "modello": "Iveco KS65.14 Daily 5.serie Line CNG",
+      "tipo": "Minibus",
+      "alimentazione": "Metano (CNG)",
+      "servizio": "Suburbano/Interurbano"
+    },
+    {
+      "min": 869,
+      "max": 882,
+      "modello": "Iveco CS72.14 Daily 5.serie CNG carr. Indcar Mobi",
+      "tipo": "Minibus",
+      "alimentazione": "Metano (CNG)",
+      "servizio": "Suburbano/Interurbano"
+    },
+    {
+      "min": 938,
+      "max": 947,
+      "modello": "Mercedes-Benz O530 GN Citaro",
+      "tipo": "Autosnodato 18m",
+      "alimentazione": "Metano (CNG)",
+      "servizio": "Suburbano/Interurbano",
+      "foto": "icons/flotta/suburbano-938-947.jpg"
+    },
+    {
+      "min": 948,
+      "max": 968,
+      "modello": "Volvo B9LA CNG Säffle",
+      "tipo": "Autosnodato 18m",
+      "alimentazione": "Metano (CNG)",
+      "servizio": "Suburbano/Interurbano",
+      "escluse": [
+        950,
+        951,
+        955,
+        957,
+        958,
+        960,
+        962,
+        965
+      ],
+      "foto": "icons/flotta/suburbano-948-968.jpg"
+    },
+    {
+      "min": 970,
+      "max": 973,
+      "modello": "Mercedes O 530 GN Citaro",
+      "tipo": "Autosnodato 18m",
+      "alimentazione": "Metano (CNG)",
+      "servizio": "Suburbano/Interurbano",
+      "foto": "icons/flotta/suburbano-970-973.jpg"
+    },
+    {
+      "min": 974,
+      "max": 990,
+      "modello": "Iveco Bus Urbanway 18 3 porte",
+      "tipo": "Autosnodato 18m",
+      "alimentazione": "Diesel",
+      "servizio": "Suburbano/Interurbano",
+      "foto": "icons/flotta/suburbano-974-990.jpg"
+    },
+    {
+      "min": 991,
+      "max": 993,
+      "modello": "Mercedes O 530 G Citaro Facelift CNG 3 porte",
+      "tipo": "Autosnodato 18m",
+      "alimentazione": "Metano (CNG)",
+      "servizio": "Suburbano/Interurbano",
+      "foto": "icons/flotta/suburbano-991-993.jpg"
+    },
+    {
+      "min": 1324,
+      "max": 1356,
+      "modello": "Setra S417 UL Multiclass",
+      "tipo": "Autobus 12m",
+      "alimentazione": "Diesel",
+      "servizio": "Suburbano/Interurbano",
+      "escluse": [
+        1328,
+        1345,
+        1348,
+        1349,
+        1350
+      ],
+      "foto": "icons/flotta/suburbano-1324-1356.jpg"
+    },
+    {
+      "min": 1357,
+      "max": 1359,
+      "modello": "Irisbus SFR141 Arway",
+      "tipo": "Autobus 12m",
+      "alimentazione": "Diesel",
+      "servizio": "Suburbano/Interurbano",
+      "foto": "icons/flotta/suburbano-1357-1359.jpg"
+    },
+    {
+      "min": 1360,
+      "max": 1366,
+      "modello": "Man R13 Lion's Regio 14",
+      "tipo": "Autobus 12m",
+      "alimentazione": "Diesel",
+      "servizio": "Suburbano/Interurbano",
+      "foto": "icons/flotta/suburbano-1360-1366.jpg"
+    },
+    {
+      "min": 1367,
+      "max": 1379,
+      "modello": "Mercedes O 530 LÜ Citaro (3 assi)",
+      "tipo": "Autobus 12m",
+      "alimentazione": "Diesel",
+      "servizio": "Suburbano/Interurbano",
+      "escluse": [
+        1367,
+        1368,
+        1369,
+        1370,
+        1371,
+        1372,
+        1374,
+        1376,
+        1378,
+        1379
+      ],
+      "foto": "icons/flotta/suburbano-1367-1379.jpg"
+    },
+    {
+      "min": 1380,
+      "max": 1382,
+      "modello": "Man A26 Lion's City L CNG 14,7 m 3 assi",
+      "tipo": "Autobus 12m",
+      "alimentazione": "Metano (CNG)",
+      "servizio": "Suburbano/Interurbano"
+    },
+    {
+      "min": 1383,
+      "max": 1386,
+      "modello": "Man A44 Lion's City L LE CNG 14,7 m 3 assi",
+      "tipo": "Autobus 12m",
+      "alimentazione": "Metano (CNG)",
+      "servizio": "Suburbano/Interurbano",
+      "foto": "icons/flotta/suburbano-1383-1386.jpg"
+    },
+    {
+      "min": 1387,
+      "max": 1396,
+      "modello": "Iveco Bus Crossway LE 14 m 3 assi 360 cv",
+      "tipo": "Autobus 12m",
+      "alimentazione": "Diesel",
+      "servizio": "Suburbano/Interurbano",
+      "foto": "icons/flotta/suburbano-1387-1396.jpg"
+    },
+    {
+      "min": 1407,
+      "max": 1440,
+      "modello": "Mercedes-Benz O530 NÜ Citaro",
+      "tipo": "Autobus 12m",
+      "alimentazione": "Diesel",
+      "servizio": "Suburbano/Interurbano",
+      "escluse": [
+        1407,
+        1408,
+        1409,
+        1411,
+        1412,
+        1413,
+        1414,
+        1415,
+        1419,
+        1420,
+        1423,
+        1424,
+        1426,
+        1427,
+        1430,
+        1433,
+        1435,
+        1439,
+        1440
+      ],
+      "foto": "icons/flotta/suburbano-1407-1440.jpg"
+    },
+    {
+      "min": 1446,
+      "max": 1493,
+      "modello": "Iveco Bus Crossway LE Line 12 m 360 cv",
+      "tipo": "Autobus 12m",
+      "alimentazione": "Diesel",
+      "servizio": "Suburbano/Interurbano",
+      "escluse": [
+        1477
+      ],
+      "foto": "icons/flotta/suburbano-1446-1493.jpg"
+    },
+    {
+      "min": 1494,
+      "max": 1494,
+      "modello": "Setra S415 NF",
+      "tipo": "Autobus 12m",
+      "alimentazione": "Diesel",
+      "servizio": "Suburbano/Interurbano"
+    },
+    {
+      "min": 1495,
+      "max": 1496,
+      "modello": "Mercedes-Benz O530 Citaro Ü Facelift",
+      "tipo": "Autobus 12m",
+      "alimentazione": "Diesel",
+      "servizio": "Suburbano/Interurbano",
+      "foto": "icons/flotta/suburbano-1495-1496.jpg"
+    },
+    {
+      "min": 1544,
+      "max": 1553,
+      "modello": "Mercedes-Benz O530 N3 Citaro 3 porte",
+      "tipo": "Autobus 12m",
+      "alimentazione": "Diesel",
+      "servizio": "Suburbano/Interurbano",
+      "escluse": [
+        1546
+      ],
+      "foto": "icons/flotta/suburbano-1544-1553.jpg"
+    },
+    {
+      "min": 1554,
+      "max": 1572,
+      "modello": "Mercedes-Benz O530 N3 Citaro 2 porte",
+      "tipo": "Autobus 12m",
+      "alimentazione": "Diesel",
+      "servizio": "Suburbano/Interurbano",
+      "escluse": [
+        1554,
+        1572
+      ],
+      "foto": "icons/flotta/suburbano-1554-1572.jpg"
+    },
+    {
+      "min": 1573,
+      "max": 1576,
+      "modello": "BredaMenarinibus M240 LU CNG Avancity 2 porte",
+      "tipo": "Autobus 12m",
+      "alimentazione": "Metano (CNG)",
+      "servizio": "Suburbano/Interurbano",
+      "foto": "icons/flotta/suburbano-1573-1576.jpg"
+    },
+    {
+      "min": 1581,
+      "max": 1587,
+      "modello": "BredaMenarinibus M240 LS CNG 2 porte",
+      "tipo": "Autobus 12m",
+      "alimentazione": "Metano (CNG)",
+      "servizio": "Suburbano/Interurbano",
+      "escluse": [
+        1581,
+        1582,
+        1583,
+        1584
+      ],
+      "foto": "icons/flotta/suburbano-1581-1587.jpg"
+    },
+    {
+      "min": 1588,
+      "max": 1590,
+      "modello": "Mercedes-Benz O550 Integro New",
+      "tipo": "Autobus 12m",
+      "alimentazione": "Diesel",
+      "servizio": "Suburbano/Interurbano",
+      "foto": "icons/flotta/suburbano-1588-1590.jpg"
+    },
+    {
+      "min": 1591,
+      "max": 1620,
+      "modello": "Mercedes-Benz O530 N3 Citaro 2 porte",
+      "tipo": "Autobus 12m",
+      "alimentazione": "Diesel",
+      "servizio": "Suburbano/Interurbano",
+      "escluse": [
+        1597,
+        1598,
+        1600,
+        1606,
+        1607,
+        1608,
+        1609,
+        1611,
+        1612,
+        1613,
+        1614,
+        1615,
+        1616,
+        1617,
+        1619,
+        1620
+      ],
+      "foto": "icons/flotta/suburbano-1554-1572.jpg"
+    },
+    {
+      "min": 1621,
+      "max": 1634,
+      "modello": "Mercedes O 530 N3 CNG Citaro 3 porte",
+      "tipo": "Autobus 12m",
+      "alimentazione": "Metano (CNG)",
+      "servizio": "Suburbano/Interurbano",
+      "escluse": [
+        1625
+      ],
+      "foto": "icons/flotta/suburbano-1621-1634.jpg"
+    },
+    {
+      "min": 1635,
+      "max": 1642,
+      "modello": "Man A21 Lion's City CNG",
+      "tipo": "Autobus 12m",
+      "alimentazione": "Metano (CNG)",
+      "servizio": "Suburbano/Interurbano",
+      "foto": "icons/flotta/suburbano-1635-1642.jpg"
+    },
+    {
+      "min": 1643,
+      "max": 1662,
+      "modello": "Menarini Bus 250 Citymood 12 (I.I.A.)",
+      "tipo": "Autobus 12m",
+      "alimentazione": "Diesel",
+      "servizio": "Suburbano/Interurbano",
+      "foto": "icons/flotta/suburbano-1643-1662.jpg"
+    },
+    {
+      "min": 1665,
+      "max": 1668,
+      "modello": "Mercedes O 530 NÜ Citaro Facelift",
+      "tipo": "Autobus 12m",
+      "alimentazione": "Diesel",
+      "servizio": "Suburbano/Interurbano",
+      "foto": "icons/flotta/suburbano-1665-1668.jpg"
+    },
+    {
+      "min": 1669,
+      "max": 1669,
+      "modello": "Mercedes O 345 Conecto",
+      "tipo": "Autobus 12m",
+      "alimentazione": "Diesel",
+      "servizio": "Suburbano/Interurbano",
+      "foto": "icons/flotta/suburbano-1669-1669.jpg"
+    },
+    {
+      "min": 1671,
+      "max": 1676,
+      "modello": "Mercedes O 530 NÜ Citaro",
+      "tipo": "Autobus 12m",
+      "alimentazione": "Diesel",
+      "servizio": "Suburbano/Interurbano",
+      "escluse": [
+        1671,
+        1672,
+        1673,
+        1675
+      ],
+      "foto": "icons/flotta/suburbano-1671-1676.jpg"
+    },
+    {
+      "min": 1677,
+      "max": 1677,
+      "modello": "Mercedes O 530 NÜ Citaro Facelift",
+      "tipo": "Autobus 12m",
+      "alimentazione": "Diesel",
+      "servizio": "Suburbano/Interurbano",
+      "foto": "icons/flotta/suburbano-1665-1668.jpg"
+    },
+    {
+      "min": 1678,
+      "max": 1682,
+      "modello": "Man A21 NL313 Lion's City",
+      "tipo": "Autobus 12m",
+      "alimentazione": "Diesel",
+      "servizio": "Suburbano/Interurbano",
+      "escluse": [
+        1681
+      ],
+      "foto": "icons/flotta/suburbano-1678-1682.jpg"
+    },
+    {
+      "min": 1687,
+      "max": 1688,
+      "modello": "Mercedes-Benz O530 K Citaro Facelift",
+      "tipo": "Autobus 12m",
+      "alimentazione": "Diesel",
+      "servizio": "Suburbano/Interurbano",
+      "foto": "icons/flotta/suburbano-1687-1688.jpg"
+    },
+    {
+      "min": 1689,
+      "max": 1698,
+      "modello": "Man A21 NL 283 Lion's City 3 porte",
+      "tipo": "Autobus 12m",
+      "alimentazione": "Diesel",
+      "servizio": "Suburbano/Interurbano",
+      "foto": "icons/flotta/suburbano-1689-1698.jpg"
+    },
+    {
+      "min": 1699,
+      "max": 1712,
+      "modello": "Mercedes-Benz O530 K Citaro Facelift Euro 5 EEV",
+      "tipo": "Autobus 12m",
+      "alimentazione": "Diesel",
+      "servizio": "Suburbano/Interurbano",
+      "foto": "icons/flotta/suburbano-1699-1712.jpg"
+    },
+    {
+      "min": 1714,
+      "max": 1719,
+      "modello": "Man A44 Lion's City L LE 14,7 m 3 assi",
+      "tipo": "Autobus 12m",
+      "alimentazione": "Diesel",
+      "servizio": "Suburbano/Interurbano"
+    },
+    {
+      "min": 1720,
+      "max": 1739,
+      "modello": "Man A44 Lion's City L LE CNG 14,7 m 3 assi",
+      "tipo": "Autobus 12m",
+      "alimentazione": "Metano (CNG)",
+      "servizio": "Suburbano/Interurbano",
+      "foto": "icons/flotta/suburbano-1383-1386.jpg"
+    },
+    {
+      "min": 1801,
+      "max": 1825,
+      "modello": "Mercedes-Benz O530 GNU Citaro",
+      "tipo": "Autosnodato 18m",
+      "alimentazione": "Metano (CNG)",
+      "servizio": "Suburbano/Interurbano",
+      "escluse": [
+        1801,
+        1804,
+        1806,
+        1808,
+        1809,
+        1811,
+        1812,
+        1814,
+        1820
+      ],
+      "foto": "icons/flotta/suburbano-1801-1825.jpg"
+    },
+    {
+      "min": 1826,
+      "max": 1828,
+      "modello": "Mercedes O 530 GNU Citaro Facelift",
+      "tipo": "Autosnodato 18m",
+      "alimentazione": "Metano (CNG)",
+      "servizio": "Suburbano/Interurbano",
+      "foto": "icons/flotta/suburbano-1826-1828.jpg"
+    },
+    {
+      "min": 1832,
+      "max": 1835,
+      "modello": "Menarini Bus 360 Citymood 18 (I.I.A.)",
+      "tipo": "Autosnodato 18m",
+      "alimentazione": "Diesel",
+      "servizio": "Suburbano/Interurbano",
+      "foto": "icons/flotta/suburbano-1832-1835.jpg"
+    },
+    {
+      "min": 1836,
+      "max": 1842,
+      "modello": "Man 19C Lion's City Hybrid",
+      "tipo": "Autosnodato 18m",
+      "alimentazione": "Ibrido",
+      "servizio": "Suburbano/Interurbano",
+      "foto": "icons/flotta/suburbano-1836-1842.jpg"
+    },
+    {
+      "min": 1843,
+      "max": 1885,
+      "modello": "Man 19C Lion's City CNG Efficient Hybrid",
+      "tipo": "Autosnodato 18m",
+      "alimentazione": "Ibrido",
+      "servizio": "Suburbano/Interurbano",
+      "foto": "icons/flotta/suburbano-1843-1885.jpg"
+    },
+    {
+      "min": 2700,
+      "max": 2728,
+      "modello": "Mercedes O 530 Citaro C2 Hybrid (2 porte)",
+      "tipo": "Autobus 12m",
+      "alimentazione": "Ibrido",
+      "servizio": "Suburbano/Interurbano",
+      "escluse": [
+        2715
+      ],
+      "foto": "icons/flotta/suburbano-2700-2728.jpg"
+    },
+    {
+      "min": 3200,
+      "max": 3214,
+      "modello": "Scania Interlink LNG",
+      "tipo": "Autobus 12m",
+      "alimentazione": "Metano Liquido (LNG)",
+      "servizio": "Suburbano/Interurbano",
+      "foto": "icons/flotta/suburbano-3200-3214.jpg"
+    },
+    {
+      "min": 3215,
+      "max": 3221,
+      "modello": "Man R60 Lion's Intercity",
+      "tipo": "Autobus 12m",
+      "alimentazione": "Diesel",
+      "servizio": "Suburbano/Interurbano",
+      "foto": "icons/flotta/suburbano-3215-3221.jpg"
+    },
+    {
+      "min": 3222,
+      "max": 3241,
+      "modello": "Scania K320EB 4x2NI LNG carr. Irizar i4",
+      "tipo": "Autobus 12m",
+      "alimentazione": "Metano Liquido (LNG)",
+      "servizio": "Suburbano/Interurbano",
+      "foto": "icons/flotta/suburbano-3222-3241.jpg"
+    },
+    {
+      "min": 3242,
+      "max": 3263,
+      "modello": "Iveco Bus Crossway 12 CNG",
+      "tipo": "Autobus 12m",
+      "alimentazione": "Metano (CNG)",
+      "servizio": "Suburbano/Interurbano"
+    },
+    {
+      "min": 3264,
+      "max": 3268,
+      "modello": "Iveco Bus Crossway 12",
+      "tipo": "Autobus 12m",
+      "alimentazione": "Diesel",
+      "servizio": "Suburbano/Interurbano"
+    },
+    {
+      "min": 3269,
+      "max": 3294,
+      "modello": "Scania K320EB 4x2NI LNG carr. Irizar i4",
+      "tipo": "Autobus 12m",
+      "alimentazione": "Metano Liquido (LNG)",
+      "servizio": "Suburbano/Interurbano",
+      "foto": "icons/flotta/suburbano-3222-3241.jpg"
+    },
+    {
+      "min": 4200,
+      "max": 4240,
+      "modello": "Iveco Bus Crossway 12 LE Line",
+      "tipo": "Autobus 12m",
+      "alimentazione": "Diesel",
+      "servizio": "Suburbano/Interurbano",
+      "foto": "icons/flotta/suburbano-4200-4240.jpg"
+    },
+    {
+      "min": 4241,
+      "max": 4277,
+      "modello": "Menarini Bus 250 Citymood 12 LNG (I.I.A.) 2 porte",
+      "tipo": "Autobus 12m",
+      "alimentazione": "Metano Liquido (LNG)",
+      "servizio": "Suburbano/Interurbano",
+      "foto": "icons/flotta/suburbano-4241-4277.jpg"
+    },
+    {
+      "min": 8997,
+      "max": 8997,
+      "modello": "Solaris Urbino U18",
+      "tipo": "Autosnodato 18m",
+      "alimentazione": "Diesel",
+      "servizio": "Suburbano/Interurbano",
+      "foto": "icons/flotta/suburbano-8997-8997.jpg"
+    },
+    {
+      "min": 9054,
+      "max": 9056,
+      "modello": "Mercedes-Benz O530 GN Citaro Facelift",
+      "tipo": "Autosnodato 18m",
+      "alimentazione": "Metano (CNG)",
+      "servizio": "Suburbano/Interurbano",
+      "foto": "icons/flotta/suburbano-9054-9056.jpg"
+    },
+    {
+      "min": 9329,
+      "max": 9341,
+      "modello": "Irisbus SFR160 Arway",
+      "tipo": "Autobus 12m",
+      "alimentazione": "Diesel",
+      "servizio": "Suburbano/Interurbano",
+      "foto": "icons/flotta/suburbano-9329-9341.jpg"
+    },
+    {
+      "min": 1056,
+      "max": 1066,
+      "modello": "Solaris Trollino 18",
+      "tipo": "Filosnodato 18m",
+      "alimentazione": "Filobus / Elettrico",
+      "servizio": "Filobus",
+      "foto": "icons/flotta/filobus-1056-1066.jpg"
+    },
+    {
+      "min": 1101,
+      "max": 1149,
+      "modello": "Irisbus Crealis Neo 18",
+      "tipo": "Filosnodato 18m",
+      "alimentazione": "Filobus / Elettrico",
+      "servizio": "Filobus",
+      "foto": "icons/flotta/filobus-1101-1149.jpg"
+    }
+  ]
+}

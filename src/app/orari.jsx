@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { Pulsante, Icona } from './base.jsx';
+import { Pulsante, Icona, BadgeMezzo } from './base.jsx';
 
 /* Vista orari della fermata: testa, filtro, arrivi in tempo reale, linee e
  * accessibilità. I dati e le stringhe derivate arrivano da app.js; il markup
@@ -83,10 +83,13 @@ function TempoArrivo({ tempo, intervalloN }) {
 
 function RigaArrivo({ riga, fermataId }) {
   const a = riga;
+  const mezzoNonOk = !!(a.mezzo && a.mezzo.stato !== 'ok');
   return (
     <li className={'arrivo-item' + (a.live ? ' con-segui' : '')}>
-      <Pulsante
+      <div
         className={'arrivo' + (a.pedana ? ' con-pedana' : '') + (a.primario ? ' primario' : '')}
+        role="button"
+        tabIndex={0}
         data-linea-arrivo={a.linea}
         data-linea-direzione={a.direzioneId}
         data-linea-partenza={a.ora}
@@ -97,8 +100,29 @@ function RigaArrivo({ riga, fermataId }) {
         data-last-seen={a.lastSeen ? String(a.lastSeen) : ''}
         data-source={a.source}
         aria-label={a.ariaLabel}
+        onKeyDown={(evento) => {
+          if (evento.target !== evento.currentTarget) return;
+          if (evento.key !== 'Enter' && evento.key !== ' ') return;
+          evento.preventDefault();
+          evento.currentTarget.click();
+        }}
       >
-        <span className="arrivo-mezzo">
+        <span
+          className="arrivo-mezzo"
+          {...(mezzoNonOk ? {
+            role: 'button',
+            tabIndex: 0,
+            'data-mezzo-apri': a.mezzo.matricola,
+            'aria-label': 'Dettagli del mezzo',
+            title: 'Dettagli del mezzo',
+            onKeyDown: (evento) => {
+              if (evento.key !== 'Enter' && evento.key !== ' ') return;
+              evento.preventDefault();
+              evento.stopPropagation();
+              evento.currentTarget.click();
+            }
+          } : {})}
+        >
           <Icona nome={a.treno ? 'train-front' : 'bus-front'} dim={20} />
         </span>
         <span className="badge-linea" style={a.stileBadge || undefined}>{a.linea}</span>
@@ -107,6 +131,7 @@ function RigaArrivo({ riga, fermataId }) {
           {a.traffico ? (
             <span className={'arrivo-traffico ' + a.traffico.chiave}>{a.traffico.etichetta}</span>
           ) : null}
+          <BadgeMezzo mezzo={a.mezzo} />
         </span>
         {a.pedana ? (
           <span className="arrivo-pedana" title="Pedana presente sul mezzo">
@@ -114,7 +139,7 @@ function RigaArrivo({ riga, fermataId }) {
           </span>
         ) : null}
         <TempoArrivo tempo={a.tempo} intervalloN={a.intervalloN} />
-      </Pulsante>
+      </div>
       {a.avviso ? (
         <Pulsante
           className={'arrivo-avviso' + (a.avviso.attivo ? ' attivo' : '')}
@@ -136,6 +161,7 @@ function RigaArrivo({ riga, fermataId }) {
           data-segui-linea={a.linea}
           data-segui-ora={a.ora}
           data-segui-fermata={fermataId || undefined}
+          data-segui-bus={a.bus || undefined}
           aria-label={'Segui questo bus, linea ' + a.linea}
         >
           <Icona nome="navigation" dim={14} /> Segui questo bus
@@ -218,7 +244,7 @@ function RivenditeVicine({ rivendite }) {
       <div className="access-fermata-testa">
         <Icona nome="credit-card" dim={15} />
         <b>Rivendite TPER vicine</b>
-        <span className="logo-tper"><img src="./icons/loghi/tper.svg" alt="TPER" width="40" height="13" loading="lazy" /></span>
+        <span className="logo-tper"><img src="./icons/loghi/tper.svg" alt="TPER" width="40" height="13" /></span>
       </div>
       <ul className="rivendite-lista">
         {rivendite.map((r) => (
