@@ -135,6 +135,9 @@ test('aggiorna-traffico: filtro accuratezza >= 80%, id_uni e profilo giorno', ()
   assert.ok(s.profili.festivo[8] > 0, 'domenica e 1 gennaio sono festivi');
   assert.equal(dati.profili.feriale[8] > 0, true);
   assert.equal(dati.p95 > 0, true);
+  assert.ok(dati.giorni['03-04'][8] > 0, 'salva il profilo del giorno dell’anno');
+  assert.ok(dati.giorni['03-07'][8] > 0);
+  assert.ok(dati.giorni['01-01'][8] > 0, 'il 1 gennaio resta un giorno dell’anno distinto');
 });
 
 test('traffico: indice per punto vicino a un sensore e ripiego cittadino', () => {
@@ -158,6 +161,25 @@ test('traffico: indice per punto vicino a un sensore e ripiego cittadino', () =>
   assert.equal(Traffico.indice(dati, new Date(2026, 2, 7, 8)), 30);
   assert.equal(Traffico.indice(dati, new Date(2026, 2, 8, 8)), 10);
   assert.equal(Traffico.indicePercorso(dati, mercoledi, [{ lat: 44.4949, lon: 11.3426 }, { lat: 44.496, lon: 11.3436 }]) > 60, true);
+});
+
+test('traffico: l’indice usa lo stesso giorno dell’anno con ripiego sul tipo di giorno', () => {
+  const giorni = new Array(24).fill(30);
+  const dati = Traffico.normalizza({
+    profili: { feriale: new Array(24).fill(20), sabato: new Array(24).fill(20), festivo: new Array(24).fill(10) },
+    giorni: { '03-04': giorni },
+    sensori: [{ id: 1, lat: 44.4949, lon: 11.3426, via: 'Via A', profili: {
+      feriale: new Array(24).fill(40), sabato: new Array(24).fill(10), festivo: new Array(24).fill(10)
+    } }]
+  });
+  const stessoGiorno = new Date(2027, 2, 4, 8, 30);
+  const altroGiorno = new Date(2027, 2, 11, 8, 30);
+  assert.equal(Traffico.chiaveGiorno(stessoGiorno), '03-04');
+  assert.equal(Traffico.indice(dati, stessoGiorno), 30);
+  assert.equal(Traffico.indice(dati, altroGiorno), 20, 'senza lo stesso giorno torna il profilo feriale');
+  assert.equal(Traffico.indice(dati, stessoGiorno, { lat: 44.4949, lon: 11.3426 }), 60,
+    'il sensore segue la giornata in proporzione al profilo cittadino');
+  assert.equal(Traffico.indice(dati, altroGiorno, { lat: 44.4949, lon: 11.3426 }), 40);
 });
 
 test('traffico: stima del viaggio con limite 30 e rallentamento', () => {
@@ -185,6 +207,7 @@ test('traffico: stima del viaggio con limite 30 e rallentamento', () => {
   assert.equal(stima.limite, 30);
   assert.ok(stima.minutiStimati >= stima.minutiBase);
   assert.ok(stima.ritardoMinuti > 0);
+  assert.equal(stima.minutiStimati, 12, 'il traffico può allungare la tratta al massimo del 20%');
   assert.ok(stima.velocitaKmh > 0);
   assert.equal(stima.tappe.length, 1, 'il treno non entra nella stima traffico');
   assert.equal(Traffico.stimaViaggio(dati, zoneDati, { tappe: [esito.tappe[1]] }, new Date(2026, 2, 4, 8)), null);
@@ -198,6 +221,7 @@ test('traffico: il file pubblicato rispetta il contratto e ha i tre profili', ()
   const path = require('node:path');
   const grezzo = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'data', 'traffico.json'), 'utf8'));
   const dati = Traffico.normalizza(grezzo);
+  assert.ok(Object.keys(dati.giorni).length > 0, 'il file pubblicato ha i giorni dell’anno');
   assert.equal(dati.schema, 1);
   assert.match(dati.aggiornato, /^\d{4}-\d{2}-\d{2}$/);
   assert.equal(dati.licenza, 'CC BY 4.0');

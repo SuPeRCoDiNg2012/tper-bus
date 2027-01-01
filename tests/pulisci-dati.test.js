@@ -266,7 +266,7 @@ test('dati reali: puliti, senza segnalazioni e con le 18 linee associate', () =>
 
   assert.ok(ids.has('2020') && ids.has('TRN068'), 'interscambio perso');
   ['4089', '127028', '127229', '127230', '127231', '127232', '26595', '26598',
-    '26603', '26604', '66003'].forEach((id) => {
+    '26602', '26603', '66003'].forEach((id) => {
     assert.equal(ids.has(id), false, 'palo duplicato ancora presente: ' + id);
   });
   const perId = new Map(fermate.fermate.map((f) => [f.id, f]));

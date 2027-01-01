@@ -1,5 +1,5 @@
 {
-  "aggiornato": "2026-12-16",
+  "aggiornato": "2027-01-01",
   "fonte": "Dataset ufficiale TPER (open data) convertito con converti-fermate-autobus.py; stazioni ferroviarie integrate manualmente; orari SFMBO (PDF ufficiali)",
   "fermate": [
     {
@@ -11910,6 +11910,15 @@
       "lat": 44.506206,
       "lon": 11.33031,
       "indirizzo": "Via Tanari 1/2"
+    },
+    {
+      "id": "5214",
+      "nome": "Bologna - Tanari",
+      "tipo": "bus",
+      "zona": "500",
+      "lat": 44.505711,
+      "lon": 11.32941,
+      "indirizzo": "Via Tanari Pl 14"
     },
     {
       "id": "3313",
@@ -33710,7 +33719,7 @@
       "indirizzo": "Via Cardinala Bv Rampina"
     },
     {
-      "id": "26602",
+      "id": "26604",
       "nome": "Imola - Rampina Bivio",
       "tipo": "bus",
       "zona": "730",

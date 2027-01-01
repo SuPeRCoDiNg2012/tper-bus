@@ -141,6 +141,11 @@ test('traffico.json rispetta il contratto, tre profili e 95° percentile', () =>
   assert.ok(dati.sensori.length > 100);
   const normalizzato = Traffico.normalizza(dati);
   assert.equal(normalizzato.sensori.length, dati.sensori.length);
+  assert.ok(dati.giorni && Object.keys(dati.giorni).length > 0, 'mancano i giorni dell’anno');
+  Object.keys(dati.giorni).forEach((chiave) => {
+    assert.match(chiave, /^\d{2}-\d{2}$/);
+    assert.equal(dati.giorni[chiave].length, 24);
+  });
   ['feriale', 'sabato', 'festivo'].forEach((profilo) => {
     assert.equal(dati.profili[profilo].length, 24);
     dati.profili[profilo].forEach((valore) => {

@@ -1,35 +1,35 @@
 {
   "schema": 1,
-  "versione": "d8b28ba1a05647e0ab5b601a081c8b4d",
-  "data": "2026-12-16",
+  "versione": "8aa58f7b77cb9bedcac0ac8c4a43cda9",
+  "data": "2027-01-01",
   "file": {
     "fermate.json": {
-      "sha256": "7fb6ab6419a93049193eaa2c556b4a38da4129227e934baf3cf44ac39cdeba89",
-      "byte": 1355371
+      "sha256": "fbabcd2fe3c079fc3e752ef74b194a92587aa8265e02e5b6c7678e6f1901d989",
+      "byte": 1355565
     },
     "linee-per-fermata.json": {
-      "sha256": "739bee9faa76d3820a0203f79a82149131f5f1890103769bb684041d825e57e9",
-      "byte": 343420
+      "sha256": "9bf28a38e157703d0b33856f01721ae9ccf54140fee0a1e405631e227c5f2aa3",
+      "byte": 343716
     },
     "linee-colori.json": {
-      "sha256": "7e620f06a620d267770525c005afa8270cf29bca0868afb109e1a8b6b05225cb",
-      "byte": 6547
+      "sha256": "349a9e5b8e57999b2dda428754bc1589d0b52bd4c635369167475e5cc208b10a",
+      "byte": 6574
     },
     "orari.json": {
-      "sha256": "bca8c8ca154ba36542a3f018bab160d5232f94281e9d07f81f34ca5cd1e4eb9f",
-      "byte": 6093574
+      "sha256": "92c9045713982482fc6121e5fa3e5735775c3ef28971fcf3fb586b63c73eeee8",
+      "byte": 7328278
     },
     "orari.json.gz": {
-      "sha256": "512407431be398eff2e2d4a65d758311be1701af8b1524568585eb0a88d904e1",
-      "byte": 285944
+      "sha256": "cb0335498efa8c629b70382bb7ab134c986af278a1ea7abecac7cfb7bb5be710",
+      "byte": 377469
     },
     "tracciati.json": {
-      "sha256": "941c5ed8eeb232b17a887776c45df06d0daf524d84ac9bbab2688569ee1e7f04",
-      "byte": 1989643
+      "sha256": "948faae4377233cda0c1a40fa77a3acd8db55fb81c0efdc82081219b8a1b1ac9",
+      "byte": 2010156
     },
     "tracciati.json.gz": {
-      "sha256": "b9fd245c7597f683385d961deb8b477c74ffc1d85992114c1b5e5d03c6ddd2e7",
-      "byte": 417921
+      "sha256": "e41941d19cbafce544879964d68d6080d0a8416d37bd93a77766a891ce12bb1a",
+      "byte": 524417
     },
     "treni-corse.json": {
       "sha256": "a9c8a9cbc4d54e8295bd74417e03b8efcbacf5123a8e232f7e802a27c15ce7df",
@@ -56,12 +56,12 @@
       "byte": 191480
     },
     "zone-30.json": {
-      "sha256": "76925613f7b362dc625b5ebfa729b8d60023b8b581485fed1a20e75a0b922506",
-      "byte": 114127
+      "sha256": "af7de8a281ddea8f77932d3d65c5aba834561af451fec1b75b6d01c57dd8e949",
+      "byte": 114128
     },
     "traffico.json": {
-      "sha256": "79a23d6cdcec24ab5a113aa582f241ef7f172c44fe1e07d0545cc8ab0b70eb76",
-      "byte": 254217
+      "sha256": "37627e5ed0249c7268bfab28dfb3a9ec3cfb8782e38cf6110e208d424c51a3a7",
+      "byte": 279511
     },
     "accessibilita.json": {
       "sha256": "6ac7c1e5908b9e9138b8803db9f860a3094dc9159b39787afa780b42e26a0472",
@@ -73,12 +73,12 @@
     }
   },
   "conteggi": {
-    "fermate": 6402,
-    "fermateConLinee": 6402,
-    "linee": 248,
-    "corse": 31543,
-    "servizi": 470,
-    "forme": 1712,
+    "fermate": 6403,
+    "fermateConLinee": 6403,
+    "linee": 249,
+    "corse": 37687,
+    "servizi": 594,
+    "forme": 1713,
     "avvisi": 0,
     "accessibilita": 0,
     "cantieri": 31,
@@ -109,12 +109,12 @@
     "conteggi": 831
   },
   "zone30": {
-    "versione": "76925613f7b362dc",
+    "versione": "af7de8a281ddea8f",
     "aggiornato": "2027-01-01",
     "conteggi": 165
   },
   "traffico": {
-    "versione": "79a23d6cdcec24ab",
+    "versione": "37627e5ed0249c72",
     "aggiornato": "2026-11-30",
     "conteggi": 783
   },

@@ -3,7 +3,10 @@
  * Dati: Comune di Bologna, dataset annuali «Rilevazione flusso veicoli tramite
  * spire» + «Accuratezza spire». `scripts/aggiorna-traffico.js` costruisce
  * `data/traffico.json` filtrando accuratezza >= 80%, separando i profili
- * Feriale / Sabato / Festivo e normalizzando sul 95° percentile (indice 0-100).
+ * Feriale / Sabato / Festivo, salvando anche i profili per giorno dell'anno e
+ * normalizzando tutto sul 95° percentile (indice 0-100). L'indice usa il
+ * profilo dello stesso giorno dell'anno quando c'è; l'effetto sulla durata
+ * stimata resta limitato a un massimo del 20%.
  *
  * Il dataset `traffico-viali` è un aggregato dei soli viali senza `id_uni` né
  * `accuratezza`: non permette i filtri richiesti. I dati annuali delle spire
@@ -23,6 +26,7 @@ const Modulo = (function () {
   const NOMI_PROFILI = { feriale: 'Feriale', sabato: 'Sabato', festivo: 'Festivo' };
   const RAGGIO_SENSORE_M = 700;
   const MAX_SENSORI = 3;
+  const MAX_FATTORE_TRAFFICO = 1.20;
 
   function testo(valore) {
     return String(valore == null ? '' : valore).replace(/\s+/g, ' ').trim();
@@ -68,6 +72,17 @@ const Modulo = (function () {
     };
   }
 
+  function normalizzaGiorni(valore) {
+    const giorni = {};
+    if (!valore || typeof valore !== 'object') return giorni;
+    Object.keys(valore).forEach((chiave) => {
+      if (!/^\d{2}-\d{2}$/.test(chiave)) return;
+      const arr = profiloArray(valore[chiave]);
+      if (arr && arr.some((v) => v != null && v > 0)) giorni[chiave] = arr;
+    });
+    return giorni;
+  }
+
   function normalizza(dati) {
     const sorgente = dati && typeof dati === 'object' ? dati : {};
     const sensori = (Array.isArray(sorgente.sensori) ? sorgente.sensori : [])
@@ -85,6 +100,7 @@ const Modulo = (function () {
       aggiornato: testo(sorgente.aggiornato),
       anno: numero(sorgente.anno),
       p95: numero(sorgente.p95),
+      giorni: normalizzaGiorni(sorgente.giorni),
       profili: profili,
       sensori: sensori
     };
@@ -138,6 +154,14 @@ const Modulo = (function () {
     return Number.isNaN(giorno.getTime()) ? 0 : giorno.getHours();
   }
 
+  function chiaveGiorno(data) {
+    const giorno = data instanceof Date ? data : new Date(data);
+    if (Number.isNaN(giorno.getTime())) return '';
+    const mese = String(giorno.getMonth() + 1).padStart(2, '0');
+    const numero = String(giorno.getDate()).padStart(2, '0');
+    return mese + '-' + numero;
+  }
+
   function nomeProfilo(profilo) {
     return NOMI_PROFILI[profilo] || NOMI_PROFILI.feriale;
   }
@@ -182,6 +206,16 @@ const Modulo = (function () {
     if (Number.isNaN(adesso.getTime())) return null;
     const profilo = profiloGiorno(adesso);
     const ora = oraDelGiorno(adesso);
+    const giornoAnno = norm.giorni ? norm.giorni[chiaveGiorno(adesso)] : null;
+    const valoreGiorno = giornoAnno ? giornoAnno[ora] : null;
+    const citta = norm.profili[profilo];
+    const valoreCitta = citta && citta[ora];
+    // Lo stesso giorno dell'anno vale per il profilo cittadino e, in proporzione,
+    // per il sensore vicino: così una giornata intensa non cancella le differenze
+    // tra strade, ma pesa quanto il dato storico di quel giorno.
+    const rapportoGiorno = valoreGiorno != null && valoreCitta != null && valoreCitta > 0
+      ? Math.max(0.5, Math.min(2, valoreGiorno / valoreCitta))
+      : null;
     const coordinate = coord(punto);
     if (coordinate && norm.sensori.length) {
       const vicini = [];
@@ -201,11 +235,13 @@ const Modulo = (function () {
           somma += v.valore * peso;
           pesi += peso;
         });
-        if (pesi > 0) return limitaIndice(somma / pesi);
+        if (pesi > 0) {
+          const base = somma / pesi;
+          return limitaIndice(rapportoGiorno != null ? base * rapportoGiorno : base);
+        }
       }
     }
-    const citta = norm.profili[profilo];
-    const valoreCitta = citta && citta[ora];
+    if (valoreGiorno != null) return limitaIndice(valoreGiorno);
     return limitaIndice(valoreCitta != null ? valoreCitta : 0);
   }
 
@@ -283,7 +319,7 @@ const Modulo = (function () {
           if (valore != null && (limite == null || valore < limite)) limite = valore;
         });
       }
-      const fattore = Math.min(1.5,
+      const fattore = Math.min(MAX_FATTORE_TRAFFICO,
         1 + 0.40 * Math.pow(indiceTratta / 100, 1.3) +
         (limite != null && limite <= 30 ? 0.06 : 0));
       const stimati = durata * fattore;
@@ -334,11 +370,13 @@ const Modulo = (function () {
     PROFILI: PROFILI,
     NOMI_PROFILI: NOMI_PROFILI,
     RAGGIO_SENSORE_M: RAGGIO_SENSORE_M,
+    MAX_FATTORE_TRAFFICO: MAX_FATTORE_TRAFFICO,
     normalizza: normalizza,
     pasqua: pasqua,
     festivo: festivo,
     profiloGiorno: profiloGiorno,
     oraDelGiorno: oraDelGiorno,
+    chiaveGiorno: chiaveGiorno,
     nomeProfilo: nomeProfilo,
     livello: livello,
     indice: indice,
@@ -353,6 +391,8 @@ export const FONTE_URL = Modulo.FONTE_URL;
 export const PROFILI = Modulo.PROFILI;
 export const NOMI_PROFILI = Modulo.NOMI_PROFILI;
 export const RAGGIO_SENSORE_M = Modulo.RAGGIO_SENSORE_M;
+export const MAX_FATTORE_TRAFFICO = Modulo.MAX_FATTORE_TRAFFICO;
+export const chiaveGiorno = Modulo.chiaveGiorno;
 export const normalizza = Modulo.normalizza;
 export const pasqua = Modulo.pasqua;
 export const festivo = Modulo.festivo;

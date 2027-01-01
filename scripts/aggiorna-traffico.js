@@ -11,6 +11,9 @@
  *   - ogni lettura oraria entra solo se l'accuratezza è >= 80%;
  *   - i giorni sono divisi in Feriale / Sabato / Festivo (domeniche e festivi
  *     nazionali, compreso il lunedì di Pasqua);
+ *   - viene salvato anche il profilo orario di ogni giorno dell'anno (MM-GG),
+ *     normalizzato sullo stesso 95° percentile, così l'app può usare il dato
+ *     dello stesso giorno dell'anno;
  *   - per ogni spira e fascia si usa la media delle letture valide; il 95°
  *     percentile di queste medie normalizza tutto su un indice 0-100;
  *   - un errore di rete non cancella l'ultimo file valido: senza `--strict`
@@ -179,6 +182,7 @@ function creaStato() {
   return {
     accuratezze: new Map(),
     sensori: new Map(),
+    giorni: new Map(),
     ultimaData: '',
     lettureValide: 0,
     lettureScartate: 0
@@ -242,6 +246,8 @@ function accumulaFlussi(stato, flussi) {
       if (data > sensore.data) sensore.data = data;
     }
     const somme = sensore.profili[profilo];
+    const chiaveGiorno = data.slice(5, 10);
+    let giornoAnnoAcc = null;
     for (let ora = 0; ora < 24; ora += 1) {
       const accuratezza = acc[ora];
       const valore = valoreOrario(record[nomeCampoOraFlusso(ora)]);
@@ -251,6 +257,15 @@ function accumulaFlussi(stato, flussi) {
       }
       somme.somme[ora] += valore;
       somme.conteggi[ora] += 1;
+      if (!giornoAnnoAcc) {
+        giornoAnnoAcc = stato.giorni.get(chiaveGiorno);
+        if (!giornoAnnoAcc) {
+          giornoAnnoAcc = { somme: new Array(24).fill(0), conteggi: new Array(24).fill(0) };
+          stato.giorni.set(chiaveGiorno, giornoAnnoAcc);
+        }
+      }
+      giornoAnnoAcc.somme[ora] += valore;
+      giornoAnnoAcc.conteggi[ora] += 1;
       stato.lettureValide += 1;
     }
   });
@@ -276,6 +291,15 @@ function finalizza(stato, opzioni) {
     });
   });
   const p95 = percentile(medie, 0.95) || 1;
+  const giorni = {};
+  Array.from(stato.giorni.keys()).sort().forEach((chiave) => {
+    const giorno = stato.giorni.get(chiave);
+    const riga = giorno.somme.map((somma, ora) => {
+      if (!giorno.conteggi[ora]) return null;
+      return Math.max(0, Math.min(100, Math.round(somma / giorno.conteggi[ora] / p95 * 100)));
+    });
+    if (riga.some((valore) => valore != null)) giorni[chiave] = riga;
+  });
   const profiliCitta = {};
   Traffico.PROFILI.forEach((profilo) => {
     profiliCitta[profilo] = new Array(24).fill(null);
@@ -333,6 +357,7 @@ function finalizza(stato, opzioni) {
     aggiornato: stato.ultimaData || (scelte.oggi || ''),
     anno: anno,
     p95: Math.round(p95),
+    giorni: giorni,
     profili: profiliCitta,
     sensori: elencoSensori
   };
