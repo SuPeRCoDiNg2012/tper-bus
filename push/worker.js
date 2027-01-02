@@ -138,9 +138,24 @@ const cacheEsterne = new Map();
 const VIAGGIATRENO_PARTENZE = 'http://www.viaggiatreno.it/infomobilita/resteasy/viaggiatreno/partenze';
 const VIAGGIATRENO_ANDAMENTO = 'http://www.viaggiatreno.it/infomobilita/resteasy/viaggiatreno/andamentoTreno';
 const VIAGGIATRENO_UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36';
+const VIAGGIATRENO_HEADERS = {
+  'user-agent': VIAGGIATRENO_UA,
+  'accept': 'application/json, text/javascript, */*; q=0.01',
+  'accept-language': 'it-IT,it;q=0.9,en;q=0.8',
+  'referer': 'http://www.viaggiatreno.it/infomobilita/index.jsp',
+  'x-requested-with': 'XMLHttpRequest'
+};
+// Da Cloudflare ViaggiaTreno risponde 403 (IP del datacenter). Il tabellone e
+// gli arrivi pubblici di Treniamo sono un ripiego con gli stessi dati
+// ViaggiaTreno, usato solo quando la chiamata diretta è bloccata.
+const TRENIAMO_API = 'https://treniamo.it/api/v1';
 const TRENI_CACHE_MS = 30000;
 const cacheTreni = new Map();
+const cachePartenze = new Map();
+const cacheTreniamo = new Map();
+const treniamoInCorso = new Map();
 const cacheCorse = new Map();
+let statoUltimoViaggiaTreno = 0;
 
 function origineConsentita(env, richiesta) {
   const consentite = String(env.ORIGIN || '')
@@ -826,6 +841,27 @@ function testoBreve(valore, massimo) {
   return pulito ? pulito.slice(0, massimo) : '';
 }
 
+/** Categoria ViaggiaTreno, ricavata anche da «FR 8806» quando manca il campo. */
+function categoriaViaggiaTreno(voce) {
+  if (!voce || typeof voce !== 'object') return '';
+  let categoria = testoBreve(voce.categoria, 12) || testoBreve(voce.categoriaDescrizione, 12);
+  if (!categoria) {
+    const sigla = testoBreve(voce.compNumeroTreno, 16).split(' ')[0] || '';
+    categoria = /^[A-Za-z]+$/.test(sigla) ? sigla : '';
+  }
+  return categoria.toUpperCase();
+}
+
+// Le linee SFM dell'app (S1A, S2A, ...) viaggiano come regionali per ViaggiaTreno.
+function lineaCompatibileViaggiaTreno(linea, categoria) {
+  if (!linea || !categoria) return true;
+  if (linea === categoria) return true;
+  if (/^S\d+[A-Z]?$/.test(linea)) {
+    return categoria === 'REG' || categoria === 'SFM' || categoria === 'R';
+  }
+  return false;
+}
+
 /** Una partenza ViaggiaTreno ridotta ai soli campi che l'app mostra. */
 function normalizzaTrenoViaggiaTreno(voce) {
   if (!voce || typeof voce !== 'object') return null;
@@ -834,11 +870,7 @@ function normalizzaTrenoViaggiaTreno(voce) {
   const destinazione = testoBreve(voce.destinazione, 80);
   if (!destinazione) return null;
   const ritardo = Number(voce.ritardo);
-  let categoria = testoBreve(voce.categoria, 12) || testoBreve(voce.categoriaDescrizione, 12);
-  if (!categoria) {
-    const sigla = testoBreve(voce.compNumeroTreno, 16).split(' ')[0] || '';
-    categoria = /^[A-Za-z]+$/.test(sigla) ? sigla : 'Treno';
-  }
+  const categoria = categoriaViaggiaTreno(voce) || 'Treno';
   return {
     categoria: categoria.toUpperCase(),
     destinazione: destinazione,
@@ -848,42 +880,149 @@ function normalizzaTrenoViaggiaTreno(voce) {
   };
 }
 
-async function treniStazioneViaggiaTreno(codice) {
-  const adesso = Date.now();
-  const salvato = cacheTreni.get(codice);
-  if (salvato && adesso - salvato.ts < TRENI_CACHE_MS) return { treni: salvato.treni };
+// Tabellone grezzo delle partenze: serve sia a /treni-stazione (normalizzato)
+// sia a /treni-corsa, che deve leggere codOrigine e dataPartenzaTreno.
+async function partenzeViaggiaTreno(codice, istante) {
+  const adesso = istante || Date.now();
+  const salvato = cachePartenze.get(codice);
+  if (salvato && adesso - salvato.ts < TRENI_CACHE_MS) return salvato.elenco;
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 8000);
   try {
-    // La data nel formato di Java ("Sat Dec 19 2026 ... GMT+0000 (...)") è
-    // quella che ViaggiaTreno accetta; l'epoch in millisecondi dà 400.
+    // La data nel formato di Java ("Sat Dec 19 2026 ... GMT+0000 (...)")
+    // è quella che ViaggiaTreno accetta; l'epoch in millisecondi dà 400.
     const url = VIAGGIATRENO_PARTENZE + '/' + codice + '/' +
       encodeURIComponent(new Date(adesso).toString());
     const risposta = await fetch(url, {
       signal: controller.signal,
-      headers: { 'user-agent': VIAGGIATRENO_UA, 'accept': 'application/json, text/plain, */*' }
+      headers: VIAGGIATRENO_HEADERS
     });
     if (risposta.status === 204) {
-      cacheTreni.set(codice, { ts: adesso, treni: [] });
-      return { treni: [] };
+      statoUltimoViaggiaTreno = 200;
+      if (cachePartenze.size > 200) cachePartenze.clear();
+      cachePartenze.set(codice, { ts: adesso, elenco: [] });
+      return [];
     }
-    if (!risposta.ok) return null;
+    if (!risposta.ok) {
+      statoUltimoViaggiaTreno = risposta.status;
+      return null;
+    }
     const dati = await risposta.json();
     if (!Array.isArray(dati)) return null;
-    const treni = dati.map(normalizzaTrenoViaggiaTreno).filter(Boolean);
-    if (cacheTreni.size > 200) cacheTreni.clear();
-    cacheTreni.set(codice, { ts: adesso, treni: treni });
-    return { treni: treni };
+    statoUltimoViaggiaTreno = 200;
+    if (cachePartenze.size > 200) cachePartenze.clear();
+    cachePartenze.set(codice, { ts: adesso, elenco: dati });
+    return dati;
   } catch (errore) {
+    statoUltimoViaggiaTreno = -1;
     return null;
   } finally {
     clearTimeout(timer);
   }
 }
 
-/** Data nel formato Java Date.toString() accettato da ViaggiaTreno. */
-function dataViaggiaTreno(adesso) {
-  return new Date(adesso).toString();
+async function treniamoJson(url) {
+  const adesso = Date.now();
+  const salvato = cacheTreniamo.get(url);
+  if (salvato && adesso - salvato.ts < TRENI_CACHE_MS) return salvato.dati;
+  if (treniamoInCorso.has(url)) return treniamoInCorso.get(url);
+  const richiesta = (async () => {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 8000);
+    try {
+      const risposta = await fetch(url, {
+        signal: controller.signal,
+        headers: { 'user-agent': VIAGGIATRENO_UA, 'accept': 'application/json' }
+      });
+      if (!risposta.ok) return null;
+      const dati = await risposta.json();
+      if (!dati || typeof dati !== 'object') return null;
+      if (cacheTreniamo.size > 200) cacheTreniamo.clear();
+      cacheTreniamo.set(url, { ts: Date.now(), dati: dati });
+      return dati;
+    } catch (errore) {
+      return null;
+    } finally {
+      clearTimeout(timer);
+    }
+  })();
+  treniamoInCorso.set(url, richiesta);
+  try {
+    return await richiesta;
+  } finally {
+    treniamoInCorso.delete(url);
+  }
+}
+
+async function treniStazioneTreniamo(codice) {
+  const dati = await treniamoJson(TRENIAMO_API + '/stations/' + codice + '/departures?limit=50');
+  if (!dati || !Array.isArray(dati.departures)) return null;
+  return dati.departures.map((voce) => {
+    if (!voce || typeof voce !== 'object' || !voce.train) return null;
+    const orarioPartenza = Date.parse(voce.scheduled);
+    if (!Number.isFinite(orarioPartenza)) return null;
+    return normalizzaTrenoViaggiaTreno({
+      categoria: voce.train.category || voce.train.type,
+      destinazione: voce.destination,
+      orarioPartenza: orarioPartenza,
+      ritardo: voce.delay,
+      provvedimento: /cancel|soppress/i.test(String(voce.status || '')) ? 1 : 0
+    });
+  }).filter(Boolean);
+}
+
+async function treniStazioneViaggiaTreno(codice) {
+  const adesso = Date.now();
+  const salvato = cacheTreni.get(codice);
+  if (salvato && adesso - salvato.ts < TRENI_CACHE_MS) return { treni: salvato.treni };
+  const dati = await partenzeViaggiaTreno(codice, adesso);
+  if (!dati) {
+    if (statoUltimoViaggiaTreno === 403) {
+      const treni = await treniStazioneTreniamo(codice);
+      if (treni) {
+        if (cacheTreni.size > 200) cacheTreni.clear();
+        cacheTreni.set(codice, { ts: adesso, treni: treni });
+        return { treni: treni };
+      }
+    }
+    return null;
+  }
+  const treni = dati.map(normalizzaTrenoViaggiaTreno).filter(Boolean);
+  if (cacheTreni.size > 200) cacheTreni.clear();
+  cacheTreni.set(codice, { ts: adesso, treni: treni });
+  return { treni: treni };
+}
+
+/** Mezzanotte a Roma (epoch ms) della data di un orario ViaggiaTreno. */
+function mezzanotteRoma(valore) {
+  const n = Number(valore);
+  if (!Number.isFinite(n) || n <= 0) return null;
+  try {
+    const parti = {};
+    new Intl.DateTimeFormat('en-GB', {
+      timeZone: 'Europe/Rome', year: 'numeric', month: '2-digit', day: '2-digit'
+    }).formatToParts(new Date(n)).forEach((parte) => {
+      if (parte.type !== 'literal') parti[parte.type] = parte.value;
+    });
+    const mezzUtc = Date.UTC(Number(parti.year), Number(parti.month) - 1, Number(parti.day));
+    const scartoRoma = (istante) => {
+      const p = {};
+      new Intl.DateTimeFormat('en-GB', {
+        timeZone: 'Europe/Rome', year: 'numeric', month: '2-digit', day: '2-digit',
+        hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false
+      }).formatToParts(new Date(istante)).forEach((parte) => {
+        if (parte.type !== 'literal') p[parte.type] = parte.value;
+      });
+      const comeUtc = Date.UTC(Number(p.year), Number(p.month) - 1, Number(p.day),
+        Number(p.hour) % 24, Number(p.minute), Number(p.second));
+      return comeUtc - istante;
+    };
+    let mezzanotte = mezzUtc - scartoRoma(mezzUtc);
+    mezzanotte = mezzUtc - scartoRoma(mezzanotte);
+    return mezzanotte;
+  } catch (errore) {
+    return null;
+  }
 }
 
 function numeroCinqueCifre(valore) {
@@ -907,20 +1046,25 @@ function normalizzaCorsaViaggiaTreno(dati) {
   const numero = String(dati.numeroTreno != null ? dati.numeroTreno : (dati.compNumeroTreno || ''))
     .replace(/[^0-9]/g, '') || null;
   const cancellata = Number(dati.provvedimento) === 1;
+  const minutiValidi = (valore) => {
+    if (valore == null || valore === '') return null;
+    const n = Number(valore);
+    return Number.isFinite(n) ? Math.max(0, Math.round(n * 60)) : null;
+  };
   const fermate = (Array.isArray(dati.fermate) ? dati.fermate : []).map((fermata) => {
     if (!fermata || typeof fermata !== 'object') return null;
     const rf = numeroCinqueCifre(fermata.id != null ? fermata.id : fermata.codiceStazione);
     if (!rf) return null;
-    const arrivo = fermata.arrivoTeorico != null ? secondiViaggiaTreno(fermata.arrivoTeorico) : null;
-    const partenza = fermata.partenzaTeorica != null ? secondiViaggiaTreno(fermata.partenzaTeorica) : null;
+    const arrivoMs = fermata.arrivo_teorico != null ? fermata.arrivo_teorico : fermata.arrivoTeorico;
+    const partenzaMs = fermata.partenza_teorica != null ? fermata.partenza_teorica : fermata.partenzaTeorica;
+    const arrivo = arrivoMs != null ? secondiViaggiaTreno(arrivoMs) : null;
+    const partenza = partenzaMs != null ? secondiViaggiaTreno(partenzaMs) : null;
     const orario = partenza != null ? partenza : arrivo;
     if (orario == null) return null;
-    const minutiArrivo = Number(fermata.ritardoArrivo);
-    const minutiPartenza = Number(fermata.ritardoPartenza);
-    const ritardoArrivo = Number.isFinite(minutiArrivo) ? Math.max(0, Math.round(minutiArrivo * 60))
-      : (Number.isFinite(minutiPartenza) ? Math.max(0, Math.round(minutiPartenza * 60)) : 0);
-    const ritardoPartenza = Number.isFinite(minutiPartenza) ? Math.max(0, Math.round(minutiPartenza * 60))
-      : ritardoArrivo;
+    const minutiArrivo = minutiValidi(fermata.ritardoArrivo);
+    const minutiPartenza = minutiValidi(fermata.ritardoPartenza);
+    const ritardoArrivo = minutiArrivo != null ? minutiArrivo : (minutiPartenza != null ? minutiPartenza : 0);
+    const ritardoPartenza = minutiPartenza != null ? minutiPartenza : ritardoArrivo;
     return {
       rf: rf,
       orario: orario,
@@ -943,68 +1087,181 @@ async function treniCorsaViaggiaTreno(parametri) {
   const da = parametri && parametri.da;
   const partenza = Number(parametri && parametri.partenza);
   const linea = testoBreve(parametri && parametri.linea, 12).toUpperCase();
-  let numero = String((parametri && parametri.numero) || '').replace(/[^0-9]/g, '');
+  const numeroRichiesto = String((parametri && parametri.numero) || '').replace(/[^0-9]/g, '');
   const adesso = Date.now();
-  const chiave = da + '|' + numero + '|' + (Number.isFinite(partenza) ? partenza : '') + '|' + linea;
+  const chiave = da + '|' + numeroRichiesto + '|' +
+    (Number.isFinite(partenza) ? partenza : '') + '|' + linea;
   const salvato = cacheCorse.get(chiave);
   if (salvato && adesso - salvato.ts < TRENI_CACHE_MS) return { corsa: salvato.corsa };
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 8000);
-  try {
-    const data = dataViaggiaTreno(adesso);
-    if (!numero) {
-      const urlPartenze = VIAGGIATRENO_PARTENZE + '/' + da + '/' + encodeURIComponent(data);
-      const risposta = await fetch(urlPartenze, {
-        signal: controller.signal,
-        headers: { 'user-agent': VIAGGIATRENO_UA, 'accept': 'application/json, text/plain, */*' }
-      });
-      if (!risposta.ok) return null;
-      const elenco = await risposta.json();
-      if (!Array.isArray(elenco)) return null;
-      let migliore = null;
-      elenco.forEach((voce) => {
-        if (!voce || typeof voce !== 'object') return;
-        const numeroVoce = String(voce.numeroTreno || '').replace(/[^0-9]/g, '');
-        if (!numeroVoce) return;
-        const orario = secondiViaggiaTreno(voce.orarioPartenza);
-        if (orario == null) return;
-        const categoria = testoBreve(voce.categoria, 12).toUpperCase();
-        if (linea && categoria && categoria !== linea) return;
-        const scarto = Number.isFinite(partenza) ? distanzaOraria(orario, partenza) : 0;
-        if (Number.isFinite(partenza) && scarto > 180) return;
-        if (!migliore || scarto < migliore.scarto) {
-          migliore = { numero: numeroVoce, scarto: scarto };
-        }
-      });
-      if (!migliore) {
-        cacheCorse.set(chiave, { ts: adesso, corsa: null });
-        return { corsa: null };
-      }
-      numero = migliore.numero;
-    }
-    const urlAndamento = VIAGGIATRENO_ANDAMENTO + '/' + da + '/' + encodeURIComponent(numero) +
-      '/' + encodeURIComponent(data);
-    const risposta = await fetch(urlAndamento, {
-      signal: controller.signal,
-      headers: { 'user-agent': VIAGGIATRENO_UA, 'accept': 'application/json, text/plain, */*' }
-    });
-    if (!risposta.ok) return null;
-    const dati = await risposta.json();
-    const corsa = normalizzaCorsaViaggiaTreno(dati);
+  const salva = (corsa) => {
     if (cacheCorse.size > 300) cacheCorse.clear();
     cacheCorse.set(chiave, { ts: adesso, corsa: corsa });
     return { corsa: corsa };
+  };
+  try {
+    const elenco = await partenzeViaggiaTreno(da, adesso);
+    if (!elenco) return null;
+    // andamentoTreno vuole l'origine della corsa e l'epoch a mezzanotte della
+    // data di partenza, non la stazione di salita né la data come testo.
+    let migliore = null;
+    elenco.forEach((voce) => {
+      if (!voce || typeof voce !== 'object') return;
+      const numeroVoce = String(voce.numeroTreno != null ? voce.numeroTreno : (voce.compNumeroTreno || ''))
+        .replace(/[^0-9]/g, '');
+      if (!numeroVoce) return;
+      if (numeroRichiesto && numeroVoce !== numeroRichiesto) return;
+      const orario = secondiViaggiaTreno(voce.orarioPartenza);
+      const categoria = categoriaViaggiaTreno(voce);
+      if (!numeroRichiesto) {
+        if (orario == null) return;
+        if (!lineaCompatibileViaggiaTreno(linea, categoria)) return;
+        if (Number.isFinite(partenza) && distanzaOraria(orario, partenza) > 180) return;
+      }
+      const scarto = Number.isFinite(partenza) && orario != null
+        ? distanzaOraria(orario, partenza) : 0;
+      if (!migliore || scarto < migliore.scarto ||
+        (scarto === migliore.scarto && linea && categoria === linea && migliore.categoria !== linea)) {
+        migliore = { voce: voce, numero: numeroVoce, scarto: scarto, categoria: categoria };
+      }
+    });
+    if (!migliore) return salva(null);
+    const voce = migliore.voce;
+    const codiceOrigine = String(voce.codOrigine || '').trim();
+    const origine = /^S\d{5}$/.test(codiceOrigine)
+      ? codiceOrigine
+      : (numeroCinqueCifre(codiceOrigine) ? 'S' + numeroCinqueCifre(codiceOrigine) : da);
+    const dataPartenzaTreno = Number(voce.dataPartenzaTreno);
+    const dataPartenza = Number.isFinite(dataPartenzaTreno) && dataPartenzaTreno > 0
+      ? dataPartenzaTreno : mezzanotteRoma(voce.orarioPartenza);
+    if (!dataPartenza) return salva(null);
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 8000);
+    try {
+      const urlAndamento = VIAGGIATRENO_ANDAMENTO + '/' + origine + '/' +
+        encodeURIComponent(migliore.numero) + '/' + encodeURIComponent(String(dataPartenza));
+      const risposta = await fetch(urlAndamento, {
+        signal: controller.signal,
+        headers: VIAGGIATRENO_HEADERS
+      });
+      if (risposta.status === 204) return salva(null);
+      if (!risposta.ok) return null;
+      const dati = await risposta.json();
+      return salva(normalizzaCorsaViaggiaTreno(dati));
+    } finally {
+      clearTimeout(timer);
+    }
   } catch (errore) {
     return null;
-  } finally {
-    clearTimeout(timer);
   }
+}
+
+function rigaTreniamo(valore) {
+  if (!valore || typeof valore !== 'object' || !valore.train) return null;
+  const numero = String(valore.train.number || '').replace(/[^0-9]/g, '');
+  if (!numero) return null;
+  const scheduledMs = Date.parse(valore.scheduled);
+  if (!Number.isFinite(scheduledMs)) return null;
+  const orario = secondiViaggiaTreno(scheduledMs);
+  if (orario == null) return null;
+  const minuti = valore.delay != null && valore.delay !== '' ? Number(valore.delay) : null;
+  const delay = minuti != null && Number.isFinite(minuti)
+    ? Math.min(600 * 60, Math.max(0, Math.round(minuti * 60))) : 0;
+  const status = String(valore.status || '').toLowerCase();
+  return {
+    numero: numero,
+    scheduledMs: scheduledMs,
+    orario: orario,
+    categoria: testoBreve(valore.train.category || valore.train.type, 12).toUpperCase(),
+    delay: delay,
+    cancellata: /cancel|soppress/.test(status),
+    destinationId: /^S\d{5}$/.test(String(valore.destinationId || ''))
+      ? String(valore.destinationId) : null
+  };
+}
+
+async function treniCorsaTreniamo(parametri) {
+  const da = parametri && parametri.da;
+  const arrivoRichiesto = parametri && /^S\d{5}$/.test(String(parametri.arrivo || ''))
+    ? String(parametri.arrivo) : null;
+  const rfDa = numeroCinqueCifre(da);
+  if (!rfDa) return { corsa: null };
+  const partenza = Number(parametri && parametri.partenza);
+  const linea = testoBreve(parametri && parametri.linea, 12).toUpperCase();
+  const numeroRichiesto = String((parametri && parametri.numero) || '').replace(/[^0-9]/g, '');
+  const adesso = Date.now();
+  const chiave = 'treniamo|' + da + '|' + arrivoRichiesto + '|' + numeroRichiesto + '|' +
+    (Number.isFinite(partenza) ? partenza : '') + '|' + linea;
+  const salvato = cacheCorse.get(chiave);
+  if (salvato && adesso - salvato.ts < TRENI_CACHE_MS) return { corsa: salvato.corsa };
+  const salva = (corsa) => {
+    if (cacheCorse.size > 300) cacheCorse.clear();
+    cacheCorse.set(chiave, { ts: adesso, corsa: corsa });
+    return { corsa: corsa };
+  };
+  const datiPartenze = await treniamoJson(TRENIAMO_API + '/stations/' + da + '/departures?limit=50');
+  if (!datiPartenze || !Array.isArray(datiPartenze.departures)) return null;
+  const candidati = datiPartenze.departures.map(rigaTreniamo).filter(Boolean)
+    .filter((voce) => {
+      if (numeroRichiesto) return voce.numero === numeroRichiesto;
+      if (!lineaCompatibileViaggiaTreno(linea, voce.categoria)) return false;
+      return !Number.isFinite(partenza) || distanzaOraria(voce.orario, partenza) <= 180;
+    })
+    .map((voce) => Object.assign({}, voce, {
+      scarto: Number.isFinite(partenza) ? distanzaOraria(voce.orario, partenza) : 0
+    }))
+    .sort((a, b) => a.scarto - b.scarto);
+  if (!candidati.length) return salva(null);
+  // Senza arrivo esplicito (chiamata manuale) si usa il capolinea del treno.
+  let arrivo = arrivoRichiesto;
+  if (!arrivo) {
+    const conDestinazione = candidati.find((voce) => voce.destinationId && voce.destinationId !== da);
+    if (!conDestinazione) return salva(null);
+    arrivo = conDestinazione.destinationId;
+  }
+  const rfA = numeroCinqueCifre(arrivo);
+  if (!rfA || rfA === rfDa) return salva(null);
+  const datiArrivi = await treniamoJson(TRENIAMO_API + '/stations/' + arrivo + '/arrivals?limit=50');
+  if (!datiArrivi || !Array.isArray(datiArrivi.arrivals)) return null;
+  const arrivi = datiArrivi.arrivals.map(rigaTreniamo).filter(Boolean);
+  for (const dep of candidati) {
+    const possibili = arrivi.filter((a) => a.numero === dep.numero &&
+      a.scheduledMs >= dep.scheduledMs - 5 * 60 * 1000 &&
+      a.scheduledMs <= dep.scheduledMs + 12 * 3600 * 1000)
+      .sort((a, b) => a.scheduledMs - b.scheduledMs);
+    const arr = possibili[0] || null;
+    if (!arr && !dep.cancellata) continue;
+    const cancellata = !!dep.cancellata || !!(arr && arr.cancellata);
+    const fermate = [
+      {
+        rf: rfDa,
+        orario: dep.orario,
+        orarioArrivo: null,
+        ritardoArrivo: 0,
+        ritardoPartenza: dep.delay,
+        cancellata: !!dep.cancellata
+      },
+      {
+        rf: rfA,
+        orario: arr ? arr.orario : dep.orario,
+        orarioArrivo: arr ? arr.orario : null,
+        ritardoArrivo: arr ? arr.delay : dep.delay,
+        ritardoPartenza: arr ? arr.delay : dep.delay,
+        cancellata: cancellata
+      }
+    ];
+    return salva({ id: dep.numero, numero: dep.numero, fermate: fermate, cancellata: cancellata });
+  }
+  return salva(null);
 }
 
 function svuotaCache() {
   cacheEsterne.clear();
   cacheTreni.clear();
+  cachePartenze.clear();
+  cacheTreniamo.clear();
+  treniamoInCorso.clear();
   cacheCorse.clear();
+  statoUltimoViaggiaTreno = 0;
 }
 
 function chiaveLinea(nome) {
@@ -1978,7 +2235,13 @@ export default {
       const numero = String(url.searchParams.get('numero') || '').trim().replace(/[^0-9]/g, '');
       const partenza = Number(url.searchParams.get('partenza'));
       const linea = String(url.searchParams.get('linea') || '').trim();
-      const esito = await treniCorsaViaggiaTreno({ da: da, numero: numero, partenza: partenza, linea: linea });
+      const arrivo = String(url.searchParams.get('arrivo') || '').trim();
+      if (arrivo && !/^S\d{5}$/.test(arrivo)) return json({ errore: 'stazione' }, 400, env);
+      const parametriCorsa = { da: da, arrivo: arrivo, numero: numero, partenza: partenza, linea: linea };
+      let esito = await treniCorsaViaggiaTreno(parametriCorsa);
+      if (!esito && statoUltimoViaggiaTreno === 403) {
+        esito = await treniCorsaTreniamo(parametriCorsa);
+      }
       if (!esito) return json({ errore: 'viaggiatreno' }, 502, env);
       return json({ ok: true, corsa: esito.corsa }, 200, env);
     }

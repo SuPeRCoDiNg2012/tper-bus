@@ -74,12 +74,9 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends unzip libfontconfig1
 
-      - name: PyMuPDF per le tabelle SFM
-        run: python3 -m pip install --disable-pip-version-check pymupdf
-
-      # Il pdftotext di poppler non ha `-table`: i parser S1 e S2A usano quella
-      # modalità per tenere allineate le colonne dei treni. Il binario ufficiale
-      # di Xpdf la supporta ed è lo stesso formato con cui gli script sono nati.
+      # Il pdftotext di poppler non ha `-table`: i parser dei PDF SFMBO (S1A,
+      # S2A e SFM) usano quella modalità per tenere allineate le colonne dei
+      # treni nel layout «IN TRENO». Il binario ufficiale di Xpdf la supporta.
       - name: Xpdf (pdftotext -table)
         run: |
           curl -fsSL --retry 3 -o /tmp/xpdf-tools.tar.gz \

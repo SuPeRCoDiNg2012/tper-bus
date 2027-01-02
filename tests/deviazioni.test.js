@@ -78,7 +78,7 @@ test('trova l’ultimo giorno solo quando il testo lo scrive', () => {
   assert.equal(D.scadenza('Chiuso fino all’8 dicembre'), new Date().getFullYear() + '-12-08');
   assert.equal(D.scadenza('Deviazione in via Roma'), '');
   assert.equal(D.scadenza('Lavori dal 1 al 13 dicembre 2026'), '2026-12-13');
-  assert.equal(D.scadenza('Lavori fino al 13 dicembre, poi si riapre'), '2026-12-13');
+  assert.equal(D.scadenza('Lavori fino al 13 dicembre, poi si riapre'), new Date().getFullYear() + '-12-13');
   assert.equal(D.scadenza('Lavori fino al 31 febbraio'), '');
 });
 

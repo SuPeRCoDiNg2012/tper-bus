@@ -798,7 +798,9 @@ export function DettaglioPercorso({ esito, etichetta, stileTappa, deviazioneAper
                       {tappa.fonteStima === 'storico' ? 'Stima storica'
                         : (tappa.fonteStima === 'programmato' ? 'Orario programmato'
                           : ((tappa.fonteStima === 'busone' || tappa.fonteStima === 'hellobus' ||
-                            tappa.fonteStima === 'treni-live') ? 'Live' : 'Orario programmato'))}
+                            tappa.fonteStima === 'treni-live' || tappa.fonteStima === 'viaggiatreno')
+                            ? (tappa.fonteStima === 'viaggiatreno' ? 'ViaggiaTreno' : 'Live')
+                            : 'Orario programmato'))}
                       {tappa.confidenzaStima != null ? ' · conf. ' + Math.round(tappa.confidenzaStima * 100) + '%' : ''}
                       {tappa.etaStima != null ? ' · età ' + tappa.etaStima + ' s' : ''}
                     </div>

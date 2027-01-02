@@ -238,3 +238,214 @@ test('il Worker rifiuta stazioni non valide e risponde 502 se ViaggiaTreno non r
     modulo.svuotaCache();
   }
 });
+
+test('il Worker espone /treni-corsa con origine e dataPartenzaTreno reali', async () => {
+  const modulo = await import('../push/worker.js');
+  const Worker = modulo.default;
+  const chiamate = [];
+  const fetchOriginale = global.fetch;
+  modulo.svuotaCache();
+  // Orari in UTC: a gennaio Roma è UTC+1, quindi 08:16 UTC = 09:16 a Roma.
+  const ms = (oreUtc, minuti) => Date.UTC(2027, 0, 2, oreUtc, minuti, 0);
+  const mezzanotte = Date.UTC(2027, 0, 1, 23, 0, 0);
+  global.fetch = async (url, init) => {
+    const testo = String(url);
+    chiamate.push({ url: testo, init: init || {} });
+    if (testo.includes('/partenze/')) {
+      return new Response(JSON.stringify([
+        { numeroTreno: 9999, categoria: '', compNumeroTreno: 'IC 9999', destinazione: 'ROMA',
+          orarioPartenza: ms(8, 16), ritardo: 1, codOrigine: 'S05043', dataPartenzaTreno: mezzanotte },
+        { numeroTreno: 17664, categoria: 'REG', destinazione: 'PIANORO',
+          orarioPartenza: ms(8, 16), ritardo: 6, codOrigine: 'S05110', dataPartenzaTreno: mezzanotte }
+      ]), { status: 200, headers: { 'content-type': 'application/json' } });
+    }
+    return new Response(JSON.stringify({
+      numeroTreno: 17664,
+      provvedimento: 0,
+      fermate: [
+        { id: 'S05110', arrivo_teorico: null, partenza_teorica: ms(7, 3),
+          ritardoArrivo: 0, ritardoPartenza: 1 },
+        { id: 'S05043', arrivo_teorico: ms(7, 15), partenza_teorica: ms(8, 16),
+          ritardoArrivo: 5, ritardoPartenza: 6 },
+        { id: 'S05131', arrivo_teorico: ms(8, 44), partenza_teorica: null,
+          ritardoArrivo: 7, ritardoPartenza: 0 }
+      ]
+    }), { status: 200, headers: { 'content-type': 'application/json' } });
+  };
+  try {
+    // La linea SFM dell'app (S1A) è una regionale sul tabellone ViaggiaTreno.
+    const risposta = await Worker.fetch(
+      new Request('https://worker.example/treni-corsa?da=S05043&partenza=33360&linea=S1A'),
+      { ORIGIN: '' }
+    );
+    assert.equal(risposta.status, 200);
+    const corpo = await risposta.json();
+    assert.equal(corpo.ok, true);
+    assert.equal(corpo.corsa.id, '17664');
+    assert.equal(corpo.corsa.numero, '17664');
+    assert.equal(corpo.corsa.fermate.length, 3);
+    assert.equal(corpo.corsa.fermate[1].rf, '05043');
+    assert.equal(corpo.corsa.fermate[1].orario, 9 * 3600 + 16 * 60);
+    assert.equal(corpo.corsa.fermate[1].ritardoPartenza, 6 * 60);
+    assert.equal(corpo.corsa.fermate[1].ritardoArrivo, 5 * 60);
+    assert.equal(corpo.corsa.fermate[2].orario, 9 * 3600 + 44 * 60);
+    assert.equal(corpo.corsa.fermate[2].ritardoArrivo, 7 * 60);
+    assert.equal(chiamate.length, 2);
+    assert.match(chiamate[0].url, /\/partenze\/S05043\//);
+    assert.equal(chiamate[1].url,
+      'http://www.viaggiatreno.it/infomobilita/resteasy/viaggiatreno/andamentoTreno/S05110/17664/' + mezzanotte);
+    // Seconda richiesta entro 30 s: risponde la cache del Worker.
+    const seconda = await Worker.fetch(
+      new Request('https://worker.example/treni-corsa?da=S05043&partenza=33360&linea=S1A'),
+      { ORIGIN: '' }
+    );
+    assert.equal((await seconda.json()).corsa.id, '17664');
+    assert.equal(chiamate.length, 2);
+  } finally {
+    global.fetch = fetchOriginale;
+    modulo.svuotaCache();
+  }
+});
+
+test('il Worker /treni-corsa risolve il numero dal tabellone e gestisce il 204', async () => {
+  const modulo = await import('../push/worker.js');
+  const Worker = modulo.default;
+  const chiamate = [];
+  const fetchOriginale = global.fetch;
+  modulo.svuotaCache();
+  const ms = (oreUtc, minuti) => Date.UTC(2027, 0, 2, oreUtc, minuti, 0);
+  const mezzanotte = Date.UTC(2027, 0, 1, 23, 0, 0);
+  let statoAndamento = 200;
+  global.fetch = async (url) => {
+    const testo = String(url);
+    chiamate.push(testo);
+    if (testo.includes('/partenze/')) {
+      return new Response(JSON.stringify([
+        { numeroTreno: 3970, categoria: 'REG', destinazione: 'VENEZIA',
+          orarioPartenza: ms(8, 10), ritardo: 4, codOrigine: 'S05043', dataPartenzaTreno: mezzanotte }
+      ]), { status: 200, headers: { 'content-type': 'application/json' } });
+    }
+    if (statoAndamento === 204) return new Response(null, { status: 204 });
+    return new Response(JSON.stringify({
+      numeroTreno: 3970,
+      provvedimento: 0,
+      fermate: [
+        { id: 'S05043', partenza_teorica: ms(8, 10), ritardoPartenza: 4 },
+        { id: 'S05054', arrivo_teorico: ms(8, 40), ritardoArrivo: 9 }
+      ]
+    }), { status: 200, headers: { 'content-type': 'application/json' } });
+  };
+  try {
+    const risposta = await Worker.fetch(
+      new Request('https://worker.example/treni-corsa?da=S05043&partenza=30000&linea=REG&numero=REG+3970'),
+      { ORIGIN: '' }
+    );
+    assert.equal(risposta.status, 200);
+    assert.equal((await risposta.json()).corsa.id, '3970');
+    assert.match(chiamate[0], /\/partenze\/S05043\//);
+    assert.match(chiamate[1], /\/andamentoTreno\/S05043\/3970\/1798844400000$/);
+
+    modulo.svuotaCache();
+    statoAndamento = 204;
+    const vuota = await Worker.fetch(
+      new Request('https://worker.example/treni-corsa?da=S05043&partenza=30000&linea=REG&numero=3970'),
+      { ORIGIN: '' }
+    );
+    assert.equal(vuota.status, 200);
+    assert.deepEqual(await vuota.json(), { ok: true, corsa: null });
+  } finally {
+    global.fetch = fetchOriginale;
+    modulo.svuotaCache();
+  }
+});
+
+test('il Worker ripiega su Treniamo se ViaggiaTreno risponde 403 a Cloudflare', async () => {
+  const modulo = await import('../push/worker.js');
+  const Worker = modulo.default;
+  const chiamate = [];
+  const fetchOriginale = global.fetch;
+  modulo.svuotaCache();
+  global.fetch = async (url) => {
+    const testo = String(url);
+    chiamate.push(testo);
+    if (testo.includes('viaggiatreno')) return new Response('Access Denied', { status: 403 });
+    if (testo.includes('/stations/S05043/departures')) {
+      return new Response(JSON.stringify({
+        station: { id: 'S05043', name: 'BOLOGNA CENTRALE' },
+        departures: [
+          { train: { number: '17666', type: 'REG', category: 'REG', operator: 'TREN' },
+            destination: 'PIANORO', destinationId: 'S05131',
+            scheduled: '2027-01-02T08:46:00.000Z', delay: 1, status: 'running' },
+          { train: { number: '9999', type: 'IC', category: 'IC', operator: 'TREN' },
+            destination: 'ROMA', destinationId: 'S08409',
+            scheduled: '2027-01-02T08:50:00.000Z', delay: 5, status: 'cancelled' }
+        ]
+      }), { status: 200, headers: { 'content-type': 'application/json' } });
+    }
+    if (testo.includes('/stations/S05131/arrivals')) {
+      return new Response(JSON.stringify({
+        station: { id: 'S05131', name: 'PIANORO' },
+        arrivals: [
+          { train: { number: '17666', type: 'REG', category: 'REG', operator: 'TREN' },
+            origin: 'PORRETTA TERME', originId: 'S05110',
+            scheduled: '2027-01-02T09:10:00.000Z', delay: 1, status: 'running' }
+        ]
+      }), { status: 200, headers: { 'content-type': 'application/json' } });
+    }
+    return new Response('not found', { status: 404 });
+  };
+  try {
+    const tabellone = await Worker.fetch(
+      new Request('https://worker.example/treni-stazione?stazione=S05043'),
+      { ORIGIN: '' }
+    );
+    assert.equal(tabellone.status, 200);
+    const corpo = await tabellone.json();
+    assert.equal(corpo.ok, true);
+    assert.equal(corpo.treni.length, 2);
+    assert.equal(corpo.treni[0].categoria, 'REG');
+    assert.equal(corpo.treni[0].destinazione, 'PIANORO');
+    assert.equal(corpo.treni[0].orario, Date.parse('2027-01-02T08:46:00.000Z'));
+    assert.equal(corpo.treni[0].ritardo, 1);
+    assert.equal(corpo.treni[1].cancellato, true);
+    assert.ok(chiamate.some((u) => u.includes('viaggiatreno')));
+    assert.ok(chiamate.some((u) => u.includes('treniamo.it/api/v1/stations/S05043/departures')));
+    // Seconda lettura: cache del Worker, nessuna nuova chiamata.
+    const primaCache = chiamate.length;
+    await Worker.fetch(
+      new Request('https://worker.example/treni-stazione?stazione=S05043'),
+      { ORIGIN: '' }
+    );
+    assert.equal(chiamate.length, primaCache);
+
+    // Corsa: partenza da Bologna e arrivo a Pianoro dalle due board Treniamo.
+    const corsa = await Worker.fetch(
+      new Request('https://worker.example/treni-corsa?da=S05043&arrivo=S05131&partenza=35160&linea=S1A'),
+      { ORIGIN: '' }
+    );
+    assert.equal(corsa.status, 200);
+    const corpoCorsa = await corsa.json();
+    assert.equal(corpoCorsa.ok, true);
+    assert.equal(corpoCorsa.corsa.id, '17666');
+    assert.equal(corpoCorsa.corsa.fermate.length, 2);
+    assert.equal(corpoCorsa.corsa.fermate[0].rf, '05043');
+    assert.equal(corpoCorsa.corsa.fermate[0].orario, 9 * 3600 + 46 * 60);
+    assert.equal(corpoCorsa.corsa.fermate[0].ritardoPartenza, 60);
+    assert.equal(corpoCorsa.corsa.fermate[1].rf, '05131');
+    assert.equal(corpoCorsa.corsa.fermate[1].orario, 10 * 3600 + 10 * 60);
+    assert.equal(corpoCorsa.corsa.fermate[1].ritardoArrivo, 60);
+
+    // Senza arrivo esplicito la chiamata manuale usa il capolinea del treno.
+    const manuale = await Worker.fetch(
+      new Request('https://worker.example/treni-corsa?da=S05043&partenza=35160&linea=S1A'),
+      { ORIGIN: '' }
+    );
+    assert.equal(manuale.status, 200);
+    const corpoManuale = await manuale.json();
+    assert.equal(corpoManuale.corsa.id, '17666');
+    assert.equal(corpoManuale.corsa.fermate[1].rf, '05131');
+  } finally {
+    global.fetch = fetchOriginale;
+    modulo.svuotaCache();
+  }
+});

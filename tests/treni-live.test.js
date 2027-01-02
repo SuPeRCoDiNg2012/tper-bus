@@ -189,3 +189,61 @@ test('una corsa da cancellata torna programmata senza restare cancellata', async
   assert.equal(doppia.length, 1);
   assert.equal(doppia[0].cancellata, false);
 });
+
+test('TreniLive usa ViaggiaTreno dal Worker e non ripiega su BusOne', async () => {
+  const originale = global.fetch;
+  const urls = [];
+  global.fetch = async (url) => {
+    const testo = String(url);
+    urls.push(testo);
+    if (testo.includes('treni-rt')) return { ok: true, json: async () => MAPPA };
+    if (testo.includes('/treni-corsa')) {
+      return {
+        ok: true,
+        json: async () => ({
+          ok: true,
+          corsa: {
+            id: '3970',
+            numero: '3970',
+            fermate: [
+              { rf: '05043', orario: 8 * 3600, orarioArrivo: null,
+                ritardoPartenza: 240, ritardoArrivo: 0, cancellata: false },
+              { rf: '05054', orario: 8 * 3600 + 30 * 60, orarioArrivo: 8 * 3600 + 29 * 60,
+                ritardoPartenza: 300, ritardoArrivo: 360, cancellata: false }
+            ]
+          }
+        })
+      };
+    }
+    if (testo.includes('trip-updates')) throw new Error('BusOne non deve essere chiamato');
+    return { ok: false, status: 404, json: async () => ({}) };
+  };
+  TL.dimentica();
+  try {
+    const tappa = { tipo: 1, da: 'TRN001', a: 'TRN010', partenza: 8 * 3600, linea: 'REG' };
+    const trovato = await TL.perTappa(tappa);
+    assert.ok(trovato);
+    assert.equal(trovato.fonte, 'viaggiatreno');
+    assert.equal(trovato.corsa, '3970');
+    assert.equal(trovato.partenza, 240);
+    assert.equal(trovato.arrivo, 360);
+    const richiesta = urls.find((u) => u.includes('/treni-corsa'));
+    assert.match(richiesta, /da=S05043/);
+    assert.match(richiesta, /arrivo=S05054/);
+    assert.match(richiesta, /partenza=28800/);
+    assert.match(richiesta, /linea=REG/);
+    assert.equal(urls.some((u) => u.includes('trip-updates')), false);
+
+    // Un corsaId BusOne rimasto da un giro precedente non scarta il treno
+    // ViaggiaTreno, che ha un id numerico diverso dal trip_id del feed.
+    const stale = await TL.perTappa(Object.assign({}, tappa, {
+      corsaId: '10083_0_1-17821-12BC-0083'
+    }));
+    assert.ok(stale);
+    assert.equal(stale.fonte, 'viaggiatreno');
+    assert.equal(urls.some((u) => u.includes('trip-updates')), false);
+  } finally {
+    global.fetch = originale;
+    TL.dimentica();
+  }
+});

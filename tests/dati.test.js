@@ -366,7 +366,7 @@ test('treni: stazioni, linee e corse con geometria', () => {
     if (orari.linee[corsa[0]][1] !== 2) return;
     corseTreno.push({ corsa, indice });
   });
-  assert.equal(corseTreno.length, 4016);
+  assert.equal(corseTreno.length, 4164);
   corseTreno.forEach(({ corsa, indice }) => {
     const fermateCorsa = [];
     let fermata = corsa[2];
@@ -383,13 +383,17 @@ test('treni: stazioni, linee e corse con geometria', () => {
   });
 });
 
-test('treni SFM: nessuna corsa duplicata con fermate e orari identici', () => {
+test('treni SFM: 542 corse (453 treni + 89 bus S2B), un servizio e nessun duplicato', () => {
   const lineeSfm = new Set(['S1A', 'S1B', 'S2B', 'S3', 'S4A', 'S4B', 'S5']);
   const viste = new Map();
   const duplicati = [];
+  let corseSfm = 0;
+  const serviziSfm = new Set();
   orari.corse.forEach((corsa, indice) => {
     const nome = orari.linee[corsa[0]][0];
     if (!lineeSfm.has(nome)) return;
+    corseSfm += 1;
+    serviziSfm.add(corsa[1]);
     let fermata = corsa[2];
     let tempo = corsa[3];
     const firma = [orari.fermate[fermata], tempo];
@@ -402,6 +406,9 @@ test('treni SFM: nessuna corsa duplicata con fermate e orari identici', () => {
     if (viste.has(chiave)) duplicati.push(chiave);
     else viste.set(chiave, indice);
   });
+  assert.equal(corseSfm, 542, 'SFM: numero corse inatteso');
+  assert.equal(serviziSfm.size, 1, 'SFM deve usare un solo servizio');
+  assert.deepEqual(orari.servizi[[...serviziSfm][0]], [127, 20261213, 20270612]);
   assert.deepEqual(duplicati.slice(0, 5), []);
 });
 
@@ -464,7 +471,7 @@ test('treni S2A: corse Vignola validate, servizi e geometria', () => {
     }
     corse.push({ indice, fermate: fermateCorsa, tempi, servizio: corsa[1] });
   });
-  assert.equal(corse.length, 68);
+  assert.equal(corse.length, 46);
   assert.ok(corse.some((c) => c.fermate.length === 18), 'manca una corsa completa Bologna–Vignola');
   corse.forEach(({ indice, fermate: f, tempi, servizio }) => {
     assert.ok(f.length >= 2, 'corsa S2A con meno di due fermate');
@@ -482,20 +489,24 @@ test('treni S2A: corse Vignola validate, servizi e geometria', () => {
     assert.ok(servizio >= 0 && servizio < orari.servizi.length, 'servizio S2A fuori range');
     assert.notEqual(tracciati.corse[indice], -1, 'corsa S2A senza geometria');
   });
-  const maschere = new Set(corse.map((c) => orari.servizi[c.servizio][0]));
-  assert.ok(maschere.has(63), 'mancano corse S2A feriali');
-  assert.ok(maschere.has(96), 'mancano corse S2A festive');
+  const serviziUsati = [...new Set(corse.map((c) => c.servizio))];
+  assert.equal(serviziUsati.length, 1, 'S2A deve usare un solo servizio');
+  assert.deepEqual(orari.servizi[serviziUsati[0]], [127, 20261213, 20270612],
+    'S2A deve essere attiva tutti i giorni del periodo');
 });
 
-test('treni S1A: corse Bologna–Porretta validate, servizio e geometria', () => {
-  const andata = [
+test('treni S1A: 117 corse (56 Porretta, 61 Pianoro), un servizio e geometria', () => {
+  const indiceLinea = orari.linee.findIndex((linea) => linea[0] === 'S1A');
+  assert.ok(indiceLinea >= 0, 'linea S1A assente');
+  const porrettaAndata = [
     'TRN001', 'TRN012', 'TRN013', 'TRN004', 'TRN027', 'TRN028', 'TRN029',
     'TRN007', 'TRN030', 'TRN008', 'TRN031', 'TRN032', 'TRN033', 'TRN034',
     'TRN035', 'TRN036', 'TRN037'
   ];
-  const ritorno = andata.slice().reverse();
-  const corse = [];
-  orari.corse.forEach((corsa, indice) => {
+  const pianoroAndata = [
+    'TRN001', 'TRN038', 'TRN039', 'TRN040', 'TRN041', 'TRN042', 'TRN011'
+  ];
+  const leggi = (corsa, indice) => {
     let fermata = corsa[2];
     let tempo = corsa[3];
     const fermateCorsa = [orari.fermate[fermata]];
@@ -506,34 +517,45 @@ test('treni S1A: corse Bologna–Porretta validate, servizio e geometria', () =>
       fermateCorsa.push(orari.fermate[fermata]);
       tempi.push(tempo);
     }
-    if (!fermateCorsa.includes('TRN037')) return;
-    // Le corse del ramo Pianoro non passano da Porretta: qui si valida il
-    // solo ramo Porretta della linea S1A.
-    if (orari.linee[corsa[0]][0] !== 'S1A') return;
-    corse.push({ indice, fermate: fermateCorsa, tempi, servizio: corsa[1] });
+    return { indice, fermate: fermateCorsa, tempi, servizio: corsa[1] };
+  };
+  const tutte = [];
+  orari.corse.forEach((corsa, indice) => {
+    if (corsa[0] === indiceLinea) tutte.push(leggi(corsa, indice));
   });
-  assert.equal(corse.length, 56);
-  assert.equal(corse.filter((c) => c.fermate[0] === 'TRN001').length, 23);
-  assert.equal(corse.filter((c) => c.fermate[c.fermate.length - 1] === 'TRN001').length, 33);
-  corse.forEach(({ indice, fermate: f, tempi, servizio }) => {
-    assert.ok(f.length >= 2, 'corsa S1 con meno di due fermate');
-    assert.ok(f[0] === 'TRN001' || f[f.length - 1] === 'TRN001', 'corsa S1 senza capolinea Bologna');
-    assert.ok(f.includes('TRN037'), 'corsa S1 senza Porretta Terme');
-    f.forEach((id) => assert.ok(id.startsWith('TRN'), 'corsa S1 su fermata non ferroviaria: ' + id));
-    for (let i = 1; i < tempi.length; i += 1) {
-      assert.ok(tempi[i] > tempi[i - 1], 'orari S1 non crescenti alla corsa ' + indice);
-    }
-    const canonica = f[0] === 'TRN001' ? andata : ritorno;
-    let j = 0;
-    f.forEach((id) => {
-      while (j < canonica.length && canonica[j] !== id) j += 1;
-      assert.ok(j < canonica.length, 'fermata S1 fuori sequenza: ' + id);
+  const porretta = tutte.filter((c) => c.fermate.includes('TRN037'));
+  const pianoro = tutte.filter((c) => !c.fermate.includes('TRN037'));
+  assert.equal(tutte.length, 117, 'S1A: numero corse inatteso');
+  assert.equal(porretta.length, 56, 'S1A Porretta: numero corse inatteso');
+  assert.equal(pianoro.length, 61, 'S1A Pianoro: numero corse inatteso');
+  const serviziUsati = [...new Set(tutte.map((c) => c.servizio))];
+  assert.equal(serviziUsati.length, 1, 'S1A deve usare un solo servizio');
+  assert.deepEqual(orari.servizi[serviziUsati[0]], [127, 20261213, 20270612]);
+  const valida = (corse, canonicaAndata, nome) => {
+    corse.forEach(({ indice, fermate: f, tempi, servizio }) => {
+      assert.ok(f.length >= 2, nome + ': corsa con meno di due fermate');
+      assert.ok(f[0] === 'TRN001' || f[f.length - 1] === 'TRN001', nome + ': corsa senza capolinea Bologna');
+      f.forEach((id) => assert.ok(id.startsWith('TRN'), nome + ': fermata non ferroviaria ' + id));
+      for (let i = 1; i < tempi.length; i += 1) {
+        assert.ok(tempi[i] > tempi[i - 1], nome + ': orari non crescenti alla corsa ' + indice);
+      }
+      const canonica = f[0] === 'TRN001' ? canonicaAndata : canonicaAndata.slice().reverse();
+      let j = 0;
+      f.forEach((id) => {
+        while (j < canonica.length && canonica[j] !== id) j += 1;
+        assert.ok(j < canonica.length, nome + ': fermata fuori sequenza ' + id);
+      });
+      assert.ok(servizio >= 0 && servizio < orari.servizi.length, nome + ': servizio fuori range');
+      assert.deepEqual(orari.servizi[servizio], [127, 20261213, 20270612]);
+      assert.notEqual(tracciati.corse[indice], -1, nome + ': corsa senza geometria');
+      assert.ok(tracciati.forme[tracciati.corse[indice]].length > 0, nome + ': geometria vuota');
     });
-    assert.ok(servizio >= 0 && servizio < orari.servizi.length, 'servizio S1 fuori range');
-    assert.deepEqual(orari.servizi[servizio], [127, 20261213, 20270612]);
-    assert.notEqual(tracciati.corse[indice], -1, 'corsa S1 senza geometria');
-    assert.ok(tracciati.forme[tracciati.corse[indice]].length > 0, 'geometria S1 vuota');
-  });
+  };
+  assert.equal(porretta.filter((c) => c.fermate[0] === 'TRN001').length, 23);
+  assert.equal(porretta.filter((c) => c.fermate[c.fermate.length - 1] === 'TRN001').length, 33);
+  valida(porretta, porrettaAndata, 'S1A Porretta');
+  valida(pianoro, pianoroAndata, 'S1A Pianoro');
+  pianoro.forEach((c) => assert.ok(c.fermate.includes('TRN011'), 'corsa S1A Pianoro senza Pianoro'));
 });
 
 test('treni: tutte le fermate delle linee Bologna–Vignola, Bologna–Porretta e Bologna–Pianoro', () => {
@@ -563,7 +585,7 @@ test('treni: tutte le fermate delle linee Bologna–Vignola, Bologna–Porretta 
   });
 });
 
-test('treni SFM: ogni linea ha corse, capolinea, orari e geometria', () => {
+test('treni SFM: 453 corse, un servizio, capolinea, orari e geometria', () => {
   const capolinee = {
     S1A: ['TRN001'],
     S1B: ['TRN001', 'TRN064'],
@@ -572,12 +594,17 @@ test('treni SFM: ogni linea ha corse, capolinea, orari e geometria', () => {
     S4B: ['TRN001', 'TRN010'],
     S5: ['TRN001', 'TRN061']
   };
+  const corseAttese = { S1A: 117, S1B: 103, S3: 76, S4A: 51, S4B: 53, S5: 53 };
+  let corseSfm = 0;
+  const serviziSfm = new Set();
   Object.entries(capolinee).forEach(([nome, attesi]) => {
     const indiceLinea = orari.linee.findIndex((linea) => linea[0] === nome);
     assert.ok(indiceLinea >= 0, 'linea ' + nome + ' assente');
     const corse = orari.corse.filter((corsa) => corsa[0] === indiceLinea);
-    assert.ok(corse.length > 0, 'linea ' + nome + ' senza corse');
+    assert.equal(corse.length, corseAttese[nome], nome + ': numero corse inatteso');
+    corseSfm += corse.length;
     corse.forEach((corsa, indice) => {
+      serviziSfm.add(corsa[1]);
       let fermata = corsa[2];
       let tempo = corsa[3];
       const fermateCorsa = [orari.fermate[fermata]];
@@ -597,6 +624,9 @@ test('treni SFM: ogni linea ha corse, capolinea, orari e geometria', () => {
       assert.notEqual(tracciati.corse[orari.corse.indexOf(corsa)], -1, nome + ': corsa senza geometria');
     });
   });
+  assert.equal(corseSfm, 453, 'SFM treni: numero corse inatteso');
+  assert.equal(serviziSfm.size, 1, 'SFM treni: servizi inattesi');
+  assert.deepEqual(orari.servizi[[...serviziSfm][0]], [127, 20261213, 20270612]);
 });
 
 test('S2B: bus sostitutivi con fermate, orari e geometria', () => {
@@ -604,7 +634,10 @@ test('S2B: bus sostitutivi con fermate, orari e geometria', () => {
   assert.ok(indiceLinea >= 0, 'linea S2B assente');
   assert.equal(orari.linee[indiceLinea][1], 3, 'S2B non deve essere presentata come treno');
   const corse = orari.corse.filter((corsa) => corsa[0] === indiceLinea);
-  assert.ok(corse.length >= 6, 'poche corse S2B');
+  assert.equal(corse.length, 89, 'S2B: numero corse inatteso');
+  const serviziUsati = [...new Set(corse.map((corsa) => corsa[1]))];
+  assert.equal(serviziUsati.length, 1, 'S2B deve usare un solo servizio');
+  assert.deepEqual(orari.servizi[serviziUsati[0]], [127, 20261213, 20270612]);
   corse.forEach((corsa) => {
     let fermata = corsa[2];
     let tempo = corsa[3];

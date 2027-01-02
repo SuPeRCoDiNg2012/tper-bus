@@ -18,8 +18,8 @@
  * Il PDF elenca le fermate da Bologna a Porretta e oltre verso Pistoia.
  * Vengono importate solo le corse che servono sia Bologna C.le sia Porretta
  * Terme, troncate a Porretta: le fermate oltre Porretta (Pistoia) non sono
- * nell'app. Le corse con nota 7 (sospese nei festivi e nei prefestivi) restano
- * fuori perché la periodicità non è rappresentabile con i servizi settimanali.
+ * nell'app. Il parser legge il layout «IN TRENO» con `pdftotext -table`:
+ * le colonne con simbolo L sono treni regionali, quelle con 0 autobus.
  */
 
 'use strict';
@@ -31,6 +31,8 @@ const { spawnSync } = require('child_process');
 const periodiValidita = require('./periodi-validita');
 const { estraiValiditaPdf } = require('./scadenze');
 const { dataOggi, scegliPeriodo } = require('./freschezza');
+const { estraiColonne, tempiSecondi } = require('./pdf-in-treno');
+const { chiaveSequenza, indiceFormePerSequenza, compattaTracciati, compattaServizi } = require('./orfani');
 
 const RADICE = path.join(__dirname, '..');
 const FILE_ORARI = path.join(RADICE, 'data', 'orari.json');
@@ -116,141 +118,8 @@ function estraiTesto() {
   return fs.readFileSync(uscita, 'utf8');
 }
 
-function secondi(testo) {
-  const parti = String(testo || '').split('.');
-  if (parti.length < 2) return NaN;
-  return parseInt(parti[0], 10) * 3600 + parseInt(parti[1], 10) * 60;
-}
-
-function posizioniCodici(riga) {
-  const codice = /\b[A-Z]?\d{4,5}\b/g;
-  const risultati = [];
-  let match;
-  while ((match = codice.exec(riga))) {
-    if (match.index > 20) risultati.push({ posizione: match.index, codice: match[0] });
-  }
-  return risultati;
-}
-
-function posizioniSimboli(riga) {
-  const simbolo = /\b[0L]\b/g;
-  const risultati = [];
-  let match;
-  while ((match = simbolo.exec(riga))) {
-    risultati.push({ posizione: match.index, simbolo: match[0] });
-  }
-  return risultati;
-}
-
-function posizioniNote(riga) {
-  if (posizioniCodici(riga).length >= 2) return [];
-  const nota = /\d/g;
-  const risultati = [];
-  let match;
-  while ((match = nota.exec(riga))) {
-    risultati.push({ posizione: match.index, nota: match[0] });
-  }
-  return risultati;
-}
-
-function nomeFermata(parte) {
-  for (const stazione of NOMI) {
-    if (parte.includes(stazione.nome)) return stazione;
-  }
-  return null;
-}
-
-function leggiPagina(righe) {
-  const intestazioni = [];
-  righe.forEach((riga, indice) => {
-    const codici = posizioniCodici(riga);
-    if (codici.length >= 3) intestazioni.push({ indice, codici });
-  });
-
-  const blocchi = [];
-  intestazioni.forEach((voce) => {
-    if (blocchi.length && voce.indice - blocchi[blocchi.length - 1].indice < 8) return;
-    blocchi.push(voce);
-  });
-
-  const risultato = [];
-  blocchi.forEach((blocco, indiceBlocco) => {
-    const fine = indiceBlocco + 1 < blocchi.length ? blocchi[indiceBlocco + 1].indice : righe.length;
-    let rigaSimboli = null;
-    for (let j = blocco.indice - 1; j >= Math.max(-1, blocco.indice - 5); j -= 1) {
-      if (/\b[0L]\b/.test(righe[j])) { rigaSimboli = righe[j]; break; }
-    }
-    const simboli = rigaSimboli ? posizioniSimboli(rigaSimboli) : [];
-
-    let rigaKm = null;
-    for (let j = blocco.indice; j < Math.min(righe.length, blocco.indice + 15); j += 1) {
-      if (righe[j].includes('Km')) { rigaKm = j; break; }
-    }
-    if (rigaKm === null) return;
-
-    const note = [];
-    for (let j = blocco.indice + 1; j < rigaKm; j += 1) {
-      posizioniNote(righe[j]).forEach((voce) => note.push(voce));
-    }
-
-    const colonne = blocco.codici.map((codice) => {
-      let simbolo = '?';
-      if (simboli.length) {
-        const vicino = simboli.reduce((migliore, voce) => (
-          Math.abs(voce.posizione - codice.posizione) < Math.abs(migliore.posizione - codice.posizione) ? voce : migliore
-        ));
-        if (Math.abs(vicino.posizione - codice.posizione) <= 6) simbolo = vicino.simbolo;
-      }
-      const noteColonna = note
-        .filter((voce) => Math.abs(voce.posizione - codice.posizione) <= 8)
-        .map((voce) => voce.nota)
-        .join('');
-      return { posizione: codice.posizione, codice: codice.codice, simbolo, note: noteColonna, tempi: new Map() };
-    });
-    colonne.forEach((colonna, indice) => {
-      colonna.inizio = Math.max(0, colonna.posizione - 2);
-      colonna.fine = indice + 1 < colonne.length ? colonne[indice + 1].posizione - 2 : Infinity;
-    });
-
-    const posizioneKm = righe[rigaKm].indexOf('Km');
-    for (let li = rigaKm + 1; li < fine; li += 1) {
-      const riga = righe[li];
-      const segmento = riga.slice(posizioneKm, posizioneKm + 4);
-      if (!/^\s*\d{1,2}\s/.test(segmento)) continue;
-
-      const orario = /\b\d{1,2}\.\d{2}\b/g;
-      let primo = null;
-      let match;
-      while ((match = orario.exec(riga))) {
-        if (match.index > posizioneKm + 20) { primo = match; break; }
-      }
-      if (!primo) continue;
-
-      const fermata = nomeFermata(riga.slice(posizioneKm, primo.index));
-      if (!fermata) continue;
-
-      orario.lastIndex = primo.index;
-      while ((match = orario.exec(riga))) {
-        if (match.index < primo.index) continue;
-        const colonna = colonne.find((c) => (
-          c.simbolo !== '0' &&
-          match.index >= c.inizio &&
-          match.index < c.fine &&
-          !/[\|·]/.test(riga.slice(c.inizio, c.fine))
-        ));
-        if (!colonna) continue;
-        const esistente = colonna.tempi.get(fermata.id);
-        if (!esistente) {
-          colonna.tempi.set(fermata.id, { seconda: secondi(match[0]), riga: li });
-        }
-      }
-    }
-
-    risultato.push(colonne);
-  });
-
-  return risultato;
-}
+const NOMI_FERMATE = NOMI.map((stazione) => stazione.nome);
+const ID_PER_NOME = new Map(NOMI.map((stazione) => [stazione.nome, stazione.id]));
 
 function sequenzaValida(fermate, direzione) {
   const canonica = direzione === 'andata' ? STAZIONI.map((s) => s.id) : STAZIONI.map((s) => s.id).reverse();
@@ -263,46 +132,37 @@ function sequenzaValida(fermate, direzione) {
 }
 
 function estraiCorse(testo) {
-  const pagine = testo.replace(/\r/g, '').split('\f');
+  const colonne = estraiColonne(testo, NOMI_FERMATE);
   const corse = [];
   const scartate = [];
 
-  // Le tabelle S1 occupano le pagine 6-9 del PDF (indice 6-9 nel testo).
-  for (let pagina = 6; pagina <= 9 && pagina < pagine.length; pagina += 1) {
-    const righe = pagine[pagina].split('\n');
-    leggiPagina(righe).forEach((colonne) => {
-      colonne.forEach((colonna) => {
-        if (colonna.simbolo !== 'L') return;
-        if (colonna.note.includes('7')) {
-          scartate.push({ codice: colonna.codice, motivo: 'nota 7 (sospesa nei festivi/prefestivi)' });
-          return;
-        }
-        const sequenza = [...colonna.tempi.entries()].sort((a, b) => a[1].riga - b[1].riga);
-        const ids = sequenza.map(([id]) => id);
-        if (!ids.includes('TRN001') || !ids.includes('TRN037')) return;
-        const da = ids.indexOf('TRN001');
-        const a = ids.indexOf('TRN037');
-        const parte = da < a ? sequenza.slice(da, a + 1) : sequenza.slice(a, da + 1);
-        if (parte.length < 2) return;
-
-        const fermate = parte.map(([id]) => id);
-        const tempi = parte.map(([, voce]) => voce.seconda);
-        if (tempi.some((t) => !Number.isFinite(t))) return;
-        for (let i = 1; i < tempi.length; i += 1) {
-          if (tempi[i] <= tempi[i - 1]) {
-            scartate.push({ codice: colonna.codice, motivo: 'orari non crescenti' });
-            return;
-          }
-        }
-        const direzione = da < a ? 'andata' : 'ritorno';
-        if (!sequenzaValida(fermate, direzione)) {
-          scartate.push({ codice: colonna.codice, motivo: 'sequenza fermate fuori ordine' });
-          return;
-        }
-        corse.push({ codice: colonna.codice, direzione, fermate, tempi });
-      });
-    });
-  }
+  colonne.forEach((colonna) => {
+    if (colonna.simbolo !== 'L') return;
+    const tempi = tempiSecondi(colonna.fermate);
+    if (!tempi) {
+      scartate.push({ codice: colonna.codice, motivo: 'orari non crescenti' });
+      return;
+    }
+    const ids = colonna.fermate.map((fermata) => ID_PER_NOME.get(fermata.nome));
+    if (!ids.includes('TRN001') || !ids.includes('TRN037')) return;
+    const da = ids.indexOf('TRN001');
+    const a = ids.indexOf('TRN037');
+    const fermate = da < a ? ids.slice(da, a + 1) : ids.slice(a, da + 1);
+    const parteTempi = da < a ? tempi.slice(da, a + 1) : tempi.slice(a, da + 1);
+    if (fermate.length < 2) return;
+    for (let i = 1; i < parteTempi.length; i += 1) {
+      if (parteTempi[i] <= parteTempi[i - 1]) {
+        scartate.push({ codice: colonna.codice, motivo: 'orari non crescenti' });
+        return;
+      }
+    }
+    const direzione = da < a ? 'andata' : 'ritorno';
+    if (!sequenzaValida(fermate, direzione)) {
+      scartate.push({ codice: colonna.codice, motivo: 'sequenza fermate fuori ordine' });
+      return;
+    }
+    corse.push({ codice: colonna.codice, direzione, fermate, tempi: parteTempi });
+  });
 
   const viste = new Set();
   const uniche = [];
@@ -385,14 +245,36 @@ function main() {
   const fermate = leggiJSON(FILE_FERMATE).fermate;
   const coordinate = new Map(fermate.map((f) => [f.id, [f.lon, f.lat]]));
 
-  if (orari.fermate.includes('TRN037')) {
-    errore('Porretta è già presente in data/orari.json: rigenera il dataset bus prima di rieseguire lo script.');
-  }
   if (tracciati.corse.length !== orari.corse.length) {
     errore('orari.corse e tracciati.corse non sono allineati.');
   }
 
+  // Riesecuzione: si rimpiazzano solo le corse S1A Bologna–Porretta, mentre
+  // il ramo Pianoro aggiunto da aggiungi-sfm.py resta dov'è.
+  const fermateCorsa = (corsa) => {
+    const ids = [orari.fermate[corsa[2]]];
+    let indice = corsa[2];
+    for (let i = 4; i < corsa.length; i += 2) {
+      indice += corsa[i];
+      ids.push(orari.fermate[indice]);
+    }
+    return ids;
+  };
+  const vecchiePorretta = new Set();
+  orari.corse.forEach((corsa, i) => {
+    const linea = orari.linee[corsa[0]];
+    if (linea && linea[0] === LINEA && fermateCorsa(corsa).includes('TRN037')) {
+      vecchiePorretta.add(i);
+    }
+  });
+  if (vecchiePorretta.size) {
+    orari.corse = orari.corse.filter((_, i) => !vecchiePorretta.has(i));
+    tracciati.corse = tracciati.corse.filter((_, i) => !vecchiePorretta.has(i));
+    console.log('  rimosse          ' + vecchiePorretta.size + ' corse S1A Porretta esistenti');
+  }
+
   const indiceFermata = new Map(orari.fermate.map((id, i) => [id, i]));
+  const formePerSequenza = indiceFormePerSequenza(orari, tracciati);
   STAZIONI.forEach((stazione) => {
     if (!indiceFermata.has(stazione.id)) {
       indiceFermata.set(stazione.id, orari.fermate.length);
@@ -427,15 +309,26 @@ function main() {
 
     const punti = corsa.fermate.map((id) => coordinate.get(id));
     if (punti.some((punto) => !punto)) errore('coordinate mancanti per una stazione S1.');
-    const indiceForma = tracciati.forme.length;
-    const tabella = [];
-    indici.forEach((indice, i) => tabella.push(indice, i));
-    tracciati.forme.push(polilinea(punti));
-    tracciati.posizioni.push(tabella);
+    const chiave = chiaveSequenza(corsa.fermate);
+    let indiceForma = formePerSequenza.get(chiave);
+    if (indiceForma === undefined) {
+      const tabella = [];
+      indici.forEach((indice, i) => tabella.push(indice, i));
+      indiceForma = tracciati.forme.length;
+      tracciati.forme.push(polilinea(punti));
+      tracciati.posizioni.push(tabella);
+      formePerSequenza.set(chiave, indiceForma);
+    }
     tracciati.corse.push(indiceForma);
   });
 
   if (tracciati.corse.length !== orari.corse.length) errore('allineamento corse/forme fallito.');
+
+  const serviziRimossi = compattaServizi(orari).rimosse;
+  const formeRimosse = compattaTracciati(tracciati).rimosse;
+  if (serviziRimossi || formeRimosse) {
+    console.log('  ripulite         ' + formeRimosse + ' forme/posizioni orfane, ' + serviziRimossi + ' servizi orfani');
+  }
 
   orari.aggiornato = new Date().toISOString().slice(0, 10);
   tracciati.aggiornato = orari.aggiornato;
@@ -448,4 +341,6 @@ function main() {
   console.log('Ora esegui: node scripts/ricostruisci-tracciati.js --scrivi');
 }
 
-main();
+module.exports = { estraiCorse };
+
+if (require.main === module) main();

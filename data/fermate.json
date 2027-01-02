@@ -1,6 +1,6 @@
 {
-  "aggiornato": "2027-01-01",
-  "fonte": "Dataset ufficiale TPER (open data) convertito con converti-fermate-autobus.py; stazioni ferroviarie integrate manualmente; orari SFMBO (PDF ufficiali)",
+  "aggiornato": "2027-01-02",
+  "fonte": "Dataset ufficiale TPER (open data) convertito con converti-fermate-autobus.py; stazioni ferroviarie integrate manualmente; orari SFMBO (PDF ufficiali); orari SFMBO (PDF ufficiali)",
   "fermate": [
     {
       "id": "75253",

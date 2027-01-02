@@ -1,36 +1,36 @@
 {
   "schema": 1,
-  "versione": "575c1372796876ce1acd721532043f5a",
-  "data": "2027-01-01",
+  "versione": "ca05c3e46a2738260809b903e8d11d7f",
+  "data": "2027-01-02",
   "gtfs": "20261229",
   "file": {
     "fermate.json": {
-      "sha256": "fbabcd2fe3c079fc3e752ef74b194a92587aa8265e02e5b6c7678e6f1901d989",
-      "byte": 1355565
+      "sha256": "f98f26b85ea0bb61e3128f1cf8814c915a388debbb1530e87dbeefc1549ff862",
+      "byte": 1355594
     },
     "linee-per-fermata.json": {
-      "sha256": "9bf28a38e157703d0b33856f01721ae9ccf54140fee0a1e405631e227c5f2aa3",
-      "byte": 343716
+      "sha256": "1f9597ca8d151cecfee5d221022a4185d58cc4df26d7571e7594cbc234648624",
+      "byte": 343750
     },
     "linee-colori.json": {
       "sha256": "349a9e5b8e57999b2dda428754bc1589d0b52bd4c635369167475e5cc208b10a",
       "byte": 6574
     },
     "orari.json": {
-      "sha256": "33c34d0cb89afb8ac3d5042d1825f79e9d419358cd65314cce252e61059c174f",
-      "byte": 7328296
+      "sha256": "0153b60cbe4e87d9270b31826146332650bacecfdab308e73750fb3ef2bda281",
+      "byte": 7335344
     },
     "orari.json.gz": {
-      "sha256": "76d7b11744b220c944f6c2fa58ab7f059c1517253b93ece7c427b3811ae192c2",
-      "byte": 377480
+      "sha256": "585f1535fa3aed001b3a33f05e2fdf30ef62379f59647a9e30130b2cad4d5ae9",
+      "byte": 378466
     },
     "tracciati.json": {
-      "sha256": "948faae4377233cda0c1a40fa77a3acd8db55fb81c0efdc82081219b8a1b1ac9",
-      "byte": 2010156
+      "sha256": "d440d6a98a3f29967152640487cad22d92a84ec24475630db3e991190a9f9232",
+      "byte": 1959617
     },
     "tracciati.json.gz": {
-      "sha256": "e41941d19cbafce544879964d68d6080d0a8416d37bd93a77766a891ce12bb1a",
-      "byte": 524417
+      "sha256": "175400e5c4c0637f5937c6100590806e6892eea5cadb1acdb837836d3fd571b6",
+      "byte": 534493
     },
     "treni-corse.json": {
       "sha256": "966ed948a870f52081ec77f020254b0f4ba3b18a311defed0da9cea2cc97ab53",
@@ -77,9 +77,9 @@
     "fermate": 6403,
     "fermateConLinee": 6403,
     "linee": 249,
-    "corse": 37687,
-    "servizi": 594,
-    "forme": 1713,
+    "corse": 37907,
+    "servizi": 588,
+    "forme": 1700,
     "avvisi": 0,
     "accessibilita": 0,
     "cantieri": 31,

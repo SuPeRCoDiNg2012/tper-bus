@@ -18,24 +18,22 @@ S2A è già importata da `aggiungi-treni-locali.js` e non viene toccata.
 USO
   python3 scripts/aggiungi-sfm.py [cartella-pdf]
 
-Senza cartella scarica i PDF in `.tmp-sfm/pdf`. Richiede PyMuPDF
-(`python3 -m pip install pymupdf`). Le corse con orari non monotoni o sequenze
-incomplete vengono scartate: meglio una linea in meno che un orario inventato.
+Senza cartella scarica i PDF in `.tmp-sfm/pdf`. Richiede il `pdftotext` di
+Xpdf (la modalità `-table` non esiste in poppler). Le corse con orari non
+monotoni o sequenze incomplete vengono scartate: meglio una linea in meno che
+un orario inventato.
 """
 
 import datetime
+import gzip
 import json
 import math
 import os
 import re
+import subprocess
 import sys
+import unicodedata
 import urllib.request
-import gzip
-
-try:
-    import pymupdf
-except ImportError:  # pragma: no cover
-    sys.exit("Errore: serve PyMuPDF (python3 -m pip install pymupdf)")
 
 RADICE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CARTELLA_PDF = sys.argv[1] if len(sys.argv) > 1 else os.path.join(RADICE, ".tmp-sfm", "pdf")
@@ -230,7 +228,10 @@ def estrai_validita(testo):
     if not trovato:
         return None
     dopo = pulito[trovato.end():trovato.end() + 160]
+    prima = pulito[max(0, trovato.start() - 120):trovato.start()]
     intervallo = re.search(r"\b(20\d{2})\s*[-–/]\s*(20\d{2})\b", dopo)
+    if not intervallo:
+        intervallo = re.search(r"\b(20\d{2})\s*[-–/]\s*(20\d{2})\b", prima)
     singolo = re.search(r"\b(20\d{2})\b", dopo)
     if intervallo:
         anno_inizio, anno_fine = int(intervallo.group(1)), int(intervallo.group(2))
@@ -294,20 +295,169 @@ def aggiorna_periodo_sfm(periodo):
 
 
 def normalizza(testo):
-    return re.sub(r"\s+", " ", str(testo or "").replace("\x1a", "").replace("\x0c", "").replace("\n", " ")).strip()
+    testo = unicodedata.normalize("NFD", str(testo or "").lower())
+    testo = "".join(c for c in testo if unicodedata.category(c) != "Mn")
+    return re.sub(r"[^a-z0-9]", "", testo)
 
 
-def orario_minuti(cella):
-    trovato = re.search(r"(?<!\d)(\d{1,2})[.:](\d{2})(?!\d)", str(cella or ""))
-    if not trovato:
-        return None
-    return int(trovato.group(1)) * 60 + int(trovato.group(2))
+SIMBOLI = set("LoMK0¥¦¡±&$BDACI")
+SIMBOLI_TRENO = set("LoMK")
+SIMBOLI_BUS = set("0")
+CODICE_RE = re.compile(r"^B?\d{4,6}$")
+ORARIO_RE = re.compile(r"\b(\d{1,2})\.(\d{2})\b")
+_TESTI_PDF = {}
 
 
-def codice_treno(cella):
-    testo = str(cella or "").replace("\n", " ")
-    trovato = re.search(r"\b(B?\d{4,6})\b", testo)
-    return trovato.group(1) if trovato else None
+def testo_pdf(percorso):
+    """Testo `pdftotext -table` del PDF (una pagina per form feed)."""
+    if percorso in _TESTI_PDF:
+        return _TESTI_PDF[percorso]
+    eseguibile = os.environ.get("PDFTOTEXT", "pdftotext")
+    try:
+        esito = subprocess.run(
+            [eseguibile, "-table", "-enc", "UTF-8", percorso, "-"],
+            stdout=subprocess.PIPE, stderr=subprocess.PIPE, check=False,
+        )
+    except OSError as errore:
+        sys.exit("Errore: pdftotext non disponibile (" + str(errore) + "). Estrai i PDF e passa la cartella --testo.")
+    if esito.returncode != 0:
+        sys.exit("Errore: pdftotext non riesce a leggere " + percorso + ": " + esito.stderr.decode("utf-8", "replace").strip())
+    testo = esito.stdout.decode("utf-8", "replace")
+    _TESTI_PDF[percorso] = testo
+    return testo
+
+
+def posizioni_codici(riga):
+    return [
+        (m.start(), m.group(0))
+        for m in re.finditer(r"\S+", riga)
+        if CODICE_RE.match(m.group(0))
+    ]
+
+
+def posizioni_simboli(riga):
+    return [
+        (m.start() + 0.5, m.group(0))
+        for m in re.finditer(r"\S+", riga)
+        if len(m.group(0)) == 1 and m.group(0) in SIMBOLI
+    ]
+
+
+def estrai_colonne(testo, fermate):
+    """Colonne del layout IN TRENO: {pagina, codice, simbolo, note, fermate}.
+
+    `fermate` è una lista di (nome, minuti) nell'ordine delle righe della
+    tabella, cioè del viaggio. Il confronto dei nomi ignora spazi, accenti,
+    maiuscole e punteggiatura.
+    """
+    bersagli = sorted(
+        [(normalizza(nome), nome) for nome in fermate if normalizza(nome)],
+        key=lambda voce: -len(voce[0]),
+    )
+    if not bersagli:
+        return []
+    colonne = []
+    pagine = str(testo or "").replace("\r", "").split("\f")
+    for indice_pagina, pagina in enumerate(pagine):
+        righe = pagina.split("\n")
+        if not any(re.search(r"\bKm\b", riga) for riga in righe):
+            continue
+        i = 0
+        while i < len(righe):
+            riga = righe[i]
+            if ORARIO_RE.search(riga):
+                i += 1
+                continue
+            codici = posizioni_codici(riga)
+            if len(codici) < 2:
+                i += 1
+                continue
+            km = None
+            for k in range(i + 1, min(len(righe), i + 21)):
+                if re.search(r"\bKm\b", righe[k]):
+                    km = k
+                    break
+            if km is None:
+                i += 1
+                continue
+            riga_simboli = None
+            for k in range(i - 1, max(-1, i - 4), -1):
+                if righe[k].strip():
+                    riga_simboli = righe[k]
+                    break
+            simboli = posizioni_simboli(riga_simboli) if riga_simboli else []
+            pos_km = righe[km].find("Km")
+            fine = len(righe)
+            for j in range(km + 1, len(righe)):
+                if ORARIO_RE.search(righe[j]):
+                    continue
+                if len(posizioni_codici(righe[j])) < 2:
+                    continue
+                if any(re.search(r"\bKm\b", righe[z]) for z in range(j + 1, min(len(righe), j + 21))):
+                    fine = j
+                    break
+            blocco = []
+            for pos, codice in codici:
+                centro = pos + len(codice) / 2
+                simbolo = "?"
+                migliore = None
+                for pos_s, simbolo_s in simboli:
+                    distanza = abs(pos_s - centro)
+                    if migliore is None or distanza < migliore[0]:
+                        migliore = (distanza, simbolo_s)
+                if migliore and migliore[0] <= 9:
+                    simbolo = migliore[1]
+                note = ""
+                for r in range(i + 1, km + 1):
+                    for m in re.finditer(r"(?<!\S)(\d{1,3})(?!\S)", righe[r]):
+                        if abs(m.start() + len(m.group(1)) / 2 - centro) <= 5:
+                            note += m.group(1)
+                blocco.append({
+                    "pagina": indice_pagina + 1,
+                    "codice": codice,
+                    "pos": pos,
+                    "simbolo": simbolo,
+                    "note": note,
+                    "fermate": [],
+                })
+            viste = [set() for _ in blocco]
+            for r in range(km + 1, fine):
+                linea = righe[r]
+                if not linea.strip():
+                    continue
+                parte = linea[max(0, pos_km - 3):]
+                testa = re.match(r"^\s*(\d{1,3}|-)\s+(.*)$", parte)
+                if not testa:
+                    continue
+                nr = normalizza(testa.group(2))
+                trovato = None
+                for chiave, nome in bersagli:
+                    if nr.startswith(chiave):
+                        trovato = nome
+                        break
+                if not trovato:
+                    continue
+                for m in ORARIO_RE.finditer(linea):
+                    centro_tempo = m.start() + len(m.group(0)) / 2
+                    migliore = None
+                    for indice, colonna in enumerate(blocco):
+                        distanza = abs(centro_tempo - (colonna["pos"] + 2.5))
+                        if migliore is None or distanza < migliore[0]:
+                            migliore = (distanza, indice)
+                    if not migliore or migliore[0] > 9:
+                        continue
+                    indice = migliore[1]
+                    if trovato in viste[indice]:
+                        continue
+                    viste[indice].add(trovato)
+                    blocco[indice]["fermate"].append(
+                        (trovato, int(m.group(1)) * 60 + int(m.group(2)))
+                    )
+            for colonna in blocco:
+                if colonna["fermate"]:
+                    colonne.append(colonna)
+            i = max(km + 1, fine)
+    return colonne
 
 
 def scarica_pdf(nome_file, url):
@@ -323,78 +473,47 @@ def scarica_pdf(nome_file, url):
 
 
 def estrai(pdf, fermate, minimo, capolinea, obbligatorie=(), codici="treni"):
-    """Restituisce {codice: [(fermata, minuti), ...]} dalle tabelle del PDF."""
-    documento = pymupdf.open(pdf)
-    corse = {}
-    for pagina in documento:
-        for tabella in pagina.find_tables().tables:
-            righe = tabella.extract()
-            if len(righe) < 3:
-                continue
-            # La colonna delle fermate è quella con più nomi noti nelle prime
-            # colonne; i PDF mettono le note a sinistra e gli orari a destra.
-            colonna_fermate = max(
-                range(min(4, len(righe[0]))),
-                key=lambda c: sum(
-                    1 for r in righe
-                    if len(r) > c and any(normalizza(r[c]).startswith(f) for f in fermate)
-                ),
-            )
-            colonne = []
-            for indice, cella in enumerate(righe[0]):
-                if indice <= colonna_fermate:
-                    continue
-                codice = codice_treno(cella)
-                if not codice:
-                    continue
-                if codici == "treni" and codice.startswith("B"):
-                    continue
-                colonne.append((indice, codice))
-            if not colonne:
-                continue
-            viste = set()
-            for riga in righe[1:]:
-                if len(riga) <= colonna_fermate:
-                    continue
-                nome = normalizza(riga[colonna_fermate])
-                fermata = next((f for f in fermate if nome.startswith(f)), None)
-                if not fermata or fermata in viste:
-                    continue
-                viste.add(fermata)
-                for indice, codice in colonne:
-                    if indice >= len(riga):
-                        continue
-                    minuti = orario_minuti(riga[indice])
-                    if minuti is None:
-                        continue
-                    voce = corse.setdefault(codice, {})
-                    # Una corsa può essere spezzata su due tabelle: si tiene
-                    # la prima occorrenza e non si sovrascrive con una nota.
-                    if fermata not in voce:
-                        voce[fermata] = minuti
-
+    """Restituisce {codice: [(fermata, minuti), ...]} dalle colonne IN TRENO."""
+    colonne = estrai_colonne(testo_pdf(pdf), fermate)
+    ammessi = set(SIMBOLI_TRENO)
+    if codici == "tutti":
+        ammessi |= SIMBOLI_BUS
+    ordine = {nome: indice for indice, nome in enumerate(fermate)}
     risultato = {}
-    for codice, per_fermata in corse.items():
-        if capolinea and not all(c in per_fermata for c in capolinea):
+    for colonna in colonne:
+        codice = colonna["codice"]
+        if colonna["simbolo"] not in ammessi:
             continue
-        if not all(f in per_fermata for f in obbligatorie):
+        if codici == "treni" and codice.startswith("B"):
             continue
-        ordinate = sorted(per_fermata.items(), key=lambda voce: voce[1])
-        # Dopo mezzanotte gli orari ripartono da 00: il PDF non li usa, ma se
-        # succede si continua a contare invece di scartare la corsa.
+        per_fermata = colonna["fermate"]
+        if len(per_fermata) < minimo:
+            continue
+        presenti = {nome for nome, _ in per_fermata}
+        if capolinea and not all(c in presenti for c in capolinea):
+            continue
+        if not all(f in presenti for f in obbligatorie):
+            continue
+        indici = [ordine[nome] for nome, _ in per_fermata]
+        if indici != sorted(indici) and indici != sorted(indici, reverse=True):
+            continue
         normalizzate = []
-        giorno = 0
         precedente = -1
-        for fermata, minuti in ordinate:
-            valore = minuti + giorno * 1440
-            if valore < precedente:
-                giorno += 1
-                valore += 1440
+        valida = True
+        for fermata, minuti in per_fermata:
+            valore = minuti
+            if precedente >= 0 and valore <= precedente:
+                if precedente - valore >= 360:
+                    valore += 1440
+                else:
+                    valida = False
+                    break
+            if valore <= precedente:
+                valida = False
+                break
             normalizzate.append((fermata, valore))
             precedente = valore
-        if len(normalizzate) < minimo:
-            continue
-        if any(normalizzate[i][1] <= normalizzate[i - 1][1] for i in range(1, len(normalizzate))):
+        if not valida or len(normalizzate) < minimo:
             continue
         risultato[codice] = normalizzate
     # Lo stesso orario può comparire due volte nella tabella con codici
@@ -449,6 +568,97 @@ def forma_dritta(sequenza, coordinate):
     return polilinea(punti), posizioni
 
 
+def indice_forme_per_sequenza(orari, tracciati):
+    """Indice sequenza fermate -> prima forma esistente, come scripts/orfani.js."""
+    mappa = {}
+    forme = tracciati.get("forme") or []
+    posizioni = tracciati.get("posizioni") or []
+    fermate = orari.get("fermate") or []
+    for indice in range(len(forme)):
+        if indice >= len(posizioni):
+            continue
+        tabella = posizioni[indice]
+        if not isinstance(tabella, list) or len(tabella) < 4 or len(tabella) % 2:
+            continue
+        ids = []
+        valida = True
+        for k in range(0, len(tabella), 2):
+            pos = tabella[k]
+            if not isinstance(pos, int) or isinstance(pos, bool) or pos < 0 or pos >= len(fermate):
+                valida = False
+                break
+            ids.append(fermate[pos])
+        if not valida:
+            continue
+        chiave = tuple(ids)
+        if chiave not in mappa:
+            mappa[chiave] = indice
+    return mappa
+
+
+def compatta_tracciati(tracciati):
+    """Toglie forme e posizioni non usate da nessuna corsa e rimappa tracciati.corse."""
+    forme = tracciati.get("forme") or []
+    posizioni = tracciati.get("posizioni") or []
+    corse = tracciati.get("corse") or []
+    usate = sorted({
+        indice for indice in corse
+        if isinstance(indice, int) and not isinstance(indice, bool) and 0 <= indice < len(forme)
+    })
+    if len(usate) == len(forme) and len(posizioni) == len(forme):
+        return 0
+    mappa = {vecchio: nuovo for nuovo, vecchio in enumerate(usate)}
+    tracciati["forme"] = [forme[i] for i in usate]
+    tracciati["posizioni"] = [posizioni[i] if i < len(posizioni) else [] for i in usate]
+    tracciati["corse"] = [
+        mappa[indice] if isinstance(indice, int) and not isinstance(indice, bool) and indice in mappa else indice
+        for indice in corse
+    ]
+    return len(forme) - len(usate)
+
+
+def compatta_servizi(orari):
+    """Toglie i servizi non usati da nessuna corsa e rimappa corse ed eccezioni."""
+    servizi = orari.get("servizi") or []
+    corse = orari.get("corse") or []
+    usati = sorted({
+        corsa[1] for corsa in corse
+        if len(corsa) > 1 and isinstance(corsa[1], int) and not isinstance(corsa[1], bool)
+        and 0 <= corsa[1] < len(servizi)
+    })
+    if len(usati) == len(servizi):
+        return 0
+    mappa = {vecchio: nuovo for nuovo, vecchio in enumerate(usati)}
+    orari["servizi"] = [servizi[i] for i in usati]
+    for corsa in corse:
+        if len(corsa) > 1 and isinstance(corsa[1], int) and not isinstance(corsa[1], bool) and corsa[1] in mappa:
+            corsa[1] = mappa[corsa[1]]
+    eccezioni = orari.get("eccezioni")
+    if isinstance(eccezioni, dict):
+        for data in list(eccezioni.keys()):
+            voce = eccezioni[data]
+            if not isinstance(voce, dict):
+                continue
+            for tipo in ("a", "r"):
+                if not isinstance(voce.get(tipo), list):
+                    continue
+                voce[tipo] = [
+                    mappa[indice] for indice in voce[tipo]
+                    if isinstance(indice, int) and not isinstance(indice, bool) and indice in mappa
+                ]
+            if not voce.get("a") and not voce.get("r"):
+                del eccezioni[data]
+    return len(servizi) - len(usati)
+
+
+def aggiungi_fonte(voce, testo):
+    """Aggiunge una fonte al campo senza ripeterla a ogni riesecuzione."""
+    parti = [parte.strip() for parte in str(voce.get("fonte", "")).split(";") if parte.strip()]
+    if testo not in parti:
+        parti.append(testo)
+    voce["fonte"] = "; ".join(parti)
+
+
 def main():
     # La validità si legge dai PDF SFMBO in copertina: così l'import non si
     # blocca se SFMBO pubblica l'edizione nuova in ritardo e si aggiorna da
@@ -459,9 +669,7 @@ def main():
     for chiave in PDF:
         nome_pdf, url = PDF[chiave]
         percorso = scarica_pdf(nome_pdf, url)
-        documento = pymupdf.open(percorso)
-        copertina = documento[0].get_text() if len(documento) else ""
-        documento.close()
+        copertina = testo_pdf(percorso).split("\f")[0]
         dichiarate.append(estrai_validita(copertina))
     riconosciute = [voce for voce in dichiarate if voce]
     dichiarato = None
@@ -499,6 +707,12 @@ def main():
     with open(FILE_LINEE, encoding="utf-8") as file:
         linee_file = json.load(file)
     linee_file.setdefault("linee", {})
+
+    tipi_linee = {configurazione["nome"]: configurazione["tipo"] for configurazione in LINEE}
+    tipi_linee["S1A"] = 2
+    for linea in orari["linee"]:
+        if linea and linea[0] in tipi_linee:
+            linea[1] = tipi_linee[linea[0]]
 
     def fermate_della_corsa(corsa):
         fermate_corsa = [orari["fermate"][corsa[2]]]
@@ -563,7 +777,7 @@ def main():
         orari["servizi"].append(SERVIZIO)
     indice_servizio = orari["servizi"].index(SERVIZIO)
 
-    forme_per_sequenza = {}
+    forme_per_sequenza = indice_forme_per_sequenza(orari, tracciati)
     nuove_corse = []
     nuove_forme = []
     nuove_posizioni = []
@@ -638,6 +852,7 @@ def main():
             9,
             ("Bologna Centrale", "S.Benedetto S.-C.P."),
         )
+        viste_pianoro = set()
         for codice in sorted(corse_s1b):
             sequenza = corse_s1b[codice]
             nomi_sequenza = [f for f, _ in sequenza]
@@ -651,6 +866,10 @@ def main():
                 ramo = sequenza[i_pianoro:i_bologna + 1]
             if len(ramo) < 2:
                 continue
+            firma = tuple(ramo)
+            if firma in viste_pianoro:
+                continue
+            viste_pianoro.add(firma)
             aggiungi_corsa("S1A", 2, ramo, [t for _, t in ramo])
         print("  S1A (ramo Pianoro): " + str(conteggi.get("S1A", 0)) + " corse")
 
@@ -675,6 +894,11 @@ def main():
     tracciati["forme"].extend(nuove_forme)
     tracciati["posizioni"].extend(nuove_posizioni)
 
+    servizi_rimossi = compatta_servizi(orari)
+    forme_rimosse = compatta_tracciati(tracciati)
+    if len(tracciati["corse"]) != len(orari["corse"]):
+        sys.exit("Errore: orari.corse e tracciati.corse non allineati dopo il rerun SFM.")
+
     # Indice fermata -> linee, per la ricerca e la scheda della fermata.
     per_fermata = {identificativo: set(elenco) for identificativo, elenco in linee_file.get("linee", {}).items()}
     nomi_aggiornati = set(nuove_linee) | {"S1A"}
@@ -694,9 +918,9 @@ def main():
     orari["aggiornato"] = datetime.date.today().isoformat()
     tracciati["aggiornato"] = orari["aggiornato"]
     fermate_file["aggiornato"] = orari["aggiornato"]
-    fermate_file["fonte"] = str(fermate_file.get("fonte", "")) + "; orari SFMBO (PDF ufficiali)"
+    aggiungi_fonte(fermate_file, "orari SFMBO (PDF ufficiali)")
     linee_file["aggiornato"] = orari["aggiornato"]
-    linee_file["fonte"] = str(linee_file.get("fonte", "")) + "; linee SFM aggiunte dai PDF SFMBO"
+    aggiungi_fonte(linee_file, "linee SFM aggiunte dai PDF SFMBO")
 
     for percorso, valore, indentato in (
         (FILE_ORARI, orari, False),
@@ -722,6 +946,8 @@ def main():
             uscita.write(file.read())
 
     print("Aggiunte " + str(len(nuove_corse)) + " corse SFM, " + str(len(nuove_forme)) + " forme, " + str(len(nuove_linee)) + " linee.")
+    if forme_rimosse or servizi_rimossi:
+        print("Rimosse " + str(forme_rimosse) + " forme/posizioni orfane, " + str(servizi_rimossi) + " servizi orfani.")
 
 
 LINEA_S1B_FERMATE = [

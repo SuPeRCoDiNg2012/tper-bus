@@ -12,7 +12,8 @@ const tracciati = JSON.parse(fs.readFileSync(path.join(cartella, 'tracciati.json
 
 test('rete reale: Bologna C.le → Imola in treno con geometria', async () => {
   const routing = await caricaRouting(orari, tracciati);
-  const esito = routing.calcola('TRN001', 'TRN010', new Date(2026, 11, 16, 16, 20, 0), { maxCambi: 3 });
+  // Data feriale coperta dal GTFS BusOne aggiornato (servizi dal 31 dicembre 2026).
+  const esito = routing.calcola('TRN001', 'TRN010', new Date(2027, 0, 13, 16, 20, 0), { maxCambi: 3 });
 
   assert.ok(esito, 'nessun percorso ferroviario trovato');
   assert.equal(esito.cambi, 0);
@@ -61,13 +62,13 @@ test('rete reale: Bologna C.le → Vignola in treno S2A', async () => {
   assert.ok(punti.every((p) => Array.isArray(p) && p.length === 2 && p[0] > 9 && p[0] < 13));
 });
 
-test('rete reale: Bologna C.le → Vignola usa il servizio festivo il 25 dicembre', async () => {
+test('rete reale: Bologna C.le → Vignola usa lo stesso orario tutti i giorni, anche il 25 dicembre', async () => {
   const routing = await caricaRouting(orari, tracciati);
   const esito = routing.calcola('TRN001', 'TRN009', new Date(2026, 11, 25, 8, 0, 0), { maxCambi: 0 });
 
   assert.ok(esito, 'nessun percorso S2A nel giorno festivo');
   assert.equal(esito.tappe[0].linea, 'REG');
-  assert.equal(esito.tappe[0].partenza, 9 * 3600 + 32 * 60, 'il 25 dicembre non usa l’orario festivo');
+  assert.equal(esito.tappe[0].partenza, 8 * 3600 + 32 * 60, 'il 25 dicembre deve usare l’orario S2A unico');
 });
 
 test('rete reale: Bologna C.le → Musiano usa tutte le fermate del ramo Pianoro', async () => {

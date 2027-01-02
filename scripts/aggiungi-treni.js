@@ -367,10 +367,12 @@ function main() {
   const indiceLinea = new Map();
   const linee = [];
   corseUtili.forEach((v) => {
-    const routeId = v.route.route_id;
-    if (indiceLinea.has(routeId)) return;
-    indiceLinea.set(routeId, baseLinee + linee.length);
-    linee.push([nomeLinea(v.route), 2]);
+    // BusOne può avere più route_id con lo stesso nome (per esempio più
+    // varianti REG): nell'app restano una sola linea REG e una sola RV.
+    const nome = nomeLinea(v.route);
+    if (indiceLinea.has(nome)) return;
+    indiceLinea.set(nome, baseLinee + linee.length);
+    linee.push([nome, 2]);
   });
   linee.forEach((linea) => orari.linee.push(linea));
 
@@ -389,7 +391,7 @@ function main() {
 
   const corse = corseUtili.map((v) => {
     const fermate = v.sequenza.map((r) => indiceFermata.get(r.target));
-    const voce = [indiceLinea.get(v.route.route_id), baseServizi + indiceServizio.get(v.trip.service_id), fermate[0], v.tempi[0]];
+    const voce = [indiceLinea.get(nomeLinea(v.route)), baseServizi + indiceServizio.get(v.trip.service_id), fermate[0], v.tempi[0]];
     for (let i = 1; i < fermate.length; i += 1) {
       voce.push(fermate[i] - fermate[i - 1]);
       voce.push(v.tempi[i] - v.tempi[i - 1]);

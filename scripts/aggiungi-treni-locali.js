@@ -4,11 +4,12 @@
  *
  * Aggiunge al dataset le corse locali TPER della linea S2A Bologna-Vignola
  * (Bologna Centrale - Casalecchio - Vignola), estratte dal PDF ufficiale.
- * L'URL vive in una cartella datata che cambia a ogni cambio orario; la
- * pipeline lo scopre con scripts/url-pdf.js. Il periodo importato è in
+ * L'URL ufficiale è quello SFMBO della linea; il periodo importato è in
  * scripts/periodi-validita.json e viene confrontato con quello dichiarato
- * nel PDF: se non coincidono lo script si ferma invece di importare orari
- * con la periodicità sbagliata.
+ * nel PDF con la stessa regola di scripts/freschezza.js usata da S1 e SFM.
+ * Il parser legge il layout «IN TRENO» con `pdftotext -table`: le colonne
+ * con simbolo L sono treni regionali (servizio tutti i giorni), quelle con 0
+ * sono autobus sostitutivi e restano fuori.
  *
  * USO
  *   node scripts/aggiungi-treni-locali.js --pdf .tmp-pdf/vignola.pdf
@@ -29,6 +30,9 @@ const zlib = require('zlib');
 const { spawnSync } = require('child_process');
 const periodiValidita = require('./periodi-validita');
 const { estraiValiditaPdf } = require('./scadenze');
+const { dataOggi, scegliPeriodo } = require('./freschezza');
+const { estraiColonne, tempiSecondi } = require('./pdf-in-treno');
+const { chiaveSequenza, indiceFormePerSequenza, compattaTracciati, compattaServizi } = require('./orfani');
 
 const RADICE = path.join(__dirname, '..');
 const FILE_ORARI = path.join(RADICE, 'data', 'orari.json');
@@ -44,12 +48,7 @@ const indiceTesto = ARGS.indexOf('--testo');
 const PDF = indicePdf >= 0 && ARGS[indicePdf + 1] ? ARGS[indicePdf + 1] : PDF_PREDEFINITO;
 const TESTO = indiceTesto >= 0 && ARGS[indiceTesto + 1] ? ARGS[indiceTesto + 1] : null;
 
-const VALIDITA = periodiValidita.periodi.S2A;
 const LINEA = 'S2A';
-const FESTIVITA = [
-  20261225, 20261226, 20270101, 20270106, 20270328, 20270329,
-  20270425, 20270501, 20270602, 20270815, 20271101, 20271208
-];
 
 const STAZIONI = [
   { nome: 'Bologna Centrale', id: 'TRN001' },
@@ -72,8 +71,8 @@ const STAZIONI = [
   { nome: 'Vignola', id: 'TRN009' }
 ];
 
-const NOMI_ANDATA = STAZIONI.map((s) => s.nome);
-const NOMI_RITORNO = NOMI_ANDATA.slice().reverse();
+const NOMI_FERMATE = STAZIONI.map((s) => s.nome);
+const ID_PER_NOME = new Map(STAZIONI.map((s) => [s.nome, s.id]));
 
 function errore(messaggio) {
   console.error('Errore: ' + messaggio);
@@ -106,249 +105,63 @@ function estraiTesto() {
   return fs.readFileSync(uscita, 'utf8');
 }
 
-function nomeFermata(riga) {
-  const testo = riga.trimStart();
-  // Nel PDF alcune fermate perdono lo spazio (CasalecchioGaribaldi):
-  // si confronta il nome senza spazi e si controlla che dopo inizi l'orario.
-  const compatto = testo.replace(/\s+/g, '');
-  for (const stazione of STAZIONI) {
-    const nome = stazione.nome.replace(/\s+/g, '');
-    if (!compatto.startsWith(nome)) continue;
-    const resto = compatto.slice(nome.length);
-    if (!resto || /^\d/.test(resto)) return stazione.nome;
-  }
-  return null;
-}
+const ORDINE = new Map(STAZIONI.map((stazione, indice) => [stazione.id, indice]));
 
-function trovaIntestazioni(righe) {
-  const indice = righe.findIndex((riga) => /900\d\d/.test(riga));
-  if (indice < 0) errore('intestazione dei treni non trovata nella tabella.');
-  const riga = righe[indice];
-  const colonne = [];
-  const regex = /\b(?:900\d\d|B5\d{3})\b/g;
-  let match;
-  while ((match = regex.exec(riga))) {
-    const dopo = riga.slice(match.index + match[0].length);
-    const nota = /^\s+([1-6])\b/.exec(dopo);
-    colonne.push({
-      codice: match[0],
-      inizio: match.index,
-      nota: nota ? Number(nota[1]) : 0
-    });
+function sequenzaValida(fermate, direzione) {
+  const indici = fermate.map((id) => ORDINE.get(id));
+  for (let i = 1; i < indici.length; i += 1) {
+    if (direzione === 'andata' && indici[i] <= indici[i - 1]) return false;
+    if (direzione === 'ritorno' && indici[i] >= indici[i - 1]) return false;
   }
-  if (!colonne.length) errore('nessuna colonna treno trovata.');
-  return { indice, colonne };
-}
-
-function secondiRaw(testo) {
-  const parti = testo.split(':');
-  return { ore: Number(parti[0]), minuti: Number(parti[1]) };
+  return true;
 }
 
 /**
- * Corregge gli errori noti dell'estrazione: a volte una cifra di troppo si
- * attacca all'ora e produce "122:07" o "8:450". Si prova a togliere una cifra
- * e si tiene solo l'orario compreso tra i due passaggi vicini; altrimenti la
- * corsa viene scartata.
+ * Estrae le corse S2A dal testo `pdftotext -table` del nuovo layout.
+ * Tutti i treni regionali (simbolo L) sono validi tutti i giorni; le corse
+ * parziali Bologna–Bazzano restano, purché Bologna sia un capolinea.
  */
-function candidatiOrario(testo) {
-  const parti = String(testo || '').split(':');
-  if (parti.length !== 2) return [];
-  const cifre = (parti[0] + parti[1]).replace(/\D/g, '');
-  const candidati = [];
-  for (let i = 0; i < cifre.length; i += 1) {
-    const resto = cifre.slice(0, i) + cifre.slice(i + 1);
-    if (resto.length < 3) continue;
-    const ore = Number(resto.slice(0, -2));
-    const minuti = Number(resto.slice(-2));
-    if (ore > 23 || minuti > 59) continue;
-    const secondi = ore * 3600 + minuti * 60;
-    if (!candidati.includes(secondi)) candidati.push(secondi);
-  }
-  return candidati;
-}
-
-function interpretaTempi(passaggi, etichetta) {
-  const risultati = passaggi.map((p) => ({ ...p, ore: p.raw.ore, minuti: p.raw.minuti }));
-  for (let i = 0; i < risultati.length; i += 1) {
-    const voce = risultati[i];
-    if (voce.ore <= 23 && voce.minuti <= 59) continue;
-    const precedente = risultati[i - 1] ? risultati[i - 1].ore * 3600 + risultati[i - 1].minuti * 60 : -Infinity;
-    const successivo = risultati[i + 1] ? risultati[i + 1].ore * 3600 + risultati[i + 1].minuti * 60 : Infinity;
-    const validi = candidatiOrario(voce.testo)
-      .filter((sec) => sec > precedente && sec < successivo);
-    if (!validi.length) errore(etichetta + ': orario non interpretabile "' + voce.testo + '"');
-    const scelto = validi.sort((a, b) => a - b)[0];
-    voce.ore = Math.floor(scelto / 3600);
-    voce.minuti = Math.floor((scelto % 3600) / 60);
-    console.log('  corretto ' + etichetta + ': ' + voce.testo + ' → ' + voce.ore + ':' + String(voce.minuti).padStart(2, '0'));
-  }
-  return risultati.map((v) => v.ore * 3600 + v.minuti * 60);
-}
-
-function serviziPer(nota, tipo) {
-  if (tipo === 'festivi') return [[96, VALIDITA.inizio, VALIDITA.fine]];
-  if (nota === 0) return [[63, VALIDITA.inizio, VALIDITA.fine]];
-  if (nota === 1) {
-    return [
-      [63, VALIDITA.inizio, 20270801],
-      [63, 20270831, VALIDITA.fine]
-    ];
-  }
-  if (nota === 2) {
-    return [
-      [63, VALIDITA.inizio, 20270612],
-      [63, 20270913, VALIDITA.fine]
-    ];
-  }
-  if (nota === 3) return null; // periodicità estiva con sabati soppressi: non importata
-  if (nota === 4) return [[31, VALIDITA.inizio, VALIDITA.fine]];
-  if (nota === 5) return [[96, VALIDITA.inizio, VALIDITA.fine]];
-  if (nota === 6) return [[48, VALIDITA.inizio, VALIDITA.fine]];
-  return null;
-}
-
-function leggiSezioni(testo) {
-  const righe = testo.replace(/\r/g, '').split('\n');
-  const sezioni = [];
-  let corrente = null;
-  righe.forEach((riga) => {
-    if (/Bologna\s+Vignola\s+Feriali/.test(riga)) {
-      corrente = { tipo: 'feriali', direzione: 'andata', righe: [] };
-      sezioni.push(corrente);
-      return;
-    }
-    if (/Vignola\s+Bologna\s+Feriali/.test(riga)) {
-      corrente = { tipo: 'feriali', direzione: 'ritorno', righe: [] };
-      sezioni.push(corrente);
-      return;
-    }
-    if (/Bologna\s+Vignola\s+Festivi/.test(riga)) {
-      corrente = { tipo: 'festivi', direzione: 'entrambe', righe: [] };
-      sezioni.push(corrente);
-      return;
-    }
-    if (corrente) corrente.righe.push(riga);
-  });
-  return sezioni;
-}
-
-function righePerFermata(righe, ordine, lato) {
-  const mappa = new Map();
-  const visti = [];
-  righe.forEach((riga) => {
-    const parte = lato ? riga.slice(lato[0], lato[1]) : riga;
-    const nome = nomeFermata(parte);
-    if (!nome) return;
-    if (mappa.has(nome)) errore('fermata duplicata nella tabella: ' + nome);
-    mappa.set(nome, parte);
-    visti.push(nome);
-  });
-  if (visti.length !== ordine.length || visti.some((nome, i) => nome !== ordine[i])) {
-    errore('sequenza fermate inattesa: ' + visti.join(' → '));
-  }
-  return mappa;
-}
-
-function tempiDaRiga(riga) {
-  return [...riga.matchAll(/\d{1,3}:\d{2,3}/g)].map((m) => ({ testo: m[0], posizione: m.index, raw: secondiRaw(m[0]) }));
-}
-
-function colonnaPerPosizione(posizione, colonne) {
-  for (let i = 0; i < colonne.length; i += 1) {
-    const fine = i + 1 < colonne.length ? colonne[i + 1].inizio : Infinity;
-    if (posizione >= colonne[i].inizio && posizione < fine) return i;
-  }
-  if (posizione < colonne[0].inizio) return 0;
-  return colonne.length - 1;
-}
-
-function creaCorse(sezione, righeFermate, colonne, ordine, direzione) {
+function estraiCorse(testo) {
+  const colonne = estraiColonne(testo, NOMI_FERMATE);
   const corse = [];
-  colonne.forEach((colonna, indiceColonna) => {
+  const scartate = [];
+
+  colonne.forEach((colonna) => {
+    if (colonna.simbolo !== 'L') return;
     if (!/^900/.test(colonna.codice)) return; // B5xxx = bus sostitutivi
-    const passaggi = [];
-    ordine.forEach((nome) => {
-      const riga = righeFermate.get(nome);
-      const tempi = tempiDaRiga(riga);
-      const trovato = tempi.find((t) => colonnaPerPosizione(t.posizione, colonne) === indiceColonna);
-      if (trovato) passaggi.push({ id: STAZIONI.find((s) => s.nome === nome).id, testo: trovato.testo, raw: trovato.raw });
-    });
-    if (passaggi.length < 2) return;
-    // Alcune corse sono parziali (per esempio Bologna-Bazzano): si tengono,
-    // ma il capolinea Bologna deve restare al posto giusto.
-    if (direzione === 'andata' && passaggi[0].id !== 'TRN001') return;
-    if (direzione === 'ritorno' && passaggi[passaggi.length - 1].id !== 'TRN001') return;
-    const tempi = interpretaTempi(passaggi, colonna.codice);
+    const tempi = tempiSecondi(colonna.fermate);
+    if (!tempi) {
+      scartate.push({ codice: colonna.codice, motivo: 'orari non crescenti' });
+      return;
+    }
+    const ids = colonna.fermate.map((fermata) => ID_PER_NOME.get(fermata.nome));
+    if (ids.length < 2) return;
+    let direzione;
+    if (ids[0] === 'TRN001') direzione = 'andata';
+    else if (ids[ids.length - 1] === 'TRN001') direzione = 'ritorno';
+    else return;
+    if (!sequenzaValida(ids, direzione)) {
+      scartate.push({ codice: colonna.codice, motivo: 'sequenza fermate fuori ordine' });
+      return;
+    }
+    let salto = false;
     for (let i = 1; i < tempi.length; i += 1) {
-      if (tempi[i] <= tempi[i - 1]) {
-        errore(colonna.codice + ': orari non crescenti (' + passaggi[i - 1].testo + ' → ' + passaggi[i].testo + ')');
-      }
-      if (tempi[i] - tempi[i - 1] > 30 * 60) {
-        errore(colonna.codice + ': salto di ' + Math.round((tempi[i] - tempi[i - 1]) / 60) + ' minuti tra due fermate');
-      }
+      if (tempi[i] <= tempi[i - 1]) { salto = true; break; }
+      if (tempi[i] - tempi[i - 1] > 30 * 60) { salto = true; break; }
+    }
+    if (salto) {
+      scartate.push({ codice: colonna.codice, motivo: 'orari non crescenti o salto oltre 30 minuti' });
+      return;
     }
     corse.push({
       codice: colonna.codice,
-      nota: colonna.nota,
-      tipo: sezione.tipo,
       direzione,
-      passaggi: passaggi.map((p, i) => ({ id: p.id, secondi: tempi[i] })),
-      fermate: passaggi.map((p) => p.id)
+      passaggi: ids.map((id, i) => ({ id, secondi: tempi[i] })),
+      fermate: ids
     });
   });
-  return corse;
-}
 
-function leggiFeriali(sezione) {
-  const { indice, colonne } = trovaIntestazioni(sezione.righe);
-  const ordine = sezione.direzione === 'andata' ? NOMI_ANDATA : NOMI_RITORNO;
-  const righeFermate = righePerFermata(sezione.righe.slice(indice + 1), ordine);
-  return creaCorse(sezione, righeFermate, colonne, ordine, sezione.direzione);
-}
-
-function leggiFestivi(sezione) {
-  const { indice, colonne } = trovaIntestazioni(sezione.righe);
-  const righe = sezione.righe.slice(indice + 1);
-  // La tabella festiva ha due tabelle affiancate. Il confine non è fisso:
-  // dipende dal numero di colonne del PDF, quindi si prende dalla prima
-  // fermata della tabella di ritorno.
-  const primaRitorno = righe.find((riga) => riga.indexOf('Bologna Centrale') >= 0 &&
-    riga.indexOf(NOMI_RITORNO[0]) > 0);
-  const limite = primaRitorno ? primaRitorno.indexOf(NOMI_RITORNO[0]) : 110;
-  if (!(limite > 0)) errore('confine delle tabelle festive non trovato.');
-  const sinistra = colonne.filter((colonna) => colonna.inizio < limite);
-  const destra = colonne.filter((colonna) => colonna.inizio >= limite);
-  if (!sinistra.length || !destra.length) errore('colonne festive inattese.');
-  const mappaSinistra = righePerFermata(righe, NOMI_ANDATA, [0, limite]);
-  const mappaDestra = righePerFermata(righe, NOMI_RITORNO, [limite, Infinity]);
-  const corse = [];
-  [['andata', sinistra, mappaSinistra], ['ritorno', destra, mappaDestra]].forEach(([direzione, cols, mappa]) => {
-    cols.forEach((colonna, indiceColonna) => {
-      const passaggi = [];
-      (direzione === 'andata' ? NOMI_ANDATA : NOMI_RITORNO).forEach((nome) => {
-        const tempi = tempiDaRiga(mappa.get(nome));
-        if (!tempi[indiceColonna]) return;
-        passaggi.push({ id: STAZIONI.find((s) => s.nome === nome).id, testo: tempi[indiceColonna].testo, raw: tempi[indiceColonna].raw });
-      });
-      if (passaggi.length !== 5 && passaggi.length !== 18) {
-        errore(colonna.codice + ': numero di fermate festive inatteso (' + passaggi.length + ')');
-      }
-      const tempi = interpretaTempi(passaggi, colonna.codice);
-      for (let i = 1; i < tempi.length; i += 1) {
-        if (tempi[i] <= tempi[i - 1]) errore(colonna.codice + ': orari festivi non crescenti');
-      }
-      corse.push({
-        codice: colonna.codice,
-        nota: 0,
-        tipo: 'festivi',
-        direzione,
-        passaggi: passaggi.map((p, i) => ({ id: p.id, secondi: tempi[i] })),
-        fermate: passaggi.map((p) => p.id)
-      });
-    });
-  });
-  return corse;
+  return { corse, scartate };
 }
 
 function polilinea(punti) {
@@ -379,33 +192,45 @@ function main() {
   const tracciati = leggiJSON(FILE_TRACCIATI);
   const fermate = leggiJSON(FILE_FERMATE).fermate;
 
-  if (orari.linee.some((linea) => linea[0] === LINEA)) {
-    errore('la linea ' + LINEA + ' è già presente nel dataset: rigenera da capo per non duplicarla.');
-  }
   if (tracciati.corse.length !== orari.corse.length) {
     errore('orari.corse e tracciati.corse non sono allineati.');
   }
 
-  const testo = estraiTesto();
-  const dichiarata = estraiValiditaPdf(testo);
-  if (!dichiarata) {
-    console.log('  validità PDF    non riconosciuta: confronto con periodi-validita.json saltato');
-  } else if (dichiarata.inizio !== VALIDITA.inizio || dichiarata.fine !== VALIDITA.fine) {
-    errore('il PDF dichiara la validità ' + dichiarata.inizio + '–' + dichiarata.fine +
-      ', ma scripts/periodi-validita.json dice ' + VALIDITA.inizio + '–' + VALIDITA.fine +
-      ': aggiorna il periodo e le fasce stagionali in serviziPer() prima di importare.');
-  } else {
-    console.log('  validità PDF    ' + dichiarata.inizio + '–' + dichiarata.fine + ' (coerente)');
+  // Riesecuzione: rimpiazza le corse S2A esistenti senza aggiungere una linea
+  // doppia.
+  let indiceLinea = orari.linee.findIndex((linea) => linea[0] === LINEA);
+  if (indiceLinea >= 0) {
+    orari.linee[indiceLinea][1] = 2;
+    const vecchie = new Set();
+    orari.corse.forEach((corsa, i) => {
+      if (corsa[0] === indiceLinea) vecchie.add(i);
+    });
+    if (vecchie.size) {
+      orari.corse = orari.corse.filter((_, i) => !vecchie.has(i));
+      tracciati.corse = tracciati.corse.filter((_, i) => !vecchie.has(i));
+      console.log('  rimosse          ' + vecchie.size + ' corse S2A esistenti');
+    }
   }
 
-  const sezioni = leggiSezioni(testo);
-  if (sezioni.length !== 3) errore('sezioni attese 3 (andata, ritorno, festivi), trovate ' + sezioni.length);
+  const testo = estraiTesto();
+  const dichiarata = estraiValiditaPdf(testo);
+  const scelta = scegliPeriodo(periodiValidita.carica().S2A, dichiarata, dataOggi());
+  if (!scelta.periodo) errore('periodo S2A non disponibile: controlla scripts/periodi-validita.json.');
+  const VALIDITA = scelta.periodo;
+  if (scelta.aggiornato) {
+    periodiValidita.aggiorna('S2A', VALIDITA);
+    console.log('  validità PDF    ' + VALIDITA.inizio + '–' + VALIDITA.fine + ' (aggiornato scripts/periodi-validita.json)');
+  } else if (scelta.edizione === 'precedente') {
+    console.log('  validità PDF    ' + dichiarata.inizio + '–' + dichiarata.fine +
+      ' (edizione precedente): uso ' + VALIDITA.inizio + '–' + VALIDITA.fine + ' di scripts/periodi-validita.json');
+  } else if (scelta.edizione === 'corrente') {
+    console.log('  validità PDF    ' + VALIDITA.inizio + '–' + VALIDITA.fine + ' (coerente)');
+  } else {
+    console.log('  validità PDF    non riconosciuta: uso ' + VALIDITA.inizio + '–' + VALIDITA.fine +
+      ' di scripts/periodi-validita.json');
+  }
 
-  const corse = [];
-  sezioni.forEach((sezione) => {
-    if (sezione.tipo === 'feriali') corse.push(...leggiFeriali(sezione));
-    else corse.push(...leggiFestivi(sezione));
-  });
+  const { corse, scartate } = estraiCorse(testo);
   if (!corse.length) errore('nessuna corsa valida estratta.');
 
   const coordinate = new Map(fermate.map((f) => [f.id, [f.lon, f.lat]]));
@@ -413,8 +238,10 @@ function main() {
     errore('coordinate mancanti per una stazione Vignola.');
   }
 
-  const indiceLinea = orari.linee.length;
-  const baseServizi = orari.servizi.length;
+  if (indiceLinea < 0) {
+    indiceLinea = orari.linee.length;
+    orari.linee.push([LINEA, 2]);
+  }
   const baseFermate = orari.fermate.length;
   const indiceFermata = new Map(orari.fermate.map((id, i) => [id, i]));
   STAZIONI.forEach((s) => {
@@ -424,20 +251,19 @@ function main() {
     }
   });
 
-  const indiceServizio = new Map();
-  const servizi = [];
-  const servizio = (mask, inizio, fine) => {
-    const chiave = mask + '|' + inizio + '|' + fine;
-    if (!indiceServizio.has(chiave)) {
-      indiceServizio.set(chiave, baseServizi + servizi.length);
-      servizi.push([mask, inizio, fine]);
-    }
-    return indiceServizio.get(chiave);
-  };
+  let indiceServizio = orari.servizi.findIndex((servizio) => (
+    servizio[0] === 127 && servizio[1] === VALIDITA.inizio && servizio[2] === VALIDITA.fine
+  ));
+  let serviziAggiunti = 0;
+  if (indiceServizio < 0) {
+    indiceServizio = orari.servizi.length;
+    orari.servizi.push([127, VALIDITA.inizio, VALIDITA.fine]);
+    serviziAggiunti = 1;
+  }
 
-  const forme = new Map();
+  const forme = indiceFormePerSequenza(orari, tracciati);
   const creaForma = (sequenza) => {
-    const chiave = sequenza.join('-');
+    const chiave = chiaveSequenza(sequenza);
     if (forme.has(chiave)) return forme.get(chiave);
     const punti = sequenza.map((id) => coordinate.get(id));
     const tabella = [];
@@ -450,77 +276,45 @@ function main() {
   };
 
   const nuove = [];
-  const saltate = [];
-  const serviziFeriali = new Set();
-  let servizioFestivo = null;
   corse.forEach((corsa) => {
-    const serviziCorsa = serviziPer(corsa.nota, corsa.tipo);
-    if (!serviziCorsa) {
-      saltate.push(corsa);
-      return;
+    const fermateCorsa = corsa.fermate.map((id) => indiceFermata.get(id));
+    const voce = [indiceLinea, indiceServizio, fermateCorsa[0], corsa.passaggi[0].secondi];
+    for (let i = 1; i < fermateCorsa.length; i += 1) {
+      voce.push(fermateCorsa[i] - fermateCorsa[i - 1]);
+      voce.push(corsa.passaggi[i].secondi - corsa.passaggi[i - 1].secondi);
     }
-    serviziCorsa.forEach(([mask, inizio, fine]) => {
-      const s = servizio(mask, inizio, fine);
-      if (corsa.tipo === 'festivi') servizioFestivo = s;
-      else serviziFeriali.add(s);
-      const fermateCorsa = corsa.fermate.map((id) => indiceFermata.get(id));
-      const voce = [indiceLinea, s, fermateCorsa[0], corsa.passaggi[0].secondi];
-      for (let i = 1; i < fermateCorsa.length; i += 1) {
-        voce.push(fermateCorsa[i] - fermateCorsa[i - 1]);
-        voce.push(corsa.passaggi[i].secondi - corsa.passaggi[i - 1].secondi);
-      }
-      orari.corse.push(voce);
-      nuove.push({ corsa, forma: creaForma(corsa.fermate) });
-    });
+    orari.corse.push(voce);
+    nuove.push({ corsa, forma: creaForma(corsa.fermate) });
   });
 
   if (!nuove.length) errore('nessuna corsa aggiungibile.');
 
-  orari.linee.push([LINEA, 2]);
-  servizi.forEach((s) => orari.servizi.push(s));
   nuove.forEach((n) => tracciati.corse.push(n.forma));
-
-  if (servizioFestivo !== null) {
-    FESTIVITA.forEach((data) => {
-      const chiave = String(data);
-      if (!orari.eccezioni[chiave]) orari.eccezioni[chiave] = { a: [], r: [] };
-      const voce = orari.eccezioni[chiave];
-      if (!voce.a.includes(servizioFestivo)) voce.a.push(servizioFestivo);
-      serviziFeriali.forEach((s) => {
-        if (!voce.r.includes(s)) voce.r.push(s);
-      });
-    });
-  }
 
   if (tracciati.corse.length !== orari.corse.length) errore('allineamento corse/forme fallito.');
 
-  const perServizio = {};
-  nuove.forEach(({ corsa }) => {
-    const chiave = corsa.tipo + '/' + corsa.direzione + (corsa.nota ? ' nota ' + corsa.nota : '');
-    perServizio[chiave] = (perServizio[chiave] || 0) + 1;
-  });
-
   console.log('Linea ' + LINEA + ' Bologna-Vignola');
   console.log('  corse lette      ' + corse.length);
-  console.log('  corse aggiunte   ' + nuove.length + ' (con eventuali doppie fasce stagionali)');
-  console.log('  servizi aggiunti ' + servizi.length);
-  console.log('  festività        ' + FESTIVITA.length + ' (servizio festivo attivo, feriali sospesi)');
+  console.log('  corse aggiunte   ' + nuove.length + ' (tutti i giorni)');
+  console.log('  servizi aggiunti ' + serviziAggiunti);
   console.log('  fermate aggiunte ' + (orari.fermate.length - baseFermate));
-  Object.keys(perServizio).sort().forEach((k) => console.log('  ' + k + ': ' + perServizio[k]));
-  if (saltate.length) {
-    console.log('  escluse          ' + saltate.length + ' corse con nota 3 (periodicità estiva con sabati soppressi)');
-    saltate.forEach((c) => console.log('    ' + c.codice + ' ' + c.direzione + ' (nota 3)'));
+  console.log('  andata           ' + corse.filter((c) => c.direzione === 'andata').length);
+  console.log('  ritorno          ' + corse.filter((c) => c.direzione === 'ritorno').length);
+  if (scartate.length) {
+    console.log('  escluse          ' + scartate.length);
+    scartate.forEach((c) => console.log('    ' + c.codice + ': ' + c.motivo));
   }
-  console.log('');
-  console.log('FALLBACK PORRETTA: nessuna corsa S1 importata.');
-  console.log('  Il PDF S1/Trenitalia Tper ha colonne con periodicità e note grafiche');
-  console.log('  non verificabili con affidabilità; il pianificatore non inventa orari.');
-  console.log('  Fonte S1: https://www.sfmbo.it/sfm/La_rete/S1_Porretta_Bologna_Pianoro');
   console.log('');
 
   if (!SCRIVI) {
     console.log('Prova: nessun file scritto (aggiungi --scrivi).');
     return;
+  }
+
+  const serviziRimossi = compattaServizi(orari).rimosse;
+  const formeRimosse = compattaTracciati(tracciati).rimosse;
+  if (serviziRimossi || formeRimosse) {
+    console.log('  ripulite         ' + formeRimosse + ' forme/posizioni orfane, ' + serviziRimossi + ' servizi orfani');
   }
 
   orari.aggiornato = new Date().toISOString().slice(0, 10);
@@ -533,4 +327,6 @@ function main() {
   console.log('Ora esegui: node scripts/ricostruisci-tracciati.js --scrivi');
 }
 
-main();
+module.exports = { estraiCorse };
+
+if (require.main === module) main();

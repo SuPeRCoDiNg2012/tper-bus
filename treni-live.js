@@ -270,7 +270,9 @@ const globale = typeof window !== 'undefined' ? window : globalThis;
     const partenza = secondiDa(tappa.partenza);
     if (partenza == null) return null;
     const corsaAttesa = tappa.corsaId != null && tappa.corsaId !== '' ? String(tappa.corsaId) : '';
-    const numeroAtteso = numeroTreno(tappa.numeroTreno || corsaAttesa || '');
+    // Solo il numero esplicito del treno filtra: corsaId può essere un trip_id
+    // BusOne (es. 10083_0_1-...) e non deve scartare la corsa ViaggiaTreno.
+    const numeroAtteso = numeroTreno(tappa.numeroTreno || '');
     const baseAttesa = corsaAttesa ? baseCorsa(corsaAttesa) : '';
     const idDaIndice = corsaAttesa ? '' : corsaDaIndice(indiceCorseStatico, tappa, da, a);
     const candidati = [];
@@ -328,10 +330,13 @@ const globale = typeof window !== 'undefined' ? window : globalThis;
   async function caricaCorsaViaggiaTreno(tappa) {
     const daVoce = mappa && mappa[tappa.da];
     const da = daVoce && daVoce.rf;
+    const aVoce = mappa && mappa[tappa.a];
+    const arrivo = aVoce && aVoce.rf;
     const partenza = secondiDa(tappa.partenza);
-    if (!da || partenza == null) return null;
+    if (!da || !arrivo || partenza == null) return null;
     const query = new URLSearchParams();
     query.set('da', 'S' + da);
+    query.set('arrivo', 'S' + arrivo);
     query.set('partenza', String(partenza));
     if (tappa.linea) query.set('linea', String(tappa.linea));
     if (tappa.numeroTreno) query.set('numero', String(tappa.numeroTreno).replace(/[^0-9]/g, ''));

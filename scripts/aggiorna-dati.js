@@ -30,12 +30,11 @@
  * cresce a vuoto.
  *
  * REQUISITI
- *   Node.js 24 (la stessa versione della CI), Python 3, PyMuPDF, `unzip`,
- *   il `pdftotext` di Xpdf (xpdf-tools; la modalità `-table` non esiste in
+ *   Node.js 24 (la stessa versione della CI), Python 3, `unzip`, il
+ *   `pdftotext` di Xpdf (xpdf-tools; la modalità `-table` non esiste in
  *   poppler) e rete. La CI lo scarica da sola; in locale:
  *   `curl -fsSL -o /tmp/xpdf.tar.gz https://dl.xpdfreader.com/xpdf-tools-linux-4.06.tar.gz`
- *   `tar -xzf /tmp/xpdf.tar.gz -C /tmp && export PATH=/tmp/xpdf-tools-linux-4.06/bin64:$PATH`,
- *   poi `python3 -m pip install pymupdf`.
+ *   `tar -xzf /tmp/xpdf.tar.gz -C /tmp && export PATH=/tmp/xpdf-tools-linux-4.06/bin64:$PATH`.
  *
  * USO
  *   node scripts/aggiorna-dati.js
@@ -786,7 +785,7 @@ async function faseTreni() {
 
   // Linee SFM S1A, S1B, S2B, S3, S4A, S4B e S5: gli orari sono nei PDF
   // ufficiali SFMBO, non in un GTFS ferroviario completo. Lo script scarica i
-  // PDF, estrae le tabelle con PyMuPDF e aggiunge fermate, corse e geometrie.
+  // PDF col layout «IN TRENO» con pdftotext -table e aggiunge fermate, corse e geometrie.
   esegui(PYTHON, [path.join('scripts', 'aggiungi-sfm.py')]);
   registraFonte('sfm-pdf', 'PDF SFMBO');
 

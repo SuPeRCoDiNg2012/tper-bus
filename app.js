@@ -14784,7 +14784,8 @@ import Flotta from './flotta.js';
         tappa.noDataLive = false;
         tappa.attesaLive = false;
         tappa.datoLive = !!(trovato && !trovato.cancellata);
-        tappa.fonteTappa = trovato ? 'treni-live' : null;
+        tappa.fonteTappa = trovato
+          ? (trovato.fonte === 'viaggiatreno' ? 'viaggiatreno' : 'treni-live') : null;
         if (trovato && trovato.lettoIl) tappa.lettoIl = trovato.lettoIl;
         if (trovato && trovato.corsa) tappa.corsaId = String(trovato.corsa);
         if (!trovato || trovato.cancellata) return null;

@@ -16,11 +16,11 @@ Web app mobile-first (PWA) per calcolare zone tariffarie, costo del biglietto e 
 | Orari in tempo reale | TPER HelloBus (web service XML pubblico) | 0 € — nessuna API key | Il servizio non invia header CORS: l'app passa da un Worker proprio (`hellobus-proxy.zeno-astolfi12.workers.dev`) e, se non risponde, dal relay pubblico `api.allorigins.win`, sostituibile dal menu → Informazioni e fonti dati | https://hellobuswsweb.tper.it/web-services/hellobus.asmx |
 | Posizioni GPS dei bus | GTFS-RT TPER pubblicato da BusOne | 0 € — nessuna chiave, uso non commerciale con attribuzione | Due feed aperti: posizioni di tutti i mezzi e aggiornamenti per fermata. L'app legge il feed intero e lo incrocia con gli arrivi HelloBus per linea, fermata, orario e capolinea; il GPS compare solo quando l'incrocio è certo, altrimenti resta la stima dichiarata. Nella scheda percorso la prima corsa bus mostra anche la posizione GPS e il ritardo BusOne quando HelloBus non lo dà | https://proxy.busone.app/tper/gtfs-rt/vehicle-positions.json · https://proxy.busone.app/tper/gtfs-rt/trip-updates.json |
 | Calcolo del percorso | Motore RAPTOR in `routing.js` sugli orari programmati GTFS TPER (bus) e Trenitalia (treni) | 0 € — nessuna API esterna, nessuna key | Orari di tabella: la prima corsa bus mostra il passaggio reale da HelloBus, i treni usano il GTFS-RT nazionale quando la stazione è coperta. Il piano considera tempi di cambio diversi per bus e treno e propone percorsi alternativi distinti | https://developers.google.com/transit/gtfs |
-| Ritardi dei treni | ViaggiaTreno API (partenze e andamentoTreno) tramite Worker; ripiego sul GTFS-RT BusOne | 0 € — nessuna chiave | Il Worker chiede a ViaggiaTreno il tabellone della stazione e l'andamento della corsa per le 25 stazioni mappate in `data/treni-rt.json`; se ViaggiaTreno non risponde resta il feed GTFS-RT BusOne. I dati descrivono i treni di oggi | https://github.com/dltmtt/viaggiatreno-api · https://proxy.busone.app/trenitalia/ |
+| Ritardi dei treni | ViaggiaTreno API (partenze e andamentoTreno) tramite Worker; ripiego sul GTFS-RT BusOne | 0 € — nessuna chiave | Il Worker chiede a ViaggiaTreno il tabellone della stazione e l'andamento della corsa per le 25 stazioni mappate in `data/treni-rt.json`; se ViaggiaTreno blocca gli IP Cloudflare (403) usa il tabellone e gli arrivi pubblici di Treniamo, che riportano gli stessi dati ViaggiaTreno; se anche questi non rispondono resta il feed GTFS-RT BusOne. I dati descrivono i treni di oggi | https://github.com/dltmtt/viaggiatreno-api · https://treniamo.it · https://proxy.busone.app/trenitalia/ |
 | Meteo | Open-Meteo (`api.open-meteo.com`) | 0 € — uso non commerciale, nessuna chiave | Solo per pesare i tratti a piedi quando piove, nevica o c'è vento forte. Se non risponde, il percorso si calcola come sempre e non compare nessuna nota. La posizione inviata è quella della fermata di partenza | https://open-meteo.com |
 | Percorsi a piedi | Valhalla pedonale pubblico FOSSGIS (`valhalla1.openstreetmap.de`) | 0 € — nessuna API key | Solo online: se il servizio non risponde entro il timeout o restituisce una geometria non valida si usa il segmento diritto e l'app dichiara «tempi a piedi stimati». La richiesta contiene solo le coordinate del tratto, con header `X-Client-Id` | https://valhalla.openstreetmap.de |
 | Coordinate stazioni | OpenStreetMap / FER, con integrazione manuale | 0 € — ODbL | Solo per le stazioni ferroviarie; nessun dato personale | https://www.openstreetmap.org |
-| Orari dei treni | GTFS Trenitalia via BusOne (uso non commerciale con attribuzione) + PDF ufficiali SFMBO per S1A, S1B, S2A, S3, S4A, S4B, S5 e orario regionale ER completo | 0 € — uso non commerciale con attribuzione BusOne | Il GTFS BusOne copre le linee regionali REG/RV (Bologna C.le, Imola, ramo Bologna–Pianoro); le linee SFM e S1A/S2A sono aggiunte dai PDF ufficiali SFMBO con validazione. Le corse S1 con nota 7 (festivi/prefestivi) restano fuori | https://proxy.busone.app/trenitalia/ · https://www.sfmbo.it/sfm/Orari-e-linee · https://www.sfmbo.it/Engine/RAServeFile.php/f/Orari/Orario_regionale_ER_completo.pdf |
+| Orari dei treni | GTFS Trenitalia via BusOne (uso non commerciale con attribuzione) + PDF ufficiali SFMBO per S1A, S1B, S2A, S3, S4A, S4B, S5 e orario regionale ER completo | 0 € — uso non commerciale con attribuzione BusOne | Il GTFS BusOne copre le linee regionali REG/RV (Bologna C.le, Imola, ramo Bologna–Pianoro); le linee SFM e S1A/S2A sono aggiunte dai PDF ufficiali SFMBO (layout «IN TRENO») con validazione | https://proxy.busone.app/trenitalia/ · https://www.sfmbo.it/sfm/Orari-e-linee · https://www.sfmbo.it/Engine/RAServeFile.php/f/Orari/Orario_regionale_ER_completo.pdf |
 | Tracciato dei bus sulla mappa | Shapes GTFS TPER disegnate così come sono | 0 € — nessuna API key, nessun servizio esterno | La linea è quella reale della linea: nessun map matching stradale, che su queste shape restituiva una strada più corta del percorso del bus | https://developers.google.com/transit/gtfs |
 | Geometria dei binari | OpenStreetMap (`railway=rail`) via Overpass, usata solo per rigenerare `data/tracciati.json` | 0 € — ODbL | Le shapes del GTFS nazionale hanno solo 5–8 punti e tagliavano fuori dai binari; la geometria viene ricostruita una volta e salvata nel dataset, non interrogata a runtime | https://www.openstreetmap.org |
 | Mappa | MapLibre GL + OpenFreeMap (stile Liberty) | 0 € — nessuna API key, nessun limite | Richiede connessione per stile e tile vettoriali; ricerca fermate, zone e prezzi restano offline | https://openfreemap.org |
@@ -178,13 +178,12 @@ Le fonti e i controlli di sicurezza:
 - **Verifica post-deploy**: dopo il push `npm run verifica-cdn` confronta il manifesto locale con quello pubblico (default `https://tper-bus.vercel.app/data/`, override `URL_CDN_DATI`) e riprova per qualche minuto: così una cache CDN ferma non resta invisibile.
 - **Niente commit inutili**: se il contenuto è identico a parte il campo `aggiornato`, il workflow non produce modifiche e non fa commit.
 
-Per lanciarlo in locale servono Node.js 24 (la stessa versione usata dalla CI), Python 3, PyMuPDF, `unzip` e il `pdftotext` di Xpdf: la modalità `-table` usata dai parser S1 e S2A non esiste in poppler, che pure fornisce un comando con lo stesso nome. La CI scarica `xpdf-tools-linux-4.06` e mette il suo `bin64` davanti al `PATH`; in locale:
+Per lanciarlo in locale servono Node.js 24 (la stessa versione usata dalla CI), Python 3, `unzip` e il `pdftotext` di Xpdf: la modalità `-table` usata dai parser dei PDF SFMBO (S1A, S2A e SFM) non esiste in poppler, che pure fornisce un comando con lo stesso nome. La CI scarica `xpdf-tools-linux-4.06` e mette il suo `bin64` davanti al `PATH`; in locale:
 
 ```bash
 curl -fsSL -o /tmp/xpdf.tar.gz https://dl.xpdfreader.com/xpdf-tools-linux-4.06.tar.gz
 tar -xzf /tmp/xpdf.tar.gz -C /tmp
 export PATH="/tmp/xpdf-tools-linux-4.06/bin64:$PATH"
-python3 -m pip install pymupdf
 ```
 
 Poi:
@@ -232,7 +231,7 @@ In alternativa, per un elenco più completo delle linee ferroviarie, resta dispo
 
 Le stazioni coprono l'intero elenco delle fermate delle linee **Bologna–Vignola** (18), **Bologna–Porretta** (17) e **Bologna–Pianoro** (7), comprese le fermate minori come Riale, Pilastrino, Zola, Crespellano, Vergato e Rastignano. A queste si aggiungono le tre fermate del **Marconi Express**: Bologna Centrale FS, Lazzaretto e Aeroporto.
 
-Gli **orari dei treni** vengono dal GTFS nazionale Trenitalia via NAP (CC BY 4.0) e, per le linee locali, dai PDF ufficiali TPER/SFMBO: **S1A Porretta–Bologna–Pianoro**, **S1B Bologna–San Benedetto**, **S2A Bologna–Vignola**, **S2B Bologna–Portomaggiore**, **S3 Bologna–Poggio Rusco**, **S4A Bologna–Ferrara**, **S4B Bologna–Imola** e **S5 Bologna–Modena**. La S2A comprende Bologna C.le, Borgo Panigale, Casteldebole, Casalecchio Garibaldi, Ceretolo, Palasport, le fermate della Val Samoggia e Vignola. La S1A comprende il ramo Porretta (Bologna C.le, Borgo Panigale, Casteldebole, Casalecchio Garibaldi, Casalecchio di Reno, Borgonuovo, Pontecchio Marconi, Sasso Marconi, Lama di Reno, Marzabotto, Pian di Venola, Pioppe di Salvaro, Vergato, Carbona, Riola, Silla e Porretta Terme) e il ramo Pianoro. La S2B è oggi servita da bus sostitutivi, quindi resta una linea bus (tipo 3) e non viene presentata come treno. Le corse sono validate su sequenza fermate, orari monotoni e periodicità prima di entrare nel dataset; le corse S2A con nota 3 (periodicità estiva con sabati soppressi) e la corsa S1 con nota 7 (sospesa nei festivi e prefestivi) restano fuori. Dopo aver rigenerato il dataset bus, unisci le corse ferroviarie con:
+Gli **orari dei treni** vengono dal GTFS nazionale Trenitalia via NAP (CC BY 4.0) e, per le linee locali, dai PDF ufficiali TPER/SFMBO: **S1A Porretta–Bologna–Pianoro**, **S1B Bologna–San Benedetto**, **S2A Bologna–Vignola**, **S2B Bologna–Portomaggiore**, **S3 Bologna–Poggio Rusco**, **S4A Bologna–Ferrara**, **S4B Bologna–Imola** e **S5 Bologna–Modena**. La S2A comprende Bologna C.le, Borgo Panigale, Casteldebole, Casalecchio Garibaldi, Ceretolo, Palasport, le fermate della Val Samoggia e Vignola. La S1A comprende il ramo Porretta (Bologna C.le, Borgo Panigale, Casteldebole, Casalecchio Garibaldi, Casalecchio di Reno, Borgonuovo, Pontecchio Marconi, Sasso Marconi, Lama di Reno, Marzabotto, Pian di Venola, Pioppe di Salvaro, Vergato, Carbona, Riola, Silla e Porretta Terme) e il ramo Pianoro. La S2B è oggi servita da bus sostitutivi, quindi resta una linea bus (tipo 3) e non viene presentata come treno. Le corse sono validate su sequenza fermate, orari monotoni e simboli delle colonne prima di entrare nel dataset: nei PDF «IN TRENO» i simboli `L`, `o`, `M` e `K` indicano treni, `0` bus sostitutivi. Dopo aver rigenerato il dataset bus, unisci le corse ferroviarie con:
 
 ```bash
 node scripts/aggiungi-treni.js gtfs-trenitalia data/orari.json data/tracciati.json
@@ -240,7 +239,7 @@ node scripts/aggiungi-treni.js gtfs-trenitalia data/orari.json data/tracciati.js
 
 Lo script rifiuta di girare due volte sullo stesso dataset, così non duplica le corse. Se in futuro il GTFS nazionale includerà altre stazioni, aggiungile all'elenco `STAZIONI` in cima a `scripts/aggiungi-treni.js` (codice `stop_code` NAP e id `TRN…` usato in `data/fermate.json`).
 
-Le **linee SFM** si aggiungono dai PDF ufficiali SFMBO con PyMuPDF, che legge le tabelle orario (colonne dei treni e righe delle fermate):
+Le **linee SFM** si aggiungono dai PDF ufficiali SFMBO: `aggiungi-sfm.py` legge il layout «IN TRENO» con `pdftotext -table` (serve il `pdftotext` di Xpdf, non quello di poppler) e riconosce colonne, simboli, note e righe delle fermate:
 
 ```bash
 python3 scripts/aggiungi-sfm.py
@@ -270,20 +269,20 @@ La linea **S2A Bologna–Vignola** viene letta dal PDF ufficiale TPER, che vive 
 https://s3.eu-south-1.amazonaws.com/static.tper.it/orari/<data>treni/tper_trbovi.pdf
 ```
 
-La pipeline scopre l'URL con `scripts/url-pdf.js`: prova il sabato (e poi la domenica) prima dei cambi orari di giugno e dicembre (per esempio `20251213treni`) e usa il più recente che risponde; `URL_PDF_TRENI` forza un file diverso. Il periodo importato è in `scripts/periodi-validita.json` (`S2A`): lo script legge la validità dichiarata nel PDF e si ferma se non coincide, invece di importare corse con la periodicità sbagliata. Il PDF attuale è valido dal 14 dicembre 2025 al 12 dicembre 2026. Serve il `pdftotext` di Xpdf (la modalità `-table` non esiste in poppler) per l'estrazione; in alternativa estrai il testo con `pdftotext -table -enc UTF-8` usando Xpdf e passa `--testo` (il confronto con il PDF viene saltato se il testo non contiene l'intestazione).
+La pipeline scopre l'URL con `scripts/url-pdf.js`: prova il sabato (e poi la domenica) prima dei cambi orari di giugno e dicembre (per esempio `20251213treni`) e usa il più recente che risponde; `URL_PDF_TRENI` forza un file diverso. Il periodo importato è in `scripts/periodi-validita.json` (`S2A`): lo script legge la validità dichiarata nel PDF e, se il PDF è di un'edizione precedente o non riconosciuta, usa il periodo salvato (o quello del calendario se scaduto) invece di importare corse con la periodicità sbagliata. Il PDF attuale è valido dal 13 dicembre 2026 al 12 giugno 2027. Serve il `pdftotext` di Xpdf (la modalità `-table` non esiste in poppler) per l'estrazione; in alternativa estrai il testo con `pdftotext -table -enc UTF-8` usando Xpdf e passa `--testo`.
 
 ```bash
 # prova: non scrive nulla, stampa corse e validazioni
 node scripts/aggiungi-treni-locali.js --pdf .tmp-pdf/vignola.pdf
 
-# applica al dataset (una sola volta: lo script rifiuta di duplicare S2A)
+# applica al dataset (rieseguibile: rimpiazza le corse S2A senza duplicare la linea)
 node scripts/aggiungi-treni-locali.js --pdf .tmp-pdf/vignola.pdf --scrivi
 
 # ricostruisce le geometrie ferroviarie, Vignola compresa
 node scripts/ricostruisci-tracciati.js --scrivi
 ```
 
-Lo script controlla che ogni corsa abbia una sequenza di fermate coerente, orari strettamente crescenti e nessun salto superiore a 30 minuti tra due fermate; se una colonna non è interpretabile si ferma senza scrivere. Le note di periodicità 0/4 sono importate, le note 1/2 sono divise nelle due fasce stagionali, le note 5/6 (bus sostitutivi) sono escluse e le note 3 sono saltate con un messaggio esplicito. Le corse parziali (per esempio Bologna–Bazzano) restano nel dataset con il loro capolinea reale. Le corse festive vengono applicate anche alle festività nazionali del periodo di validità tramite `eccezioni`, così l’8 dicembre o il 25 aprile non usano l’orario feriale.
+Lo script controlla che ogni corsa abbia una sequenza di fermate coerente, orari strettamente crescenti e nessun salto superiore a 30 minuti tra due fermate; scarta le colonne non interpretabili. Importa tutte le colonne `L` (treni) con codice `900…` valide tutti i giorni; le colonne `0` (bus sostitutivi) e le note informative (per esempio «Servizio di Trenitalia Tper») restano fuori dal calcolo delle corse. Le corse parziali (per esempio Bologna–Bazzano) restano nel dataset con il loro capolinea reale. Tutte le corse usano l'unico servizio `[127, inizio, fine]` del periodo, senza eccezioni festive separate.
 
 ### Orari treni locali TPER (S1)
 
@@ -293,17 +292,17 @@ La linea **S1 Bologna–Porretta Terme** viene letta dal PDF ufficiale SFMBO/TPE
 https://www.sfmbo.it/Engine/RAServeFile.php/f/Orari/Orario_linea_S1_Porretta-Bologna-Pianoro.pdf
 ```
 
-Il PDF è valido dal 14 giugno al 12 dicembre 2026. Lo script `scripts/aggiungi-s1.js` estrae le colonne contrassegnate `L`, scarta i bus sostitutivi (`0`) e la corsa con nota 7, verifica che ogni corsa serva Bologna C.le e Porretta Terme con orari strettamente crescenti, e importa 56 corse (23 andata, 33 ritorno). Le fermate oltre Porretta, verso Pistoia, non entrano nel dataset.
+Il PDF è valido dal 13 dicembre 2026 al 12 giugno 2027. Lo script `scripts/aggiungi-s1.js` legge il layout «IN TRENO» con `pdftotext -table`, estrae tutte le colonne contrassegnate `L` (scarta i bus sostitutivi `0`), tiene anche la nota 8 «Sospeso nei festivi e nei lavorativi prefestivi», verifica che ogni corsa serva Bologna C.le e Porretta Terme con orari strettamente crescenti e senza duplicati, e importa 56 corse uniche (23 andata, 33 ritorno). Le fermate oltre Porretta, verso Pistoia, non entrano nel dataset.
 
 ```bash
 # prova: non scrive nulla
 node scripts/aggiungi-s1.js --pdf .tmp-pdf/s1.pdf
 
-# applica al dataset (una sola volta: lo script rifiuta di duplicare S1)
+# applica al dataset (rieseguibile: rimpiazza le corse S1A Porretta senza duplicare la linea)
 node scripts/aggiungi-s1.js --pdf .tmp-pdf/s1.pdf --scrivi
 ```
 
-Il periodo di validità è in `scripts/periodi-validita.json` (`S1`) e viene confrontato con quello dichiarato nel PDF: quando TPER pubblica il nuovo orario, aggiorna il file (e le fasce stagionali se cambiano) e sostituisci il PDF. Serve il `pdftotext` di Xpdf (la modalità `-table` non esiste in poppler); in alternativa estrai il testo con `pdftotext -table -enc UTF-8` usando Xpdf e passa `--testo`.
+Il periodo di validità è in `scripts/periodi-validita.json` (`S1`) e viene confrontato con quello dichiarato nel PDF: se il PDF è più nuovo lo script aggiorna il file, se è di un'edizione precedente o non riconosciuta usa il periodo salvato (o quello del calendario se scaduto). Serve il `pdftotext` di Xpdf (la modalità `-table` non esiste in poppler); in alternativa estrai il testo con `pdftotext -table -enc UTF-8` usando Xpdf e passa `--testo`.
 
 ### Calcolo del percorso (bus e treni)
 
