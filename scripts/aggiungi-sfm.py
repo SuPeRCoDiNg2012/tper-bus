@@ -220,37 +220,53 @@ def periodo_stagionale(oggi):
 
 
 def estrai_validita(testo):
-    """Legge la validità in copertina: «14 giugno-12 dicembre 2026» oppure
-    «14 dicembre-13 giugno 2025-2026». Restituisce None se non la riconosce."""
-    pulito = re.sub(r"\s+", " ", str(testo or ""))
+    """Legge la validità in copertina, come `estraiValiditaPdf` di scadenze.js:
+    l'anno è il primo 20xx del testo (titolo «2026-2027» o «2026») e, se la
+    data di fine è precedente a quella di inizio, la fine cade l'anno dopo.
+    Restituisce None se non la riconosce."""
+    pulito = re.sub(r"\s+", " ", str(testo or "")).strip()
+    if not pulito:
+        return None
     mese = r"(gennaio|febbraio|marzo|aprile|maggio|giugno|luglio|agosto|settembre|ottobre|novembre|dicembre)"
     trovato = re.search(r"(\d{1,2})\s+" + mese + r"\s*[-–—]\s*(\d{1,2})\s+" + mese, pulito, re.I)
     if not trovato:
         return None
-    dopo = pulito[trovato.end():trovato.end() + 160]
-    prima = pulito[max(0, trovato.start() - 120):trovato.start()]
-    intervallo = re.search(r"\b(20\d{2})\s*[-–/]\s*(20\d{2})\b", dopo)
-    if not intervallo:
-        intervallo = re.search(r"\b(20\d{2})\s*[-–/]\s*(20\d{2})\b", prima)
-    singolo = re.search(r"\b(20\d{2})\b", dopo)
-    if intervallo:
-        anno_inizio, anno_fine = int(intervallo.group(1)), int(intervallo.group(2))
-    elif singolo:
-        anno_inizio = anno_fine = int(singolo.group(1))
-    else:
+    anno = re.search(r"\b(20\d{2})\b", pulito)
+    if not anno:
         return None
+    anno_inizio = int(anno.group(1))
     mese_inizio = MESI[trovato.group(2).lower()]
     mese_fine = MESI[trovato.group(4).lower()]
-    if not intervallo and mese_inizio > mese_fine:
-        anno_fine = anno_inizio + 1
     try:
         inizio = datetime.date(anno_inizio, mese_inizio, int(trovato.group(1)))
-        fine = datetime.date(anno_fine, mese_fine, int(trovato.group(3)))
+        fine = datetime.date(anno_inizio, mese_fine, int(trovato.group(3)))
+        if fine < inizio:
+            fine = datetime.date(anno_inizio + 1, mese_fine, int(trovato.group(3)))
     except ValueError:
         return None
     if inizio > fine:
         return None
     return {"inizio": int(inizio.strftime("%Y%m%d")), "fine": int(fine.strftime("%Y%m%d"))}
+
+
+def periodo_dichiarato(dichiarate):
+    """Periodo dichiarato dalla maggioranza dei PDF riconosciuti; a parità di
+    voti vince il più recente. None se nessun PDF dichiara un periodo valido."""
+    conteggi = {}
+    for voce in dichiarate or []:
+        if not isinstance(voce, dict):
+            continue
+        try:
+            inizio = int(voce["inizio"])
+            fine = int(voce["fine"])
+        except (KeyError, TypeError, ValueError):
+            continue
+        if inizio <= fine:
+            conteggi[(inizio, fine)] = conteggi.get((inizio, fine), 0) + 1
+    if not conteggi:
+        return None
+    inizio, fine = max(conteggi.items(), key=lambda coppia: (coppia[1], coppia[0]))[0]
+    return {"inizio": inizio, "fine": fine}
 
 
 def scegli_periodo(attuale, dichiarato, oggi):
@@ -671,10 +687,9 @@ def main():
         percorso = scarica_pdf(nome_pdf, url)
         copertina = testo_pdf(percorso).split("\f")[0]
         dichiarate.append(estrai_validita(copertina))
-    riconosciute = [voce for voce in dichiarate if voce]
-    dichiarato = None
-    if riconosciute and len(riconosciute) == len(dichiarate) and all(voce == riconosciute[0] for voce in riconosciute):
-        dichiarato = riconosciute[0]
+    # Durante il cambio stagione SFMBO può pubblicare i PDF in date diverse
+    # (per esempio S2B resta all'edizione estiva): vale la maggioranza dei PDF.
+    dichiarato = periodo_dichiarato(dichiarate)
     periodo, aggiornato, origine, edizione = scegli_periodo(attuale, dichiarato, oggi)
     if not periodo:
         sys.exit("Errore: nessun periodo SFM valido in scripts/periodi-validita.json.")

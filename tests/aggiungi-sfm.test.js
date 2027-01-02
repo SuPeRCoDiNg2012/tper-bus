@@ -18,6 +18,36 @@ function python() {
   return null;
 }
 
+test('aggiungi-sfm.py: riconosce la validità in copertina dei PDF SFMBO reali', () => {
+  const comando = python();
+  assert.ok(comando, 'serve Python per verificare scripts/aggiungi-sfm.py');
+  const codice = [
+    'import datetime, importlib.util, importlib.machinery, sys',
+    "loader = importlib.machinery.SourceFileLoader('sfm', sys.argv[1])",
+    "spec = importlib.util.spec_from_loader('sfm', loader)",
+    'mod = importlib.util.module_from_spec(spec); loader.exec_module(mod)',
+    'invernale = "IN TRENO ORARIO REGIONALE DIGITALE Emilia Romagna REGIONALE DIGITAL TIMETABLE 2026-2027 Aggiornato e valido dal 12/12/2026 13 dicembre-12 giugno I 13th December -12th June Edizione Invernale I Winter Edition"',
+    'estiva_s2b = "IN TRENO ORARIO REGIONALE DIGITALE Emilia Romagna REGIONALE DIGITAL TIMETABLE 2026 Aggiornato e valido dal 14/11/2026 14 giugno-12 dicembre I 14th June-12thDecember Edizione Estiva I Summer Edition"',
+    "inverno = {'inizio': 20261213, 'fine': 20270612}",
+    "estate = {'inizio': 20260614, 'fine': 20261212}",
+    'assert mod.estrai_validita(invernale) == inverno, mod.estrai_validita(invernale)',
+    'assert mod.estrai_validita(estiva_s2b) == estate, mod.estrai_validita(estiva_s2b)',
+    "assert mod.estrai_validita('') is None",
+    "assert mod.estrai_validita('Legge 12 giugno 1990 n. 146') is None",
+    'dichiarate = [mod.estrai_validita(testo) for testo in [invernale] * 6 + [estiva_s2b]]',
+    'assert all(voce for voce in dichiarate), dichiarate',
+    'assert mod.periodo_dichiarato(dichiarate) == inverno, mod.periodo_dichiarato(dichiarate)',
+    "periodo, aggiornato, origine, edizione = mod.scegli_periodo(inverno, mod.periodo_dichiarato(dichiarate), datetime.date(2027, 1, 2))",
+    "assert periodo == inverno and aggiornato is False and origine == 'pdf' and edizione == 'corrente', (periodo, aggiornato, origine, edizione)",
+    "assert mod.periodo_dichiarato([None, None]) is None",
+    "assert mod.periodo_dichiarato([estate, inverno]) == inverno, 'a parità di voti vince il più recente'",
+    "print('OK')"
+  ].join('\n');
+  const esito = spawnSync(comando, ['-c', codice, path.join(RADICE, 'scripts', 'aggiungi-sfm.py')], { encoding: 'utf8' });
+  assert.equal(esito.status, 0, esito.stderr || esito.stdout);
+  assert.match(esito.stdout, /OK/);
+});
+
 test('aggiungi-sfm.py: compatta forme e servizi orfani e riusa le forme esistenti', () => {
   const comando = python();
   assert.ok(comando, 'serve Python per verificare scripts/aggiungi-sfm.py');
