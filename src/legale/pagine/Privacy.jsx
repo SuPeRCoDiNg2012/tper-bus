@@ -41,7 +41,9 @@ function PrivacyIt() {
           ["Nominatim (OpenStreetMap)", "Il testo cercato, solo se l'indice locale non trova l'indirizzo", "Luoghi e indirizzi fuori Bologna o non presenti nell'indice locale; un indirizzo di Bologna trovato nell'indice resta sul telefono"],
           ['Valhalla (OpenStreetMap, FOSSGIS)', 'Coordinate dei punti', 'Percorsi a piedi'],
           ['OpenFreeMap', 'Coordinate della porzione di mappa', 'Cartografia'],
-          ['Open-Meteo', 'Coordinate della zona', 'Meteo per i tempi a piedi'],
+          ['Open-Meteo', 'Coordinate della zona', 'Meteo per i tempi a piedi, meteo orario del viaggio e qualità dell\'aria con pollini'],
+          ['ARPAE Emilia-Romagna', 'Richiesta del bollettino, indirizzo IP', 'Allerta meteo ufficiale della zona'],
+          ['Overpass (OpenStreetMap)', 'Coordinate dell\'area visibile della mappa', 'Bici in condivisione e colonnine di ricarica'],
           ['Cloudflare (relay degli orari)', 'Richiesta tecnica, indirizzo IP', 'Inoltro delle richieste a HelloBus'],
           ['unpkg (CDN)', 'Indirizzo IP', 'Libreria della mappa']
         ]}
@@ -116,7 +118,9 @@ function PrivacyEn() {
           ['Nominatim (OpenStreetMap)', 'The searched text, only when the local index has no match', 'Places and addresses outside Bologna or not in the local index; a Bologna address found in the index stays on your phone'],
           ['Valhalla (OpenStreetMap, FOSSGIS)', 'Point coordinates', 'Walking routes'],
           ['OpenFreeMap', 'Coordinates of the map portion', 'Cartography'],
-          ['Open-Meteo', 'Zone coordinates', 'Weather for walking times'],
+          ['Open-Meteo', 'Zone coordinates', 'Weather for walking times, hourly trip weather and air quality with pollen'],
+          ['ARPAE Emilia-Romagna', 'Bulletin request, IP address', 'Official weather alert for the area'],
+          ['Overpass (OpenStreetMap)', 'Coordinates of the visible map area', 'Bike sharing and charging stations'],
           ['Cloudflare (time relay)', 'Technical request, IP address', 'Forwarding requests to HelloBus'],
           ['unpkg (CDN)', 'IP address', 'Map library']
         ]}

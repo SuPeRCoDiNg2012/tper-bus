@@ -1045,6 +1045,34 @@
   .zona-scheda span{font-size:13px;color:#6B6B6B;}
   .avviso-attivo{border:1px solid var(--rosso-testo);border-radius:var(--r-m);padding:8px 12px;font-size:13px;font-weight:600;color:var(--rosso-testo);}
 
+  /* Aria, pollini, meteo e allerta meteo ARPAE. */
+  .ambiente-scheda{display:flex;flex-direction:column;gap:6px;margin-top:8px;font-size:12px;line-height:1.35;color:var(--testo);}
+  .ambiente-allerta{display:flex;flex-direction:column;gap:4px;padding:7px 9px;border-radius:var(--r-s);background:var(--sup-2);border-left:3px solid var(--bordo);}
+  .ambiente-allerta.livello-gialla{background:var(--avviso-attenzione-sfondo,#FFFBEB);border-left-color:#B45309;}
+  .ambiente-allerta.livello-arancione{background:#FFF1E6;border-left-color:#C2410C;}
+  .ambiente-allerta.livello-rossa{background:var(--avviso-errore-sfondo,#FEF2F2);border-left-color:var(--rosso);}
+  .ambiente-testa{display:flex;flex-wrap:wrap;align-items:center;gap:4px 6px;font-weight:700;}
+  .ambiente-zone{font-weight:500;color:var(--testo-2);font-size:11px;}
+  .ambiente-testo,.ambiente-nota{margin:0;font-size:11px;color:var(--testo-2);}
+  .ambiente-fenomeni{margin:0;padding-left:16px;font-size:11px;}
+  .ambiente-link{align-self:flex-start;font-size:11px;font-weight:600;color:var(--rosso-testo);text-decoration:underline;}
+  .ambiente-riga{display:flex;align-items:flex-start;gap:7px;}
+  .ambiente-riga > svg{flex:0 0 auto;margin-top:1px;color:var(--testo-2);}
+  .ambiente-corpo{display:flex;flex-direction:column;gap:1px;min-width:0;}
+  .ambiente-corpo b{font-size:12px;font-weight:700;}
+  .ambiente-meteo-riga{font-variant-numeric:tabular-nums;}
+  .ambiente-meteo-voce{white-space:nowrap;}
+  .marker-punto{display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;padding:0;border:1.5px solid #fff;border-radius:50%;box-shadow:var(--ombra-1);cursor:pointer;color:#fff;background:#1D4ED8;}
+  .marker-punto.marker-bici{background:#0F766E;}
+  .marker-punto.marker-colonnina{background:#7C3AED;}
+  .marker-punto svg{pointer-events:none;}
+  .maplibregl-popup.mobilita-popup .maplibregl-popup-content{padding:12px 14px;max-width:280px;}
+  .mobilita-scheda{display:flex;flex-direction:column;gap:3px;font:500 13px/1.4 system-ui,sans-serif;color:var(--testo);}
+  .mobilita-scheda b{font-size:13px;font-weight:700;}
+  .mobilita-scheda-tipo,.mobilita-scheda-riga{font-size:11px;color:var(--testo-2);}
+  .mobilita-scheda-principale{font-size:12px;font-weight:600;}
+  .mobilita-scheda a{font-size:11px;font-weight:600;color:var(--rosso-testo);text-decoration:underline;margin-top:2px;}
+
   /* Menu del punto scelto con una pressione lunga sulla mappa. */
   .maplibregl-popup.punto-popup .maplibregl-popup-content{padding:0;border-radius:var(--r-card);overflow:hidden;box-shadow:var(--ombra-1);}
   .punto-menu{display:flex;flex-direction:column;}

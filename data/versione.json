@@ -1,36 +1,36 @@
 {
   "schema": 1,
-  "versione": "ca05c3e46a2738260809b903e8d11d7f",
+  "versione": "514073594ef26a004f0394a82055c014",
   "data": "2027-01-02",
   "gtfs": "20261229",
   "file": {
     "fermate.json": {
-      "sha256": "f98f26b85ea0bb61e3128f1cf8814c915a388debbb1530e87dbeefc1549ff862",
-      "byte": 1355594
+      "sha256": "a6868449806cb7c4075609ffaf181185d3261b5f7336f7ab35cf410ae1a54e1a",
+      "byte": 1355593
     },
     "linee-per-fermata.json": {
-      "sha256": "1f9597ca8d151cecfee5d221022a4185d58cc4df26d7571e7594cbc234648624",
-      "byte": 343750
+      "sha256": "698c4d6297f8583ae7472c0e4e6f4eef0f2ffac04c1f5c546c778c345b97fb03",
+      "byte": 343749
     },
     "linee-colori.json": {
       "sha256": "349a9e5b8e57999b2dda428754bc1589d0b52bd4c635369167475e5cc208b10a",
       "byte": 6574
     },
     "orari.json": {
-      "sha256": "0153b60cbe4e87d9270b31826146332650bacecfdab308e73750fb3ef2bda281",
+      "sha256": "a315ea24c61087b460093742d05d8a26f82aef9d522abe0fc11be8f9f5ebfe18",
       "byte": 7335344
     },
     "orari.json.gz": {
-      "sha256": "585f1535fa3aed001b3a33f05e2fdf30ef62379f59647a9e30130b2cad4d5ae9",
-      "byte": 378466
+      "sha256": "351ad358a65afb8dee8ac61c019b02bab92bec92eb3f31b18e617a224ee35946",
+      "byte": 381223
     },
     "tracciati.json": {
-      "sha256": "d440d6a98a3f29967152640487cad22d92a84ec24475630db3e991190a9f9232",
-      "byte": 1959617
+      "sha256": "49229e6eea28303f8ff20d5c6406eb5a4d35d6aa12c011994ab6a62f178aa949",
+      "byte": 1957972
     },
     "tracciati.json.gz": {
-      "sha256": "175400e5c4c0637f5937c6100590806e6892eea5cadb1acdb837836d3fd571b6",
-      "byte": 534493
+      "sha256": "2cf68dae9653a28ff6f6a3cc9b76aaa3a949de49b41d24f6d9d78f621c7ef0d5",
+      "byte": 542139
     },
     "treni-corse.json": {
       "sha256": "966ed948a870f52081ec77f020254b0f4ba3b18a311defed0da9cea2cc97ab53",
@@ -79,7 +79,7 @@
     "linee": 249,
     "corse": 37907,
     "servizi": 588,
-    "forme": 1700,
+    "forme": 1698,
     "avvisi": 0,
     "accessibilita": 0,
     "cantieri": 31,

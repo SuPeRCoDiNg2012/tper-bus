@@ -1,5 +1,6 @@
 import * as React from 'react';
 import { Pulsante, Icona, BadgeMezzo } from './base.jsx';
+import { AmbienteScheda } from './ambiente.jsx';
 
 /* Vista orari della fermata: testa, filtro, arrivi in tempo reale, linee e
  * accessibilità. I dati e le stringhe derivate arrivano da app.js; il markup
@@ -346,6 +347,11 @@ export function VistaOrari({ testa, dati }) {
           <div className="pannello-fermata" id="pannello-fermata-linee">
             <LineeFermata linee={dati.linee} fermataId={testa.id} />
           </div>
+          {dati.ambiente ? (
+            <div className="pannello-fermata" id="pannello-fermata-ambiente">
+              <AmbienteScheda ambiente={dati.ambiente} />
+            </div>
+          ) : null}
           {dati.rivendite && dati.rivendite.length ? (
             <div className="pannello-fermata" id="pannello-fermata-rivendite">
               <RivenditeVicine rivendite={dati.rivendite} />

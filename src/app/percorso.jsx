@@ -1,5 +1,6 @@
 import * as React from 'react';
 import { Pulsante, Icona, Input, Select, BadgeMezzo } from './base.jsx';
+import { AmbienteScheda } from './ambiente.jsx';
 import { useStatoInterfaccia } from './statoInterfaccia.js';
 
 /* Scheda percorso: controlli, riepilogo, alternative, dettaglio e tempo reale.
@@ -540,6 +541,7 @@ function RiepilogoPercorso({ riepilogo, deviazioneAperta }) {
           return dev ? <DettaglioDeviazione dev={dev} conAlternativa /> : null;
         })()}
         <ZonePercorso zone={r.zone} />
+        {r.ambiente ? <AmbienteScheda ambiente={r.ambiente} /> : null}
         {r.meta ? <div className="riep-meta">{r.meta}</div> : null}
         <AvvisiPercorso items={r.avvisi} />
         <AlternativePercorso modello={r.alternative} />

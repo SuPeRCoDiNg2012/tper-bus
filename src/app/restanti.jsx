@@ -156,6 +156,47 @@ export function RivenditaScheda({ nome, indirizzo, cap, comune, orari, chiusura,
   );
 }
 
+export function MarkerPuntoMappa({ id, tipo, etichetta, onApri }) {
+  const bici = tipo === 'bici';
+  return (
+    <button
+      type="button"
+      className={'marker-punto ' + (bici ? 'marker-bici' : 'marker-colonnina')}
+      data-punto-mappa={id || undefined}
+      aria-label={etichetta}
+      title={etichetta}
+      onClick={(evento) => {
+        evento.preventDefault();
+        evento.stopPropagation();
+        if (onApri) onApri();
+      }}
+    >
+      <Icona nome={bici ? 'bike' : 'zap'} dim={15} />
+    </button>
+  );
+}
+
+export function PuntoMobilitaScheda({ punto }) {
+  if (!punto) return null;
+  const link = /^https?:\/\//i.test(String(punto.fonteUrl || '')) ? punto.fonteUrl : '';
+  const nome = String(punto.nome || '').trim();
+  const titolo = nome || (punto.tipo === 'bici' ? 'Bici in condivisione' : 'Colonnina di ricarica');
+  // Il titolo è già il nome: non si ripete tra i dettagli.
+  const righe = (Array.isArray(punto.righe) ? punto.righe : []).filter((riga) => String(riga).trim() !== titolo);
+  return (
+    <div className="mobilita-scheda">
+      <span className="mobilita-scheda-tipo">{punto.tipo === 'bici' ? 'Bici in condivisione' : 'Colonnina di ricarica'}</span>
+      <b>{titolo}</b>
+      {righe.map((riga, indice) => (
+        <span key={indice} className={indice === 0 ? 'mobilita-scheda-principale' : 'mobilita-scheda-riga'}>{riga}</span>
+      ))}
+      {link ? (
+        <a href={link} target="_blank" rel="noopener noreferrer">Fonte: OpenStreetMap</a>
+      ) : null}
+    </div>
+  );
+}
+
 export function MarkerBusTutti({ linea, zoomBasso, colore, testoColore, onApri }) {
   return (
     <button

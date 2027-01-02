@@ -359,6 +359,73 @@ test('il Worker /treni-corsa risolve il numero dal tabellone e gestisce il 204',
   }
 });
 
+test('richieste concorrenti a /treni-corsa condividono la chiamata Treniamo e non restituiscono 502', async () => {
+  const modulo = await import('../push/worker.js');
+  const Worker = modulo.default;
+  const chiamateTreniamo = [];
+  const fetchOriginale = global.fetch;
+  modulo.svuotaCache();
+  let rilascia;
+  const attesa = new Promise((risolvi) => { rilascia = risolvi; });
+  global.fetch = async (url) => {
+    const testo = String(url);
+    if (testo.includes('viaggiatreno')) return new Response('Access Denied', { status: 403 });
+    if (testo.includes('treniamo.it')) {
+      chiamateTreniamo.push(testo);
+      await attesa;
+      if (testo.includes('/stations/S05043/departures')) {
+        return new Response(JSON.stringify({
+          station: { id: 'S05043', name: 'BOLOGNA CENTRALE' },
+          departures: [
+            { train: { number: '17666', type: 'REG', category: 'REG', operator: 'TREN' },
+              destination: 'PIANORO', destinationId: 'S05131',
+              scheduled: '2027-01-02T08:46:00.000Z', delay: 1, status: 'running' }
+          ]
+        }), { status: 200, headers: { 'content-type': 'application/json' } });
+      }
+      if (testo.includes('/stations/S05131/arrivals')) {
+        return new Response(JSON.stringify({
+          station: { id: 'S05131', name: 'PIANORO' },
+          arrivals: [
+            { train: { number: '17666', type: 'REG', category: 'REG', operator: 'TREN' },
+              origin: 'PORRETTA TERME', originId: 'S05110',
+              scheduled: '2027-01-02T09:10:00.000Z', delay: 1, status: 'running' }
+          ]
+        }), { status: 200, headers: { 'content-type': 'application/json' } });
+      }
+    }
+    return new Response('not found', { status: 404 });
+  };
+  try {
+    const indirizzo = 'https://worker.example/treni-corsa?da=S05043&arrivo=S05131&partenza=35160&linea=S1A';
+    const tutte = Promise.all([
+      Worker.fetch(new Request(indirizzo), { ORIGIN: '' }),
+      Worker.fetch(new Request(indirizzo), { ORIGIN: '' }),
+      Worker.fetch(new Request(indirizzo), { ORIGIN: '' })
+    ]);
+    // Lascia partire le richieste mentre la risposta Treniamo è ancora in volo.
+    await new Promise((risolvi) => setTimeout(risolvi, 20));
+    rilascia();
+    const risposte = await tutte;
+    risposte.forEach((risposta) => assert.equal(risposta.status, 200));
+    const corpi = await Promise.all(risposte.map((risposta) => risposta.json()));
+    corpi.forEach((corpo) => {
+      assert.equal(corpo.ok, true);
+      assert.equal(corpo.corsa.id, '17666');
+      assert.equal(corpo.corsa.fermate.length, 2);
+    });
+    const partenze = chiamateTreniamo.filter((u) => u.includes('/stations/S05043/departures'));
+    const arrivi = chiamateTreniamo.filter((u) => u.includes('/stations/S05131/arrivals'));
+    assert.equal(partenze.length, 1, 'le partenze Treniamo vanno chieste una volta sola');
+    assert.equal(arrivi.length, 1, 'gli arrivi Treniamo vanno chiesti una volta sola');
+    assert.equal(chiamateTreniamo.length, 2);
+  } finally {
+    rilascia();
+    global.fetch = fetchOriginale;
+    modulo.svuotaCache();
+  }
+});
+
 test('il Worker ripiega su Treniamo se ViaggiaTreno risponde 403 a Cloudflare', async () => {
   const modulo = await import('../push/worker.js');
   const Worker = modulo.default;

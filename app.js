@@ -32,6 +32,8 @@ import Deviazioni from './deviazioni.js';
 import LineeTesto from './linee-testo.js';
 import Tempo from './tempo.js';
 import Flotta from './flotta.js';
+import Ambiente from './ambiente.js';
+import Mobilita from './mobilita.js';
 
 /* Muovi Bologna — logica dell'app
    Dati fermate: open data TPER/Regione Emilia-Romagna
@@ -210,6 +212,18 @@ import Flotta from './flotta.js';
   const avvisiStato = { stato: 'idle', dati: null, ts: 0, errore: null };
   const cantieriStato = { stato: 'idle', dati: null, ts: 0, errore: null };
   const rivenditeStato = { stato: 'idle', dati: null, ts: 0, errore: null };
+  // Aria, pollini, meteo orario e allerta ARPAE: dati live per il punto aperto.
+  const AMBIENTE_TTL_ARIA = 30 * 60 * 1000;
+  const AMBIENTE_TTL_METEO = 30 * 60 * 1000;
+  const AMBIENTE_TTL_ALLERTA = 15 * 60 * 1000;
+  const ambienteStato = {
+    chiave: '', lat: null, lon: null, luogo: '', aria: null, meteo: null,
+    tsAria: 0, tsMeteo: 0, erroreAria: null, erroreMeteo: null
+  };
+  const cacheAmbiente = new Map();
+  const allertaGlobale = { dati: null, ts: 0, errore: null };
+  const richiesteAmbiente = {};
+  let timerRenderAmbiente = null;
   const zone30Stato = { stato: 'idle', dati: null, ts: 0, errore: null };
   const trafficoStato = { stato: 'idle', dati: null, ts: 0, errore: null };
   const accessibilitaStato = { stato: 'idle', dati: null, ts: 0, errore: null, live: null, liveTs: 0, liveErrore: null };
@@ -2624,6 +2638,7 @@ import Flotta from './flotta.js';
       aggiornaMarker();
       aggiornaCantieriMappa();
       aggiornaRivenditeMappa();
+      aggiornaPuntiMappaAttivi();
       aggiornaAreaTMappa();
       aggiornaVisibilitaFermate();
     });
@@ -2780,6 +2795,7 @@ import Flotta from './flotta.js';
       aggiornaInterruzioni();
       aggiornaCantieriMappa();
       aggiornaRivenditeMappa();
+      aggiornaPuntiMappaAttivi();
       aggiornaAreaTMappa();
       inquadra(false);
       disegnaTracciato();
@@ -2792,6 +2808,7 @@ import Flotta from './flotta.js';
     mappa.on('move', aggiornaScala);
     mappa.on('rotate', aggiornaBussola);
     mappa.on('moveend', disponiMarkerBus);
+    mappa.on('moveend', programmaAggiornamentoPuntiMappa);
     mappa.on('resize', disponiMarkerBus);
     mappa.on('style.load', () => {
       schiarisciMappaScura();
@@ -3429,15 +3446,18 @@ import Flotta from './flotta.js';
     if (salva && voce) scrivi(K_ZONE, voce.checked ? '1' : '0');
   }
 
-  // Livelli della mappa scelti dall'utente: bus, cantieri e rivendite. Le
-  // scelte restano in locale e valgono anche dopo il ricaricamento.
-  const LIVELLI_MAPPA = ['bus', 'cantieri', 'rivendite'];
+  // Livelli della mappa scelti dall'utente: bus, cantieri, rivendite, bici e
+  // colonnine. Le scelte restano in locale e valgono anche dopo il ricaricamento.
+  const LIVELLI_MAPPA = ['bus', 'cantieri', 'rivendite', 'bici', 'colonnine'];
 
   function livelliMappa() {
     const salvato = leggiJSON(K_LIVELLI_MAPPA);
     const esito = {};
     LIVELLI_MAPPA.forEach((chiave) => {
-      esito[chiave] = !salvato || salvato[chiave] !== false;
+      const predefinito = chiave === 'bici' || chiave === 'colonnine' ? false : true;
+      esito[chiave] = !salvato || typeof salvato[chiave] !== 'boolean'
+        ? predefinito
+        : salvato[chiave];
     });
     return esito;
   }
@@ -3460,6 +3480,11 @@ import Flotta from './flotta.js';
       rivenditeMappaChiave = '';
       if (attivo) aggiornaRivenditeMappa();
       else { pulisciRivenditeMappa(); chiudiRivenditaScelta(); }
+    } else if (chiave === 'bici' || chiave === 'colonnine') {
+      if (attivo) aggiornaPuntiMappa(chiave);
+      else { pulisciPuntiMappa(chiave); chiudiPopupPuntoMappa(); }
+      const altra = chiave === 'bici' ? 'colonnine' : 'bici';
+      if (livelloMappaAttivo(altra)) aggiornaPuntiMappa(altra, true);
     } else if (chiave === 'bus') {
       if (!attivo) { rimuoviBusTutti(); rimuoviMarkerBus(); }
       else {
@@ -3484,6 +3509,12 @@ import Flotta from './flotta.js';
     chiudiOverlay();
     impostaLivelloMappa('rivendite', true);
     caricaRivendite();
+  }
+
+  // Dalla ricerca «bici» o «colonnine»: chiude la ricerca e accende il livello.
+  function apriPuntiMappa(tipo) {
+    chiudiOverlay();
+    impostaLivelloMappa(tipo, true);
   }
 
   // Scheda della zona toccata: due righe, senza aprire il pannello. L'area si
@@ -6524,13 +6555,25 @@ import Flotta from './flotta.js';
   function serviziRicerca(testo) {
     const q = normalizza(testo);
     if (q.length < 3) return [];
-    if (!q.split(/\s+/).some((parola) => /^(tab|rivend|bigliett|ticket|tobac)/.test(parola))) return [];
-    return [
-      { id: 'biglietti', nome: 'Compra biglietto', dettaglio: 'Biglietti', meta: 'rogerapp.it',
-        icona: 'credit-card', link: 'https://rogerapp.it/' },
-      { id: 'rivendite', nome: 'Rivendite TPER vicine', dettaglio: 'Rivendite sulla mappa',
-        icona: 'map-pin' }
-    ];
+    const parole = q.split(/\s+/);
+    const risultati = [];
+    if (parole.some((parola) => /^(tab|rivend|bigliett|ticket|tobac)/.test(parola))) {
+      risultati.push(
+        { id: 'biglietti', nome: 'Compra biglietto', dettaglio: 'Biglietti', meta: 'rogerapp.it',
+          icona: 'credit-card', link: 'https://rogerapp.it/' },
+        { id: 'rivendite', nome: 'Rivendite TPER vicine', dettaglio: 'Rivendite sulla mappa',
+          icona: 'map-pin' }
+      );
+    }
+    if (parole.some((parola) => /^(bici|bike|bikesharing|monopattin|colonnin|ricaric|elettric)/.test(parola))) {
+      if (parole.some((parola) => /^(bici|bike|bikesharing|monopattin)/.test(parola))) {
+        risultati.push({ id: 'bici', nome: 'Bici in condivisione sulla mappa', dettaglio: 'OpenStreetMap', icona: 'bike' });
+      }
+      if (parole.some((parola) => /^(colonnin|ricaric|elettric|ev)/.test(parola))) {
+        risultati.push({ id: 'colonnine', nome: 'Colonnine di ricarica sulla mappa', dettaglio: 'OpenStreetMap', icona: 'zap' });
+      }
+    }
+    return risultati;
   }
 
   function disegnaSuggerimenti() {
@@ -8671,6 +8714,170 @@ import Flotta from './flotta.js';
       className: 'zona-popup rivendita-popup',
       maxWidth: '280px'
     }).setLngLat([rivendita.lon, rivendita.lat]).setDOMContent(nodo).addTo(mappa);
+  }
+
+  /* ------------------------------------------------------------------ *
+   * Bici in condivisione e colonnine sulla mappa (OpenStreetMap/Overpass)
+   * ------------------------------------------------------------------ */
+  const PUNTI_TTL = 3 * 60 * 1000;
+  const puntiMappaStato = {
+    bici: { area: '', ts: 0, punti: [], caricando: '' },
+    colonnine: { area: '', ts: 0, punti: [], caricando: '' }
+  };
+  const puntiMappaMarker = { bici: [], colonnine: [] };
+  let popupPuntoMappa = null;
+  let timerPuntiMappa = null;
+
+  function pulisciPuntiMappa(tipo) {
+    const tipi = tipo ? [tipo] : ['bici', 'colonnine'];
+    tipi.forEach((chiave) => {
+      (puntiMappaMarker[chiave] || []).forEach((marker) => {
+        try { marker.remove(); } catch (errore) { /* già rimosso */ }
+      });
+      puntiMappaMarker[chiave] = [];
+    });
+  }
+
+  function chiudiPopupPuntoMappa() {
+    if (!popupPuntoMappa) return;
+    try { popupPuntoMappa.remove(); } catch (errore) { /* già chiuso */ }
+    popupPuntoMappa = null;
+  }
+
+  function areaPuntiMappa() {
+    if (typeof Mobilita === 'undefined' || !mappa || !mappa.getBounds) return null;
+    if (typeof mappa.getZoom === 'function' && mappa.getZoom() < 8.5) return null;
+    try {
+      const b = mappa.getBounds();
+      return Mobilita.areaQuery({
+        sud: b.getSouth(), ovest: b.getWest(), nord: b.getNorth(), est: b.getEast()
+      });
+    } catch (errore) {
+      return null;
+    }
+  }
+
+  function aggiornaPuntiMappaAttivi() {
+    if (livelloMappaAttivo('bici')) aggiornaPuntiMappa('bici', true);
+    else pulisciPuntiMappa('bici');
+    if (livelloMappaAttivo('colonnine')) aggiornaPuntiMappa('colonnine', true);
+    else pulisciPuntiMappa('colonnine');
+  }
+
+  function programmaAggiornamentoPuntiMappa() {
+    if (!livelloMappaAttivo('bici') && !livelloMappaAttivo('colonnine')) return;
+    if (timerPuntiMappa) clearTimeout(timerPuntiMappa);
+    timerPuntiMappa = setTimeout(() => {
+      timerPuntiMappa = null;
+      aggiornaPuntiMappaAttivi();
+    }, 650);
+  }
+
+  async function scaricaPuntiOverpass(tipo, area) {
+    const corpo = 'data=' + encodeURIComponent(Mobilita.queryOverpass(area, tipo));
+    let ultimo = null;
+    const urlElenco = [Mobilita.ENDPOINT, Mobilita.FALLBACK];
+    for (let i = 0; i < urlElenco.length; i += 1) {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 12000);
+      try {
+        const risposta = await fetch(urlElenco[i], {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8' },
+          body: corpo,
+          signal: controller.signal
+        });
+        if (!risposta.ok) throw new Error('HTTP ' + risposta.status);
+        return Mobilita.normalizzaOverpass(await risposta.json(), tipo);
+      } catch (errore) {
+        ultimo = errore;
+      } finally {
+        clearTimeout(timer);
+      }
+    }
+    throw ultimo || new Error('Overpass non disponibile');
+  }
+
+  // Con bici e colonnine accese insieme i simboli finiscono spesso sullo stesso
+  // punto: si spostano di poco in diagonale, così restano tutti toccabili.
+  function offsetPuntoMappa(tipo) {
+    if (!livelloMappaAttivo('bici') || !livelloMappaAttivo('colonnine')) return [0, 0];
+    return tipo === 'bici' ? [-9, -9] : [9, 9];
+  }
+
+  function disegnaPuntiMappa(tipo, punti) {
+    if (!mappa || typeof maplibregl === 'undefined') return;
+    pulisciPuntiMappa(tipo);
+    if (!livelloMappaAttivo(tipo)) return;
+    (Array.isArray(punti) ? punti : []).forEach((punto) => {
+      const nodo = window.Interfaccia.ospite('MarkerPuntoMappa', {
+        id: punto.id,
+        tipo: punto.tipo,
+        etichetta: (punto.tipo === 'bici' ? 'Bici in condivisione: ' : 'Colonnina di ricarica: ') + (punto.nome || ''),
+        onApri: () => mostraPuntoToccato(punto)
+      });
+      const marker = new maplibregl.Marker({ element: nodo, anchor: 'center', offset: offsetPuntoMappa(tipo) })
+        .setLngLat([punto.lon, punto.lat])
+        .addTo(mappa);
+      puntiMappaMarker[tipo].push(marker);
+    });
+  }
+
+  function mostraPuntoToccato(punto) {
+    if (!mappa || !punto || typeof maplibregl === 'undefined') return;
+    chiudiPopupPuntoMappa();
+    const nodo = window.Interfaccia.ospite('PuntoMobilitaScheda', {
+      punto: {
+        tipo: punto.tipo,
+        nome: punto.nome,
+        righe: Mobilita.testoDettagli(punto),
+        fonteUrl: punto.fonteUrl || Mobilita.FONTE_URL
+      }
+    });
+    popupPuntoMappa = new maplibregl.Popup({
+      closeButton: false,
+      closeOnClick: false,
+      offset: 14,
+      className: 'zona-popup mobilita-popup',
+      maxWidth: '280px'
+    }).setLngLat([punto.lon, punto.lat]).setDOMContent(nodo).addTo(mappa);
+  }
+
+  function aggiornaPuntiMappa(tipo, silenzioso) {
+    if (typeof Mobilita === 'undefined' || !mappa || typeof maplibregl === 'undefined') return;
+    if (tipo !== 'bici' && tipo !== 'colonnine') return;
+    if (!livelloMappaAttivo(tipo)) { pulisciPuntiMappa(tipo); return; }
+    const area = areaPuntiMappa();
+    if (!area) {
+      pulisciPuntiMappa(tipo);
+      if (!silenzioso) mostraToast('Ingrandisci la mappa per vedere ' + (tipo === 'bici' ? 'le bici' : 'le colonnine'));
+      return;
+    }
+    const chiave = Mobilita.chiaveArea(area);
+    const stato = puntiMappaStato[tipo];
+    if (stato.area === chiave && Date.now() - stato.ts < PUNTI_TTL) {
+      disegnaPuntiMappa(tipo, stato.punti);
+      return;
+    }
+    if (stato.caricando === chiave) return;
+    stato.caricando = chiave;
+    scaricaPuntiOverpass(tipo, area).then((risultato) => {
+      stato.caricando = '';
+      if (!livelloMappaAttivo(tipo)) return;
+      const attuale = areaPuntiMappa();
+      if (!attuale || Mobilita.chiaveArea(attuale) !== chiave) {
+        aggiornaPuntiMappa(tipo, true);
+        return;
+      }
+      stato.area = chiave;
+      stato.ts = Date.now();
+      stato.punti = risultato.punti || [];
+      disegnaPuntiMappa(tipo, stato.punti);
+      if (!stato.punti.length && !silenzioso) mostraToast('Nessun punto nell\'area visibile.');
+    }).catch(() => {
+      stato.caricando = '';
+      if (!silenzioso) mostraToast(tipo === 'bici' ? 'Bici non disponibili ora.' : 'Colonnine non disponibili ora.');
+    });
   }
 
   /* ------------------------------------------------------------------ *
@@ -11186,6 +11393,7 @@ import Flotta from './flotta.js';
       arrivo: hhmm(arrivo),
       linee: lineeBadgeDati(e),
       zone: zonePercorsoDati(e, r),
+      ambiente: ambientePropsPercorso(e),
       traffico: (function () {
         const stima = stimaTrafficoPercorso(e);
         return stima ? {
@@ -13198,6 +13406,263 @@ import Flotta from './flotta.js';
     }
   }
 
+  /* ------------------------------------------------------------------ *
+   * Aria, pollini, meteo orario e allerta meteo (Open-Meteo + ARPAE)
+   * ------------------------------------------------------------------ */
+  function chiavePuntoAmbiente(punto) {
+    if (!punto || punto.lat == null || punto.lon == null) return '';
+    const lat = Number(punto.lat), lon = Number(punto.lon);
+    if (!Number.isFinite(lat) || !Number.isFinite(lon)) return '';
+    return lat.toFixed(2) + ',' + lon.toFixed(2);
+  }
+
+  async function scaricaJsonAmbiente(url, segnale) {
+    const risposta = await fetch(url, { signal: segnale, cache: 'no-store' });
+    if (!risposta.ok) throw new Error('HTTP ' + risposta.status);
+    return risposta.json();
+  }
+
+  function programmaRenderAmbiente() {
+    if (timerRenderAmbiente) return;
+    timerRenderAmbiente = setTimeout(() => {
+      timerRenderAmbiente = null;
+      if (vistaAttiva === 'orari' && fermataLive()) { renderLive(); return; }
+      if (vistaAttiva === 'percorso' && sel.partenza && sel.destinazione &&
+          routing.stato !== 'idle' && routing.stato !== 'caricamento') {
+        renderPercorso();
+      }
+    }, 30);
+  }
+
+  function caricaAmbiente(punto) {
+    if (!configFunzione('meteo') || typeof Ambiente === 'undefined') return;
+    const chiave = chiavePuntoAmbiente(punto);
+    if (!chiave) return;
+    const lat = Number(punto.lat), lon = Number(punto.lon);
+    if (ambienteStato.chiave !== chiave) {
+      ambienteStato.chiave = chiave;
+      ambienteStato.lat = lat;
+      ambienteStato.lon = lon;
+      ambienteStato.luogo = punto.nome ? nomeBreve(String(punto.nome)) : '';
+      const salvato = cacheAmbiente.get(chiave);
+      ambienteStato.aria = salvato && salvato.aria ? salvato.aria : null;
+      ambienteStato.meteo = salvato && salvato.meteo ? salvato.meteo : null;
+      ambienteStato.tsAria = salvato && salvato.tsAria ? salvato.tsAria : 0;
+      ambienteStato.tsMeteo = salvato && salvato.tsMeteo ? salvato.tsMeteo : 0;
+      ambienteStato.erroreAria = null;
+      ambienteStato.erroreMeteo = null;
+    }
+    const adesso = Date.now();
+    const kAria = 'aria|' + chiave;
+    if (!richiesteAmbiente[kAria] && (!ambienteStato.aria || adesso - ambienteStato.tsAria >= AMBIENTE_TTL_ARIA)) {
+      richiesteAmbiente[kAria] = true;
+      (async function () {
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), 7000);
+        try {
+          const url = Ambiente.URL_ARIA + '?latitude=' + lat.toFixed(3) + '&longitude=' + lon.toFixed(3) +
+            '&current=pm10,pm2_5,european_aqi,alder_pollen,birch_pollen,grass_pollen,mugwort_pollen,olive_pollen,ragweed_pollen&timezone=auto';
+          const aria = Ambiente.normalizzaAria(await scaricaJsonAmbiente(url, controller.signal));
+          if (aria.eaqi == null && aria.pm10 == null && aria.pm25 == null) throw new Error('dati aria vuoti');
+          const salvato = cacheAmbiente.get(chiave) || {};
+          salvato.aria = aria;
+          salvato.tsAria = Date.now();
+          cacheAmbiente.set(chiave, salvato);
+          if (ambienteStato.chiave === chiave) {
+            ambienteStato.aria = aria;
+            ambienteStato.tsAria = salvato.tsAria;
+            ambienteStato.erroreAria = null;
+          }
+        } catch (errore) {
+          if (ambienteStato.chiave === chiave) {
+            ambienteStato.erroreAria = 'Aria e pollini non disponibili ora.';
+            ambienteStato.tsAria = Date.now() - AMBIENTE_TTL_ARIA + 120000;
+          }
+        } finally {
+          clearTimeout(timer);
+          delete richiesteAmbiente[kAria];
+          programmaRenderAmbiente();
+        }
+      })();
+    }
+    const kMeteo = 'meteo|' + chiave;
+    if (!richiesteAmbiente[kMeteo] && (!ambienteStato.meteo || adesso - ambienteStato.tsMeteo >= AMBIENTE_TTL_METEO)) {
+      richiesteAmbiente[kMeteo] = true;
+      (async function () {
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), 7000);
+        try {
+          const url = Ambiente.URL_METEO + '?latitude=' + lat.toFixed(3) + '&longitude=' + lon.toFixed(3) +
+            '&hourly=temperature_2m,apparent_temperature,precipitation_probability,precipitation,weather_code,wind_speed_10m,wind_gusts_10m,uv_index' +
+            '&timezone=Europe%2FRome&forecast_days=16';
+          const meteo = Ambiente.normalizzaMeteoOrario(await scaricaJsonAmbiente(url, controller.signal));
+          if (!meteo.ore.length) throw new Error('dati meteo vuoti');
+          const salvato = cacheAmbiente.get(chiave) || {};
+          salvato.meteo = meteo;
+          salvato.tsMeteo = Date.now();
+          cacheAmbiente.set(chiave, salvato);
+          if (ambienteStato.chiave === chiave) {
+            ambienteStato.meteo = meteo;
+            ambienteStato.tsMeteo = salvato.tsMeteo;
+            ambienteStato.erroreMeteo = null;
+          }
+        } catch (errore) {
+          if (ambienteStato.chiave === chiave) {
+            ambienteStato.erroreMeteo = 'Meteo orario non disponibile ora.';
+            ambienteStato.tsMeteo = Date.now() - AMBIENTE_TTL_METEO + 120000;
+          }
+        } finally {
+          clearTimeout(timer);
+          delete richiesteAmbiente[kMeteo];
+          programmaRenderAmbiente();
+        }
+      })();
+    }
+    const kAllerta = 'allerta';
+    if (!richiesteAmbiente[kAllerta] && (!allertaGlobale.dati || Date.now() - allertaGlobale.ts >= AMBIENTE_TTL_ALLERTA)) {
+      richiesteAmbiente[kAllerta] = true;
+      (async function () {
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), 7000);
+        try {
+          const dati = await scaricaJsonAmbiente(Ambiente.URL_ALLERTA, controller.signal);
+          const allerta = Ambiente.normalizzaAllerta(dati);
+          if (!allerta) throw new Error('allerta vuota');
+          allertaGlobale.dati = allerta;
+          allertaGlobale.ts = Date.now();
+          allertaGlobale.errore = null;
+        } catch (errore) {
+          allertaGlobale.errore = 'Allerta meteo ARPAE non disponibile ora.';
+          allertaGlobale.ts = Date.now() - AMBIENTE_TTL_ALLERTA + 120000;
+        } finally {
+          clearTimeout(timer);
+          delete richiesteAmbiente[kAllerta];
+          programmaRenderAmbiente();
+        }
+      })();
+    }
+  }
+
+  function caricaAmbientePercorso() {
+    if (sel.partenza && sel.partenza.lat != null && sel.partenza.lon != null) caricaAmbiente(sel.partenza);
+  }
+
+  function ambienteVistaAllerta(punti) {
+    if (allertaGlobale.dati) {
+      const esito = Ambiente.allertaPerPunti(allertaGlobale.dati, punti);
+      if (esito) {
+        const zone = (esito.zone || []).map((zona) => ({
+          codice: zona.codice,
+          etichetta: zona.etichetta,
+          livello: zona.livello.chiave,
+          fenomeni: (zona.fenomeni || []).map((f) => ({ nome: f.nome, etichetta: f.etichetta }))
+        }));
+        return {
+          allerta: {
+            livello: esito.livello ? esito.livello.chiave : 'verde',
+            etichetta: esito.livello ? esito.livello.etichetta : 'Nessuna allerta meteo',
+            zone: zone,
+            titolo: esito.titolo || '',
+            link: esito.link || ''
+          }
+        };
+      }
+    }
+    if (allertaGlobale.errore) return { allertaNota: allertaGlobale.errore };
+    return null;
+  }
+
+  function ambienteVistaAria(chiave) {
+    if (!chiave || ambienteStato.chiave !== chiave) return null;
+    if (ambienteStato.aria) {
+      return {
+        aria: {
+          testo: Ambiente.testoAria(ambienteStato.aria),
+          pollini: Ambiente.testoPollini(ambienteStato.aria),
+          livello: ambienteStato.aria.livello.classe
+        }
+      };
+    }
+    if (ambienteStato.erroreAria) return { ariaNota: ambienteStato.erroreAria };
+    return null;
+  }
+
+  function ambientePropsPercorso(esito) {
+    if (!configFunzione('meteo') || typeof Ambiente === 'undefined') return null;
+    const chiave = chiavePuntoAmbiente(sel.partenza);
+    const vista = {};
+    const punti = [];
+    if (sel.partenza && sel.partenza.lat != null && sel.partenza.lon != null) {
+      punti.push({ ruolo: 'partenza', lat: sel.partenza.lat, lon: sel.partenza.lon });
+    }
+    if (sel.destinazione && sel.destinazione.lat != null && sel.destinazione.lon != null) {
+      punti.push({ ruolo: 'destinazione', lat: sel.destinazione.lat, lon: sel.destinazione.lon });
+    }
+    if (punti.length) Object.assign(vista, ambienteVistaAllerta(punti) || {});
+    Object.assign(vista, ambienteVistaAria(chiave) || {});
+    if (chiave && ambienteStato.chiave === chiave) {
+      if (ambienteStato.erroreMeteo) {
+        vista.meteoNota = ambienteStato.erroreMeteo;
+      } else if (ambienteStato.meteo) {
+        const base = dataDaGiornoEOra(routing.giorno || oggiISO(), '00:00').getTime();
+        const uscita = esito && esito.partenza != null
+          ? Math.max(0, Number(esito.partenza) - Number(esito.camminoIniziale || 0)) : null;
+        const arrivo = esito && esito.arrivo != null
+          ? Math.max(0, Number(esito.arrivo) + Number(esito.camminoFinale || 0)) : null;
+        const righe = [];
+        let icona = 'cloud';
+        const aggiungi = (etichetta, secondi) => {
+          if (secondi == null) return;
+          const quando = new Date(base + secondi * 1000);
+          const voce = Ambiente.voceMeteo(ambienteStato.meteo, isoDi(quando), due(quando.getHours()) + ':00');
+          if (!voce) return;
+          if (etichetta === 'Partenza') icona = voce.info.icona;
+          righe.push({
+            etichetta: etichetta,
+            ora: due(quando.getHours()) + ':' + due(quando.getMinutes()),
+            testo: Ambiente.testoMeteo(voce)
+          });
+        };
+        aggiungi('Partenza', uscita);
+        if (arrivo != null && (uscita == null || Math.floor(arrivo / 3600) !== Math.floor(uscita / 3600))) {
+          aggiungi('Arrivo', arrivo);
+        }
+        if (!righe.length) vista.meteoNota = 'Previsioni non disponibili per la data del viaggio.';
+        else vista.meteo = { titolo: 'Meteo del viaggio', icona: icona, righe: righe };
+      }
+    }
+    if (!vista.allerta && !vista.allertaNota && !vista.aria && !vista.ariaNota && !vista.meteo && !vista.meteoNota) return null;
+    return vista;
+  }
+
+  function ambientePropsFermata(fermata) {
+    if (!configFunzione('meteo') || typeof Ambiente === 'undefined' || !fermata) return null;
+    const vista = {};
+    if (fermata.lat != null && fermata.lon != null) {
+      Object.assign(vista, ambienteVistaAllerta([{ ruolo: 'fermata', lat: fermata.lat, lon: fermata.lon }]) || {});
+    }
+    const chiave = chiavePuntoAmbiente(fermata);
+    Object.assign(vista, ambienteVistaAria(chiave) || {});
+    if (chiave && ambienteStato.chiave === chiave) {
+      if (ambienteStato.erroreMeteo) {
+        vista.meteoNota = ambienteStato.erroreMeteo;
+      } else if (ambienteStato.meteo) {
+        const adesso = typeof Tempo.adesso === 'function' ? Tempo.adesso() : new Date();
+        const quando = adesso instanceof Date ? adesso : new Date(adesso);
+        const voce = Ambiente.voceMeteo(ambienteStato.meteo, isoDi(quando), due(quando.getHours()) + ':00');
+        if (voce) {
+          vista.meteo = {
+            titolo: 'Meteo in fermata',
+            icona: voce.info.icona,
+            righe: [{ etichetta: 'Adesso', ora: due(quando.getHours()) + ':' + due(quando.getMinutes()), testo: Ambiente.testoMeteo(voce) }]
+          };
+        }
+      }
+    }
+    if (!vista.allerta && !vista.allertaNota && !vista.aria && !vista.ariaNota && !vista.meteo && !vista.meteoNota) return null;
+    return vista;
+  }
+
   function dataDaGiornoEOra(giorno, ora) {
     const d = new Date();
     const g = /^(\d{4})-(\d{2})-(\d{2})$/.exec(giorno || '');
@@ -13522,6 +13987,7 @@ import Flotta from './flotta.js';
     }
     preparaProposteTratte();
     const r = tariffaCorrente();
+    caricaAmbientePercorso();
     window.Interfaccia.monta(box, 'RisultatoPercorso', risultatoPercorsoProps(r));
     aggiornaExtraPercorso();
     aggiornaBigliettoUI();
@@ -16241,6 +16707,7 @@ import Flotta from './flotta.js';
     };
     let dati = null;
     if (fermata) {
+      caricaAmbiente(fermata);
       let avvisoAttivo = null;
       if (live.avvisa) {
         const vicino = live.items.filter((a) => a.linea === live.avvisa.linea && a.ora === live.avvisa.ora)[0];
@@ -16253,6 +16720,7 @@ import Flotta from './flotta.js';
         avvisoAttivo,
         arrivi: arriviDati(),
         linee: lineeFermataDati(fermata),
+        ambiente: ambientePropsFermata(fermata),
         rivendite: rivenditeVicineDati(fermata),
         cantieri: cantieriViciniDati(fermata)
       };
@@ -18964,7 +19432,9 @@ import Flotta from './flotta.js';
       }
       const servizio = evento.target.closest('[data-servizio]');
       if (servizio) {
-        if (servizio.getAttribute('data-servizio') === 'rivendite') apriRivendite();
+        const quale = servizio.getAttribute('data-servizio');
+        if (quale === 'rivendite') apriRivendite();
+        else if (quale === 'bici' || quale === 'colonnine') apriPuntiMappa(quale);
         return;
       }
       const linea = evento.target.closest('[data-linea]');
@@ -19501,6 +19971,7 @@ import Flotta from './flotta.js';
       // fermate che contiene si separano.
       mappa.on('click', (evento) => {
         chiudiCantiereScelto();
+        chiudiPopupPuntoMappa();
         const gruppi = mappa.getLayer('fermate-cluster')
           ? mappa.queryRenderedFeatures(evento.point, { layers: ['fermate-cluster-punto', 'fermate-cluster'] })
           : null;

@@ -31,6 +31,9 @@ function NoteLegaliIt() {
           ['Luoghi e indirizzi fuori Bologna', 'Nominatim (OpenStreetMap)', "ODbL, policy d'uso di Nominatim"],
           ['Percorsi a piedi', 'Valhalla (OpenStreetMap, istanza FOSSGIS)', 'ODbL, fair use FOSSGIS'],
           ['Meteo', 'Open-Meteo', 'CC BY 4.0'],
+          ['Meteo orario e qualità dell’aria', 'Open-Meteo (Forecast e Air Quality)', 'CC BY 4.0'],
+          ['Allerta meteo', 'ARPAE Emilia-Romagna — Allerta meteo', 'Dati pubblici della Regione Emilia-Romagna'],
+          ['Bici e colonnine sulla mappa', 'OpenStreetMap via Overpass', 'ODbL — © OpenStreetMap contributors'],
           ['Libreria della mappa', 'MapLibre GL JS, da CDN unpkg', 'BSD 3-Clause']
         ]}
       />
@@ -76,6 +79,9 @@ function NoteLegaliEn() {
           ['Places and addresses outside Bologna', 'Nominatim (OpenStreetMap)', 'ODbL, Nominatim usage policy'],
           ['Walking routes', 'Valhalla (OpenStreetMap, FOSSGIS instance)', 'ODbL, FOSSGIS fair use'],
           ['Weather', 'Open-Meteo', 'CC BY 4.0'],
+          ['Hourly weather and air quality', 'Open-Meteo (Forecast and Air Quality)', 'CC BY 4.0'],
+          ['Weather alert', 'ARPAE Emilia-Romagna — Allerta meteo', 'Emilia-Romagna Region public data'],
+          ['Bikes and charging stations on the map', 'OpenStreetMap via Overpass', 'ODbL — © OpenStreetMap contributors'],
           ['Map library', 'MapLibre GL JS, from unpkg CDN', 'BSD 3-Clause']
         ]}
       />

@@ -800,6 +800,10 @@ function Impostazioni({ aperta, shell }) {
         {"\n    "}
         <VoceLayer semplice={menu.semplice} id="menu-layer-rivendite" icona="credit-card" testo="Rivendite sulla mappa" />
         {"\n    "}
+        <VoceLayer semplice={menu.semplice} id="menu-layer-bici" icona="bike" testo="Bici in condivisione sulla mappa" />
+        {"\n    "}
+        <VoceLayer semplice={menu.semplice} id="menu-layer-colonnine" icona="zap" testo="Colonnine di ricarica sulla mappa" />
+        {"\n    "}
         <label className={'voce-menu' + (menu.semplice ? ' semplice-nascondi' : '')} htmlFor="menu-schermo" hidden={!menu.schermoVisibile}>
           {"\n      "}
           <Icona nome="monitor" dim="20" />
